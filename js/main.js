@@ -6,7 +6,7 @@ import { Input } from './ui/input.js';
 import { Sound } from './ui/audio.js';
 import { Hud } from './ui/hud.js';
 import { Menu, loadSettings } from './ui/menu.js';
-import { FIGHTERS } from './data/fighters.js';
+import { FIGHTERS, FIXED, statsOf } from './data/fighters.js';
 import { load, store, gainXp, XP_FACTOR, wallet, progress, unlock, learn, need, points, STATS, STAT_MAX, LEVEL_MAX } from './data/profile.js';
 import { ELEMENTS } from './data/elements.js';
 import { OPTIONS } from './data/looks.js';
@@ -42,7 +42,7 @@ async function start() {
   }
   const rnd = () => 1 + Math.floor(Math.random() * 1e9);
   function newFight(show = false) { // gegen den Computer. stage >= 0: Arcade, train: Training, coach: Übung
-    const who = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: FIGHTERS[c.id].stats }), a = ARCADE[stage], free = train || !!coach; net = null; body.remove('watching'); body.toggle('coached', !!coach); view.low = !!coach; $('coach').hidden = !coach;
+    const who = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]) }), a = ARCADE[stage], free = train || !!coach; net = null; body.remove('watching'); body.toggle('coached', !!coach); view.low = !!coach; $('coach').hidden = !coach;
     view.setArena(a ? a.arena : cfg.arena); const me = humanController(input); controllers = coach ? [{ read: st => coach.me(st, me.read()) }, { read: st => coach.foe(st) }] : [me, npcController(a ? a.level : train ? cfg.sparring : cfg.level, rnd())];
     begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, limit: !coach, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
   }
@@ -242,7 +242,7 @@ async function start() {
   $('cdemo').onclick = () => coach?.show(s); $('cnext').onclick = () => coach?.next();
   function go(show) { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); newFight(show); view.menu = null; setPlaying(true); document.activeElement?.blur(); }
   const applyOpts = () => { view.shakeOn = opt.shake; view.setBlood(opt.blood); view.setEco(opt.eco); document.documentElement.style.setProperty('--k', opt.size); }; applyOpts();
-  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, level: f.level || 1, pts: konto.me?.pts }; };
+  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, typ: FIXED.includes(cfg.p1.id) ? cfg.p1.id : undefined, level: f.level || 1, pts: konto.me?.pts }; };
   // Figur im Menü: wischen dreht, zwei Finger oder Mausrad zoomen, Knöpfe springen zu Gesicht, Körper, Beinen
   const fingers = new Map(); let span = 0; const M = $('menu');
   M.addEventListener('pointerdown', e => { if (e.target === M && view.menu && view.menu.mode !== 'title') { fingers.set(e.pointerId, e); M.setPointerCapture(e.pointerId); span = 0; } });

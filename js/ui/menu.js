@@ -1,5 +1,5 @@
 // Menü: Titel, Kämpfer wählen, Editor, Gegner einstellen, Profil, Move-Liste. Die Auswahl bleibt auf dem Gerät gespeichert.
-import { FIGHTERS, FIXED, SLOTS } from '../data/fighters.js';
+import { FIGHTERS, FIXED, SLOTS, TYPES } from '../data/fighters.js';
 import { WEAPONS, OPTIONS } from '../data/looks.js';
 import { ELEMENTS, BEATS, weakTo, effect } from '../data/elements.js';
 import { RULES, cleanRules } from '../sim/fight.js';
@@ -55,7 +55,7 @@ export class Menu {
     this.marks.push(() => {
       $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules); this.markPresets(this.s.rules);
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '.' }));
-      $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ', fester Kämpfer. Eigene Kämpfer steigen im Level auf.');
+      $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : `, ${TYPES[id]}. Eigene Kämpfer steigen im Level auf.`);
       $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
     $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'place');

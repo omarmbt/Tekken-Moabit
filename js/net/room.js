@@ -6,7 +6,7 @@ import { ELEMENTS } from '../data/elements.js';
 import { cleanName, cleanStats } from '../data/profile.js';
 import { cleanPoints } from './konto.js';
 import { cleanRules, FIELD, teamOf } from '../sim/fight.js';
-import { TEMPLATES } from '../data/fighters.js';
+import { TEMPLATES, FIXED } from '../data/fighters.js';
 import { MOVES } from '../data/moves.js';
 import { createBracket, nextMatch, report } from './bracket.js';
 
@@ -15,7 +15,7 @@ export const MAX_PLAYERS = 8, EMOTES = ['💪 Stark!', '😂 Haha!', '🤝 Respe
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', stats: cleanStats(o?.stats), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts) });
+export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', ...(FIXED.includes(o?.typ) ? { typ: o.typ, stats: { ...TEMPLATES[o.typ].typ } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts) });
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier) oder 'team' (2 gegen 2). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];
@@ -99,7 +99,7 @@ export class Room {
   setMe(who) { if (this.isHost) { this.players[0] = { id: 0, ...cleanWho(who) }; this.lobby(); } else this.up({ t: 'me', who }); }
 
   // 2 gegen 2: Plätze 0 und 2 gegen 1 und 3. Freie Plätze spielt der Computer, gerechnet beim Gastgeber.
-  seats() { const T = [0, 1].map(t => this.players.filter(p => this.sides[p.id] === t)), R = crypto.getRandomValues(new Uint8Array(4)), E = Object.keys(ELEMENTS); return [T[0][0], T[1][0], T[0][1], T[1][1]].map((p, i) => { const b = TEMPLATES[['riko', 'bobo', 'amal', 'nala'][i]]; return p || { ...cleanWho({ name: b.name, look: b.look, el: E[R[i] % E.length] }), id: -1 - i, bot: true }; }); }
+  seats() { const T = [0, 1].map(t => this.players.filter(p => this.sides[p.id] === t)), R = crypto.getRandomValues(new Uint8Array(4)), E = Object.keys(ELEMENTS); return [T[0][0], T[1][0], T[0][1], T[1][1]].map((p, i) => { const k = ['riko', 'bobo', 'amal', 'nala'][i], b = TEMPLATES[k]; return p || { ...cleanWho({ typ: k, name: b.name, look: b.look, el: E[R[i] % E.length] }), id: -1 - i, bot: true }; }); }
   // 1 gegen 1: Zwei Spieler: ein Kampf. Ab drei: Turnier im K.o.-System, alle anderen schauen zu.
   start() {
     if (!this.canStart) return; this.ready.clear(); this.places.clear(); if (this.bracket?.champion !== null && this.bracket) this.bracket = null;

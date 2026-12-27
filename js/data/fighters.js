@@ -10,6 +10,11 @@ export const TEMPLATES = {
 };
 TEMPLATES.rito = { name: 'RITO', look: cleanLook({ figur: 'boxer', sex: 'm', tall: .5, muscle: .5, skin: '#a8704b', hair: '#15100f', art: 'boxen', smile: 0, beard: 'voll', style: 'locken', main: '#2a62c4', second: '#1f1c26', weapon: 'box', pose: 'muskeln' }) };
 TEMPLATES.endboss = { name: 'FÜRST', look: cleanLook({ sex: 'm', tall: 1, muscle: 1, broad: 1, fat: .2, face: .7, skin: '#e5b088', hair: '#e9e2d6', eye: '#c98a1a', art: 'boxen', smile: 0, style: 'lang', beard: 'voll', hat: 'krone', outfit: 'champion', main: '#6b3fc0', second: '#1f1c26', weapon: 'hammer', aura: 'gold', pose: 'muskeln' }) };
+// Stärken und Schwächen der festen Kämpfer, in Punkten wie bei eigenen Kämpfern. Jeder bleibt bei Kampfkraft 100 (ein Test prüft das).
+// Probekämpfe Computer gegen Computer: jeder gegen jeden zwischen 46 und 54 % Siege. Nach Änderungen neu messen.
+TEMPLATES.riko.typ = { kraft: -2, leben: 2, tempo: -1, energie: 0 }; TEMPLATES.amal.typ = { kraft: -2, leben: -1, tempo: 6, energie: 2 }; TEMPLATES.rito.typ = { kraft: 4, leben: -2, tempo: -4, energie: 0 };
+export const TYPES = { riko: 'zäh, steckt viel ein', amal: 'schnell und wendig', rito: 'schlägt hart zu' };
+export const statsOf = f => f?.stats || f?.typ;
 export const FIXED = ['riko', 'amal', 'rito'], SLOTS = ['p1', 'p2', 'p3'];
 // Alle spielbaren Kämpfer. Die eigenen Plätze trägt profile.js ein, leere Plätze sind null.
 export const FIGHTERS = { riko: TEMPLATES.riko, amal: TEMPLATES.amal, rito: TEMPLATES.rito, p1: null, p2: null, p3: null, bobo: TEMPLATES.bobo, nala: TEMPLATES.nala, endboss: TEMPLATES.endboss };

@@ -460,3 +460,12 @@ test('Spielerkonto: Unsinn wird abgewiesen oder begrenzt', () => {
   assert.equal(o.name, 'BALIB'); assert.equal(o.pts, 4000); assert.equal(o.won, 0); assert.equal(Object.keys(o.rel).length, 1); assert.equal(codeOf('f'.repeat(64)), '99999999');
 });
 test('Sicherungslink nimmt das Spielerkonto mit', () => { const k = { d: '1'.repeat(64), name: 'ALI', pts: 1200 }, s = P.fromCode(P.toCode(k)); assert.equal(s.konto.pts, 1200); });
+test('Feste Kämpfer: verschiedene Werte, gleiche Kampfkraft, online nicht fälschbar', async () => {
+  const { FIXED, TEMPLATES, statsOf } = await import('../js/data/fighters.js'), { cleanWho } = await import('../js/net/room.js'), seen = new Set();
+  for (const id of FIXED) {
+    const f = TEMPLATES[id]; assert.equal(K.powerOf(f), 100, id); assert.equal(f.stats, undefined); seen.add(JSON.stringify(f.typ));
+    const w = cleanWho(JSON.parse(JSON.stringify(cleanWho({ name: f.name, look: f.look, typ: id, stats: { kraft: 10 } })))); assert.deepEqual(w.stats, f.typ); assert.equal(w.typ, id);
+    const s = createState({ p1: { id, el: 'fire', stats: statsOf(f) }, p2: { id: 'nala', el: 'air' } }); assert.equal(s.f[0].maxHp, Math.round(1000 * (1 + .025 * f.typ.leben))); assert.ok(Math.abs(s.f[0].mSpeed - 1 - .015 * f.typ.tempo) < 1e-9);
+  }
+  assert.equal(seen.size, 3); assert.equal(cleanWho({ typ: 'nix', stats: { kraft: -5 } }).stats.kraft, 0);
+});
