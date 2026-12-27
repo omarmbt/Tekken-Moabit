@@ -18,7 +18,7 @@ export class Social {
   show(screen) {
     if (OWN.includes(screen)) { if (!this.k.active) { this.want = screen; this.rename = false; $('jname').value = this.o.name(); this.o.show('mitmachen'); return; } this.want = screen; }
     if (screen === 'mitmachen') { $('jtitle').textContent = this.rename ? 'Spitzname ändern' : 'Mitmachen'; $('jgo').textContent = this.rename ? 'Speichern' : 'Mitmachen'; $('jgo').onclick = () => { if (this.rename) this.k.rename($('jname').value); else this.k.create($('jname').value || this.o.name()); this.rename = false; this.o.show(this.want); }; }
-    this.screen = screen; this.k.watchAll(screen === 'rang'); if (screen === 'freunde') { $('finfo').textContent = ''; if (this.add) { $('fcode').value = this.add; this.add = ''; $('finfo').textContent = 'Tippe auf „Anfragen“, um die Anfrage zu senden.'; } }
+    this.screen = screen; this.k.watchAll(['rang', 'sack'].includes(screen)); if (screen === 'freunde') { $('finfo').textContent = ''; if (this.add) { $('fcode').value = this.add; this.add = ''; $('finfo').textContent = 'Tippe auf „Anfragen“, um die Anfrage zu senden.'; } }
     this.draw();
   }
   draw() {

@@ -12,13 +12,15 @@ import { ELEMENTS } from './data/elements.js';
 import { OPTIONS } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
-import { IN, SHOW, createGym, shell, shove, sceneOf, teamOf } from './sim/fight.js';
+import { IN, SHOW, BAGS, createGym, shell, shove, sceneOf, teamOf } from './sim/fight.js';
 import { MOVES } from './data/moves.js';
 import { GYM_STATES, placeOf, moveOf } from './net/room.js';
 import { ARCADE } from './data/extras.js';
 import { opt, buzz } from './ui/settings.js';
 import { Replay, canRecord, record, shareFile } from './ui/replay.js';
 import { Shop } from './ui/shop.js';
+import { Minis } from './ui/minispiele.js';
+import { SACK, newSack, sackStep } from './sim/sandsack.js';
 import { Lobby } from './ui/lobby.js';
 import { GymBots, BOT } from './net/gymbots.js';
 import { icon } from './ui/staerke.js';
@@ -46,12 +48,12 @@ async function start() {
     view.setArena(a ? a.arena : coach ? 'gym' : cfg.arena); view.arena.audience(!coach); const me = humanController(input); controllers = coach ? [{ read: st => coach.me(st, me.read()) }, { read: st => coach.foe(st) }] : [me, npcController(a ? a.level : cfg.level, rnd())];
     begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, limit: !coach, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
   }
-  const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => gym?.solo ? gymStart(true) : newFight(); newFight();
+  const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => gym?.solo ? gymStart(true, !!gym.game) : newFight(); newFight();
 
   const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2600); };
   function giveXp(k) { const f = FIGHTERS[cfg.p1.id], got = Math.round(xp * k); xp = 0; if (!f?.stats || !got) return null; const from = { level: f.level, xp: f.xp }, up = gainXp(f, got); store(); return { got, up, from, f }; }
   // Training: Erfahrung nach jedem K.o., aber nur die Hälfte und nur, wenn dort die gleichen Regeln gelten wie im Kampf
-  const honest = g => gym?.solo && g.crew > 0 && g.act === 'fight' && !g.fill && g.hurt && g.limit;
+  const honest = g => gym?.solo && !gym.game && g.crew > 0 && g.act === 'fight' && !g.fill && g.hurt && g.limit;
   function reward(e) { const k = honest(cfg.gym) ? XP_FACTOR[cfg.sparring] * .5 : 0; if (s.match || e.type !== 'hit') return; if (e.who === 0) xp += (e.dmg * .035 + (e.ko ? 45 : 0)) * k; if (e.ko) { const t = giveXp(1); if (t) { if (t.up) sound.play({ type: 'level' }); toast(t.up ? `Level ${t.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${t.got} Erfahrung`); } } }
   // Belohnung am Ende eines ganzen Kampfs
   function award(won, me, mode, level) {
@@ -86,13 +88,14 @@ async function start() {
   // ---- Box-Gym: freies Training (solo, auch mit Computer-Kämpfern) und Warteraum im Raum. Dort rechnet jeder nur sich selbst, Schläge tun nicht weh. ----
   const PARTNERS = [...FIXED, ...ARCADE.map(a => a.id)], person = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]) });
   const trainer = (g, k) => g.act === 'fight' ? npcController(cfg.sparring, rnd()) : g.act === 'bag' ? npcController('medium', rnd()) : { read: () => g.act === 'block' ? IN.BLOCK | IN.SOFT : 0 };
-  function gymStart(solo = false) {
-    if (!solo && !lobby.room) return; if (gym) gymLeave(); const g = cfg.gym; net = null; coach = null; stage = -1; gym = { solo, t: 0, dmg: 0, done: false, n: 0, others: new Map(), near: null, hits: 0, best: 0 }; view.low = true; body.remove('coached', 'watching', 'waiting'); body.add('gymming'); body.toggle('sparring', solo && g.crew > 0); body.toggle('solo', solo); $('coach').hidden = true; view.setArena('gym'); view.arena.audience(false); $('pause').textContent = solo ? 'Menü' : 'Raum';
+  const ALONE = { crew: 0, act: 'fight', fill: 0, hurt: false, limit: true, arms: 0 }; // Sandsack-Rekord: für alle gleich, ohne Werte und Waffen
+  function gymStart(solo = false, game = false) {
+    if (!solo && !lobby.room) return; if (gym) gymLeave(); const g = game ? ALONE : cfg.gym; net = null; coach = null; stage = -1; gym = { solo, t: 0, dmg: 0, done: false, n: 0, others: new Map(), near: null, hits: 0, best: 0, game: game ? newSack() : null }; view.low = true; body.remove('coached', 'watching', 'waiting'); body.add('gymming'); body.toggle('sparring', solo && g.crew > 0); body.toggle('solo', solo); body.toggle('sack', game); $('gset').hidden = game; if (game) sackDraw(''); $('coach').hidden = true; view.setArena('gym'); view.arena.audience(false); $('pause').textContent = solo ? 'Menü' : 'Raum';
     const ids = [cfg.p2.id, ...PARTNERS].filter((id, i, L) => FIGHTERS[id] && L.indexOf(id) === i && (i === 0 || id !== cfg.p1.id)).slice(0, solo ? g.crew : 0), els = Object.keys(ELEMENTS), at = els.indexOf(cfg.p2.el), crew = ids.map((id, k) => person({ id, el: els[(at + k * 2) % els.length] }));
-    controllers = [humanController(input), ...(solo ? crew.map((_, k) => trainer(g, k)) : [{ read: () => 0 }]), ...Array(4).fill({ read: () => 0 })]; begin(createGym({ ...g, me: solo ? person(cfg.p1) : { id: cfg.p1.id, el: cfg.p1.el }, crew, mates: !solo, ...(solo ? {} : { hurt: false, arms: 0 }), seed: rnd() }), 0);
-    if (!solo) { const i = lobby.room.me; s.f[0].x = [-1.4, 1.4, -3, 3, -1.4, 1.4, -3, 3][i % 8]; s.f[0].z = [0, 0, 1.6, 1.6, -2.6, -2.6, -1, -1][i % 8]; prev = pos(); } gymText(); view.menu = null; setPlaying(true); document.activeElement?.blur();
+    controllers = [humanController(input), ...(solo ? crew.map((_, k) => trainer(g, k)) : [{ read: () => 0 }]), ...Array(4).fill({ read: () => 0 })]; begin(createGym({ ...g, me: solo && !game ? person(cfg.p1) : { id: cfg.p1.id, el: cfg.p1.el }, crew, mates: !solo, ...(solo ? {} : { hurt: false, arms: 0 }), seed: rnd() }), 0);
+    if (game) { s.f[0].x = BAGS[2][0] - 1.6; s.f[0].z = BAGS[2][1]; prev = pos(); } if (!solo) { const i = lobby.room.me; s.f[0].x = [-1.4, 1.4, -3, 3, -1.4, 1.4, -3, 3][i % 8]; s.f[0].z = [0, 0, 1.6, 1.6, -2.6, -2.6, -1, -1][i % 8]; prev = pos(); } gymText(); view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
-  function gymLeave() { if (gym?.bots) lobby.room?.botPlaces([]); gym = null; view.low = false; view.arena.audience(true); $('pause').textContent = 'Menü'; view.guests([], 0); $('tags').replaceChildren(); body.remove('gymming', 'sparring', 'solo'); } // nur aufräumen
+  function gymLeave() { if (gym?.bots) lobby.room?.botPlaces([]); gym = null; view.low = false; view.arena.audience(true); $('pause').textContent = 'Menü'; view.guests([], 0); $('tags').replaceChildren(); body.remove('gymming', 'sparring', 'solo', 'sack'); } // nur aufräumen
   function gymOut() { gymLeave(); lobby.room?.setReady(false); restart(); setPlaying(false); menu.show('lobby'); lobby.draw(); }
   const gymPlayers = () => { const r = lobby.room; return r && !gym?.solo ? [...r.players.filter(p => p.id !== r.me && r.ready.has(p.id)), ...(r.ready.has(0) ? roomBots(r.opts.crew) : [])] : []; };
   // Computer im Raum-Gym: bei allen dieselben, deshalb reicht ihre Anzahl. Rechnen und verteilen tut sie der Gastgeber.
@@ -102,15 +105,23 @@ async function start() {
     if (!gym.bots) return; const people = [{ ...s.f[0], id: room.me }]; for (const [id, o] of gym.others) if (id < BOT) people.push({ ...o, id }); gym.bots.step(people, (to, h, from) => room.gymHit(to, h, from)); if ((gym.n + 1) % 5 === 0) room.botPlaces(gym.bots.list.map(b => [b.id, placeOf(b.st.f[0], sceneOf(b.st, 0)?.level)]));
   }
   function gymText() {
-    if (!gym) return; if (gym.solo) { const g = cfg.gym; $('gtitle').textContent = gym.best ? `Längste Kombo: ${gym.hits} Treffer` : 'Freies Training'; $('ginfo').textContent = gym.best ? `${gym.best} Schaden am Stück` : g.fill ? `Spezial ist immer bereit (Stufe ${g.fill})` : 'Treffer laden deine Energie'; $('gstart').hidden = $('gshare').hidden = true; return; }
+    if (!gym) return; if (gym.game) { const g = gym.game; $('gtitle').textContent = g.done ? 'Zeit um!' : g.t ? `Noch ${Math.ceil((SACK.time - g.t) / 60)} s` : 'Schlag zu, dann läuft die Zeit'; $('ginfo').textContent = g.t ? `Beste Kombo: ${g.best} · Rekord: ${wallet.sack}` : 'Abwechseln! Die letzten vier Schläge zählen nicht noch einmal'; $('gstart').hidden = $('gshare').hidden = true; return; } if (gym.solo) { const g = cfg.gym; $('gtitle').textContent = gym.best ? `Längste Kombo: ${gym.hits} Treffer` : 'Freies Training'; $('ginfo').textContent = gym.best ? `${gym.best} Schaden am Stück` : g.fill ? `Spezial ist immer bereit (Stufe ${g.fill})` : 'Treffer laden deine Energie'; $('gstart').hidden = $('gshare').hidden = true; return; }
     if (!lobby.room) return; const r = lobby.room, left = Math.ceil(30 - gym.t / 60), wait = r.players.filter(p => !r.ready.has(p.id)).map(p => p.name); let a, b;
     if (gym.t && !gym.done) { a = `${gym.dmg} · noch ${left} s`; b = `Sandsack. Dein Rekord: ${wallet.bag}`; } else if (gym.done) { a = `${gym.dmg} Schaden am Sandsack`; b = gym.fresh ? 'Neuer Rekord!' : `Dein Rekord: ${wallet.bag}`; } else { const place = 'Arena: ' + (ARENAS[r.opts.arena] || ARENAS.platz) + '. '; a = r.players.length < 2 ? 'Raum ' + r.code : wait.length ? 'Noch nicht da: ' + wait.join(', ') : 'Alle da!'; b = place + (r.canStart ? 'Du startest, wann du willst.' : r.isHost ? 'Schick deinen Freunden den Link.' : 'Der Gastgeber startet den Kampf.'); }
     $('gtitle').textContent = a; $('ginfo').textContent = b; $('gstart').hidden = !r.isHost; $('gstart').disabled = !r.canStart; $('gstart').classList.toggle('all', r.canStart && !wait.length); $('gshare').hidden = r.players.length >= 8;
   }
   function gymPlaces(list) { if (!gym || gym.solo) return; for (const [id, x, y, z, fx, fz, st, sf, mv, stun] of list) { if (id === lobby.room.me) continue; const o = gym.others.get(id) || {}, state = GYM_STATES[st], move = state === 'attack' ? moveOf(mv) : null, same = o.state === state && o.move === move && sf >= o.sf0; gym.others.set(id, { ...o, x, y, z, fx, fz, vx: o.x === undefined ? 0 : (x - o.x) / 5, vz: o.x === undefined ? 0 : (z - o.z) / 5, vy: 0, state, move, stun, sf0: sf, sf: same ? Math.max(o.sf, sf) : sf, weapon: 'faust', hitLevel: 'high', energy: 0, power: 0, rage: 0, jumps: 1, hp: 1000 }); } }
   function gymHit(h) { if (!gym || gym.solo || s.phase !== 'fight') return; const e = shove(s, h); if (e) { view.event(e, s); sound.play(e); buzz(14 + e.power); } }
+  // ---- Minispiel Sandsack-Rekord ----
+  function sackDraw(what) { const g = gym.game, e = $('sackn'); e.firstChild.textContent = g.run; e.lastChild.textContent = what === 'same' ? 'Schon gehabt!' : what === 'finish' ? 'Finale!' : 'Treffer'; e.classList.toggle('show', g.run > 0); if (what === 'count' || what === 'finish') { e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); } e.classList.toggle('same', what === 'same'); }
+  function sackTick() {
+    const g = gym.game; if (g.done) { if (++gym.n > 100) { const r = gym.result; gymLeave(); restart(); setPlaying(false); minis.end(r); menu.show('sack'); } return; }
+    const what = sackStep(g, s); if (what) sackDraw(what); if (what === 'count' && g.run % 10 === 0) sound.play({ type: 'coin' }); if (what || g.t % 30 === 0) gymText(); if (what !== 'end') return;
+    const fresh = g.best > wallet.sack, coins = Math.min(10, Math.floor(g.best / 3)) + (fresh ? 10 : 0); wallet.coins += coins; if (fresh) wallet.sack = g.best; store(); konto.sack(wallet.sack); gym.result = { n: g.best, fresh, coins }; gym.n = 0; hud.banner(fresh ? 'Neuer Rekord!' : 'Zeit um!', fresh ? '#7dffb0' : undefined); sound.play({ type: fresh ? 'level' : 'coin' });
+  }
   const LYING = ['airhit', 'down', 'getup', 'cineA'];
   function gymStep(ev) { // nach jedem Schritt
+    if (gym.game) { sackTick(); return; }
     const f = s.f[0], c = s.combo[0], room = lobby.room; if (c.hits > gym.hits && c.hits > 1 || c.hits === gym.hits && c.dmg > gym.best && c.hits > 1) { gym.hits = c.hits; gym.best = c.dmg; if (gym.solo) gymText(); } if (gym.solo || !room) return; let hit = 0;
     for (const e of ev) if ((e.type === 'hit' || e.type === 'block') && e.who === 0) { if (s.f[e.to]?.bag) hit += MOVES[e.move] && !MOVES[e.move].energy ? MOVES[e.move].dmg : 0; else if (e.to === 1 && gym.near) room.gymHit(gym.near.id, { move: e.kind ? 'jab' : e.move, fx: f.fx, fz: f.fz }); } // Rekord am Sack: nur Schläge und Tritte zählen
     const ids = new Set(gymPlayers().map(p => p.id)); for (const [id, o] of gym.others) if (!ids.has(id)) gym.others.delete(id); else { o.sf++; if (o.state === 'attack' && o.sf === MOVES[o.move].start) view.swing(s, o.x + o.fx * .8, o.z + o.fz * .8, o.fx, o.fz, 6); }
@@ -225,7 +236,7 @@ async function start() {
   let queue = Promise.resolve();
   const setPlaying = on => { playing = on; if (on) menu.screen = ''; input.enabled = on; input.clear(); document.body.classList.toggle('playing', on); $('menu').hidden = on; };
   // Rangliste und Freunde. Nur für Tests: eigener Weiterleiter über ?weiterleiter=localhost:9002
-  const node = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URLSearchParams(location.search).get('weiterleiter') || ''), konto = new Konto({ ...(node ? { urls: [`ws://${node[0]}`], app: 'tm-test' } : {}), on: { change: () => social?.draw(), ring: c => social?.invited(c), busy: () => playing } }); let social = null;
+  const node = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URLSearchParams(location.search).get('weiterleiter') || ''), konto = new Konto({ ...(node ? { urls: [`ws://${node[0]}`], app: 'tm-test' } : {}), on: { change: () => { social?.draw(); minis?.draw(); }, ring: c => social?.invited(c), busy: () => playing } }); let social = null, minis = null;
   let menu = null; menu = new Menu(cfg, {
     portrait: look => (queue = queue.then(() => view.portrait(look), () => view.portrait(look))),
     ready() { lobby.picked = true; lobby.room.setMe(mine()); lobby.room.setReady(true); gymStart(); }, lesson(i) { drill(LESSONS, i, true); }, drill(i) { drill(DRILLS, i, false); },
@@ -237,10 +248,10 @@ async function start() {
     arcade(n) { stage = n; coach = null; go(true); },
     konto: o => o ? konto.adopt(o) : konto.export(),
     show(screen) {
-      social?.show(screen); if (menu && menu.screen !== screen) return; // ohne Konto erst zum Mitmachen
+      social?.show(screen); minis?.show(screen); if (menu && menu.screen !== screen) return; // ohne Konto erst zum Mitmachen
       $('update').hidden = !['start', 'title', 'pause'].includes(screen); if (!$('update').hidden) checkUpdate();
       if (screen !== 'pause') { const old = view.menu; view.menu = ['fighter', 'edit', 'shop'].includes(screen) ? { mode: 'p1', off: 1.05, ...(old?.mode === 'p1' && !old.pose ? { turn: old.turn, zoom: old.zoom, c: old.c } : {}) } : screen === 'npc' ? { mode: 'p2', off: 1.05 }  : screen === 'place' ? { mode: 'title' } : ['moves', 'options'].includes(screen) ? view.menu : screen === 'result' ? view.menu : { mode: 'title' }; }
-      if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { $('again').hidden = !!net; $('plevel').hidden = !gym?.solo; $('quit').textContent = net ? (net.local < 0 ? 'Raum verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : gym ? 'Training beenden' : 'Kampf beenden'; }
+      if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { $('again').hidden = !!net; $('plevel').hidden = !gym?.solo || !!gym.game; $('quit').textContent = net ? (net.local < 0 ? 'Raum verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : gym?.game ? 'Beenden' : gym ? 'Training beenden' : 'Kampf beenden'; }
       $('zoom').hidden = !['fighter', 'edit', 'shop'].includes(screen); if (screen === 'fighter') zoom('ganz'); shop?.screen(screen);
       if (!['moves', 'options'].includes(screen) && menu) menu.from = screen;
     },
@@ -271,13 +282,14 @@ async function start() {
     forfeit(w) { toast(net && net.local >= 0 && teamOf(net.local) === w ? (net.team ? 'Das andere Team gibt auf. Ihr gewinnt!' : 'Der andere ist weg. Du gewinnst!') : net && net.local >= 0 ? 'Aufgegeben' : 'Der Kampf wurde abgebrochen'); if (net && !net.over) s.f.forEach((f, i) => { if (teamOf(i) === w) f.wins = Math.max(s.need, f.wins); }); },
     closed() { const was = net || gym; net = null; if (gym) gymLeave(); body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
   social = new Social({ konto, show: x => menu.show(x), toast, name: () => FIGHTERS[cfg.p1.id].name, room: () => lobby.room?.code, join: code => { menu.show('online'); lobby.go(code); }, free: () => !playing && !film && !lobby.active && !lobby.busy, sound: () => sound.play({ type: 'level' }) }); if (!TEST || node) konto.connect();
+  minis = new Minis({ konto, start() { sound.unlock(); wide(); gymStart(true, true); }, join() { social.want = 'sack'; social.rename = false; $('jname').value = FIGHTERS[cfg.p1.id].name; menu.show('mitmachen'); } });
   view.onSmash = () => sound.play({ type: 'crate' }); menu.show('start');
   $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
   $('gshare').onclick = () => { $('gshare').blur(); lobby.share(); }; $('gstart').onclick = () => { $('gstart').blur(); lobby.room?.start(); };
   function pause() { if (!playing) return; if (gym && !gym.solo) { gymOut(); return; } setPlaying(false); view.menu = null; menu.screen = ''; menu.show('pause'); }
   function resume() { view.menu = null; setPlaying(true); document.activeElement?.blur(); }
 
-  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { if (net) { if (net.local < 0) { lobby.leave(); menu.show('online'); } else lobby.room.quit(); return; } const to = stage >= 0 ? 'arcade' : coach ? coach.auto ? 'tutorial' : 'training' : gym ? 'training' : 'title'; stage = -1; coach?.end(); coach = null; if (gym) gymLeave(); restart(); menu.show(to); };
+  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { if (net) { if (net.local < 0) { lobby.leave(); menu.show('online'); } else lobby.room.quit(); return; } const to = stage >= 0 ? 'arcade' : coach ? coach.auto ? 'tutorial' : 'training' : gym?.game ? 'sack' : gym ? 'training' : 'title'; stage = -1; coach?.end(); coach = null; if (gym) gymLeave(); restart(); menu.show(to); };
   $('plevel').onclick = () => menu.show('gym'); $('gset').onclick = () => { $('gset').blur(); setPlaying(false); view.menu = null; menu.screen = ''; menu.show('gym'); };
   $('pause').onclick = pause; $('resume').onclick = resume; $('reset').onclick = () => { restart(); $('reset').blur(); };
   $('movesback').onclick = $('optsback').onclick = () => menu.show(menu.from || 'title');

@@ -88,6 +88,7 @@
 
 <div id="coach" hidden><div class="ctop"><b id="cname"></b><span id="cprog"></span></div><div id="ckeys"></div><p id="ctext"></p><button id="cdemo" type="button">Zeig es mir</button><button id="cnext" type="button">Nächste Übung</button></div>
 <div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button></div>
+<div id="sackn"><b>0</b><span></span></div>
 <div id="tags"></div>
 <div id="entry" hidden><small id="ewhat"></small><b id="ewho"></b><i id="ehow"></i></div>
 
@@ -125,6 +126,7 @@
       <button type="button" class="tile t2" data-go="training" data-i="🎯"><b>Training</b><span id="traininfo"></span></button>
       <button type="button" class="tile t3" data-go="arcade" data-i="🏆"><b>Arcade</b><span id="arcinfo"></span></button>
       <button type="button" class="tile t4" data-go="online" data-i="🌍"><b>Online mit Freunden</b><span>1 gegen 1, 2 gegen 2 oder Turnier</span></button>
+      <button type="button" class="tile t5" data-go="mini" data-i="🎮"><b>Minispiele</b><span id="miniinfo"></span></button>
     </div>
     <div class="row"><button type="button" data-fighter="title" data-i="🥋">Mein Kämpfer</button><button type="button" data-go="shop" id="hshop" data-i="🛍️">Shop <span class="coin" id="hcoins"></span><i id="hgift" hidden>🎁</i></button><button type="button" data-go="rang" data-i="🏅">Rangliste</button><button type="button" data-go="freunde" data-i="👥">Freunde <em class="badge" hidden></em></button><button type="button" data-go="tasks" data-i="📋">Aufgaben</button><button type="button" data-go="more" data-i="☰">Mehr</button></div>
   </section>
@@ -155,6 +157,20 @@
     <div class="sets"><button type="button" id="ycrew"></button><button type="button" id="yfriends"></button><button type="button" id="yact"></button><button type="button" id="ylevel"></button><button type="button" id="yfill"></button><button type="button" id="ylimit"></button><button type="button" id="yhurt"></button><button type="button" id="yarms"></button></div>
     <p class="hint" id="yinfo"></p>
     <div class="row"><button class="big" type="button" id="ygo" data-i="▶️"></button><button type="button" class="back" id="yback">Zurück</button></div>
+  </section>
+
+  <section class="screen" id="m-mini" hidden>
+    <h2>Minispiele</h2>
+    <div class="tiles minis"><button type="button" class="tile t2" data-go="sack" data-i="🥊"><b>Sandsack-Rekord</b><span id="sackinfo"></span></button><button type="button" class="tile t3" disabled data-i="🏙️"><b>Straßenkampf Moabit</b><span>Kommt bald</span></button><button type="button" class="tile t0" disabled data-i="👹"><b>Boss-Kampf</b><span>Kommt bald</span></button></div>
+    <button type="button" class="back" data-go="title">Zurück</button>
+  </section>
+
+  <section class="screen" id="m-sack" hidden>
+    <div class="head"><h2 id="stitle"></h2><div class="chips two" id="stwo"><button type="button" id="sfriends">Freunde</button><button type="button" id="sall">Alle</button></div></div>
+    <p class="hint" id="stext"></p>
+    <ol id="slist"></ol>
+    <p class="hint" id="snote" role="status"></p>
+    <div class="row"><button class="big" type="button" id="sgo" data-i="▶️"></button><button type="button" id="sjoin" data-i="🏅">Mitmachen</button><button type="button" data-fighter="sack" data-i="🥋">Kämpfer</button><button type="button" class="back" data-go="mini">Zurück</button></div>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>

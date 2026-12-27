@@ -4,6 +4,7 @@
 // Ohne eigenen Server gilt: Punkte zählt jedes Gerät selbst. Wer am Programm schraubt, kann schummeln.
 import { RELAYS, newKey, keyFrom, secretOf, toHex, isKey, verify, shared, eventId, makeEvent } from './nostr.js';
 import { cleanName } from '../data/profile.js';
+import { cleanSack } from '../sim/sandsack.js';
 
 const KIND = 30078, START = 1000, MAX = 4000, FRIENDS = 60, RING = 600; // KIND: Einträge, von denen immer nur der neueste zählt. RING: so lange gilt eine Einladung (Sekunden)
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', enc = new TextEncoder(), dec = new TextDecoder();
@@ -43,7 +44,7 @@ export class Pool {
 const cleanRel = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => isKey(k) && ['yes', 'no', 'x'].includes(v?.s)).slice(0, 300).map(([k, v]) => [k, { s: v.s, at: int(v.at, 0, 4e9), name: cleanName(v.name) }]));
 export function cleanAccount(o) {
   if (!o || !isKey(o.d)) return null; try { keyFrom(o.d); } catch { return null; }
-  return { d: o.d, name: cleanName(o.name) || 'GAST', pts: cleanPoints(o.pts), won: int(o.won, 0, 1e6), lost: int(o.lost, 0, 1e6), at: int(o.at, 0, 4e9), rel: cleanRel(o.rel) };
+  return { d: o.d, name: cleanName(o.name) || 'GAST', pts: cleanPoints(o.pts), won: int(o.won, 0, 1e6), lost: int(o.lost, 0, 1e6), sack: cleanSack(o.sack), at: int(o.at, 0, 4e9), rel: cleanRel(o.rel) };
 }
 
 export class Konto {
@@ -56,7 +57,7 @@ export class Konto {
   changed() { clearTimeout(this.soon); this.soon = setTimeout(() => this.on.change?.(), 60); }
 
   // ---- Mitmachen, umziehen, Name ----
-  create(name) { if (this.me) return; const k = newKey(); this.use({ d: secretOf(k), name: cleanName(name) || 'GAST', pts: START, won: 0, lost: 0, at: 0, rel: {} }); this.store(); this.connect(); this.card(); }
+  create(name) { if (this.me) return; const k = newKey(); this.use({ d: secretOf(k), name: cleanName(name) || 'GAST', pts: START, won: 0, lost: 0, sack: 0, at: 0, rel: {} }); this.store(); this.connect(); this.card(); }
   rename(name) { name = cleanName(name); if (!this.me || !name || name === this.me.name) return; this.me.name = name; this.card(); for (const [p, r] of Object.entries(this.me.rel)) if (r.s === 'yes') this.relate(p, 'yes', r.name); }
   adopt(o) { o = cleanAccount(o); if (!o) return false; this.close(); this.use(o); this.store(); this.connect(); this.changed(); return true; } // aus dem Sicherungslink
   export() { const m = this.me; return m && { ...m, rel: Object.fromEntries(Object.entries(m.rel).filter(([, r]) => r.s === 'yes')) }; }
@@ -82,8 +83,8 @@ export class Konto {
   async take(e) {
     if (!this.me) return; const d = String(e.tags.find(t => t?.[0] === 'd')?.[1] ?? ''), a = this.app + ':', from = e.pubkey, mine = from === this.pub; if (!d.startsWith(a)) return; const [what, to] = d.slice(a.length).split(':');
     if (what === 'karte') {
-      const o = JSON.parse(e.content), c = { pub: from, at: e.created_at, name: cleanName(o.n) || 'GAST', pts: cleanPoints(o.p), won: int(o.w, 0, 1e6), lost: int(o.l, 0, 1e6) };
-      if (mine) { this.found.add('karte'); if (c.at > this.me.at) { Object.assign(this.me, { name: c.name, pts: c.pts, won: c.won, lost: c.lost, at: c.at }); this.store(); } } else if (!(this.cards.get(from)?.at >= c.at)) this.cards.set(from, c);
+      const o = JSON.parse(e.content), c = { pub: from, at: e.created_at, name: cleanName(o.n) || 'GAST', pts: cleanPoints(o.p), won: int(o.w, 0, 1e6), lost: int(o.l, 0, 1e6), sack: cleanSack(o.b) };
+      if (mine) { this.found.add('karte'); if (c.at > this.me.at) { Object.assign(this.me, { name: c.name, pts: c.pts, won: c.won, lost: c.lost, sack: Math.max(c.sack, this.me.sack || 0), at: c.at }); this.store(); } } else if (!(this.cards.get(from)?.at >= c.at)) this.cards.set(from, c);
     } else if (what === 'freund') {
       const o = JSON.parse(e.content), s = ['yes', 'no', 'x'].includes(o.s) ? o.s : 'no';
       if (mine) { this.found.add(to); if (isKey(to) && !(this.me.rel[to]?.at >= e.created_at)) { this.me.rel[to] = { s, at: e.created_at, name: cleanName(o.f) }; this.store(); this.watchFriends(); } }
@@ -96,7 +97,7 @@ export class Konto {
 
   // ---- Senden ----
   async send(tags, content, at) { const e = await makeEvent(this.key, KIND, tags, content, at); this.pool?.publish(e); return e.id; }
-  card() { const m = this.me; m.at = Math.max(now(), m.at + 1); this.store(); this.changed(); return this.send([['d', this.app + ':karte'], ['t', this.app + '-rang'], ['t', this.app + '-' + this.code]], JSON.stringify({ n: m.name, p: m.pts, w: m.won, l: m.lost }), m.at); }
+  card() { const m = this.me; m.at = Math.max(now(), m.at + 1); this.store(); this.changed(); return this.send([['d', this.app + ':karte'], ['t', this.app + '-rang'], ['t', this.app + '-' + this.code]], JSON.stringify({ n: m.name, p: m.pts, w: m.won, l: m.lost, b: m.sack || 0 }), m.at); }
   relate(pub, s, name = '') { const r = this.me.rel[pub] = { s, at: Math.max(now(), (this.me.rel[pub]?.at || 0) + 1, (this.theirs.get(pub)?.at || 0) + 1), name: cleanName(name) || this.nameOf(pub) }; this.store(); this.watchFriends(); this.changed(); return this.send([['d', this.app + ':freund:' + pub], ['p', pub], ['t', this.app + '-freund']], JSON.stringify({ s, n: this.me.name, f: r.name }), r.at); }
   // Weiterleiter dürfen alte Einträge vergessen. Was beim Start dort fehlt, wird einmal neu geschickt.
   heal() { if (this.healed || !this.me || !this.pool?.finished('ich') || this.queue.length || this.working) return; this.healed = true; if (!this.found.has('karte')) this.card(); for (const [p, r] of Object.entries(this.me.rel)) if (r.s === 'yes' && !this.found.has(p)) this.relate(p, 'yes', r.name); }
@@ -124,6 +125,9 @@ export class Konto {
   // ---- Rangliste ----
   watchAll(on) { if (!this.pool) return; if (on) this.pool.sub('alle', { kinds: [KIND], '#t': [this.app + '-rang'], limit: 200 }); else this.pool.unsub('alle'); }
   ranking(all) { if (!this.me) return []; const m = this.me, L = [...this.cards.values()].filter(c => all || this.isFriend(c.pub)); return [...L, { pub: this.pub, name: m.name, pts: m.pts, won: m.won, lost: m.lost, me: true }].filter(c => c.me || !all || c.won + c.lost > 0).sort((a, b) => b.pts - a.pts || b.won - a.won || a.name.localeCompare(b.name)); }
+  // Sandsack-Rekord: steht mit auf der Karte, zählt aber in einer eigenen Rangliste
+  sack(n) { n = cleanSack(n); if (!this.me || n <= (this.me.sack || 0)) return false; this.me.sack = n; this.card(); return true; }
+  sackRanking(all) { if (!this.me) return []; const m = this.me; return [...[...this.cards.values()].filter(c => c.sack > 0 && (all || this.isFriend(c.pub))), { pub: this.pub, name: m.name, sack: m.sack || 0, me: true }].sort((a, b) => b.sack - a.sack || a.name.localeCompare(b.name)); }
   // Ergebnis eines Online-Kampfs. p = Kämpfer, me = eigener Platz. Liefert { d, pts } oder null.
   fight(p, me, won) { if (!this.me || me < 0) return null; const other = foes(p, me); if (other === null) return null; const m = this.me, old = m.pts; m.pts = int(old + delta(old, other, won), 100, MAX); m[won ? 'won' : 'lost']++; this.card(); return { d: m.pts - old, pts: m.pts }; }
 }

@@ -569,6 +569,21 @@ test('Regel 3: wer nur blockt, wird müde, bleibt aber bis zum Treffer gedeckt',
 test('Regel 4: starker Schlag daneben macht länger offen, schneller nicht', () => {
   const free = (k, gap) => { const s = fresh(gap); s.f[0].fx = 1; let t = 0; step(s, k, 0); do { step(s, 0, 0); t++; } while (s.f[0].state === 'attack'); return t; }; const m = MOVES.bkick, j = MOVES.jab;
   assert.ok(heavyOf(m) && !heavyOf(j)); assert.ok(free(IN.KICK | LEFT, 2.5) > m.tell + m.start + m.active + m.rec + 10); assert.ok(free(IN.PUNCH, 2.5) <= j.start + j.active + j.rec + 1);
+// ---- Minispiel Sandsack-Rekord ----
+import { SACK, newSack, sackStep, cleanSack } from '../js/sim/sandsack.js';
+const sackLauf = (read, fill = 0) => { const s = amSack({ fill }), g = newSack(), log = []; for (let t = 0; t < 6000 && !g.done; t++) { step(s, read(t, s)); const w = sackStep(g, s); if (w) log.push(w); } return { g, log, s }; };
+test('Sandsack-Rekord: nur Hämmern bringt fast nichts, Abwechslung viel, nach 30 Sekunden ist Schluss', () => {
+  const mash = sackLauf(t => t % 2 ? IN.PUNCH : 0); assert.ok(mash.g.done); assert.ok(mash.g.best <= 4, 'Hämmern ' + mash.g.best); assert.ok(mash.log.includes('same'));
+  const plan = [IN.PUNCH, IN.PUNCH, IN.PUNCH, IN.KICK, IN.KICK, IN.KICK, IN.PUNCH, IN.KICK, IN.PUNCH]; let n = 0; const mix = sackLauf((t, s) => { const f = s.f[0]; if (t % 2 || s.stop) return 0; if (f.state === 'attack' ? f.connected && !f.buf : f.state === 'idle') return plan[n++ % plan.length]; return 0; });
+  assert.ok(mix.g.best >= 10, 'Abwechslung ' + mix.g.best); assert.equal(mix.log.at(-1), 'end'); assert.equal(sackStep(mix.g, mix.s), null);
+});
+test('Sandsack-Rekord: Spezial zählt drei Treffer je Stufe, eine Pause beendet die Kombo, ohne Treffer läuft keine Uhr', () => {
+  for (const lv of [1, 2, 3]) { const { log, g } = sackLauf(t => t === 3 ? IN.SPECIAL : 0, lv); assert.ok(log.includes('finish')); assert.equal(g.best, SACK.finish * lv); assert.ok(log.includes('lost')); }
+  const g = newSack(), s = amSack(); for (let t = 0; t < 300; t++) { step(s, 0); sackStep(g, s); } assert.equal(g.t, 0); assert.equal(cleanSack('x'), 0); assert.equal(cleanSack(1e9), SACK.max);
+});
+test('Sandsack-Rekord: eigene Rangliste, fremde Zahlen werden begrenzt, alte Karten gehen weiter', () => {
+  const k = new Konto({ box: { getItem: () => null, setItem() {} }, urls: [] }); assert.equal(k.sack(5), false); k.create('Omar'); assert.equal(k.sack(12), true); assert.equal(k.sack(9), false);
+  k.cards.set('a', { pub: 'a', name: 'ALI', pts: 1000, won: 0, lost: 0, sack: 30 }); k.cards.set('b', { pub: 'b', name: 'BEN', pts: 1000, won: 0, lost: 0 }); assert.deepEqual(k.sackRanking(true).map(c => c.name), ['ALI', 'OMAR']); assert.deepEqual(k.sackRanking(false).map(c => c.name), ['OMAR']); k.close();
 });
 const glow = (weapon, el = 'fire') => { const s = createState({ p1: { id: 'riko', el, weapon }, p2: { id: 'bobo', el } }); s.f[0].x = -.45; s.f[1].x = .45; s.f[0].power = 480; return s; };
 const BIG = [[2, IN.PUNCH | IN.UP | DEEP]];
