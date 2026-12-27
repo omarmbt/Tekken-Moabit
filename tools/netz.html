@@ -2,7 +2,8 @@
 <p>Prüft, ob sich zwei Geräte über das Internet finden. Adresse auf beiden öffnen, dahinter ?raum=TEST22&amp;ich=a und ?raum=TEST22&amp;ich=b</p><pre id="o"></pre>
 <script type="module">
 const { Link, BROKERS } = await import('../js/net/link.js?t=' + Date.now());
-const q = new URLSearchParams(location.search), me = q.get('ich') === 'a' ? 'gast0' : 'b1', other = me === 'b1' ? 'gast0' : 'b1', o = document.getElementById('o'), t0 = Date.now(), S = { rtt: [] };
+const q = new URLSearchParams(location.search); if (q.has('beide')) { document.body.innerHTML = ['a', 'b'].map(k => `<iframe src="?raum=${q.get('raum')}&ich=${k}${q.has('umweg') ? '&umweg' : ''}" style="width:100%;height:420px;border:0"></iframe>`).join(''); await new Promise(() => {}); }
+const me = q.get('ich') === 'a' ? 'gast0' : 'b1', other = me === 'b1' ? 'gast0' : 'b1', o = document.getElementById('o'), t0 = Date.now(), S = { rtt: [] };
 const l = new Link({ code: q.get('raum') || 'TEST22', id: me, ...(q.has('umweg') ? { rtc: null } : {}), ...(q.has('nur') ? { brokers: [BROKERS[+q.get('nur')]] } : {}), on: { msg: (f, m, fast) => { if (m.ping) l.send(f, { pong: m.ping }, fast); if (m.pong) S.rtt.push(Date.now() - m.pong); if (m.hallo) S.hallo = (Date.now() - t0) + ' ms'; } } });
 l.start().then(() => { S.start = (Date.now() - t0) + ' ms'; l.send(other, { hallo: 1 }); if (me === 'b1') l.shortcut(other); }).catch(e => { S.fehler = String(e); });
 setInterval(() => { if (S.start) l.send(other, { ping: Date.now() }, true); const r = S.rtt.slice(-20).sort((a, b) => a - b); o.textContent = JSON.stringify({ ...S, rtt: undefined, vermittler: l.list.map((b, i) => l.urls[i].split('/')[2].split('@').pop() + ': ' + (b.ready ? 'ok' : 'nein')), direkt: l.direct(other), antworten: S.rtt.length, mitte: r[r.length >> 1], schlecht: r[r.length - 1] }, null, 1); }, 250);
