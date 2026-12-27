@@ -4,6 +4,7 @@ import { outlineMaterial } from './build.js';
 import { poseFor, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
 import { Motion } from './motion.js';
 import { Ragdoll } from './ragdoll.js';
+import { Strike, reactionOf } from './impact.js';
 import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
@@ -22,7 +23,7 @@ export class FighterView {
     this.scene = scene; this.weapon = weapon; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
     this.mat = fighterMaterial(el.color); this.inkMat = inkMaterial(this.mat); this.auraMat = outlineMaterial(.03, el.color, { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.nodes = {}; for (const n of NODES) { this.nodes[n] = new THREE.Bone(); this.nodes[n].matrixAutoUpdate = true; } this.tall = 1; this.meshes = [];
-    this.cur = new Float32Array(SIZE); this.motion = new Motion(); this.rag = new Ragdoll();
+    this.cur = new Float32Array(SIZE); this.motion = new Motion(); this.rag = new Ragdoll(); this.strike = new Strike(); this.aim = null;
     this.key = ''; this.blend = 1; this.walk = 0; this.yaw = null; this.flip = 1; this.flash = 0; this.first = true; this.v = new THREE.Vector3(); this.loc = { f: 0, l: 0, el: 'fire' }; this.ik = 0; this.draw = 0; this.wear = 0;
     // Schlagspur der Waffe
     this.trail = { n: 34, pts: [], on: 0 }; const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.trail.n * 6), 3)); tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.trail.n * 6), 3)); const ti = []; for (let i = 0; i < this.trail.n - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ti);
@@ -50,7 +51,7 @@ export class FighterView {
   async prepare(kinds) { await this.ready; const m = this.meshes[0]; if (this.kit || !m || this.gone) return; const K = this.kit = {}, ix = Object.keys(this.nodes).length && m.skeleton.bones.indexOf(this.nodes.wp), bind = m.skeleton.boneInverses[ix].clone().invert(); for (const k of kinds) { const g = await loadWeapon(k, this.look, bind, ix); if (this.gone) return; K[k] = [this.mat, this.inkMat].map(mat => { const q = new THREE.SkinnedMesh(g, mat); q.bind(m.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.visible = false; q.castShadow = mat === this.mat; this.root.add(q); return q; }); } }
   arm(kind) { if (this.held === kind) return; this.held = kind; this.weapon = kind; this.ik = 0; for (const k in this.kit || {}) for (const q of this.kit[k]) q.visible = k === kind; }
   // Weit weg genügt die sparsame Form. Kleine Totzone gegen Flackern.
-  detail(px) { if (!this.lod) return; const far = this.isFar ? px < 560 : px < 480; this.isFar = far; for (const k of [0, 1, 2]) this.meshes[k].geometry = this.lod[far || k === 1 ? 1 : 0]; }
+  detail(px) { if (!this.lod) return; const far = this.isFar ? px < 560 : px < 480; this.isFar = far; for (const k of [0, 1, 2]) this.meshes[k].geometry = this.lod[far || k > 0 ? 1 : 0]; } // die Umrisslinie kommt mit der sparsamen Form aus
   dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry, ...Object.values(this.kit || {}).map(q => q[0].geometry)]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
@@ -61,7 +62,11 @@ export class FighterView {
   }
   // Kampfschaden: 0 = heil, 1 = zerfetzt. Im Match bleibt der schlimmste Stand, im Training heilt er mit
   hurt(loss, keep) { this.wear = keep ? Math.max(this.wear, loss) : loss; }
-  hitFlash(power) { this.flash = Math.min(.24, .08 + power * .01); }
+  hitFlash(power) { this.flash = Math.min(1, .45 + power * .045); }
+  // Getroffen: Reaktion passend zum Schlag. a = Figur des Angreifers. Die Seite hängt davon ab, wie beide gerade gespiegelt sind.
+  struck(move, power, a) { const r = reactionOf(move); this.loc.hit = { kind: r.kind, turn: r.turn * a.flip * this.flip, force: Math.min(1.15, .72 + power * .035) }; }
+  // Selbst getroffen: Faust bleibt am Trefferpunkt, der Körper drückt nach
+  landed(p, power) { if (p) this.strike.land(p); this.motion.drive(power, 0); }
 
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
@@ -88,12 +93,12 @@ export class FighterView {
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(...off).applyMatrix4(this.nodes[n].matrixWorld).y - r);
     this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift, 0); this.root.updateMatrixWorld(true);
-    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step);
+    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub);
     if (this.fresh) { this.fresh = false; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
-    this.secondHand(f, dt); this.weaponTrail(f, dt);
+    this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
 
     this.mat.userData.dmg.value += (this.wear - this.mat.userData.dmg.value) * (dt > .5 ? 1 : 1 - Math.exp(-dt * 8)); this.mimic(f, sub, time, dt);
-    this.flash = Math.max(0, this.flash - dt * 5); this.mat.emissive.setRGB(this.flash, this.flash * .7, this.flash * .5); this.mat.userData.pulse.value = .85 + Math.sin(time * 3.4) * .2 + (f.energy >= 100 ? .5 : 0) + (f.power > 0 ? .8 : 0);
+    this.flash = Math.max(0, this.flash - dt * 6.5); this.mat.userData.flash.value = this.flash; this.mat.userData.pulse.value = .85 + Math.sin(time * 3.4) * .2 + (f.energy >= 100 ? .5 : 0) + (f.power > 0 ? .8 : 0);
   }
   // Mimik: böser Blick im Kampf, Schreien beim Schlag, verzerrtes Gesicht bei Treffern
   mimic(f, sub, time, dt) {
@@ -126,10 +131,20 @@ export class FighterView {
     if (!bow) { const X = axis.clone(), Y = fd.clone().negate().addScaledVector(X, fd.dot(X)).normalize(), Z = X.clone().cross(Y), q = new THREE.Quaternion().setFromRotationMatrix(mr.makeBasis(X, Y, Z)); const parent = q1.clone().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, fd.clone().applyQuaternion(q2))); H.quaternion.slerp(parent.invert().multiply(q), amount * .85); }
     S.updateMatrixWorld(true);
   }
-  weaponTrail(f, dt) {
-    const T = this.trail, e = EDGE[this.weapon], on = e && f.state === 'attack' && f.move.includes('_') && f.sf > 2; T.on = on ? 1 : Math.max(0, T.on - dt * 7);
+  // Leuchtspur hinter Faust und Fuß: ein Band, das immer zur Kamera zeigt. Harte Schläge ziehen eine breitere Spur.
+  limbTrail(dt, t, camYaw) {
+    const S = this.strike, P = S.pts, live = S.limb && S.live; if (live && S.limb !== S.was) { P.length = 0; S.was = S.limb; } if (live && t !== S.at) { S.at = t; const foot = S.limb === 'ar'; P.unshift(v1.set(foot ? .08 : 0, foot ? -.05 : -.09, 0).applyMatrix4(this.nodes[S.limb].matrixWorld).toArray()); if (P.length > 8) P.length = 8; }
+    S.on = live ? 1 : Math.max(0, S.on - dt * 6); if (S.on <= 0 || dt <= 0 || P.length < 3) { if (S.on <= 0) P.length = 0; return; }
+    const A = this.trailMesh.geometry.attributes.position, C = this.trailMesh.geometry.attributes.color, n = this.trail.n, M = P.length, c = this.trailCol, pt = i => P[Math.max(0, Math.min(M - 1, i))], cr = (a, b, d, e, u) => .5 * (2 * b + (d - a) * u + (2 * a - 5 * b + 4 * d - e) * u * u + (3 * b - a - 3 * d + e) * u * u * u), rad = (S.limb === 'ar' ? .1 : .075) * (S.power > .9 ? 1.35 : 1), at = (g, o) => { const k = Math.floor(g), u = g - k; return o.set(cr(pt(k - 1)[0], pt(k)[0], pt(k + 1)[0], pt(k + 2)[0], u), cr(pt(k - 1)[1], pt(k)[1], pt(k + 1)[1], pt(k + 2)[1], u), cr(pt(k - 1)[2], pt(k)[2], pt(k + 1)[2], pt(k + 2)[2], u)); };
+    v4.set(Math.sin(camYaw), 0, Math.cos(camYaw)); const run = Math.min(1, Math.hypot(P[0][0] - P[M - 1][0], P[0][1] - P[M - 1][1], P[0][2] - P[M - 1][2]) / .35); // steht die Faust still, verschwindet die Spur
+    for (let i = 0; i < n; i++) { const g = i / (n - 1) * (M - 1), al = S.on * run * Math.min(1, (i + .2) / 4) * (1 - i / (n - 1)) ** 1.4 * (S.power > .9 ? .62 : .34), r = rad * (1 - i / (n - 1) * .75) * Math.min(1, (i + .3) / 3.5); at(g, v1); at(Math.min(M - 1.001, g + .7), v2); at(Math.max(0, g - .7), v3); v3.sub(v2).cross(v4); const l = v3.length(); v3.multiplyScalar(l > 1e-4 ? r / l : 0);
+      A.setXYZ(i * 2, v1.x - v3.x, v1.y - v3.y, v1.z - v3.z); A.setXYZ(i * 2 + 1, v1.x + v3.x, v1.y + v3.y, v1.z + v3.z); C.setXYZ(i * 2, c.r * al * .25, c.g * al * .25, c.b * al * .25); C.setXYZ(i * 2 + 1, c.r * al, c.g * al, c.b * al); }
+    A.needsUpdate = C.needsUpdate = true; this.trailMesh.visible = this.root.visible;
+  }
+  weaponTrail(f, dt, t) {
+    const T = this.trail, e = EDGE[this.weapon], on = e && f.state === 'attack' && f.move.includes('_') && f.sf > 2, still = on && t === T.at; T.at = t; T.on = on ? 1 : Math.max(0, T.on - dt * 7);
     if (!e || T.on <= 0 || dt <= 0) { if (T.pts.length && T.on <= 0) T.pts.length = 0; this.trailMesh.visible = false; return; }
-    T.pts.unshift([v1.set(e[0], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray(), v2.set(e[1], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray()]); T.pts.length = Math.min(T.pts.length, 9);
+    if (!still) T.pts.unshift([v1.set(e[0], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray(), v2.set(e[1], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray()]); T.pts.length = Math.min(T.pts.length, 9);
     const P = this.trailMesh.geometry.attributes.position, C = this.trailMesh.geometry.attributes.color, c = this.trailCol;
     // Zwischen den gemerkten Punkten rund verbinden (Catmull-Rom)
     const M = T.pts.length, pt = i => T.pts[Math.max(0, Math.min(M - 1, i))], cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);

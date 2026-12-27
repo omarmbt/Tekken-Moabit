@@ -114,6 +114,18 @@ Object.assign(P, Object.fromEntries(Object.entries({
   tor1: from(AIR, { pel: [0, 26, 24], sp: [0, 10, 0], ch: [0, 8, -8], hd: [0, 0, -12], hr: [0, 0, 82], kr: [0, 0, -2], ar: [0, 0, -20], hl: [0, 0, 20], kl: [0, 0, -100], sl: [50, 0, 24], el: [0, 0, 60], sr: [-56, 0, -10], er: [0, 0, 30], ry: 360 }),
 }).map(([k, v]) => [k, make(v)])));
 
+// Reaktionen auf Treffer: jeder Schlag wirkt anders. Kopf reißt zur Seite, Kinn fliegt hoch, Bauch klappt ein, Schlag von oben drückt nach unten.
+Object.assign(P, Object.fromEntries(Object.entries({
+  rKopf: from(GUARD, { pel: [0, -34, 6], sp: [0, -8, 9], ch: [0, -10, 12], hd: [0, 8, 34], sl: [26, 0, 48], el: [0, 0, 60], sr: [-30, 0, 20], er: [0, 0, 74], hl: [8, 0, 26], kl: [0, 0, -18], hr: [-8, 0, -22], kr: [0, 0, -44], ox: -.09 }),
+  rDreh: from(GUARD, { pel: [0, -30, 4], sp: [0, -8, 2], ch: [0, -8, 0], hd: [0, 0, 6], sl: [44, 0, 22], el: [0, 0, 44], sr: [-48, 0, 8], er: [0, 0, 48], hl: [10, 0, 34], kl: [0, 0, -34], hr: [-12, 0, -22], kr: [0, 0, -48], ox: -.12 }),
+  rHoch: from(GUARD, { pel: [0, -30, 14], sp: [0, -6, 18], ch: [0, -6, 20], hd: [0, 0, 44], sl: [48, 0, -6], el: [0, 0, 40], sr: [-52, 0, -14], er: [0, 0, 44], hl: [8, 0, 18], kl: [0, 0, -8], hr: [-8, 0, -20], kr: [0, 0, -30], ar: [0, 0, -30], ox: -.1 }),
+  rBauch: from(GUARD, { pel: [0, -20, -14], sp: [0, -4, -34], ch: [0, -4, -34], hd: [0, 0, -14], sl: [2, 0, 40], el: [-10, 0, 98], sr: [-2, 0, 34], er: [10, 0, 104], hl: [12, 0, 58], kl: [0, 0, -60], hr: [-12, 0, 16], kr: [0, 0, -58], ox: -.2 }),
+  rRunter: from(GUARD, { pel: [0, -26, -8], sp: [0, -6, -26], ch: [0, -6, -22], hd: [0, 0, -34], sl: [30, 0, 24], el: [0, 0, 50], sr: [-34, 0, 16], er: [0, 0, 56], hl: [12, 0, 66], kl: [0, 0, -88], hr: [-12, 0, 10], kr: [0, 0, -86], ox: -.06 }),
+}).map(([k, v]) => [k, make(v)])));
+const REACT = { kopf: P.rKopf, dreh: P.rDreh, hoch: P.rHoch, bauch: P.rBauch, runter: P.rRunter };
+// Wie stark ist die Reaktion nach t von n Schritten? Schnell hinein, kurz überziehen, dann fangen
+const flinch = (t, n) => t < 2.5 ? .6 + .52 * Math.sin(t / 2.5 * Math.PI / 2) : t < n * .4 ? 1.12 - .3 * (t - 2.5) / (n * .4 - 2.5) : .82 * (1 - ease.inout(Math.min(1, (t - n * .4) / (n * .6))));
+
 const spinY = (pose, deg) => { const a = pose.slice(); a[RY] = deg; return a; };
 // Vorlauf je Gelenk in Schritten: die Kraft kommt aus Beinen und Hüfte und läuft bis in die Waffe
 const LEAD = new Float32Array(SIZE); for (const [n, v] of Object.entries({ pel: 1.7, hl: 1.2, kl: 1.2, al: 1, hr: 1.2, kr: 1.2, ar: 1, sp: 1.1, ch: .6, hd: .9, el: -.5, er: -.5, wp: -.8 })) LEAD.fill(v, J[n], J[n] + 3); LEAD[OX] = 1; LEAD[RY] = .8;
@@ -133,7 +145,7 @@ function track(keys, t, lead = 1) {
 
 const strike = (wind, hit, { base = P.guard, end = base, hold = 3 } = {}) => m => {
   const s = m.start, a = m.active;
-  const end_ = s + a + m.rec, rest = Math.max(4, m.rec - hold); return [[0, base], [s * .52, wind, 'out'], [s * .70, mix(base, wind, 1.07)], [s, hit, 'hit'], [s + 2.5, mix(wind, hit, 1.06), 'out'], [s + a + hold, mix(hit, end, .05)], [s + a + hold + rest * .5, mix(hit, end, .64)], [end_ + 3, end]];
+  const end_ = s + a + m.rec, rest = Math.max(4, m.rec - hold); return [[0, base], [s * .52, wind, 'out'], [s * .72, mix(base, wind, 1.16)], [s, hit, 'hit'], [s + 2.5, mix(wind, hit, 1.09), 'out'], [s + a + hold, mix(hit, end, .05)], [s + a + hold + rest * .5, mix(hit, end, .64)], [end_ + 3, end]];
 };
 // ---- Waffen. wp dreht die Waffe in der Hand: 0 = quer zum Unterarm, -90 = in Verlängerung des Arms ----
 const ARMS = {
@@ -329,7 +341,10 @@ function poseBase(f, t, time, walk, loc) {
     case 'duel': { tmp.set(BEAM); const w = s(time * 60) * 1.6; tmp[J.sl + 2] += w; tmp[J.sr + 2] -= w; tmp[J.ch + 2] += w; return tmp; }
     case 'win': { const k = WIN[loc.pose] || WIN.jubel, len = k[k.length - 1][0]; track(k, t < len ? t : 12 + (t - 12) % (len - 12)); tmp[J.wp + 2] = f.weapon === 'bogen' ? 50 : -60; return tmp; }
     case 'hero': tmp.set(P.hero); tmp[J.wp + 2] = { schwert: -96, hammer: -98, stab: 50, bogen: 50 }[f.weapon] ?? 0; tmp[J.ch + 2] += s(time * 2.4) * 1.6; tmp[J.sl + 2] += s(time * 2.4) * 2; tmp[J.sr + 2] += s(time * 2.4) * 2; return tmp;
-    case 'hit': { const h = f.hitLevel === 'high' ? P.hitHigh : P.hitLow, n = Math.max(8, f.stun); return track([[0, mix(P.guard, h, .55)], [3, mix(P.guard, h, 1.12), 'out'], [n * .42, mix(P.guard, h, .8)], [n * .75, mix(P.guard, h, .22)], [n, P.guard]], t, 0); }
+    case 'hit': { // Art und Drehung kommen vom Schlag (impact.js), sonst entscheidet die Trefferhöhe
+      const n = Math.max(8, f.stun), H = loc.hit, h = REACT[H?.kind] || (f.hitLevel === 'high' ? P.hitHigh : P.hitLow), e = flinch(t, n) * (H?.force ?? 1), q = (H?.turn || 0) * e; lerp(tmp, P.guard, h, e);
+      tmp[J.hd + 1] += q * 52; tmp[J.hd] += q * 16; tmp[J.ch + 1] += q * 30; tmp[J.sp + 1] += q * 18; tmp[J.sp] += q * 8; tmp[J.pel + 1] += q * 10; tmp[J.sl + 2] += Math.max(0, q) * 30; tmp[J.sr + 2] += Math.max(0, -q) * 30; return tmp;
+    }
     case 'airhit': return track([[0, P.hitHigh], [7, P.fly, 'out'], [34, P.lying]], t);
     case 'down': case 'ko': tmp.set(P.lying); return tmp;
     case 'getup': return track([[0, P.lying], [5, mix(P.lying, P.getup1, .2)], [15, P.getup1], [21, mix(P.getup1, P.guard, .5)], [28, P.guard]], t);

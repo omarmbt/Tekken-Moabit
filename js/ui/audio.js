@@ -61,7 +61,10 @@ export class Sound {
     switch (e.type) {
       case 'whoosh': this.noise(.22, .13, 'bandpass', 700 * r, 2200 * r); break;
       case 'special': this.tone(.22, .32, 'sawtooth', 90, 520); this.noise(.3, .36, 'bandpass', 400, 3200); break;
-      case 'hit': { const k = Math.min(1, e.power / 14); this.noise(.5 + k * .4, .07 + k * .07, 'lowpass', 3600 * r, 500); this.tone(.6 + k * .4, .1 + k * .2, 'sine', (210 - k * 70) * r, 42); if (k > .6) this.noise(.45, .32, 'lowpass', 900, 90, .02); break; }
+      case 'hit': { // vier Schichten: Knall, Klatschen, Bauch, bei harten Treffern ein tiefer Nachhall. Tritte klingen dumpfer, Klingen hell.
+        const k = Math.min(1, e.power / 14), foot = e.limb === 'footR', W = /^(schwert|hammer|stab)_/.exec(e.move)?.[1]; this.noise(.35 + k * .35, .018 + k * .012, 'highpass', 2600 * r, 1500); this.noise(.5 + k * .4, .06 + k * .08, 'lowpass', (foot ? 2300 : 3600) * r, 420); this.tone(.6 + k * .4, .1 + k * .2, 'sine', (foot ? 165 : 210 - k * 60) * r, 40);
+        if (W === 'schwert') { this.tone(.16, .22, 'triangle', 3100 * r, 2300); this.noise(.3, .12, 'highpass', 4200, 2600); } else if (W) this.tone(.3, .12, W === 'stab' ? 'triangle' : 'square', (W === 'stab' ? 620 : 240) * r, 90);
+        if (k > .6) { this.noise(.45, .32, 'lowpass', 900, 90, .02); this.tone(.55 * k, .42, 'sine', 78, 28, .015); } if (e.ko) { this.tone(.9, .9, 'sine', 62, 22, .03); this.noise(.6, .8, 'lowpass', 1400, 60, .03); } break; }
       case 'item': [784, 1047, 1319].forEach((f, i) => this.tone(.12, .18, 'triangle', f, f, i * .08)); break;
       case 'power': [262, 392, 523, 784].forEach((f, i) => this.tone(.2, .35, 'sawtooth', f, f * 1.5, i * .06)); this.noise(.5, .7, 'bandpass', 400, 3000); break;
       case 'parry': [1568, 2093, 3136].forEach((f, i) => this.tone(.2, .4, 'triangle', f, f, i * .025)); this.noise(.5, .12, 'highpass', 2600, 1800); break;

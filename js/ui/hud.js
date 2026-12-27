@@ -20,13 +20,15 @@ export class Hud {
     if (e.type === 'cine' && e.who === me) this.special = ELEMENTS[e.id].moves[e.level - 1];
     if (e.type === 'hit' && e.who === me) {
       $('move').textContent = e.move === 'special' ? this.special : (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
-      const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+      const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); c.dataset.heat = e.combo >= 6 ? 2 : e.combo >= 3 ? 1 : 0;
     }
     if (e.type === 'offer' && e.who === me && !this.watch) this.banner('Mitmachen! Drück Spezial', '#ffd21f');
     if (e.type === 'team') { const n = mixName(e.id, e.id2); this.banner(n + '!', ELEMENTS[e.id2].light); this.note('Teamangriff!', true); if (e.who === me || e.mate === me) this.special = n; }
     if (e.type === 'assist' && (e.who === me || e.mate === me)) this.assist = 1.2;
     if (e.type === 'hit' && e.eff && (this.n < 3 || e.who === me || e.to === me)) this.note(e.eff > 0 ? 'Volle Wirkung!' : 'Kaum Wirkung …', e.eff > 0);
     if (e.type === 'hit') {
+      // Der Balken des Getroffenen zuckt, je härter desto mehr
+      const b = $('hp' + this.slot?.indexOf(e.to ?? 1 - e.who))?.parentNode; if (b) { b.classList.remove('ouch', 'hard'); void b.offsetWidth; b.classList.add(e.power >= 9 ? 'hard' : 'ouch'); }
       if (e.ko) { $('ko').classList.add('show'); this.koT = 1.5; if (e.to === me && !this.watch && s.f[mateOf(s, me)]?.hp > 0) this.banner('Dein Partner kämpft weiter'); }
     }
   }

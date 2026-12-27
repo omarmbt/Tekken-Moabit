@@ -24,6 +24,8 @@ export class Motion {
   }
   // Stoß durch den Körper, power 0 bis 20, back = nach hinten (hoher Treffer) oder nach vorn zusammenklappen
   jolt(power, back) { const p = Math.min(1.6, .35 + power * .07); this.bend[1] += (back ? 1 : -1) * p * 190; this.twist[1] += (Math.random() - .5) * p * 260; }
+  // Rückstoß im Schlagenden: der Körper legt sich in den Treffer
+  drive(power, turn) { this.bend[1] -= Math.min(16, power) * 9; this.twist[1] += turn * Math.min(16, power) * 11; }
   spring(s, goal, w, z, dt) { for (let n = Math.max(1, Math.ceil(dt * 120)), d = dt / n; n--;) { s[1] += (w * w * (goal - s[0]) - 2 * z * w * s[1]) * d; s[0] += s[1] * d; } return s[0]; }
   // Nachschwingen auf die fertige Haltung legen
   sway(c, f, L, dt) {

@@ -83,6 +83,8 @@ const glowTex = () => canvasTexture(128, 128, (c) => { const g = c.createRadialG
 
 
 import { Crowd } from './crowd.js';
+import { RIM } from './model.js';
+import { dress, surface, finish } from './decor.js';
 export const CAGE = { x: 10.1, z: 7.5 };       // Zaun
 const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
@@ -94,14 +96,14 @@ const SKY = {
 };
 const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dach: ['#171a30', 17, 70], spree: ['#6c767a', 17, 74] };
 // Licht: [Hauptlicht, Stärke, Himmel, Boden, Stärke, Gegenlicht, Stärke]
-const LIGHT = { platz: ['#ffd9a8', 3.1, '#7d86b8', '#2c2a3a', .72, '#ff6a4a', 2.6], ubahn: ['#e6f2ea', 2.9, '#93a6a8', '#38342c', .75, '#ffb04a', 1.9], dach: ['#b8ccff', 2.7, '#5c6ca8', '#241f30', .66, '#ff7038', 3.0], spree: ['#e8ecec', 2.9, '#8fa2ae', '#4a4c40', .95, '#c8b890', 1.5] };
+const LIGHT = { platz: ['#ffdcb0', 3.6, '#8a96d0', '#38344a', 1.0, '#ff7a4a', 3.2], ubahn: ['#eef8f0', 3.3, '#a4bcc0', '#46423a', 1.0, '#ffb04a', 2.4], dach: ['#c4d4ff', 3.3, '#6c80c8', '#302a42', .98, '#ff7a3c', 3.6], spree: ['#fff0d8', 3.4, '#a4bccc', '#5a5c4c', 1.1, '#ffc880', 2.2] };
 
-FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe2b8', 2.9, '#a08a78', '#3a2c24', .8, '#ff9a4a', 2.0];
+FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe6c0', 3.4, '#b09c8a', '#46362c', 1.0, '#ffa050', 2.6];
 export function buildLights(scene) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 20 }); sun.shadow.bias = -.002; sun.shadow.normalBias = .03;
   scene.add(hemi, sun, sun.target, rim, rim.target);
-  return { hemi, sun, rim, dimTo(k) { const L = LIGHT[this.id]; sun.intensity = L[1] * k; hemi.intensity = L[4] * (.4 + .6 * k); rim.intensity = L[6] * k; }, use(id) { this.id = id; const L = LIGHT[id]; sun.color.set(L[0]); sun.intensity = L[1]; hemi.color.set(L[2]); hemi.groundColor.set(L[3]); hemi.intensity = L[4]; rim.color.set(L[5]); rim.intensity = L[6]; scene.fog = new THREE.Fog(...FOG[id]); } };
+  return { hemi, sun, rim, dimTo(k) { const L = LIGHT[this.id]; sun.intensity = L[1] * k; hemi.intensity = L[4] * (.4 + .6 * k); rim.intensity = L[6] * k; }, use(id) { this.id = id; const L = LIGHT[id]; sun.color.set(L[0]); sun.intensity = L[1]; hemi.color.set(L[2]); hemi.groundColor.set(L[3]); hemi.intensity = L[4]; rim.color.set(L[5]); rim.intensity = L[6]; RIM.value.set(L[5]); scene.fog = new THREE.Fog(...FOG[id]); } };
 }
 
 export function buildArena(world, id, lights) {
@@ -116,12 +118,12 @@ export function buildArena(world, id, lights) {
   // Böden: Straße, Gehweg um den Platz, Gehweg vor den Häusern, blauer Kunststoffboden mit Linien
   const cobble = canvasTexture(256, 256, (c) => { c.fillStyle = '#2b2440'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 26; c.fillStyle = `rgb(${82 + v},${72 + v},${102 + v})`; c.beginPath(); c.roundRect(x * 32 + (y % 2) * 16 + 2, y * 32 + 2, 28, 28, 8); c.fill(); } }, { repeat: [22, 20] });
   const paving = canvasTexture(256, 256, (c) => { c.fillStyle = '#4d4562'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 2; y++) for (let x = -1; x < 2; x++) { const v = rnd() * 14; c.fillStyle = `rgb(${142 + v},${122 + v},${138 + v})`; c.fillRect(x * 128 + y * 64 + 3, y * 128 + 3, 122, 122); } }, { repeat: [1, 1] });
-  const court = canvasTexture(1024, 768, (c, W, H) => { paintCourt(c, W, H); grime(c, W, H, id); });
+  const court = canvasTexture(2048, 1536, c => { const W = 1024, H = 768; c.scale(2, 2); paintCourt(c, W, H); grime(c, W, H, id); finish(id, c, W, H, v => (v / CAGE.x + 1) * W / 2, v => (v / CAGE.z + 1) * H / 2); }); court.anisotropy = 8;
   function paintCourt(c, W, H) {
     const X = v => (v / CAGE.x + 1) * W / 2, Z = v => (v / CAGE.z + 1) * H / 2, line = f => { c.beginPath(); f(); c.stroke(); };
     if (!city) { ground(id, c, W, H, X, Z); return; }
     c.fillStyle = '#2474d8'; c.fillRect(0, 0, W, H); c.fillStyle = '#1c60bd'; c.fillRect(X(-3.4), Z(-6.7), X(3.4) - X(-3.4), Z(6.7) - Z(-6.7));
-    for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(5,15,70,.12)'; c.fillRect(rnd() * W, rnd() * H, 2.4, 2.4); }
+    for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(5,15,70,.12)'; c.fillRect(rnd() * W, rnd() * H, 1.2, 1.2); }
     for (let i = 0; i < 18; i++) { c.fillStyle = 'rgba(8,20,80,.10)'; c.beginPath(); c.ellipse(rnd() * W, rnd() * H, 20 + rnd() * 60, 8 + rnd() * 22, rnd() * 3, 0, 7); c.fill(); }
     c.strokeStyle = '#f7f2e6'; c.lineWidth = 7; c.strokeRect(X(-9.5), Z(-6.9), X(9.5) - X(-9.5), Z(6.9) - Z(-6.9)); line(() => { c.moveTo(W / 2, Z(-6.9)); c.lineTo(W / 2, Z(6.9)); }); line(() => c.ellipse(W / 2, H / 2, X(1.7) - W / 2, Z(1.7) - H / 2, 0, 0, 7));
     for (const q of [-1, 1]) line(() => { c.moveTo(X(q * 9.5), Z(-2.6)); c.lineTo(X(q * 7), Z(-2.6)); c.lineTo(X(q * 7), Z(2.6)); c.lineTo(X(q * 9.5), Z(2.6)); });
@@ -131,7 +133,7 @@ export function buildArena(world, id, lights) {
   const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m); return m; };
   if (city) floor(cobble, STREET.x + 1, STREET.z + 1, -.13);
   const ring = paving.clone(); ring.repeat.set(12.4, 9.8); if (city) floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
-  floor(court, CAGE.x, CAGE.z, 0).receiveShadow = true;
+  { const f = floor(court, CAGE.x, CAGE.z, 0), t = surface(id, CAGE.x, CAGE.z); f.receiveShadow = true; Object.assign(f.material, { roughnessMap: t, roughness: 1, bumpMap: t, bumpScale: 1.6, envMapIntensity: 1 }); }
 
   const facades = !city && id !== 'spree' ? [] : BUILDINGS.map(b => new THREE.MeshBasicMaterial({ map: facade(b) }));
   const steel = '#2a4f9e', dark = '#22303a';
@@ -212,12 +214,14 @@ export function buildArena(world, id, lights) {
   const bv = new THREE.Vector3(), axis = new THREE.Vector3();
 
   // Zerstörbares am Rand: geht kaputt, wenn jemand dagegen fliegt oder in der Nähe etwas einschlägt
-  const props = [], P_ = (x, z, big) => { const L = [], w = big ? .62 : .5; if (id === 'dach' || id === 'platz' || id === 'spree') { L.push([box(w, w, w), '#a8743c', [0, w / 2, 0]]); for (const y of [.05, w - .05]) for (const q of [-1, 1]) { L.push([box(w + .03, .09, .05), '#7a4f26', [0, y, q * w / 2]], [box(.05, .09, w + .03), '#7a4f26', [q * w / 2, y, 0]]); } L.push([box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, w / 2 + .005], [0, 0, 45]], [box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, -w / 2 - .005], [0, 0, 45]]); } else L.push([cyl(.23, .2, .78, 16), '#d8a21c', [0, .39, 0]], [cyl(.25, .25, .06, 16), '#2b2f3a', [0, .8, 0]], [cyl(.236, .23, .12, 16), '#2b2f3a', [0, .52, 0]]);
+  const props = [], P_ = (x, z, big) => { const L = [], w = big ? .62 : .5; if (id === 'dach' || id === 'platz' || id === 'spree') { const hue = ['#a8743c', '#b57f45', '#99683a', '#ad7a40']; L.push([box(w - .03, w - .03, w - .03), '#4a2f1a', [0, w / 2, 0]]); for (let k = 0; k < 4; k++) { const y = (k + .5) * w / 4, h = w / 4 - .014; L.push([box(w, h, w - .02), hue[(k + (big ? 1 : 0)) % 4], [0, y, 0]], [box(w - .02, h, w), hue[(k + 2) % 4], [0, y, 0]], [box(h, .012, w), hue[(k + 1) % 4], [(k - 1.5) * w / 4, w, 0]]); } for (const y of [.05, w - .05]) for (const q of [-1, 1]) { L.push([box(w + .03, .09, .05), '#7a4f26', [0, y, q * w / 2]], [box(.05, .09, w + .03), '#7a4f26', [q * w / 2, y, 0]]); } L.push([box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, w / 2 + .005], [0, 0, 45]], [box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, -w / 2 - .005], [0, 0, 45]]); } else L.push([cyl(.23, .2, .78, 16), '#d8a21c', [0, .39, 0]], [cyl(.25, .25, .06, 16), '#2b2f3a', [0, .8, 0]], [cyl(.236, .23, .12, 16), '#2b2f3a', [0, .52, 0]]);
     const m = new THREE.Mesh(merge(L), toon()); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = rnd() * 1.2 - .6; scene.add(m); props.push({ m, x, z, ok: true, color: id === 'ubahn' ? '#d8a21c' : '#a8743c' }); };
   for (const [x, z, k] of [[-9.55, -6.95, 1], [-8.95, -7.05, 0], [9.6, 6.9, 1], [9.0, 7.1, 0], [9.55, -6.9, 0], [-9.55, 6.95, 1], [-3.4, -7.1, 0], [3.7, 7.1, 0], [3.2, -7.1, 1], [-9.6, 2.9, 0], [9.6, -2.9, 0]]) P_(x, z, k);
 
+  const decor = dress(id, { scene, sides, anim, glow, glows, CAGE, wing, put, label });
+
   return {
-    root: scene, props, crowd,
+    root: scene, props, crowd, eco: decor.eco,
     reset() { for (const p of props) { p.ok = true; p.m.visible = true; } },
     // liefert alles, was im Umkreis kaputtgeht
     smash(x, z, r) { const out = props.filter(p => p.ok && Math.hypot(p.x - x, p.z - z) < r); for (const p of out) { p.ok = false; p.m.visible = false; } return out; },
@@ -244,7 +248,7 @@ export function buildArena(world, id, lights) {
 
 // ---- Böden der anderen Arenen ----
 function ground(id, c, W, H, X, Z) {
-  const speck = (n, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? a : b; c.fillRect(rnd() * W, rnd() * H, 2.6, 2.6); } };
+  const speck = (n, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? a : b; c.fillRect(rnd() * W, rnd() * H, 1.3, 1.3); } };
   if (id === 'gym') {
     c.fillStyle = '#5a3d28'; c.fillRect(0, 0, W, H); for (let y = 0; y < 30; y++) { let x = -rnd() * 160; while (x < W) { const w = 120 + rnd() * 120, v = rnd() * 22; c.fillStyle = `rgb(${128 + v},${88 + v},${56 + v})`; c.fillRect(x + 1, y * H / 30 + 1, w - 2, H / 30 - 2); x += w; } }
     c.fillStyle = '#7d2226'; c.fillRect(X(-4.6), Z(-3.4), X(4.6) - X(-4.6), Z(3.4) - Z(-3.4)); c.strokeStyle = '#e8dfcc'; c.lineWidth = 8; c.strokeRect(X(-4.4), Z(-3.2), X(4.4) - X(-4.4), Z(3.2) - Z(-3.2)); for (const x of [-1.5, 1.5]) { c.strokeStyle = 'rgba(20,6,6,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(x), Z(-3.4)); c.lineTo(X(x), Z(3.4)); c.stroke(); }
@@ -335,10 +339,10 @@ const SETS = {
 
 // Gebrauchsspuren über jedem Boden: Dreck, Schlieren, feine Risse, zum Rand hin dunkler
 function grime(c, W, H, id) {
-  c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = { platz: '#8f8a92', ubahn: '#8a867c', dach: '#9a96a2', gym: '#c9c2ba', spree: '#8d8782' }[id]; c.fillRect(0, 0, W, H);
-  for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 150, g = c.createRadialGradient(x, y, 0, x, y, r), a = .08 + rnd() * .24; g.addColorStop(0, `rgba(38,30,26,${a})`); g.addColorStop(.6, `rgba(48,38,32,${a * .5})`); g.addColorStop(1, 'rgba(60,50,40,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
-  for (let i = 0; i < 46; i++) { c.strokeStyle = `rgba(20,16,18,${.12 + rnd() * .25})`; c.lineWidth = 1 + rnd() * 5; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (rnd() - .5) * .5; x += Math.cos(a) * 26; y += Math.sin(a) * 26; c.lineTo(x, y); } c.stroke(); }
-  for (let i = 0; i < 16; i++) { c.strokeStyle = 'rgba(12,9,12,.7)'; c.lineWidth = 1.6; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (rnd() - .5) * 1.3; x += Math.cos(a) * 13; y += Math.sin(a) * 13; c.lineTo(x, y); } c.stroke(); }
-  for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(20,16,18,${rnd() * .28})`; c.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1 + rnd() * 2); }
-  const g = c.createRadialGradient(W / 2, H / 2, H * .22, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, '#4a4450'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+  c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = { platz: '#c4c0ca', ubahn: '#98948c', dach: '#c8c4d2', gym: '#c0b8b0', spree: '#aaa49c' }[id]; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 110, g = c.createRadialGradient(x, y, 0, x, y, r), a = .05 + rnd() * .15; g.addColorStop(0, `rgba(38,30,26,${a})`); g.addColorStop(.6, `rgba(48,38,32,${a * .5})`); g.addColorStop(1, 'rgba(60,50,40,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 34; i++) { c.strokeStyle = `rgba(20,16,18,${.05 + rnd() * .13})`; c.lineWidth = .8 + rnd() * 3; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (rnd() - .5) * .5; x += Math.cos(a) * 26; y += Math.sin(a) * 26; c.lineTo(x, y); } c.stroke(); }
+  for (let i = 0; i < 12; i++) { c.strokeStyle = 'rgba(12,9,12,.6)'; c.lineWidth = .9; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (rnd() - .5) * 1.3; x += Math.cos(a) * 13; y += Math.sin(a) * 13; c.lineTo(x, y); } c.stroke(); }
+  for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(20,16,18,${rnd() * .24})`; c.fillRect(rnd() * W, rnd() * H, .5 + rnd() * 1.2, .5 + rnd()); }
+  const g = c.createRadialGradient(W / 2, H / 2, H * .22, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, '#6c6674'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
 }

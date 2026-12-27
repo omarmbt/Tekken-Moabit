@@ -19,14 +19,17 @@ const layers = (c, list) => list.forEach(([k, col, dy]) => { c.fillStyle = col; 
 
 export class Effects {
   constructor(scene) {
-    this.scene = scene; this.live = []; this.free = { true: [], false: [] }; this.rx = 1; this.rz = 0; this.v = new THREE.Vector3();
+    this.scene = scene; this.k = 1; this.live = []; this.free = { true: [], false: [] }; this.rx = 1; this.rz = 0; this.v = new THREE.Vector3();
     this.en = new Energy(scene); this.tex = {
       drop: T((c, W) => { const g = c.createRadialGradient(W * .42, W * .4, 2, W / 2, W / 2, W * .42); g.addColorStop(0, '#d0201c'); g.addColorStop(.5, '#8e0a0c'); g.addColorStop(1, '#4a0306'); c.fillStyle = g; c.beginPath(); c.moveTo(W / 2, W * .04); c.quadraticCurveTo(W * .86, W * .52, W * .72, W * .78); c.arc(W / 2, W * .72, W * .22, .2, 2.94); c.quadraticCurveTo(W * .14, W * .52, W / 2, W * .04); c.fill(); }, 64),
       fog: T((c, W) => { for (let i = 0; i < 46; i++) { const a = R() * 6.3, r = R() ** .6 * W * .27, x = W / 2 + Math.cos(a) * r, y = W / 2 + Math.sin(a) * r, q = W * (.10 + R() * .12), g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,255,255,.17)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); } }, 256),
       hit: T((c, W) => { const m = W / 2; c.translate(m, m); let g = c.createRadialGradient(0, 0, 0, 0, 0, m); g.addColorStop(0, 'rgba(255,244,220,1)'); g.addColorStop(.16, 'rgba(255,206,130,.95)'); g.addColorStop(.42, 'rgba(255,110,40,.34)'); g.addColorStop(1, 'rgba(190,30,10,0)'); c.fillStyle = g; c.fillRect(-m, -m, W, W); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.283 + R() * .3, r = m * (.45 + R() * .53), w = .03 + R() * .045; const q = c.createLinearGradient(0, 0, Math.cos(a) * r, Math.sin(a) * r); q.addColorStop(0, 'rgba(255,250,235,1)'); q.addColorStop(1, 'rgba(255,150,60,0)'); c.fillStyle = q; c.beginPath(); c.moveTo(Math.cos(a - w * 3) * m * .13, Math.sin(a - w * 3) * m * .13); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a + w * 3) * m * .13, Math.sin(a + w * 3) * m * .13); c.fill(); } }, 256),
-      block: T((c, W) => { star(c, W, 8, .44, .22, '#4fc3ff', INK); star(c, W, 8, .28, .14, '#ffffff'); }, 256),
+      block: T((c, W) => { const m = W / 2; c.translate(m, m); let g = c.createRadialGradient(0, 0, 0, 0, 0, m); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.2, 'rgba(170,225,255,.9)'); g.addColorStop(.5, 'rgba(50,140,255,.3)'); g.addColorStop(1, 'rgba(30,90,255,0)'); c.fillStyle = g; c.fillRect(-m, -m, W, W); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + R() * .4, r = m * (.5 + R() * .45); g = c.createLinearGradient(0, 0, Math.cos(a) * r, Math.sin(a) * r); g.addColorStop(0, 'rgba(240,250,255,1)'); g.addColorStop(1, 'rgba(90,180,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(Math.cos(a - .5) * m * .1, Math.sin(a - .5) * m * .1); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.lineTo(Math.cos(a + .5) * m * .1, Math.sin(a + .5) * m * .1); c.fill(); } }, 256),
+      // Druckwelle in der Luft, heller Kern und lange Lichtstrahlen für harte Treffer
+      shock: T((c, W) => { const m = W / 2, g = c.createRadialGradient(m, m, m * .55, m, m, m); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.55, 'rgba(255,225,180,.28)'); g.addColorStop(.84, 'rgba(255,250,240,1)'); g.addColorStop(.92, 'rgba(255,190,120,.35)'); g.addColorStop(1, 'rgba(255,140,60,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); }, 256),
+      ray: T((c, W) => { const m = W / 2; for (const [w, l, a] of [[.12, 1, .5], [.045, .92, 1]]) for (const q of [-1, 1]) { const g = c.createLinearGradient(m, 0, m + q * m * l, 0); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(m, m - W * w); c.lineTo(m + q * m * l, m); c.lineTo(m, m + W * w); c.fill(); } }, 256),
       shard: T((c, W) => { const g = c.createLinearGradient(0, 0, 0, W); g.addColorStop(0, 'rgba(255,120,30,0)'); g.addColorStop(.6, '#ff9a3a'); g.addColorStop(1, '#fff4d0'); c.fillStyle = g; c.beginPath(); c.moveTo(32, 0); c.lineTo(37, 54); c.arc(32, 56, 5, 0, 3.14); c.closePath(); c.fill(); }, 64),
-      puff: T((c) => { c.fillStyle = INK; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 45, 0, 7); c.fill(); c.fillStyle = 'rgba(30,15,60,.22)'; c.beginPath(); c.arc(64, 64, 45, .3, 2.6); c.fill(); }),
+      puff: T((c) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, d = i ? 20 : 0, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = 26 + (i * 7 % 5) * 3, v = y > 66 ? 205 : 250, g = c.createRadialGradient(x, y - 5, 1, x, y, r); g.addColorStop(0, `rgba(${v},${v},${v},.75)`); g.addColorStop(.6, `rgba(${v},${v},${v},.34)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } }),
       glow: T((c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }),
       fire: T(c => layers(c, [[1.12, '#8f1a2c', 0], [.94, '#ff5a1f', 8], [.62, '#ffb21f', 34], [.34, '#fff6c4', 60]])),
       water: T(c => layers(c, [[1.12, '#123a8f', 0], [.94, '#2f9dff', 8], [.6, '#8fe0ff', 38], [.3, '#ffffff', 66]])),
@@ -64,8 +67,10 @@ export class Effects {
     this.scene.add(s);
     const p = { s, add: false, t: 0, life: .25, vx: 0, vy: 0, vz: 0, g: 0, size: .5, grow: 0, aspect: 1, spin: 0, alpha: 1, floor: .04, ...o };
     if (o.vr) { p.vx += this.rx * o.vr; p.vz += this.rz * o.vr; }
-    this.live.push(p);
+    if (p.align) m.rotation = Math.atan2(p.vy, p.vx * this.rx + p.vz * this.rz) + Math.PI / 2; this.live.push(p);
   }
+  // Schlaggewicht auf dem Boden: Staub in Richtung des Rückstoßes, wenn jemand über den Boden rutscht
+  skid(x, z, vx, vz) { for (const q of [-1, 1]) this.spawn('fog', { x: x + vz * q * 2.4, y: .07, z: z - vx * q * 2.4, vx: vx * 14 + (R() - .5) * .5, vz: vz * 14 + (R() - .5) * .5, vy: .3 + R() * .3, size: .2 + R() * .12, grow: .9, life: .36 + R() * .16, alpha: .34, color: '#b9b0b4', rot: R() * 6, depth: true, order: 3 }); }
   // Riss (level 1, 2) oder Krater (level 3), bleibt bis zum nächsten Kampf
   scar(x, z, level) { const m = this.scars[this.nextScar = (this.nextScar + 1) % this.scars.length], s = [.8, 1.5, 2.8, 5][level]; m.material.map = this.crackTex[level > 2 ? 1 : 0]; m.material.opacity = level ? .92 : .6; m.position.x = x; m.position.z = z; m.rotation.z = R() * 6.3; m.scale.setScalar(s); m.visible = true; }
   heal() { for (const m of [...this.scars, ...this.stains]) m.visible = false; }
@@ -76,9 +81,11 @@ export class Effects {
   hit(e, f, el) {
     const k = .36 + e.power * .034, dir = Math.sign(f.fx * this.rx + f.fz * this.rz) || 1;
     if (this.blood && !e.quiet && !e.kind) this.bleed(e, f);
-    this.spawn('hit', { x: e.x, y: e.y, z: e.z, size: k, grow: 1.6, life: .15, rot: R() * 6, color: e.quiet ? el.light : undefined });
-    const n = 4 + Math.round(e.power * .6);
-    for (let i = 0; i < n; i++) { const a = (R() - .5) * 2.4, v = 2 + R() * 4; this.spawn('shard', { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v * dir, vy: Math.sin(a) * v + 1.4, g: 11, size: .09 + R() * .1, life: .3 + R() * .22, rot: R() * 6, spin: 12 }); }
+    const hard = e.power >= 9 || e.ko, P = { x: e.x, y: e.y, z: e.z }; // leicht: kurzer Funke. hart: Druckwelle, Lichtstrahl quer zum Schlag, mehr Funken
+    this.spawn('hit', { ...P, size: k * (hard ? .8 : .62), grow: hard ? 1.6 : 1.1, life: hard ? .15 : .11, rot: R() * 6, color: e.quiet ? el.light : undefined, add: true }); this.glow(e.x, e.y, e.z, hard ? .85 : .5, e.quiet ? el.light : '#ffb070', hard ? .18 : .11);
+    if (hard) { this.spawn('shock', { ...P, size: .22, grow: e.ko ? 9 : 6 + e.power * .1, life: .2, alpha: .85, add: true }); for (let i = 0; i < (e.ko ? 3 : 2); i++) this.spawn('ray', { ...P, size: .1, grow: .25, aspect: (e.ko ? 26 : 13 + e.power * .5) / (1 + i * .7), life: .13 + i * .04, rot: i ? R() * 3.1 : Math.PI / 2 + (R() - .5) * .7, color: e.quiet ? el.light : '#ffe2b8', add: true }); }
+    const n = Math.round((3 + e.power * .75) * this.k);
+    for (let i = 0; i < n; i++) { const a = (R() - .5) * (hard ? 2.6 : 1.9), v = (hard ? 3.4 : 2.4) + R() * R() * (hard ? 7 : 4); this.spawn('shard', { ...P, vr: Math.cos(a) * v * dir, vy: Math.sin(a) * v + .8, g: 9, size: .12 + R() * .16, aspect: .42, life: .18 + R() * .26, align: true, add: true }); }
     const w = e.quiet ? null : e.ko ? 'ko' : null;
     if (w) this.spawn(w, { x: e.x + this.rx * dir * .25, y: Math.min(e.y + .6, 1.95), z: e.z + this.rz * dir * .25, size: .56, aspect: 2, grow: .35, life: .62, vy: .5, order: 7, pop: true });
   }
@@ -87,7 +94,7 @@ export class Effects {
     const n = e.ko ? 26 : Math.round(3 + e.power * .9), dx = f.fx, dz = f.fz; for (let i = 0; i < n; i++) { const v = .6 + R() * 3.4, a = (R() - .5) * 1.5, c = Math.cos(a), s = Math.sin(a); this.spawn('drop', { x: e.x, y: e.y, z: e.z, vx: (dx * c - dz * s) * v, vz: (dz * c + dx * s) * v, vy: R() * 3 - .2, g: 11, size: .035 + R() * R() * .09, life: .35 + R() * .3, aspect: .7, rot: R() * 6, depth: true, order: 4 }); }
     if (e.power > 7 || e.ko) for (let i = 0; i < (e.ko ? 3 : 1); i++) { const m = this.stains[this.nextStain = (this.nextStain + 1) % this.stains.length], d = .3 + R() * .9; m.position.x = e.x + dx * d + (R() - .5) * .4; m.position.z = e.z + dz * d + (R() - .5) * .4; m.rotation.z = R() * 6.3; m.scale.setScalar(.22 + R() * .4); m.visible = true; }
   }
-  block(e) { this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .46, grow: 1.3, life: .15, rot: R() * 6 }); }
+  block(e) { const k = 1 + (e.power || 5) * .03; this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .42 * k, grow: 1.6, life: .15, rot: R() * 6, add: true }); this.spawn('shock', { x: e.x, y: e.y, z: e.z, size: .16, grow: 3.2 * k, life: .15, alpha: .6, color: '#8fd0ff', add: true }); for (let i = 0; i < 5 * this.k; i++) { const a = R() * 6.3, v = 1.6 + R() * 2.6; this.spawn('shard', { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v, vy: Math.sin(a) * v, g: 7, size: .1 + R() * .08, aspect: .4, life: .16 + R() * .14, align: true, add: true, color: '#7fc4ff' }); } }
   guardBreak(e) {
     this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .9, grow: 3, life: .22, rot: R() * 6 }); this.ring(e.x, e.z, '#8fd8ff', .4, 7, .4);
     for (let i = 0; i < 16; i++) { const a = R() * 6.3, v = 2 + R() * 5; this.spawn('block', { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 11, size: .14 + R() * .16, life: .4 + R() * .25, rot: R() * 6, spin: 12 }); }
@@ -95,7 +102,7 @@ export class Effects {
   }
   // Sterne kreisen um den Kopf, solange man taumelt
   dizzy(p, time) { for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; this.spawn('dizzy', { x: p.x + Math.cos(a) * .3, y: p.y + .3 + Math.sin(a * 2) * .03, z: p.z + Math.sin(a) * .3, size: .17, life: .06, depth: true, order: 4 }); } }
-  dust(x, z, n = 5, color = '#c9d6f2', spread = 3) { for (let i = 0; i < n; i++) { const a = R() * 6.3, v = spread * (.4 + R() * .6) * .6; this.spawn('puff', { x: x + Math.cos(a) * .2, y: .08, z: z + Math.sin(a) * .2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + R() * .5, size: .12 + R() * .12, grow: .5, life: .3 + R() * .15, color, depth: true, order: 4 }); } }
+  dust(x, z, n = 5, color = '#c9d6f2', spread = 3) { for (let i = 0; i < n; i++) { const a = R() * 6.3, v = spread * (.4 + R() * .6) * .6; this.spawn('puff', { x: x + Math.cos(a) * .2, y: .08, z: z + Math.sin(a) * .2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + R() * .5, size: .2 + R() * .2, grow: .9, life: .36 + R() * .2, alpha: .55, rot: R() * 6, color, depth: true, order: 4 }); } }
   glow(x, y, z, size, color, life = .16, order = 6) { this.spawn('glow', { x, y, z, size, grow: -size * 1.5, life, color, add: true, order, depth: order < 5 }); }
 
   update(dt, cam, hold) {
@@ -103,7 +110,7 @@ export class Effects {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const p = this.live[i], m = p.s.material, q = p.s.position; p.t += dt;
       if (p.t >= p.life) { this.scene.remove(p.s); this.free[!!p.add].push(p.s); this.live.splice(i, 1); continue; }
-      p.vy -= p.g * dt; q.x += p.vx * dt; q.z += p.vz * dt; q.y = Math.max(p.floor, q.y + p.vy * dt); m.rotation += p.spin * dt;
+      p.vy -= p.g * dt; q.x += p.vx * dt; q.z += p.vz * dt; q.y = Math.max(p.floor, q.y + p.vy * dt); if (p.align) m.rotation = Math.atan2(p.vy, p.vx * this.rx + p.vz * this.rz) + Math.PI / 2; else m.rotation += p.spin * dt;
       const k = p.t / p.life, pop = p.pop ? Math.min(1, p.t * 12) * (1 + .35 * Math.max(0, 1 - p.t * 7)) : 1, sz = Math.max(.01, (p.size + p.grow * p.t) * pop);
       p.s.scale.set(sz * p.aspect, sz, 1); m.opacity = p.alpha * (k > .6 ? (1 - k) / .4 : 1);
     }

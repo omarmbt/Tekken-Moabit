@@ -30,6 +30,8 @@ Menü: Start, Hauptmenü mit fünf Kacheln, dann Schritt 1 Kämpfer, 2 Gegner, 3
 Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/over/done. Perfekter Block `PARRY`, Griff `throw` (Block + Waffe), Wut `RAGE`, Strahlenduell `DUEL`. Computergegner fliegen Fliegenden nach (Test vorhanden, nicht kaputt machen).
 Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `link.js` (Transport: mehrere freie MQTT-Vermittler gleichzeitig, mit dem Raumcode verschlüsselt, dazu WebRTC als schnelle Abkürzung), `room.js` (Raum, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener MQTT-Vermittler über WebSocket und `?vermittler=localhost:9001` (`&umweg=1` = ohne Abkürzung). Echtes Internet: `tools/netz.html` auf zwei Geräten.
 Bewegung: `motion.js` (weiche Übergänge, Füße stehen fest auf dem Boden, Federn, Blick), Schläge in `poses.js` holen aus und schwingen nach. Gesicht, Metall, Leder, Stoff, Haarsträhnen und Kampfschaden malt der Grafikchip (`model.js`, Punktart in `aHead.w`). Farbstimmung: `moody` in build.js.
+Treffergefühl (nur Optik und Ton, nie Kampfwerte): `impact.js` lässt Faust und Fuß wirklich am Gegner landen (`HITS`: Ziel, Höhe, Reaktion je Schlag; neue Schläge dort eintragen), Reaktionen `REACT` in poses.js, Kamerastoß und Trefferpunkt `impact` in view.js, Funken in drei Stufen `hit` in fx.js, Tonschichten in audio.js.
+Arena-Ausstattung: `decor.js` (`WET` Pfützen, `surface` Glanz und Fugen, `dress` Kleinkram, Lichtkegel, Schwebeteilchen). `eco(an)` schaltet Lichtkegel und Teilchen im Sparmodus ab.
 Kampfschaden: Frauen bleiben IMMER bedeckt (unter Rissen dunkle Unterkleidung), Männer von unter der Brust bis zu den Knien. Nicht aufweichen.
 Tempo: `cluster` in model.js baut sparsame Formen für Entfernung und Schatten, `detail` in fighter.js schaltet um. Zuschauer: `tools/figuren/leute.py`, eine Form je Reihe.
 Freischalten, Tagesaufgaben, Arcade: `js/data/extras.js`, Taler in `wallet` (profile.js). Nur Aussehen, nie Stärke, nie echtes Geld.
@@ -57,5 +59,5 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+1. Fertig bis 5.4 (Treffergefühl, neue Trefferreaktionen, ausgestattete Arenen), davor: 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
 2. Online-Speicherung der Profile

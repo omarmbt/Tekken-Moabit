@@ -11,7 +11,7 @@ export function moody(renderer) {
 }
 export function outlineMaterial(width = .013, color = '#14101c', extra = {}) {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...extra });
-  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${width.toFixed(4)};`); };
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${width.toFixed(4)};`); if (width > .02) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 back = projectionMatrix * (mvPosition + vec4(0., 0., -.22, 0.)); gl_Position.z = back.z / back.w * gl_Position.w; }'); }; // breite Aura liegt hinter dem Körper, sonst scheint sie durch Falten und Rüstung
   m.customProgramCacheKey = () => 'outline' + width;
   return m;
 }

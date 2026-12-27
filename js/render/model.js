@@ -201,17 +201,21 @@ if (vHead.w > .5) {
 }`;
 // Kante zwischen Licht und Schatten, dazu ein heller Rand gegen das Licht
 const TOON = THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotRaw = saturate( dot( geometryNormal, directLight.direction ) ); float dotNL = mix( smoothstep( .06, .34, dotRaw ) * .82, dotRaw, .45 );');
+// Heller Rand in der Lichtfarbe der Arena, damit sich die Kämpfer vom Hintergrund abheben. Bei einem Treffer blitzt er auf.
+export const RIM = { value: new THREE.Color('#ff9a70') };
+const EDGE = `
+{ float edge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.2), up_r = .35 + .65 * saturate((vec4(normal, 0.) * viewMatrix).y * .7 + .4); totalEmissiveRadiance += uRim * edge * up_r * .55 + vec3(1., .80, .55) * uFlash * (.07 + edge * 1.3); }`;
 export const BLOOD = { value: 1 }; // Schalter in den Einstellungen, gilt für alle Figuren
 export function fighterMaterial(glow) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 }; U.flash = { value: 0 };
   U.face = { value: new THREE.Vector4() }; U.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen
   U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uBlood: U.blood });
+    Object.assign(s.uniforms, { uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uBlood: U.blood, uFlash: U.flash, uRim: RIM });
     s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH);
-    s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair; uniform float uPulse, uDmg, uTear, uBlood; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
+    s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair, uRim; uniform float uFlash, uPulse, uDmg, uTear, uBlood; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x * hr + dr, .08, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y * mm;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * vMat.z * uPulse * 1.5 * step(.1, vMat.z) * glo + lit + vec3(shine) + (diffuseColor.rgb * 2. + .10) * hairS; diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * .4, vMat.z * step(.1, vMat.z));');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * vMat.z * uPulse * 1.5 * step(.1, vMat.z) * glo + lit + vec3(shine) + (diffuseColor.rgb * 2. + .10) * hairS; diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * .4, vMat.z * step(.1, vMat.z));' + EDGE);
   };
   return m;
 }

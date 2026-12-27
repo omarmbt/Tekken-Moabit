@@ -228,3 +228,8 @@ body.team.playing #tags { display: block; } .team #tags b { font-size: 16px; } .
 #lplayers em { font: italic 900 16px/1.1 "Barlow Condensed", sans-serif; margin-right: 8px; } #lplayers [data-side="0"] { border-color: #ff5a4a; } #lplayers [data-side="0"] em { color: #ff8a7c; } #lplayers [data-side="1"] { border-color: #3d9bff; } #lplayers [data-side="1"] em { color: #86c1ff; } #lplayers [role=button] { cursor: pointer; min-height: 44px; } #lplayers .bot { opacity: .7; border-style: dashed; }
 #rhead .r { color: #ff8a7c; } #rhead .b { color: #86c1ff; }
 #lplayers.teams { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); }
+/* Treffer: Lebensbalken zuckt und blitzt, lange Kombos glühen */
+.bar.ouch { animation: ouch .16s linear; } .bar.hard { animation: ouch .26s linear 1, glare .3s ease-out; }
+@keyframes ouch { 25% { translate: -4px 2px; } 50% { translate: 4px -2px; } 75% { translate: -2px 1px; } } @keyframes glare { from { filter: brightness(2.1); } }
+#combo[data-heat="1"] b { color: #ff9a2f; } #combo[data-heat="2"] b { color: #ff4a2f; }
+@media (prefers-reduced-motion: reduce) { .bar.ouch, .bar.hard { animation: none; } }
