@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Netztest</title><meta name="viewport" content="width=device-width"><body style="font:16px system-ui;background:#14121c;color:#eee;padding:16px">
+<p>Prüft, ob sich zwei Geräte über das Internet finden. Adresse auf beiden öffnen, dahinter ?raum=TEST22&amp;ich=a und ?raum=TEST22&amp;ich=b</p><pre id="o"></pre>
+<script type="module">
+import { Link, BROKERS, Broker } from '../js/net/link.js';
+const q = new URLSearchParams(location.search), me = q.get('ich') === 'a' ? 'gast0' : 'b1', other = me === 'b1' ? 'gast0' : 'b1', o = document.getElementById('o'), t0 = Date.now(), S = { rtt: [] };
+const l = new Link({ code: q.get('raum') || 'TEST22', id: me, ...(q.has('umweg') ? { rtc: null } : {}), on: { msg: (f, m, fast) => { if (m.ping) l.send(f, { pong: m.ping }, fast); if (m.pong) S.rtt.push(Date.now() - m.pong); if (m.hallo) S.hallo = (Date.now() - t0) + ' ms'; } } });
+l.start().then(() => { S.start = (Date.now() - t0) + ' ms'; l.send(other, { hallo: 1 }); if (me === 'b1') l.shortcut(other); }).catch(e => { S.fehler = String(e); });
+setInterval(() => { if (S.start) l.send(other, { ping: Date.now() }, true); const r = S.rtt.slice(-20).sort((a, b) => a - b); o.textContent = JSON.stringify({ ...S, rtt: undefined, vermittler: l.list.map((b, i) => BROKERS[i].split('/')[2] + ': ' + (b.ready ? 'ok' : 'nein')), direkt: l.direct(other), antworten: S.rtt.length, mitte: r[r.length >> 1], schlecht: r[r.length - 1] }, null, 1); }, 250);
+</script>

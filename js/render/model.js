@@ -89,7 +89,16 @@ export function assemble({ L, weapon, rig, wrig, parts, paths }) {
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aHead', new THREE.BufferAttribute(headA, 4)); g.setAttribute('aMat', new THREE.BufferAttribute(mat, 3));
   g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wei, 4)); g.setIndex(new THREE.BufferAttribute(tri, 1));
-  return { geometry: g, joints: J, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
+  const coarse = (cell, fine, flat) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new THREE.BufferAttribute(cluster(pos, nor, headA, mat, tri, cell, fine, flat), 1)); return q; };
+  return { geometry: g, far: coarse(.0135, .0055), low: coarse(.036, .036, 1), joints: J, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
+}
+
+// Gröbere Dreiecke über denselben Punkten: nahe Punkte mit gleicher Richtung fallen zusammen. Spart auf Entfernung und beim Schatten sehr viel Arbeit.
+function cluster(pos, nor, head, mat, tri, cell, fine, flat) {
+  const N = pos.length / 3, rep = new Uint32Array(N), M = new Map(), out = new Uint32Array(tri.length); let t = 0;
+  for (let i = 0; i < N; i++) { const b = i * 3, w = head[i * 4 + 3], c = w < 5.5 || mat[b + 2] > .1 ? fine : cell, k = ((Math.floor(pos[b] / c) + 512) * 1048576 + (Math.floor((pos[b + 1] + .5) / c) + 64) * 1024 + Math.floor(pos[b + 2] / c) + 512) * 256 + (flat ? 0 : (nor[b] > 0 ? 1 : 0) + (nor[b + 1] > 0 ? 2 : 0) + (nor[b + 2] > 0 ? 4 : 0) + Math.floor(w) * 8), r = M.get(k); if (r === undefined) { M.set(k, i); rep[i] = i; } else rep[i] = r; }
+  for (let i = 0; i < tri.length; i += 3) { const a = rep[tri[i]], b = rep[tri[i + 1]], c = rep[tri[i + 2]]; if (a !== b && b !== c && a !== c) { out[t++] = a; out[t++] = b; out[t++] = c; } }
+  return out.slice(0, t);
 }
 
 // ---- Material für die ganze Figur: Rauheit, Metall und Leuchten stehen in jedem Punkt ----

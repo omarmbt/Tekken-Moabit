@@ -54,7 +54,7 @@ export class View {
   setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
   mend() { for (const v of this.views || []) if (v) v.wear = 0; }
   // Sparsame Grafik: einfache Auflösung, keine Schatten
-  setEco(on) { this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.lights.sun.castShadow = this.r.shadowMap.enabled = !on; this.resize(); }
+  setEco(on) { this.eco = on; this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.lights.sun.castShadow = this.r.shadowMap.enabled = !on; this.resize(); }
   resize() {
     const w = innerWidth, h = innerHeight;
     this.r.setPixelRatio(this.quality); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -220,6 +220,6 @@ this.ctx = this.context(q, w, a, d, t, last);
     const hot = Math.max(s.cine || s.duel ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), s.phase === 'over' || s.phase === 'done' || s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
     this.cam.updateMatrixWorld(); this.showItem(s, dt);
-    this.r.render(this.scene, this.cam);
+    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); for (const q of this.views) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); this.r.render(this.scene, this.cam);
   }
 }

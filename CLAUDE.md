@@ -18,7 +18,10 @@ Waffen: `ARMED` in moves.js ersetzt die Schläge je Waffe (`schwert_jab` usw.). 
 Figuren-Baukasten: `assets/figuren/<m|f|w>/<teil>.bin`, gebaut mit `python3 tools/figuren/modelle.py [m|f|w] [teil ...]` (braucht numpy, scikit-image, fast-simplification). `tools/schau.html` zeigt Figuren und Haltungen zum Prüfen (`?s=jab:8&looks=[...]`).
 Profil: Riko und Amal sind fest, dazu drei eigene Plätze mit Level (höchstens 10 Punkte je Wert, Wirkung bewusst klein). Liegt in localStorage, Umzug über einen Link mit `#profil=`. Eingelesene Daten immer über `cleanSlot`/`cleanLook` prüfen. Eine Online-Speicherung gibt es noch nicht, sie soll in `profile.js` andocken.
 Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/over/done. Perfekter Block `PARRY`, Griff `throw` (Block + Waffe), Wut `RAGE`, Strahlenduell `DUEL`. Computergegner fliegen Fliegenden nach (Test vorhanden, nicht kaputt machen).
-Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `room.js` (Raum über PeerJS, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener PeerServer und `?vermittler=localhost:9000`.
+Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `link.js` (Transport: mehrere freie MQTT-Vermittler gleichzeitig, mit dem Raumcode verschlüsselt, dazu WebRTC als schnelle Abkürzung), `room.js` (Raum, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener MQTT-Vermittler über WebSocket und `?vermittler=localhost:9001` (`&umweg=1` = ohne Abkürzung). Echtes Internet: `tools/netz.html` auf zwei Geräten.
+Bewegung: `motion.js` (weiche Übergänge, Füße stehen fest auf dem Boden, Federn, Blick), Schläge in `poses.js` holen aus und schwingen nach. Gesicht, Metall, Leder, Stoff, Haarsträhnen und Kampfschaden malt der Grafikchip (`model.js`, Punktart in `aHead.w`). Farbstimmung: `moody` in build.js.
+Kampfschaden: Frauen bleiben IMMER bedeckt (unter Rissen dunkle Unterkleidung), Männer von unter der Brust bis zu den Knien. Nicht aufweichen.
+Tempo: `cluster` in model.js baut sparsame Formen für Entfernung und Schatten, `detail` in fighter.js schaltet um. Zuschauer: `tools/figuren/leute.py`, eine Form je Reihe.
 Freischalten, Tagesaufgaben, Arcade: `js/data/extras.js`, Taler in `wallet` (profile.js). Nur Aussehen, nie Stärke, nie echtes Geld.
 Arenen: `ARENAS` und `SETS` in `arena.js`. Einstellungen: `ui/settings.js`. Wiederholung und Clip: `ui/replay.js`. Musik, Ansager, Rufe: `ui/audio.js`.
 Energie-Effekte: `js/render/energy.js` zeichnet zusammenhängende Strahlen (`beam`), Säulen, Kugeln, Druckwellen, Wasserwelle und Blitze; `scenes.js` ruft sie je Takt auf, was nicht mehr aufgerufen wird, verschwindet. Teilchen (`fx.js`) nur als Beiwerk. Bodenschäden: `fx.scar`, nur Optik.
@@ -42,7 +45,7 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 4.1: dazu Mimik, Muskeln, neue Spezialeffekte, größere Arenen, Weglaufen, Zuschauer mit Flaggen, Birkenstraße, Element-Wirkung, einstellbare Regeln, Drehen und Zoomen im Editor
+1. Fertig bis 4.2 (dazu neuer Look, Bewegungen, Kampfschaden, Online ohne PeerJS), davor: dazu Mimik, Muskeln, neue Spezialeffekte, größere Arenen, Weglaufen, Zuschauer mit Flaggen, Birkenstraße, Element-Wirkung, einstellbare Regeln, Drehen und Zoomen im Editor
 2. Tutorial im Training und höchstens fünf besondere Tastenfolgen, einfache Steuerung mit weniger Knöpfen
 3. Kampfstile je Figur (Taekwondo, Boxen, Judo/Ringen, Capoeira, Karate/Kung-Fu): gleiche Knöpfe und Werte, andere Tritte und Würfe
 4. Online: Warteraum im Box-Gym mit Bereit-Knopf und Countdown

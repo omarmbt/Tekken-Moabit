@@ -1,6 +1,6 @@
 // Zuschauer mit wehenden Flaggen. Nur Optik: sie jubeln lauter und höher, wenn viel passiert (excite 0 bis 1).
 import * as THREE from 'three';
-import { merge, blob, cyl, box, toon, canvasTexture } from './build.js';
+import { merge, cyl, toon, canvasTexture } from './build.js';
 
 // Flaggen in einem gemeinsamen Bild, 4 x 2 Felder zu 192 x 128
 const star = (c, x, y, r, n = 5, inner = .4, rot = -Math.PI / 2) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const a = rot + i * Math.PI / n, q = i % 2 ? r * inner : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); };
@@ -22,38 +22,48 @@ const FLAGS = [
 ];
 let atlas = null; const flagMap = () => atlas ||= canvasTexture(768, 256, c => { for (let i = 0; i < 8; i++) { c.save(); c.translate(i % 4 * 192, Math.floor(i / 4) * 128); c.beginPath(); c.rect(0, 0, 192, 128); c.clip(); FLAGS[i % FLAGS.length](c, 192, 128); c.restore(); } });
 
-const SKIN = ['#f0c8a4', '#d9a272', '#b57a4c', '#8a5636', '#5e3a26'], HAIR = ['#17120f', '#3a2418', '#6b4226', '#c9973f'], CLOTH = ['#e5383b', '#2f7fd6', '#ffd21f', '#2a9d5b', '#f2eee6', '#ff7a2f', '#7a4fc0', '#24222c', '#e8567a', '#1f8f88'], BAG = Array.from({ length: 7 }, (_, i) => i);
+const SKIN = ['#f0c6a2', '#d9a676', '#c08a5c', '#94603e', '#6a4530'], HAIR = ['#120e0c', '#1c1411', '#2c1c14', '#4a3020', '#7a5a34'], TOP = ['#34373f', '#50545e', '#34496a', '#6a2c30', '#4c5a40', '#8a8074', '#b4b0a6', '#7a583a', '#24262c', '#983a32', '#3f6488'], LEG = ['#1f2229', '#2a3448', '#3a3f47', '#4a4034', '#17181c'], SCARF = ['#2f3b4c', '#7c6a5c', '#5a2f38', '#8f8a80', '#24262c', '#46594e'];
+// Leute aus tools/figuren/leute.py: fertige Haltungen, jeder bekommt eigene Farben
+let people = null; const load = () => people ||= fetch(new URL('../../assets/figuren/leute.bin', import.meta.url).href + new URL(import.meta.url).search).then(r => { if (!r.ok) throw new Error('leute ' + r.status); return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; return H.map(h => { const q = { ...h, pos: new Int16Array(b, o, h.n * 4), nor: new Int8Array(b, o + h.n * 8, h.n * 4), col: new Uint8Array(b, o + h.n * 12, h.n * 4), tri: new Uint16Array(b, o + h.n * 16, h.t * 3) }; o += h.n * 16 + Math.ceil(h.t * 6 / 4) * 4; return q; }); }).catch(() => { people = null; return []; });
 export class Crowd {
   constructor() { this.t = { value: 0 }; this.e = { value: 0 }; this.flag = 0; this.people = null; this.cloth = null; }
   materials() {
     if (this.people) return; const uni = s => { s.uniforms.uT = this.t; s.uniforms.uE = this.e; };
     // aB = [Takt, Arm-Anteil, Schulterhöhe]: Hüpfen und Arme schwenken
-    this.people = toon(); this.people.onBeforeCompile = s => { uni(s); s.vertexShader = 'uniform float uT, uE; attribute vec3 aB;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-float j = abs(sin(uT * (3.2 + fract(aB.x * 7.3) * 1.6) + aB.x * 6.28)); transformed.y += j * (.03 + .17 * uE); float sw = sin(uT * 4.1 + aB.x * 9.) * (.14 + .3 * uE) * abs(aB.y); transformed.x += sw * (position.y - aB.z) * step(aB.z, position.y);`); };
+    this.people = toon({ roughness: .9, envMapIntensity: 1.5 }); this.people.onBeforeCompile = s => { uni(s); s.vertexShader = 'uniform float uT, uE; attribute vec3 aB;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= vColor.rgb; vColor.a = 1.;').replace('#include <begin_vertex>', `#include <begin_vertex>
+float j = abs(sin(uT * (3.2 + fract(aB.x * 7.3) * 1.6) + aB.x * 6.28)); transformed.y += j * (.012 + .16 * uE) * smoothstep(0., .5, uE + aB.y * .0 + .15); float br = sin(uT * 1.3 + aB.x * 20.); transformed.x += br * .018 * max(0., position.y - aB.z + 1.1); transformed.z += sin(uT * .9 + aB.x * 11.) * .014 * max(0., position.y - aB.z + 1.1); float sw = sin(uT * 4.1 + aB.x * 9.) * (.05 + .22 * uE) * abs(aB.y); transformed.x += sw * (position.y - aB.z) * step(aB.z, position.y);`); };
     this.cloth = new THREE.MeshStandardMaterial({ map: flagMap(), side: THREE.DoubleSide, roughness: .85, envMapIntensity: .5 }); this.cloth.onBeforeCompile = s => { uni(s); s.vertexShader = 'uniform float uT, uE; attribute vec3 aF;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 float u = aF.x, w = uT * (5.2 + aF.y) + aF.y * 6.28; float sway = sin(uT * 1.9 + aF.y * 5.) * (.10 + .16 * uE) * (position.y - .9) * .55; transformed.x += sway - u * u * .05; transformed.z += sin(w - u * 6.5) * .13 * u + cos(w * .7 - u * 4.) * .05 * u; transformed.y += sin(w - u * 5. + 1.) * .045 * u - u * u * .05;`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
 objectNormal = normalize(vec3(cos(uT * (5.2 + aF.y) + aF.y * 6.28 - aF.x * 6.5) * .75 * min(1., aF.x * 3.), 0., 1.));`); };
   }
   // Eine Reihe Leute. g = Seite der Arena (z zeigt zum Kampf), spots = [[x, z, y?], ...]
   row(g, spots, rnd) {
-    this.materials(); const pick = a => a[Math.floor(rnd() * a.length)], parts = [], beat = [], F = { p: [], n: [], u: [], f: [], i: [] }, poles = [], pb = [];
-    const push = (list, seed, sh) => { for (const [geo, ...r] of list) { const n = geo.index ? geo.index.count : geo.attributes.position.count, arm = r[4]; parts.push([geo, r[0], r[1], r[2], r[3]]); for (let k = 0; k < n; k++) beat.push(seed, arm || 0, sh); } };
+    this.materials(); const pick = a => a[Math.floor(rnd() * a.length)], F = { p: [], n: [], u: [], f: [], i: [] }, poles = [], pb = [], who = [];
     spots.forEach(([x, z, y = 0], k) => {
-      const seed = rnd(), h = .92 + rnd() * .16, sk = pick(SKIN), top = pick(CLOTH), leg = pick(['#24304a', '#2b2b34', '#5a4a3a', '#3d5a80']), hair = pick(HAIR), flag = k % 2 === 0, L = [], Y = v => y + v * h;
-      for (const q of [-.09, .09]) L.push([blob(.16, .84 * h, .17, .6, 7), leg, [x + q, Y(.42), z]]); L.push([blob(.42, .66 * h, .27, .65, 9), top, [x, Y(1.1), z]], [blob(.21, .27, .23, .95, 9), sk, [x, Y(1.6), z]]);
-      const style = rnd(); if (style < .24) L.push([blob(.27, .33, .27, .9, 9), pick(CLOTH), [x, Y(1.61), z - .035]], [blob(.34, .16, .26, .8, 8), pick(CLOTH), [x, Y(1.42), z]], [blob(.17, .2, .08, .9, 7), sk, [x, Y(1.6), z + .1]]); else if (style < .4) L.push([blob(.25, .13, .26, .8, 8), pick(CLOTH), [x, Y(1.71), z]], [box(.18, .02, .14), '#24222c', [x, Y(1.67), z + .16]]); else L.push([blob(.25, .2, .25, .85, 8), hair, [x, Y(1.69), z - .03]], ...(style > .7 ? [[blob(.24, .38, .12, .8, 7), hair, [x, Y(1.5), z - .11]]] : []));
-      for (const e of [-.05, .05]) L.push([blob(.03, .04, .02, 1, 5), '#17121f', [x + e, Y(1.62), z + .112]]); L.push([blob(.07, .045, .02, .9, 5), '#7a1f24', [x, Y(1.53), z + .108]]);
-      const up = flag || rnd() < .62; for (const q of [-1, 1]) if (up) L.push([blob(.115, .36, .12, .8, 7), top, [x + q * .25, Y(1.46), z + .02], [0, 0, q * -24], 1, 1], [blob(.09, .34, .09, .85, 7), sk, [x + q * .32, Y(1.76), z + .03], [0, 0, q * 6], 1, 1], [blob(.1, .11, .1, 1, 6), sk, [x + q * .31, Y(1.95), z + .03], undefined, 1, 1]); else L.push([blob(.115, .34, .12, .8, 7), top, [x + q * .25, Y(1.17), z + .02], [0, 0, q * 12]], [blob(.09, .3, .09, .85, 7), sk, [x + q * .2, Y(1.05), z + .17], [70, 0, q * -20]]);
-      push(L, seed, Y(1.32));
+      const flag = k % 2 === 0, w = { x, y, z, flag, seed: rnd(), h: .95 + rnd() * .11, turn: (rnd() - .5) * .5, kind: rnd(), cols: [null, pick(SKIN), pick(TOP), pick(LEG), pick(HAIR), pick(SCARF)] }; who.push(w);
       if (flag) { // Flagge an der Stange
-        const id = BAG[this.flag++ % 7], px = x + .31, y0 = Y(1.9), top_ = y0 + .62, s2 = seed; poles.push([cyl(.014, .014, 1.3, 6), '#e8dcc0', [px, y0, z + .05]]); pb.push(s2);
-        const w = 1.02, hh = .68, n = 10, b = F.p.length / 3; for (let r = 0; r <= 2; r++) for (let q = 0; q <= n; q++) { const u = q / n; F.p.push(px + u * w, top_ - r / 2 * hh, z + .05); F.n.push(0, 0, 1); F.u.push((id % 4 + .006 + u * .988) / 4, 1 - (Math.floor(id / 4) + .01 + r / 2 * .98) / 2); F.f.push(u, s2, 0); }
+        w.turn *= .3; const id = this.flag++ % 7, px = x + (.31 * Math.cos(w.turn) + .05 * Math.sin(w.turn)) * w.h, y0 = y + 1.93 * w.h, top_ = y0 + .62, s2 = w.seed; poles.push([cyl(.013, .013, 1.3, 6), '#6b5a44', [px, y0, z + .05]]); pb.push(s2);
+        const W = 1.02, hh = .68, n = 10, b = F.p.length / 3; for (let r = 0; r <= 2; r++) for (let q = 0; q <= n; q++) { const u = q / n; F.p.push(px + u * W, top_ - r / 2 * hh, z + .05); F.n.push(0, 0, 1); F.u.push((id % 4 + .006 + u * .988) / 4, 1 - (Math.floor(id / 4) + .01 + r / 2 * .98) / 2); F.f.push(u, s2, 0); }
         for (let r = 0; r < 2; r++) for (let q = 0; q < n; q++) { const a = b + r * (n + 1) + q; F.i.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); }
       }
     });
-    const geo = merge(parts); geo.setAttribute('aB', new THREE.Float32BufferAttribute(beat, 3)); g.add(new THREE.Mesh(geo, this.people));
+    load().then(M => { if (M.length) g.add(new THREE.Mesh(gather(M, who), this.people)); });
     if (poles.length) { const pg = merge(poles), n = pg.attributes.position.count / poles.length, a = []; pb.forEach(s => { for (let k = 0; k < n; k++) a.push(0, s, 0); }); pg.setAttribute('aF', new THREE.Float32BufferAttribute(a, 3)); const pm = this.poleMat ||= (() => { const m = toon(); m.onBeforeCompile = s => { s.uniforms.uT = this.t; s.uniforms.uE = this.e; s.vertexShader = 'uniform float uT, uE; attribute vec3 aF;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(uT * 1.9 + aF.y * 5.) * (.10 + .16 * uE) * (position.y - .9) * .55;'); }; return m; })(); g.add(new THREE.Mesh(pg, pm));
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(F.p, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(F.n, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(F.u, 2)); fg.setAttribute('aF', new THREE.Float32BufferAttribute(F.f, 3)); fg.setIndex(F.i); g.add(new THREE.Mesh(fg, this.cloth)); }
   }
   update(dt, excite) { this.t.value += dt * (1 + excite * .5); this.e.value += (excite - this.e.value) * (1 - Math.exp(-dt * 5)); }
+}
+// Alle Leute einer Reihe in einer Form: ein einziger Zeichenaufruf
+function gather(M, who) {
+  const f = M.filter(m => m.flag), o = M.filter(m => !m.flag), L = who.map(w => { const a = w.flag ? f : o; return a[Math.floor(w.kind * a.length)]; }), N = L.reduce((a, m) => a + m.n, 0), T = L.reduce((a, m) => a + m.t * 3, 0), pos = new Float32Array(N * 3), nor = new Int8Array(N * 4), col = new Uint8Array(N * 4), beat = new Float32Array(N * 3), tri = new Uint32Array(T), c = new THREE.Color(); let v = 0, t = 0;
+  who.forEach((w, k) => {
+    const m = L[k], C = Math.cos(w.turn), S = Math.sin(w.turn), pal = w.cols.map(h => h && c.set(h).toArray());
+    for (let i = 0; i < m.t * 3; i++) tri[t++] = m.tri[i] + v;
+    for (let i = 0; i < m.n; i++, v++) {
+      const a = i * 4, b = v * 3, x = m.pos[a] / 1e4 * w.h, y = m.pos[a + 1] / 1e4 * w.h, z = m.pos[a + 2] / 1e4 * w.h; pos[b] = w.x + x * C + z * S; pos[b + 1] = w.y + y; pos[b + 2] = w.z - x * S + z * C;
+      nor[v * 4] = m.nor[a] * C + m.nor[a + 2] * S; nor[v * 4 + 1] = m.nor[a + 1]; nor[v * 4 + 2] = -m.nor[a] * S + m.nor[a + 2] * C; const p = pal[m.col[a + 3]]; for (let q = 0; q < 3; q++) { const s = m.col[a + q] / 255; col[v * 4 + q] = Math.min(255, 255 * Math.sqrt(p ? p[q] * s * 3.4 : s ** 2.2)); }
+      beat[b] = w.seed; beat[b + 1] = m.pos[a + 3] / 1000; beat[b + 2] = w.y + 1.4 * w.h;
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aB', new THREE.BufferAttribute(beat, 3)); g.setIndex(new THREE.BufferAttribute(tri, 1)); return g;
 }

@@ -202,7 +202,7 @@ export function buildArena(world, id, lights) {
   side({ rot: Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [1, 5, 3, 0, 4, 2], props(add, near) { goal(add); hoop(add); tree(add, -4, -3); tree(add, 3.6, -3.4, 1.1); bins(add, -.8, -3.4); } });
   side({ rot: -Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [2, 0, 1, 3, 5, 4], props(add, near) { goal(add); hoop(add); tree(add, 4.2, -3); tree(add, -3.4, -3.4, 1.1); add(cyl(.62, .62, 2.7, 20), '#e8d8c0', [0, 1.35, -4]); add(cyl(.72, .72, .16, 20), '#2f5d50', [0, 2.75, -4]); add(blob(1.2, .6, 1.2, .9, 12), '#2f5d50', [0, 2.85, -4]); add(box(.6, .85, .04), '#e5383b', [0, 1.75, -3.38]); add(blob(.32, .32, .05, 1, 10), '#ffd21f', [0, 1.7, -3.36]); } });
 
-  sides.forEach((q, i) => fans(q.near, i < 2 ? CAGE.x - .5 : CAGE.z - .5, -1.3, i < 2 ? 10 : 7, x => i > 1 && Math.abs(x) < 1.7));
+  sides.forEach((q, i) => fans(q.near, i < 2 ? CAGE.x - .5 : CAGE.z - .5, -1.3, i < 2 ? 12 : 8, x => i > 1 && Math.abs(x) < 1.7));
   } else SETS[id]({ scene, sides, glow, glows, anim, facades, CAGE, fans });
 
   // Ein Fußball zum Wegkicken (nur Deko, ohne Einfluss auf den Kampf)
