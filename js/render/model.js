@@ -1,6 +1,7 @@
 // Setzt eine Figur aus den Teilen des Baukastens zusammen: lädt die Dateien, färbt sie ein und formt den Körper.
 import * as THREE from 'three';
 
+import { loadBoxer } from './boxer.js';
 const BASE = 'assets/figuren/', files = new Map(), VERSION = new URL(import.meta.url).search;
 const get = (path, kind) => { if (!files.has(path)) files.set(path, fetch(BASE + path + VERSION).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r[kind](); }).then(d => kind === 'json' ? d : decode(d)).catch(e => { files.delete(path); throw e; })); return files.get(path); };
 function decode(buf) {
@@ -39,6 +40,7 @@ const RAD = Math.PI / 180, eul = a => new THREE.Euler(...(a || [0, 0, 0]).map(v 
 function matrices(rig, joints) { const M = {}; for (const n of rig.names) { const [par, pos] = joints[n], m = new THREE.Matrix4().makeRotationFromEuler(eul(rig.bind[n])).setPosition(...pos); M[n] = par ? new THREE.Matrix4().multiplyMatrices(M[par], m) : m; } return M; }
 
 export async function loadModel(L, weapon = L.weapon) {
+  if (L.figur === 'boxer') return { L, weapon, boxer: await loadBoxer() };
   const paths = partsOf(L, weapon), [rig, wrig, ...parts] = await Promise.all([get(L.sex + '/gelenke.json', 'json'), get('w/gelenke.json', 'json'), ...paths.map(p => get(p, 'arrayBuffer'))]);
   return { L, weapon, rig, wrig, parts, paths };
 }
@@ -52,7 +54,13 @@ export async function loadWeapon(kind, L, bind, wp = 0) {
 export const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 
 // Baut Geometrie und Gelenke. Körperform: jeder Punkt wandert vom Knochen weg oder zu ihm hin, Kleidung macht automatisch mit.
-export function assemble({ L, weapon, rig, wrig, parts, paths }) {
+export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
+  if (boxer) {
+    const g = boxer.geometry, A = g.attributes, I = boxer.index ||= [[0, 0], [.011, .011], [.036, .036, 1]].map(q => cluster(A.position.array, A.normal.array, A.aHead.array, A.aMat.array, g.index.array, ...q.slice(0, 2), q[2], A.uv.array)); // Stufen nur einmal rechnen
+    const c = k => { const q = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(A)) q.setAttribute(n, a); q.setIndex(new THREE.BufferAttribute(I[k], 1)); return q; }; let { joints, inverses } = boxer;
+    if (weapon === 'bogen') { const at = [0, -.088, .018]; joints = { ...joints, wp: ['handL', at] }; inverses = [...inverses]; inverses[boxer.names.indexOf('wp')] = boxer.left.clone().multiply(new THREE.Matrix4().makeTranslation(...at)).invert(); }
+    return { ...boxer, joints, inverses, geometry: c(0), far: c(1), low: c(2), hairGeo: boxer.hairGeo.clone() };
+  }
   const mu = L.muscle - .5, br = L.broad - .4, fat = L.fat - .15, fem = L.sex === 'f', J = structuredClone(rig.joints), sh = br * .062 + Math.max(0, mu) * .022 + fat * .012;
   J.sl[1][2] -= sh; J.sr[1][2] += sh; if (weapon === 'bogen') J.wp = ['handL', [0, -.088, .018]];
   const B0 = matrices(rig, rig.joints), B1 = matrices(rig, J), inv = {}, names = rig.names; for (const n of names) inv[n] = B0[n].clone().invert();
@@ -101,9 +109,10 @@ export function assemble({ L, weapon, rig, wrig, parts, paths }) {
 }
 
 // Gröbere Dreiecke über denselben Punkten: nahe Punkte mit gleicher Richtung fallen zusammen. Spart auf Entfernung und beim Schatten sehr viel Arbeit.
-function cluster(pos, nor, head, mat, tri, cell, fine, flat) {
+function cluster(pos, nor, head, mat, tri, cell, fine, flat, uv) {
+  if (!cell) return new Uint32Array(tri);
   const N = pos.length / 3, rep = new Uint32Array(N), M = new Map(), out = new Uint32Array(tri.length); let t = 0;
-  for (let i = 0; i < N; i++) { const b = i * 3, w = head[i * 4 + 3], c = w < 5.5 || mat[b + 2] > .1 ? fine : cell, k = ((Math.floor(pos[b] / c) + 512) * 1048576 + (Math.floor((pos[b + 1] + .5) / c) + 64) * 1024 + Math.floor(pos[b + 2] / c) + 512) * 256 + (flat ? 0 : (nor[b] > 0 ? 1 : 0) + (nor[b + 1] > 0 ? 2 : 0) + (nor[b + 2] > 0 ? 4 : 0) + Math.floor(w) * 8), r = M.get(k); if (r === undefined) { M.set(k, i); rep[i] = i; } else rep[i] = r; }
+  for (let i = 0; i < N; i++) { const b = i * 3, w = head[i * 4 + 3], c = w < 5.5 || mat[b + 2] > .1 ? fine : cell, k = ((Math.floor(pos[b] / c) + 512) * 1048576 + (Math.floor((pos[b + 1] + .5) / c) + 64) * 1024 + Math.floor(pos[b + 2] / c) + 512) * 256 + (flat ? 0 : (nor[b] > 0 ? 1 : 0) + (nor[b + 1] > 0 ? 2 : 0) + (nor[b + 2] > 0 ? 4 : 0) + Math.floor(w) * 8) + (uv && !flat ? (Math.floor(uv[i * 2] / 5000) + Math.floor(uv[i * 2 + 1] / 5000) * 14) * 2 ** 44 : 0), r = M.get(k); if (r === undefined) { M.set(k, i); rep[i] = i; } else rep[i] = r; }
   for (let i = 0; i < tri.length; i += 3) { const a = rep[tri[i]], b = rep[tri[i + 1]], c = rep[tri[i + 2]]; if (a !== b && b !== c && a !== c) { out[t++] = a; out[t++] = b; out[t++] = c; } }
   return out.slice(0, t);
 }
@@ -125,6 +134,7 @@ const NOISE = `float h31(vec3 p) { p = fract(p * vec3(.1031, .1130, .1370)); p +
 float vn(vec3 p) { p += 50.; vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y), mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
 `;
 const SURFACE = `
+if (diffuseColor.a < .35) discard; // Lücken zwischen den Locken des Boxers
 float bump = 0., dr = 0., mm = 1., glo = 1., hairS = 0.;
 { vec3 p = vHead.xyz, col = diffuseColor.rgb; float w = vHead.w, D = uDmg, near = smoothstep(11., 3., vViewPosition.z); vec3 blood = mix(col * vec3(.45, .30, .30), vec3(.20, .006, .008), uBlood);
 if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
@@ -136,7 +146,7 @@ if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
   if (w < 11. && D > .02) {
     float cut = abs(fract(dot(p, vec3(1.9, 3.1, 2.3)) * 1.35) - .5), t = vn(p * 10. + 21.) * .60 + vn(p * 27.) * .28 + vn(p * 78.) * .12 - .30 * D * smoothstep(.055, .0, cut) * smoothstep(.42, .62, vn(p * 5. + 9.)), thr = metal ? mix(.06, .37, D) : mix(.10, .455, D), e = t - thr;
     col *= 1. - D * .55 * smoothstep(.35, .75, vn(p * 6. + 2.)); // Ruß und Staub
-    if (e < 0.) { if (uTear > .5 && p.y > 1.13 && !metal) discard; col = vec3(.021, .020, .026) * (.7 + .6 * mid); bump = (fine * .0006 - .003) * near; dr = .9; mm = 0.; glo = 0.; }
+    if (e < 0.) { if (uTear > .5 && p.y > 1.13 && !metal) discard; col = vec3(.021, .020, .026) * (.7 + .6 * mid); bump = (fine * .0006 - .003) * near; if (uTear < .5 && uEye.w < .5) bump = 0.; /* Boxer, sehr feines Netz: sonst flimmern die Kanten */ dr = .9; mm = 0.; glo = 0.; }
     else if (e < .045) { float k = 1. - e / .045; if (metal) { col = mix(col, vec3(.55, .53, .50), k * .7); dr = .05; bump -= k * .002 * near; } else col *= 1. - .65 * k * (.5 + .5 * fine); }
   }
 } else if (w > 11.5 && w < 12.5 || w > .5 && w < 1.5) { // Haut: Schrammen, blaue Flecken, Schmutz
@@ -206,8 +216,10 @@ export const RIM = { value: new THREE.Color('#ff9a70') };
 const EDGE = `
 { float edge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.2), up_r = .35 + .65 * saturate((vec4(normal, 0.) * viewMatrix).y * .7 + .4); totalEmissiveRadiance += uRim * edge * up_r * .55 + vec3(1., .80, .55) * uFlash * (.07 + edge * 1.3); }`;
 export const BLOOD = { value: 1 }; // Schalter in den Einstellungen, gilt für alle Figuren
+// Jede Figur hat ein Bild, auch wenn es nur weiß ist: so teilt sich der Boxer die Programme mit allen anderen. Eigene Programme zu bauen dauert beim ersten Mal viele Sekunden.
+const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.colorSpace = THREE.SRGBColorSpace; WHITE.needsUpdate = true;
 export function fighterMaterial(glow) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 }; U.flash = { value: 0 };
+  const m = new THREE.MeshStandardMaterial({ map: WHITE, vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 }; U.flash = { value: 0 };
   U.face = { value: new THREE.Vector4() }; U.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen
   U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
   m.onBeforeCompile = s => {

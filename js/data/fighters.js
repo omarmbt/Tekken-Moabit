@@ -1,4 +1,4 @@
-// Riko und Amal sind feste Kämpfer, dazu kommen drei eigene Plätze (profile.js). Bobo und Nala sind Vorlagen im Editor.
+// Riko, Amal und Rito (der Boxer, eigenes Netz statt Baukasten) sind feste Kämpfer, dazu kommen drei eigene Plätze (profile.js). Bobo und Nala sind Vorlagen im Editor.
 // Aussehen siehe looks.js. Nur Spitznamen, keine vollen Namen (öffentliches Repo).
 import { cleanLook, DEFAULT_LOOK } from './looks.js';
 export const HP = 1000;
@@ -8,7 +8,8 @@ export const TEMPLATES = {
   amal: { name: 'AMAL', look: cleanLook({ sex: 'f', tall: .45, muscle: .45, broad: .4, fat: .15, skin: '#cf9a72', hair: '#3a2418', eye: '#6b4423', art: 'taekwondo', smile: 0, style: 'glatze', hat: 'hijab', outfit: 'wache', main: '#e07a1f', second: '#26335c', weapon: 'stab' }) },
   nala: { name: 'NALA', look: cleanLook({ sex: 'f', tall: .55, muscle: .55, broad: .45, fat: .1, skin: '#8a5636', hair: '#15100f', eye: '#3a2212', art: 'capoeira', smile: 0, style: 'zopf', outfit: 'jagd', main: '#12857a', second: '#5a3a26', weapon: 'bogen' }) },
 };
+TEMPLATES.rito = { name: 'RITO', look: cleanLook({ figur: 'boxer', sex: 'm', tall: .5, muscle: .5, skin: '#a8704b', hair: '#15100f', art: 'boxen', smile: 0, beard: 'voll', style: 'locken', main: '#2a62c4', second: '#1f1c26', weapon: 'box', pose: 'muskeln' }) };
 TEMPLATES.endboss = { name: 'FÜRST', look: cleanLook({ sex: 'm', tall: 1, muscle: 1, broad: 1, fat: .2, face: .7, skin: '#e5b088', hair: '#e9e2d6', eye: '#c98a1a', art: 'boxen', smile: 0, style: 'lang', beard: 'voll', hat: 'krone', outfit: 'champion', main: '#6b3fc0', second: '#1f1c26', weapon: 'hammer', aura: 'gold', pose: 'muskeln' }) };
-export const FIXED = ['riko', 'amal'], SLOTS = ['p1', 'p2', 'p3'];
+export const FIXED = ['riko', 'amal', 'rito'], SLOTS = ['p1', 'p2', 'p3'];
 // Alle spielbaren Kämpfer. Die eigenen Plätze trägt profile.js ein, leere Plätze sind null.
-export const FIGHTERS = { riko: TEMPLATES.riko, amal: TEMPLATES.amal, p1: null, p2: null, p3: null, bobo: TEMPLATES.bobo, nala: TEMPLATES.nala, endboss: TEMPLATES.endboss };
+export const FIGHTERS = { riko: TEMPLATES.riko, amal: TEMPLATES.amal, rito: TEMPLATES.rito, p1: null, p2: null, p3: null, bobo: TEMPLATES.bobo, nala: TEMPLATES.nala, endboss: TEMPLATES.endboss };

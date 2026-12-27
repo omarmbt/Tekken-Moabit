@@ -16,13 +16,14 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run
 const GRIP = { hammer: -.3, stab: .46 }, EDGE = { schwert: [.35, 1.1], hammer: [.5, .86], stab: [.45, .98], bogen: [.2, .72], box: null };
 const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4();
 
+const LEN = { up: UP, fore: FORE, thigh: .42, shin: .41, ankle: .095 }; // Knochenlängen, der Boxer hat eigene
 // Wirft nur Schatten, gezeichnet wird nichts
 const SHADE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export class FighterView {
   constructor(scene, look, el, weapon = look.weapon) {
     this.scene = scene; this.weapon = weapon; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
     this.mat = fighterMaterial(el.color); this.inkMat = inkMaterial(this.mat); this.auraMat = outlineMaterial(.03, el.color, { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    this.nodes = {}; for (const n of NODES) { this.nodes[n] = new THREE.Bone(); this.nodes[n].matrixAutoUpdate = true; } this.tall = 1; this.meshes = [];
+    this.nodes = {}; for (const n of NODES) { this.nodes[n] = new THREE.Bone(); this.nodes[n].matrixAutoUpdate = true; } this.tall = 1; this.len = LEN; this.meshes = [];
     this.cur = new Float32Array(SIZE); this.motion = new Motion(); this.rag = new Ragdoll(); this.strike = new Strike(); this.aim = null;
     this.key = ''; this.blend = 1; this.walk = 0; this.yaw = null; this.flip = 1; this.flash = 0; this.first = true; this.v = new THREE.Vector3(); this.loc = { f: 0, l: 0, el: 'fire' }; this.ik = 0; this.draw = 0; this.wear = 0;
     // Schlagspur der Waffe
@@ -40,10 +41,11 @@ export class FighterView {
     const turn = this.turn = (this.turn || 0) + 1; this.look = look; const model = await loadModel(look, this.weapon); if (turn !== this.turn || this.gone) return;
     const a = assemble(model), first = !this.meshes.length; this.tall = a.tall;
     for (const n of a.names) { const [par, pos] = a.joints[n], b = this.nodes[n]; b.position.set(...pos); (par ? this.nodes[par] : this.body).add(b); } this.nodes.pel.position.set(0, 0, 0);
-    this.nodes.hd.scale.setScalar(look.sex === 'f' ? 1.14 : 1.1); // Kopf etwas größer als in echt, wie im Anime
-    const U = this.mat.userData, f = look.sex === 'f', z = .82 + look.eyes * .36; U.eye.value.set((f ? .0262 : .0252) * (.93 + look.eyes * .14), (f ? .0262 : .0192) * z, f ? .10 : .07, f ? 1 : 0); U.tear.value = f ? 0 : 1; U.iris.value.set(look.eye); U.hair.value.set(look.hair);
+    this.len = a.len || LEN; this.nodes.hd.scale.setScalar(a.map ? 1.05 : look.sex === 'f' ? 1.14 : 1.1); // Kopf etwas größer als in echt, wie im Anime
+    const U = this.mat.userData, f = look.sex === 'f', z = .82 + look.eyes * .36; U.eye.value.set((f ? .0262 : .0252) * (.93 + look.eyes * .14), (f ? .0262 : .0192) * z, f ? .10 : .07, f ? 1 : 0); U.tear.value = f || a.map ? 0 : 1; if (a.map && this.mat.map !== a.map) { this.mat.map = a.map; this.hairMat = this.mat.clone(); this.hairMat.userData = this.mat.userData; this.hairMat.onBeforeCompile = this.mat.onBeforeCompile; this.hairMat.map = a.hair; } U.iris.value.set(look.eye); U.hair.value.set(look.hair);
     const skeleton = new THREE.Skeleton(a.names.map(n => this.nodes[n]), a.inverses); const old = this.meshes, was = this.lod; this.meshes = [];
     for (const [mat, main] of [[this.mat, true], [this.auraMat, false], [this.inkMat, false]]) { const m = new THREE.SkinnedMesh(a.geometry, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = main; if (mat === this.auraMat) { m.visible = !!this.auraOn; m.renderOrder = 2; } if (mat === this.inkMat) m.visible = this.ink !== false; this.root.add(m); this.meshes.push(m); }
+    if (a.map) { const m = new THREE.SkinnedMesh(a.hairGeo, this.hairMat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); if (this.hairMesh) { this.root.remove(this.hairMesh); this.hairMesh.geometry.dispose(); } this.hairMesh = m; if (first) m.visible = false; if (!['faust', 'box'].includes(this.weapon) && !this.kit) { const w = this.weapon; this.prepare([w]).then(() => { this.held = null; this.arm(w); }).catch(() => {}); } }
     const sm = this.shade = new THREE.SkinnedMesh(a.low, SHADE); sm.bind(skeleton, new THREE.Matrix4()); sm.frustumCulled = false; sm.castShadow = true; this.root.add(sm); this.meshes.push(sm); this.lod = [a.geometry, a.far];
     for (const m of old) { this.root.remove(m); } if (old[0]) { for (const g of was) g.dispose(); old[3].geometry.dispose(); old[0].skeleton.dispose(); } if (first) { this.first = this.fresh = true; this.meshes[0].visible = this.meshes[2].visible = this.shade.visible = false; }
   }
@@ -52,7 +54,7 @@ export class FighterView {
   arm(kind) { if (this.held === kind) return; this.held = kind; this.weapon = kind; this.ik = 0; for (const k in this.kit || {}) for (const q of this.kit[k]) q.visible = k === kind; }
   // Weit weg genügt die sparsame Form. Kleine Totzone gegen Flackern.
   detail(px) { if (!this.lod) return; const far = this.isFar ? px < 560 : px < 480; this.isFar = far; for (const k of [0, 1, 2]) this.meshes[k].geometry = this.lod[far || k > 0 ? 1 : 0]; } // die Umrisslinie kommt mit der sparsamen Form aus
-  dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry, ...Object.values(this.kit || {}).map(q => q[0].geometry)]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
+  dispose() { this.gone = true; if (this.hairMesh) { this.hairMesh.geometry.dispose(); this.hairMat.dispose(); } for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry, ...Object.values(this.kit || {}).map(q => q[0].geometry)]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
   aura(on, left, time, rage) {
@@ -91,10 +93,10 @@ export class FighterView {
     this.nodes.tail.rotation.set(0, 0, -.1 - Math.min(.9, speed * 9) * (f.state === 'run' || f.state === 'fly' ? 1 : .4) + Math.sin(time * 5.2) * .07 - f.vy * 3);
 
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
-    let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(...off).applyMatrix4(this.nodes[n].matrixWorld).y - r);
+    let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(off[0], n[0] === 'a' ? -this.len.ankle : off[1], off[2]).applyMatrix4(this.nodes[n].matrixWorld).y - r);
     this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift, 0); this.root.updateMatrixWorld(true);
     const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub);
-    if (this.fresh) { this.fresh = false; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
+    if (this.fresh) { this.fresh = false; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
 
     this.mat.userData.dmg.value += (this.wear - this.mat.userData.dmg.value) * (dt > .5 ? 1 : 1 - Math.exp(-dt * 8)); this.mimic(f, sub, time, dt);
@@ -114,7 +116,7 @@ export class FighterView {
   }
   // Zweite Hand an die Waffe legen (zwei Gelenke, Lösung über den Kosinussatz), beim Bogen die Sehne ziehen
   secondHand(f, dt) {
-    const w = this.weapon, bow = w === 'bogen', want = (bow || GRIP[w] !== undefined) ? gripFor(f) : 0, N = this.nodes; this.ik += (want - this.ik) * (1 - Math.exp(-dt * 22)); if (dt > .5) this.ik = want;
+    const { up: UP, fore: FORE } = this.len, w = this.weapon, bow = w === 'bogen', want = (bow || GRIP[w] !== undefined) ? gripFor(f) : 0, N = this.nodes; this.ik += (want - this.ik) * (1 - Math.exp(-dt * 22)); if (dt > .5) this.ik = want;
     if (bow) {
       const pulling = (f.state === 'shoot' && f.shot === 'arrow' && f.sf < 17) || (f.state === 'attack' && MOVES_HOOK(f) && f.sf < 13), goal = pulling ? Math.min(1, f.sf / 11) : 0; this.draw = pulling ? goal : Math.max(0, this.draw - dt * 14);
       const P = this.string.geometry.attributes.position; v1.set(.735, .125, 0).applyMatrix4(N.wp.matrixWorld).toArray(P.array, 0); v2.set(0, .15 + this.draw * .42, 0).applyMatrix4(N.wp.matrixWorld).toArray(P.array, 3); v1.set(-.735, .125, 0).applyMatrix4(N.wp.matrixWorld).toArray(P.array, 6); P.needsUpdate = true;

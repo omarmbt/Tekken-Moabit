@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { J, SIZE, OX, RY } from './poses.js';
 import { MOVES } from '../data/moves.js';
 
-const THIGH = .42, SHIN = .41, REACH = .822, DOWN = new THREE.Vector3(0, -1, 0), V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
+const DOWN = new THREE.Vector3(0, -1, 0), V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const STAND = new Set(['idle', 'walk', 'crouch', 'block', 'cblock', 'bstun', 'hit', 'attack', 'broken', 'shoot', 'duel', 'throwA', 'hero', 'win', 'crouchidle']);
 const LOOK = { idle: .6, walk: .6, crouch: .5, block: .4, attack: .3, shoot: .5, run: .5, duel: .6, throwA: .4 };
 const h = V(), k = V(), a = V(), t = V(), dir = V(), pole = V(), nk = V(), o1 = V(), o2 = V(), q0 = Q(), q1 = Q(), q2 = Q(), q3 = Q(), qa = Q(), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), one = V();
@@ -35,7 +35,7 @@ export class Motion {
 
   // Beine: Füße stehen fest, Knie und Hüfte richten sich danach
   legs(view, f, p, dt) {
-    const N = view.nodes, root = view.root, big = dt > .2, d = Math.max(dt, 1e-5), tall = view.tall; inv.copy(root.matrixWorld).invert();
+    const { thigh: THIGH, shin: SHIN } = view.len, REACH = THIGH + SHIN - .008, N = view.nodes, root = view.root, big = dt > .2, d = Math.max(dt, 1e-5), tall = view.tall; inv.copy(root.matrixWorld).invert();
     if (this.px !== null && dt > 0 && !big) { const e = 1 - Math.exp(-dt * 18); this.vx += ((p.x - this.px) / d - this.vx) * e; this.vz += ((p.z - this.pz) / d - this.vz) * e; } if (big) this.vx = this.vz = 0; this.px = p.x; this.pz = p.z;
     const speed = Math.hypot(this.vx, this.vz), stand = p.y < .02 && STAND.has(f.state), M = f.state === 'attack' ? MOVES[f.move] : null, end = M ? M.start + M.active + 7 : 0, air = p.y > .3;
     const legs = [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']], fk = [];

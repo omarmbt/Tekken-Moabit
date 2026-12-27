@@ -16,7 +16,8 @@ Kombo-Grenze: ab dem 4. Treffer kürzere Starre (`stunFor`), der 8. wirft um (`C
 Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`). Doppelsprung: `jumps`. Item (Dose): `item`, `power` und Werte in `POWER` (fight.js), abschaltbar im Menü.
 Waffen: `ARMED` in moves.js ersetzt die Schläge je Waffe (`schwert_jab` usw.). Ki-Bomben und Pfeile: `SHOTS`, Zustand `shoot`, Liste `state.shots`. Fliegen: Sprung halten, Zustand `fly`, Flugkraft `fly`, Werte in `FLY`.
 Figuren-Baukasten: `assets/figuren/<m|f|w>/<teil>.bin`, gebaut mit `python3 tools/figuren/modelle.py [m|f|w] [teil ...]` (braucht numpy, scikit-image, fast-simplification). `tools/schau.html` zeigt Figuren und Haltungen zum Prüfen (`?s=jab:8&looks=[...]`).
-Profil: Riko und Amal sind fest, dazu drei eigene Plätze mit Level (höchstens 10 Punkte je Wert, Wirkung bewusst klein). Liegt in localStorage, Umzug über einen Link mit `#profil=`. Eingelesene Daten immer über `cleanSlot`/`cleanLook` prüfen. Eine Online-Speicherung gibt es noch nicht, sie soll in `profile.js` andocken.
+Boxer Rito: `look.figur === 'boxer'`, eigenes feines Netz statt Baukasten (`js/render/boxer.js`, `assets/figuren/boxer/`, `boxer.dat` ist mit gzip gepackt), eigene Knochenlängen in `view.len`, Haare als eigenes Netz `hairMesh`, Waffen kommen über `prepare`/`arm` in die Handschuhe. Im Editor ist sein Aussehen fest. Name und Aussehen sind freigegeben (27.12.2026).
+Profil: Riko, Amal und Rito sind fest, dazu drei eigene Plätze mit Level (höchstens 10 Punkte je Wert, Wirkung bewusst klein). Liegt in localStorage, Umzug über einen Link mit `#profil=`. Eingelesene Daten immer über `cleanSlot`/`cleanLook` prüfen. Eine Online-Speicherung gibt es noch nicht, sie soll in `profile.js` andocken.
 Kombos: Folgen über `chain` in MOVES (auch `jump`), Richtung + Knopf über `MOVE_FOR` (fwd/up/back, runter = wie Ducken), Eingabe-Bits `IN.UP`/`IN.DOWN` (Bild hoch/runter). Übungslisten `COMBOS` und `TURNS`; ein Test prüft, dass jede Folge mit jeder Waffe lückenlos trifft. Spezial am Ende einer Folge = `flow`, 15 % mehr.
 Waffen: Regel `arms` (0 Fäuste, 1 fallen in die Arena, 2 eigene). `state.arm` = Waffe am Boden, `uses` = Treffer bis sie zerbricht (-1 = unbegrenzt), `disarm` bei Griff und Spezial. Waffen kauft man nicht.
 Kampfstile: `ARTS` in poses.js, nur Optik (Haltung, Schläge, Auftritt `SIGN`), Feld `art` im Aussehen.
@@ -59,5 +60,5 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 5.4 (Treffergefühl, neue Trefferreaktionen, ausgestattete Arenen), davor: 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+1. Fertig bis 5.5 (Boxer Rito), davor: 5.4 (Treffergefühl, neue Trefferreaktionen, ausgestattete Arenen), davor: 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
 2. Online-Speicherung der Profile

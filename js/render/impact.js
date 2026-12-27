@@ -29,7 +29,7 @@ function bend(par, S, E, H, tip, goal, k) {
   const c = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))), si = Math.sqrt(1 - c * c); u.copy(dir).multiplyScalar(c).addScaledVector(pole, si); w.copy(dir).multiplyScalar(d).addScaledVector(u, -l1).normalize();
   qs.copy(S.quaternion); qe.copy(qs).multiply(E.quaternion); S.quaternion.premultiply(q.setFromUnitVectors(old, u)); qe.premultiply(q.setFromUnitVectors(fore, w)); E.quaternion.copy(q.copy(S.quaternion).invert().multiply(qe)); S.updateMatrixWorld(true);
 }
-const FIST = new THREE.Vector3(0, -.09, 0), SOLE = new THREE.Vector3(.06, -.07, 0), INSTEP = new THREE.Vector3(.08, -.02, 0), ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const FIST = new THREE.Vector3(0, -.09, 0), GLOVE = new THREE.Vector3(0, -.16, 0), SOLE = new THREE.Vector3(.06, -.07, 0), INSTEP = new THREE.Vector3(.08, -.02, 0), ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const STOMP = new Set(['fkick', 'bkick', 'ukick']), LIMBS = { handL: ['ch', 'sl', 'el', 'handL'], handR: ['ch', 'sr', 'er', 'handR'], footR: ['pel', 'hr', 'kr', 'ar'] };
 const goal = V(), now = V(), USED = new Map(); // welche Hand ein Schlag je Kampfstil benutzt, beim ersten Mal gemessen
 
@@ -49,7 +49,7 @@ export class Strike {
     // Im Moment des Treffers wird die Faust (oder der Fuß) kurz größer, wie im Zeichentrick
     const big = 1 + .2 * power * ss(m.start - 2.5, m.start, time) * (1 - ss(end, end + 6, time)); if (big > 1.004 && id !== 'knee') { N[L[3]].scale.setScalar(big); this.scaled = L[3]; N[L[3]].updateMatrixWorld(true); }
     if (id === 'knee') return; const k = ss(m.start - 3.5, m.start, time) * (1 - ss(end + 1, end + 7, time)); if (k < .01 || !this.hold && !foe) return;
-    if (this.hold) goal.copy(this.hold); else if (!contact(f.move, view, foe, goal)) return; const tip = m.limb === 'footR' ? STOMP.has(id) ? SOLE : INSTEP : FIST; now.copy(tip).applyMatrix4(N[L[3]].matrixWorld);
+    if (this.hold) goal.copy(this.hold); else if (!contact(f.move, view, foe, goal)) return; const tip = m.limb === 'footR' ? STOMP.has(id) ? SOLE : INSTEP : view.look?.figur === 'boxer' ? GLOVE : FIST; now.copy(tip).applyMatrix4(N[L[3]].matrixWorld);
     const far = now.distanceTo(goal), dx = goal.x - view.root.position.x, dz = goal.z - view.root.position.z; if (dx * f.fx + dz * f.fz < .15) return; const amount = k * (1 - ss(m.limb === 'footR' ? 1.2 : 1, m.limb === 'footR' ? 1.6 : 1.35, far)); if (amount > .01) bend(N[L[0]], N[L[1]], N[L[2]], N[L[3]], tip, goal, amount);
   }
 }

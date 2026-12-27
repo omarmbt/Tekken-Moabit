@@ -36,6 +36,7 @@ export function cleanLook(o) {
   for (const [k] of SLIDERS) if (Number.isFinite(o[k])) r[k] = Math.max(0, Math.min(1, o[k]));
   for (const k in OPTIONS) if (has(OPTIONS[k], o[k])) r[k] = o[k];
   for (const k in COLORS) if (hex(o[k])) r[k] = o[k];
+  if (o.figur === 'boxer') r.figur = 'boxer';
   if (WEAPONS[o.weapon]) r.weapon = o.weapon; if (r.sex === 'f') r.beard = '';
   return r;
 }

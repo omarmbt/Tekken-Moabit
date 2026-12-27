@@ -57,7 +57,7 @@ export class View {
   cast(s) {
     while (this.views.length > s.f.length) { this.views.pop()?.dispose(); this.ids.pop(); this.looks.pop(); } // von vier zurück auf zwei
     s.f.forEach((f, i) => {
-      const look = (FIGHTERS[f.id] || FIGHTERS.riko).look, id = [f.id, f.el, f.w0, look.sex].join(), old = this.views[i];
+      const look = (FIGHTERS[f.id] || FIGHTERS.riko).look, id = [f.id, f.el, f.w0, look.sex, look.figur].join(), old = this.views[i];
       if (this.ids[i] !== id) { // neue Figur: die alte bleibt sichtbar, bis alle Teile geladen sind
         this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0);
         this.loading = Promise.all([this.loading, v.ready.then(() => { old?.dispose(); this.prime(); })]);
@@ -258,7 +258,7 @@ this.ctx = this.context(q, w, a, d, t, last); const c2 = M && this.context({ ...
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
     s.f.forEach((f, i) => {
       this.views[i].aim = this.menu || s.gym ? null : this.views[f.tg ?? 1 - i] || null;
-      if (s.arms === 1) { this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); }
+      if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
       const hurt = s.stop > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match); else this.views[i].wear = 0;
       const won = s.match && s.winner === teamOf(i) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
