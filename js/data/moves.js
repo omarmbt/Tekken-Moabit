@@ -7,6 +7,7 @@
 // stun    Trefferstarre                 bstun   Blockstarre
 // push    Rückstoß                      stop    Trefferstopp (kurzes Einfrieren)
 // launch  schleudert hoch               knock   wirft um
+// wide    Trefferbreite zur Seite (Standard .42), schmale Angriffe kann man seitlich ausweichen
 // lunge   Vorwärtsbewegung bis zum Treffer
 // chain   Folgeangriffe je Taste        limb    womit getroffen wird (für Effekte)
 export const MOVES = {
@@ -14,18 +15,36 @@ export const MOVES = {
   cross:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', chain: { punch: 'hook', kick: 'high' } },
   hook:   { name: 'Haken',        start: 9,  active: 3, rec: 22, dmg: 95, reach: 1.12, y: [1.0, 1.6],  level: 'mid',  stun: 26, bstun: 16, push: .11,  stop: 11, lunge: .05, limb: 'handL', knock: true },
   kick:   { name: 'Mittelkick',   start: 10, active: 3, rec: 17, dmg: 70, reach: 1.42, y: [0.7, 1.3],  level: 'mid',  stun: 24, bstun: 15, push: .06,  stop: 7,  lunge: .03, limb: 'footR', chain: { kick: 'spin' } },
-  spin:   { name: 'Drehkick',     start: 13, active: 4, rec: 23, dmg: 105, reach: 1.45, y: [0.8, 1.7], level: 'mid',  stun: 28, bstun: 17, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true },
+  spin:   { name: 'Drehkick',     start: 13, active: 4, rec: 23, dmg: 105, reach: 1.45, y: [0.8, 1.7], level: 'mid',  stun: 28, bstun: 17, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true, wide: .75 },
   high:   { name: 'Kopfkick',     start: 11, active: 3, rec: 24, dmg: 110, reach: 1.4, y: [1.1, 1.8],  level: 'high', stun: 28, bstun: 16, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true },
   upper:  { name: 'Aufwärtshaken', start: 9, active: 4, rec: 25, dmg: 80, reach: 1.12, y: [0.6, 1.9],  level: 'mid',  stun: 30, bstun: 14, push: .022, stop: 10, lunge: .045, limb: 'handR', launch: .152 },
-  sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true },
+  sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true, wide: .8 },
   apunch: { name: 'Sprungschlag', start: 6,  active: 8, rec: 10, dmg: 60, reach: 1.1,  y: [0, 1.4],    level: 'mid',  stun: 24, bstun: 14, push: .05,  stop: 7,  lunge: 0,   limb: 'handR', air: true },
   akick:  { name: 'Sprungkick',   start: 7,  active: 9, rec: 10, dmg: 75, reach: 1.3,  y: [-.2, 1.2],  level: 'mid',  stun: 26, bstun: 15, push: .07,  stop: 8,  lunge: 0,   limb: 'footR', air: true },
-  special:{ name: 'Ringbahn-Faust', start: 18, active: 5, rec: 28, dmg: 60, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 100, fx: true, cine: 'fire' },
+  special:{ name: 'Spezialangriff', start: 18, active: 5, rec: 28, dmg: 60, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 100, fx: true, cine: true },
 };
 
-// Szenen, die ein getroffener Spezialangriff auslöst. hits: [schritt, schaden], slam = Aufprall am Boden
+// Szenen, die ein getroffener Spezialangriff auslöst, eine je Element.
+// a = Weg des Angreifers, d = Weg des Getroffenen: [schritt, vor, hoch, seitlich, übergang]
+//   Meter ab der Stelle, an der der Gegner getroffen wurde. 'S' = bleibt am eigenen Startpunkt.
+//   Übergang: l gleichmäßig, o bremst ab, i beschleunigt, s springt sofort
+// hits = Schritte der Zwischentreffer (je HIT_DMG), am Ende immer Aufprall bei SLAM.
+export const CINE = { hitDmg: 35, slam: 111, slamDmg: 130, end: 152 };
 export const CINES = {
-  fire: { hits: [[62, 35], [72, 35], [82, 35], [100, 35]], slam: [111, 130], end: 152 },
+  fire:  { hits: [62, 72, 82, 100], a: [[38, 'S'], [58, -.32, 3.05, 0, 'o'], [108, -.32, 3.05, 0], [130, -.32, 0, 0, 'i']],
+    d: [[10, 0, 0, 0], [52, .5, 3.2, 0, 'o'], [101, .5, 3.2, 0], [111, 1.2, 0, 0, 'i']] },
+  water: { hits: [48, 62, 76, 98], a: [[26, 'S'], [56, .3, 1.9, 0, 'o'], [90, 1.3, 2.3, 0, 'l'], [104, 1.7, 2.2, 0], [126, 1.8, 0, 0, 'i']],
+    d: [[12, 0, 0, 0], [50, 1.3, 2.0, 0, 'o'], [96, 2.5, 2.5, 0, 'l'], [111, 3.3, 0, 0, 'i']] },
+  earth: { hits: [28, 62, 76, 100], a: [[82, 'S'], [97, -.6, 3.4, 0, 'o'], [106, -.6, 3.3, 0], [124, -.6, 0, 0, 'i']],
+    d: [[26, 0, 0, 0], [46, .1, 3.0, 0, 'o'], [100, .2, 3.1, 0, 'l'], [111, .5, 0, 0, 'i']] },
+  air:   { hits: [44, 58, 72, 100], a: [[30, 'S'], [44, -.7, 1.3, 0, 'o'], [72, -.6, 2.6, 0, 'l'], [98, -.5, 3.2, 0, 'l'], [106, -.5, 3.1, 0], [126, -.5, 0, 0, 'i']],
+    d: [[10, 0, 0, 0], [22, .4, .6, .5, 'l'], [34, 0, 1.1, -.5, 'l'], [46, .4, 1.6, .4, 'l'], [58, 0, 2.1, -.4, 'l'], [72, .3, 2.6, .3, 'l'], [98, .2, 3.2, 0, 'l'], [111, .9, 0, 0, 'i']] },
+  bolt:  { hits: [24, 40, 56, 72], a: [[18, 'S'], [27, 1.7, 0, .2, 'o'], [35, 1.7, 0, .2], [44, -1.6, .3, -1, 'o'], [51, -1.6, 0, -1], [60, 1.5, .5, 1, 'o'], [67, 1.5, 0, 1], [77, -1.8, 0, 0, 'o'], [152, -1.8, 0, 0]],
+    d: [[20, 0, 0, 0], [40, 0, .5, 0, 'o'], [72, 0, 1.1, 0, 'l'], [98, 0, 2.3, 0, 'o'], [105, 0, 2.3, 0], [111, 0, 0, 0, 'i']] },
+  ghost: { hits: [52, 66, 80, 100], a: [[18, 'S'], [46, -1.7, 1.0, 0, 'o'], [88, -1.5, 1.9, 0, 'l'], [98, -.6, 2.7, 0, 'i'], [106, -.6, 2.6, 0], [126, -.6, 0, 0, 'i']],
+    d: [[16, 0, 0, 0], [46, .1, 1.7, 0, 'o'], [88, .1, 2.2, 0, 'l'], [101, .1, 2.4, 0, 'l'], [111, .7, 0, 0, 'i']] },
+  dark:  { hits: [60, 70, 80, 100], a: [[14, 'S'], [30, 'S', -2.1, 0, 'i'], [85, -.6, -2.1, 0, 's'], [86, -.6, 3.3, 0, 's'], [106, -.6, 3.2, 0], [124, -.6, 0, 0, 'i']],
+    d: [[14, 0, 0, 0], [32, 0, -2.1, 0, 'i'], [44, 0, -2.1, 0], [58, 0, 2.6, 0, 'o'], [101, 0, 2.7, 0, 'l'], [111, .3, 0, 0, 'i']] },
 };
 
 // Welche Taste löst in welcher Haltung welchen Angriff aus?

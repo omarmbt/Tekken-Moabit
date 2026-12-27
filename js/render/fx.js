@@ -1,73 +1,88 @@
-// Treffer-Effekte: Comic-Sterne, Splitter, Staub, Comic-Wörter und das Leuchten beim Spezialangriff.
+// Treffer-Effekte und Teilchen: Comic-Sterne, Splitter, Staub, Comic-Wörter, Bodenringe und Felsen.
 import * as THREE from 'three';
-import { canvasTexture } from './build.js';
+import { canvasTexture, blob, merge, toon, outlineMaterial } from './build.js';
+import { ELEMENTS } from '../data/elements.js';
 
+const INK = '#17121f', R = Math.random;
 const star = (c, W, points, r1, r2, fill, edge) => {
   c.beginPath(); for (let i = 0; i < points * 2; i++) { const r = (i % 2 ? r2 : r1 * (.82 + .18 * ((i * 7) % 5) / 4)) * W, a = i / points * Math.PI; c.lineTo(W / 2 + Math.cos(a) * r, W / 2 + Math.sin(a) * r); } c.closePath();
   if (edge) { c.strokeStyle = edge; c.lineWidth = W * .035; c.lineJoin = 'round'; c.stroke(); } c.fillStyle = fill; c.fill();
 };
 const word = (t, col) => canvasTexture(384, 192, (c, W, H) => {
   c.translate(W / 2, H / 2); c.rotate(-.1); c.font = 'italic 900 128px "Barlow Condensed"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  c.strokeStyle = '#17121f'; c.lineWidth = 34; c.strokeText(t, 4, 6, W - 50); c.strokeStyle = '#fff3dc'; c.lineWidth = 14; c.strokeText(t, 0, 0, W - 50); c.fillStyle = col; c.fillText(t, 0, 0, W - 50);
+  c.strokeStyle = INK; c.lineWidth = 34; c.strokeText(t, 4, 6, W - 50); c.strokeStyle = '#fff3dc'; c.lineWidth = 14; c.strokeText(t, 0, 0, W - 50); c.fillStyle = col; c.fillText(t, 0, 0, W - 50);
 });
+const T = (d, s = 128) => canvasTexture(s, s, d);
+const drop = (c, k, dy) => { c.beginPath(); c.moveTo(64, 8 + dy); c.bezierCurveTo(64 + 14 * k, 40, 64 + 46 * k, 58, 64 + 40 * k, 90); c.bezierCurveTo(64 + 30 * k, 124, 64 - 30 * k, 124, 64 - 40 * k, 90); c.bezierCurveTo(64 - 44 * k, 66, 64 - 16 * k, 54, 64, 8 + dy); c.fill(); };
+const layers = (c, list) => list.forEach(([k, col, dy]) => { c.fillStyle = col; drop(c, k, dy); });
 
 export class Effects {
   constructor(scene) {
-    this.scene = scene; this.live = []; this.free = {};
-    const T = (d, s = 256) => canvasTexture(s, s, d);
+    this.scene = scene; this.live = []; this.free = { true: [], false: [] }; this.rx = 1; this.rz = 0; this.v = new THREE.Vector3();
     this.tex = {
-      hit: T((c, W) => { star(c, W, 9, .47, .2, '#ff7a2f', '#17121f'); star(c, W, 9, .35, .15, '#ffd21f'); star(c, W, 8, .2, .1, '#ffffff'); }),
-      block: T((c, W) => { star(c, W, 8, .44, .22, '#4fc3ff', '#17121f'); star(c, W, 8, .28, .14, '#ffffff'); }),
-      shard: T((c) => { c.fillStyle = '#17121f'; c.beginPath(); c.moveTo(2, 32); c.lineTo(32, 8); c.lineTo(62, 32); c.lineTo(32, 56); c.fill(); c.fillStyle = '#ffe04a'; c.beginPath(); c.moveTo(12, 32); c.lineTo(32, 17); c.lineTo(52, 32); c.lineTo(32, 47); c.fill(); }, 64),
-      dust: T((c) => { c.fillStyle = '#17121f'; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.fill(); c.fillStyle = '#d9c3cf'; c.beginPath(); c.arc(64, 64, 45, 0, 7); c.fill(); }, 128),
-      glow: T((c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,220,60,.9)'); g.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }, 128),
-      flame: T((c) => {
-        const f = (k, col, dy) => { c.fillStyle = col; c.beginPath(); c.moveTo(64, 8 + dy); c.bezierCurveTo(64 + 14 * k, 40, 64 + 46 * k, 58, 64 + 40 * k, 90); c.bezierCurveTo(64 + 30 * k, 124, 64 - 30 * k, 124, 64 - 40 * k, 90); c.bezierCurveTo(64 - 44 * k, 66, 64 - 16 * k, 54, 64, 8 + dy); c.fill(); };
-        f(1.12, '#8f1a2c', 0); f(.94, '#ff5a1f', 8); f(.62, '#ffb21f', 34); f(.34, '#fff6c4', 60);
-      }, 128),
-      ring: T((c) => { c.lineWidth = 26; c.strokeStyle = '#ff5a1f'; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); c.lineWidth = 11; c.strokeStyle = '#ffe04a'; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); }),
-      hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), special: word('KAWUMM!', '#ff7a2f'), ko: word('PATSCH!', '#e5383b'), slam: word('BOOOM!', '#ffd21f'),
+      hit: T((c, W) => { star(c, W, 9, .47, .2, '#ff7a2f', INK); star(c, W, 9, .35, .15, '#ffd21f'); star(c, W, 8, .2, .1, '#ffffff'); }, 256),
+      block: T((c, W) => { star(c, W, 8, .44, .22, '#4fc3ff', INK); star(c, W, 8, .28, .14, '#ffffff'); }, 256),
+      shard: T((c) => { c.fillStyle = INK; c.beginPath(); c.moveTo(2, 32); c.lineTo(32, 8); c.lineTo(62, 32); c.lineTo(32, 56); c.fill(); c.fillStyle = '#ffe04a'; c.beginPath(); c.moveTo(12, 32); c.lineTo(32, 17); c.lineTo(52, 32); c.lineTo(32, 47); c.fill(); }, 64),
+      puff: T((c) => { c.fillStyle = INK; c.beginPath(); c.arc(64, 64, 52, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 45, 0, 7); c.fill(); c.fillStyle = 'rgba(30,15,60,.22)'; c.beginPath(); c.arc(64, 64, 45, .3, 2.6); c.fill(); }),
+      glow: T((c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }),
+      fire: T(c => layers(c, [[1.12, '#8f1a2c', 0], [.94, '#ff5a1f', 8], [.62, '#ffb21f', 34], [.34, '#fff6c4', 60]])),
+      water: T(c => layers(c, [[1.12, '#123a8f', 0], [.94, '#2f9dff', 8], [.6, '#8fe0ff', 38], [.3, '#ffffff', 66]])),
+      ghost: T(c => {
+        const body = (k, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(64 - 40 * k, 118); c.bezierCurveTo(64 - 52 * k, 40, 64 - 30 * k, 64 - 56 * k, 64, 64 - 56 * k); c.bezierCurveTo(64 + 30 * k, 64 - 56 * k, 64 + 52 * k, 40, 64 + 40 * k, 118); for (let i = 1; i <= 4; i++) c.lineTo(64 + 40 * k - i * 20 * k, i % 2 ? 100 : 118); c.fill(); };
+        body(1, '#0d4a3a'); body(.84, '#aaffd2'); c.fillStyle = '#0d2a2a'; for (const x of [48, 80]) { c.beginPath(); c.ellipse(x, 52, 7, 11, 0, 0, 7); c.fill(); } c.beginPath(); c.ellipse(64, 80, 8, 13, 0, 0, 7); c.fill();
+      }),
+      swirl: T(c => { c.lineCap = 'round'; for (const [w, col] of [[20, '#1c5a5c'], [12, '#dffcf4']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.ellipse(64, 64, 50, 20, 0, .4, 4.6); c.stroke(); c.beginPath(); c.ellipse(70, 62, 28, 9, 0, 3.4, 6.9); c.stroke(); } }),
+      bolt: T(c => { const p = [[70, 0], [38, 58], [62, 56], [44, 128], [94, 44], [68, 48], [92, 0]]; const d = () => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); }; c.lineJoin = 'round'; d(); c.strokeStyle = '#7a4a00'; c.lineWidth = 9; c.stroke(); c.fillStyle = '#ffe21f'; c.fill(); c.translate(66, 60); c.scale(.55, .8); c.translate(-66, -60); d(); c.fillStyle = '#fff'; c.fill(); }),
+      slash: T(c => { for (const [k, col] of [[1, '#1a0833'], [.72, '#8a3ff0'], [.34, '#f4e0ff']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 64 - 22 * k, 128, 64); c.quadraticCurveTo(64, 64 + 22 * k, 0, 64); c.fill(); } }),
+      hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), ko: word('PATSCH!', '#e5383b'),
+      ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, e]) => ['word_' + k, word(e.word, e.color)])),
     };
+    const ringTex = T((c) => { c.lineWidth = 26; c.strokeStyle = '#999'; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); c.lineWidth = 11; c.strokeStyle = '#fff'; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); }, 256);
+    const flat = map => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 2; scene.add(m); return { m, t: 9, life: 1 }; };
+    this.rings = Array.from({ length: 5 }, () => flat(ringTex)); this.nextRing = 0;
+    this.hole = flat(T(c => { const g = c.createRadialGradient(128, 128, 10, 128, 128, 126); g.addColorStop(0, '#000'); g.addColorStop(.66, '#07020f'); g.addColorStop(.8, '#6a1fd0'); g.addColorStop(.88, '#d08aff'); g.addColorStop(1, 'rgba(120,40,240,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }, 256)).m;
+    // Felsen aus Pflastersteinen
+    const rock = merge([[blob(.62, .5, .56, .42, 10), '#8d7f99'], [blob(.4, .3, .4, .45, 8), '#b3a4b8', [.16, .2, .1], [20, 30, 10]], [blob(.3, .26, .34, .45, 8), '#6b5c7d', [-.22, -.1, .16], [10, 60, 20]]]), out = outlineMaterial(.018), mat = toon();
+    this.rocks = Array.from({ length: 14 }, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(rock, mat), new THREE.Mesh(rock, out)); g.visible = false; scene.add(g); return { g, t: 9, life: 1, v: new THREE.Vector3(), s: 1 }; }); this.nextRock = 0;
   }
+  // vr = Tempo nach rechts im Bild, vx/vz = Tempo in der Welt
   spawn(tex, o) {
-    const add = tex === 'glow', pool = this.free[add] ||= [];
-    const s = pool.pop() || new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
-    s.material.map = this.tex[tex]; s.material.depthTest = !!o.depth; s.position.set(o.x, o.y, o.z ?? .45); s.renderOrder = o.order ?? 5; s.material.rotation = o.rot || 0;
+    const s = this.free[!!o.add].pop() || new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending })), m = s.material;
+    m.map = this.tex[tex]; m.depthTest = !!o.depth; m.color.set(o.color || '#ffffff'); m.rotation = o.rot || 0; s.position.set(o.x, o.y, o.z); s.renderOrder = o.order ?? 5;
     this.scene.add(s);
-    this.live.push({ s, add, t: 0, life: .25, vx: 0, vy: 0, g: 0, size: .5, grow: 0, aspect: 1, spin: 0, ...o });
+    const p = { s, add: false, t: 0, life: .25, vx: 0, vy: 0, vz: 0, g: 0, size: .5, grow: 0, aspect: 1, spin: 0, alpha: 1, floor: .04, ...o };
+    if (o.vr) { p.vx += this.rx * o.vr; p.vz += this.rz * o.vr; }
+    this.live.push(p);
   }
-  hit(e, facing) {
-    const k = .36 + e.power * .034, r = Math.random;
-    this.spawn('hit', { x: e.x, y: e.y, size: k, grow: 1.6, life: .15, rot: r() * 6 });
+  ring(x, z, color, size = .5, grow = 9, life = .5) { const r = this.rings[this.nextRing = (this.nextRing + 1) % this.rings.length]; r.m.position.set(x, .03, z); r.m.material.color.set(color); Object.assign(r, { t: 0, life, size, grow }); }
+  rock(x, y, z, vx, vy, vz, size = 1, life = .9) { const r = this.rocks[this.nextRock = (this.nextRock + 1) % this.rocks.length]; r.g.position.set(x, y, z); r.g.rotation.set(R() * 6, R() * 6, R() * 6); r.v.set(vx, vy, vz); Object.assign(r, { t: 0, life, s: size }); return r; }
+
+  hit(e, f, el) {
+    const k = .36 + e.power * .034, dir = Math.sign(f.fx * this.rx + f.fz * this.rz) || 1;
+    this.spawn('hit', { x: e.x, y: e.y, z: e.z, size: k, grow: 1.6, life: .15, rot: R() * 6, color: e.quiet ? el.light : undefined });
     const n = 4 + Math.round(e.power * .6);
-    for (let i = 0; i < n; i++) { const a = (r() - .5) * 2.4, v = 2 + r() * 4; this.spawn('shard', { x: e.x, y: e.y, vx: Math.cos(a) * v * facing, vy: Math.sin(a) * v + 1.4, g: 11, size: .09 + r() * .1, life: .3 + r() * .22, rot: r() * 6, spin: 12 }); }
-    const w = e.quiet ? null : e.ko ? 'ko' : this.tex[e.move] ? e.move : null;
-    if (w) this.spawn(w, { x: e.x + facing * .25, y: Math.min(e.y + .6, 1.95), size: .56, aspect: 2, grow: .35, life: .62, vy: .5, order: 7, pop: true });
+    for (let i = 0; i < n; i++) { const a = (R() - .5) * 2.4, v = 2 + R() * 4; this.spawn('shard', { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v * dir, vy: Math.sin(a) * v + 1.4, g: 11, size: .09 + R() * .1, life: .3 + R() * .22, rot: R() * 6, spin: 12 }); }
+    const w = e.quiet ? null : e.ko ? 'ko' : ['hook', 'high', 'spin'].includes(e.move) ? e.move : null;
+    if (w) this.spawn(w, { x: e.x + this.rx * dir * .25, y: Math.min(e.y + .6, 1.95), z: e.z + this.rz * dir * .25, size: .56, aspect: 2, grow: .35, life: .62, vy: .5, order: 7, pop: true });
   }
-  block(e) { this.spawn('block', { x: e.x, y: e.y, size: .46, grow: 1.3, life: .15, rot: Math.random() * 6 }); }
-  dust(x, n = 5, dir = 0) { for (let i = 0; i < n; i++) { const a = Math.random() - .5; this.spawn('dust', { x: x + a * .5, y: .07, z: .3 + Math.random() * .3, vx: a * 3 - dir * 1.4, vy: .5 + Math.random() * .5, size: .12 + Math.random() * .12, grow: .5, life: .3 + Math.random() * .15, order: 4 }); } }
-  flame(x, y, z, size, vx = 0, vy = 1.6, life = .42) { const r = Math.random; this.spawn('flame', { x, y, z, size: size * (.7 + r() * .6), vx: vx + (r() - .5) * .8, vy: vy * (.7 + r() * .6), grow: -size * 1.5, life: life * (.7 + r() * .6), rot: (r() - .5) * .5, aspect: .7, depth: true, order: 3 }); }
-  // Feuerwirbel um eine Achse, von unten bis zur Höhe top
-  column(x, top, time) {
-    for (let i = 0; i < 3; i++) { const u = Math.random(), a = time * 15 + u * 9 + i * 2.1, r = .28 + u * .3; this.flame(x + Math.cos(a) * r, .1 + u * top, Math.sin(a) * r - .12, Math.sin(a) > .2 ? .34 : .66, -Math.sin(a) * 1.4, 3.2, .36); }
-    this.spawn('glow', { x, y: .3 + Math.random() * top, z: -.4, size: 1.3, grow: -1.5, life: .2, order: 2 });
-  }
-  slam(x) {
-    this.spawn('glow', { x, y: .5, size: 5, grow: -4, life: .4, order: 6 });
-    this.spawn('ring', { x, y: .1, size: .5, grow: 7, aspect: 3.6, life: .5, order: 4 }); this.spawn('ring', { x, y: .1, size: .2, grow: 4.5, aspect: 3.6, life: .55, order: 4 });
-    this.spawn('hit', { x, y: .5, size: 1.1, grow: 3, life: .2, rot: 1 });
-    this.spawn('slam', { x, y: 1.75, size: 1.05, aspect: 2, grow: .3, life: 1, vy: .25, order: 8, pop: true });
-    for (let i = 0; i < 34; i++) { const u = (i / 33 - .5) * 2; this.flame(x + u * .5, .15, .5 - Math.random(), .8 - Math.abs(u) * .2, u * 5.5, 4.6 * (1.1 - Math.abs(u)), .7); }
-    this.dust(x, 12);
-  }
-  trail(p, big) { this.spawn('glow', { x: p.x, y: p.y, z: p.z, size: big ? .7 : .42, grow: -1.4, life: .16, order: 6 }); }
+  block(e) { this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .46, grow: 1.3, life: .15, rot: R() * 6 }); }
+  dust(x, z, n = 5, color = '#c9d6f2', spread = 3) { for (let i = 0; i < n; i++) { const a = R() * 6.3, v = spread * (.4 + R() * .6) * .6; this.spawn('puff', { x: x + Math.cos(a) * .2, y: .08, z: z + Math.sin(a) * .2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + R() * .5, size: .12 + R() * .12, grow: .5, life: .3 + R() * .15, color, depth: true, order: 4 }); } }
+  glow(x, y, z, size, color, life = .16, order = 6) { this.spawn('glow', { x, y, z, size, grow: -size * 1.5, life, color, add: true, order, depth: order < 5 }); }
+
   update(dt) {
     for (let i = this.live.length - 1; i >= 0; i--) {
-      const p = this.live[i], m = p.s.material; p.t += dt;
-      if (p.t >= p.life) { this.scene.remove(p.s); this.free[p.add].push(p.s); this.live.splice(i, 1); continue; }
-      p.vy -= p.g * dt; p.s.position.x += p.vx * dt; p.s.position.y = Math.max(.04, p.s.position.y + p.vy * dt); m.rotation += p.spin * dt;
+      const p = this.live[i], m = p.s.material, q = p.s.position; p.t += dt;
+      if (p.t >= p.life) { this.scene.remove(p.s); this.free[!!p.add].push(p.s); this.live.splice(i, 1); continue; }
+      p.vy -= p.g * dt; q.x += p.vx * dt; q.z += p.vz * dt; q.y = Math.max(p.floor, q.y + p.vy * dt); m.rotation += p.spin * dt;
       const k = p.t / p.life, pop = p.pop ? Math.min(1, p.t * 12) * (1 + .35 * Math.max(0, 1 - p.t * 7)) : 1, sz = Math.max(.01, (p.size + p.grow * p.t) * pop);
-      p.s.scale.set(sz * p.aspect, sz, 1); m.opacity = k > .6 ? (1 - k) / .4 : 1;
+      p.s.scale.set(sz * p.aspect, sz, 1); m.opacity = p.alpha * (k > .6 ? (1 - k) / .4 : 1);
+    }
+    for (const r of this.rings) { r.t += dt; r.m.visible = r.t < r.life; if (r.m.visible) { r.m.scale.setScalar(r.size + r.grow * r.t); r.m.material.opacity = 1 - r.t / r.life; } }
+    for (const r of this.rocks) {
+      r.t += dt; r.g.visible = r.t < r.life; if (!r.g.visible) continue;
+      r.v.y -= 13 * dt * (r.still ? 0 : 1); r.g.position.addScaledVector(r.v, dt); if (r.g.position.y < .12 && r.v.y < 0) { r.g.position.y = .12; r.v.y *= -.4; r.v.x *= .7; r.v.z *= .7; }
+      r.g.rotation.x += r.v.z * dt * 2; r.g.rotation.z -= r.v.x * dt * 2; r.g.scale.setScalar(r.s * Math.min(1, (r.life - r.t) * 5));
     }
   }
+  clear() { for (const p of this.live) { this.scene.remove(p.s); this.free[!!p.add].push(p.s); } this.live.length = 0; for (const r of [...this.rings, ...this.rocks]) r.t = 9; this.hole.visible = false; }
 }

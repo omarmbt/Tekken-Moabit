@@ -4,14 +4,15 @@
 Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ordner `/`). Kein Build-Schritt, nur relative Pfade, keine CDNs.
 
 ## Aufbau
-- `js/data/` Moves und Kämpfer als reine Daten
-- `js/sim/fight.js` Kampflogik: 60 Schritte/s, deterministisch, JSON-fähiger Zustand. Kein DOM, kein Three.js, kein `Math.random`/`Date`/`Math.sin`.
-- `js/sim/controllers.js` Wer steuert einen Kämpfer (Mensch, Trainingspuppe, später Computer und Online)
-- `js/render/` Three.js: `poses.js` Haltungen, `fighter.js` Figur, `arena.js` Straße, `fx.js` Effekte, `view.js` Kamera
-- `js/ui/` Eingabe, Ton (im Browser erzeugt), Anzeige
+- `js/data/` Moves und Szenen-Wege (`moves.js`), Kämpfer (`fighters.js`), Elemente (`elements.js`) als reine Daten
+- `js/sim/fight.js` Kampflogik: 60 Schritte/s, deterministisch, JSON-fähiger Zustand, Bewegung in x und z. Kein DOM, kein Three.js, kein `Math.random`/`Date`. Eingabe = Tasten-Bits plus Laufrichtung in Weltkoordinaten (`dirBits`).
+- `js/sim/controllers.js` Wer steuert einen Kämpfer: Mensch oder Computergegner (`LEVELS`), später Online
+- `js/render/` Three.js: `poses.js` Haltungen, `fighter.js` Figuren (Körperbau `BUILD`), `arena.js` Bolzplatz, `fx.js` Teilchen, `scenes.js` Element-Szenen, `view.js` Kamera
+- `js/ui/` Eingabe, Ton (im Browser erzeugt), Anzeige, Menü (Auswahl in localStorage)
 - `vendor/three/` Three.js 0.188, verkleinert
 
-Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Bei vollem Balken löst ein Treffer eine Szene aus: Ablauf in `CINES` (moves.js) und `cineStep` (fight.js), Haltungen `CINE_A`/`CINE_D` (poses.js), Kamera und Feuer in `cinema` (view.js).
+Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Bei vollem Balken löst ein Treffer die Szene des Elements aus: Wege in `CINES` (moves.js), Haltungen in `SCENES` (poses.js), Effekte in `SCENE_FX` (scenes.js), Name und Farbe in `elements.js`. Alle Elemente machen gleich viel Schaden.
+Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitzers).
 
 ## Regeln
 - Nur eigene Figuren, Namen, Moves und Logos. Nichts aus Tekken oder anderen Spielen.
@@ -27,9 +28,9 @@ Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Be
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Training gegen stillstehenden Gegner (fertig in 1.0)
-2. Feinschliff nach Feedback (1.1: Energie über Kombos, Feuer-Szene). Geplant: eigene Spezialszene je Figur nach Wünschen des Besitzers
-3. Figurenauswahl, Editor, Speichern
-4. Computergegner
+1. Training, Energie, Feuer-Szene (1.0, 1.1)
+2. Freie Bewegung auf dem Bolzplatz, 6 Kämpfer, 7 Elemente, Gegner in 5 Stufen (2.0)
+3. Feinschliff nach Feedback, Figuren nach Vorbild der Freunde (mit Einverständnis)
+4. Charakter-Editor und Fortschritt
 5. Online 1 gegen 1 per Einladungslink
 6. Turnier mit Zuschauen

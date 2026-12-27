@@ -71,6 +71,16 @@ const P = Object.fromEntries(Object.entries({
   flyB: from(LYING, { pel: [0, -14, 414], sp: [0, 0, -12], ch: [0, 0, -12], hd: [0, 0, -14], sl: [30, 0, 84], el: [0, 0, 14], sr: [-34, 0, 70], er: [0, 0, 18], hl: [8, 0, 42], kl: [0, 0, -40], hr: [-8, 0, 24], kr: [0, 0, -52] }),
   flyHit: from(LYING, { pel: [0, -14, 392], sp: [0, 0, -34], ch: [0, 0, -30], hd: [0, 0, 24], sl: [30, 0, 120], el: [0, 0, 6], sr: [-34, 0, 108], er: [0, 0, 8], hl: [8, 0, 70], kl: [0, 0, -20], hr: [-8, 0, 58], kr: [0, 0, -26] }),
   lyingB: from(LYING, { pel: [0, -10, 448] }),
+  push: from(GUARD, { pel: [0, -10, 0], sp: [0, 0, -8], ch: [0, 0, -10], hd: [0, 0, 6], sl: [6, 0, 108], el: [0, 0, 6], sr: [-6, 0, 108], er: [0, 0, 6], hl: [10, 0, 56], kl: [0, 0, -60], hr: [-10, 0, -40], kr: [0, 0, -10], ox: .1 }),
+  raise: from(GUARD, { pel: [0, -10, 0], sp: [0, 0, 6], ch: [0, 0, 8], hd: [0, 0, 14], sl: [40, 0, 150], el: [0, 0, 24], sr: [-40, 0, 150], er: [0, 0, 24], hl: [18, 0, 24], kl: [0, 0, -36], hr: [-18, 0, -12], kr: [0, 0, -30] }),
+  spread: from(AIR, { pel: [0, 0, 0], sp: [0, 0, 6], ch: [0, 0, 8], hd: [0, 0, 0], sl: [78, 0, 20], el: [0, 0, 34], sr: [-78, 0, 20], er: [0, 0, 34], hl: [8, 0, 16], kl: [0, 0, -40], hr: [-8, 0, -4], kr: [0, 0, -30], ar: [0, 0, -30], al: [0, 0, -26] }),
+  surf: from(GUARD, { pel: [0, -60, 0], sp: [0, 0, -10], ch: [0, 0, -6], sl: [60, 0, 60], el: [0, 0, 20], sr: [-80, 0, 10], er: [0, 0, 14], hl: [26, 0, 50], kl: [0, 0, -72], hr: [-26, 0, 6], kr: [0, 0, -66] }),
+  pull: from(GUARD, { sp: [0, 0, 8], ch: [0, 0, 8], sl: [20, 0, 40], el: [0, 0, 120], sr: [-20, 0, 40], er: [0, 0, 120], hl: [12, 0, 44], kl: [0, 0, -66], hr: [-12, 0, -8], kr: [0, 0, -60] }),
+  dashAir: from(GUARD, { pel: [0, 0, -30], sp: [0, 0, -16], ch: [0, 14, -14], hd: [0, 0, 44], sr: [0, 0, 150], er: [0, 0, 0], sl: [20, 0, -20], el: [0, 0, 30], hl: [4, 0, 40], kl: [0, 0, -80], hr: [-4, 0, -30], kr: [0, 0, -16], ar: [0, 0, -30] }),
+  float: from(LYING, { pel: [0, -10, 20], sp: [0, 0, 8], ch: [0, 0, 10], hd: [0, 0, 18], sl: [66, 0, 10], el: [0, 0, 24], sr: [-66, 0, 6], er: [0, 0, 24], hl: [10, 0, 20], kl: [0, 0, -36], hr: [-10, 0, -4], kr: [0, 0, -30] }),
+  zap: from(LYING, { pel: [0, -10, 8], sp: [0, 0, 14], ch: [0, 0, 16], hd: [0, 0, 24], sl: [84, 0, 0], el: [0, 0, 50], sr: [-84, 0, 0], er: [0, 0, 50], hl: [24, 0, 14], kl: [0, 0, -24], hr: [-24, 0, -6], kr: [0, 0, -20] }),
+  run1: from(GUARD, { pel: [0, -8, -6], sp: [0, 0, -10], ch: [0, 0, -6], hd: [0, 0, 18], sl: [8, 0, 20], el: [0, 0, 92], sr: [-8, 0, 20], er: [0, 0, 92], hl: [2, 0, 0], kl: [0, 0, 0], hr: [-2, 0, 0], kr: [0, 0, 0] }),
+  hero: from(GUARD, { pel: [0, 0, 2], sp: [0, 0, 1], ch: [0, 0, 3], hd: [0, 14, -4], sl: [30, -14, -8], el: [0, 0, 46], sr: [-30, 14, -8], er: [0, 0, 46], hl: [17, 0, 12], kl: [0, 0, -16], al: [-14, 0, 4], hr: [-17, 0, -2], kr: [0, 0, -12], ar: [14, 0, 10] }),
   getup1: from(CROUCH, { pel: [0, -30, 24], sp: [0, 0, -20], sr: [-40, 0, -30], er: [0, 0, 6] }),
 }).map(([k, v]) => [k, make(v)]));
 
@@ -98,24 +108,53 @@ const ATTACK = {
   apunch: strike(P.apunch0, P.apunch1, { base: P.air, hold: 8 }), akick: strike(P.akick0, P.akick1, { base: P.air, hold: 8 }),
   special: strike(P.spec0, P.spec1, { hold: 9 }),
 };
+const spinY = (pose, deg) => { const a = pose.slice(); a[RY] = deg; return a; };
 const CINE_A = [[0, P.spec1], [20, P.spec1], [32, P.upper0], [40, P.upper1, 'out'], [54, P.upper1], [58, P.apunch0], [62, P.apunch1, 'out'], [66, P.apunch1], [72, P.airL, 'out'], [76, P.airL], [82, P.apunch1, 'out'], [85, P.apunch1], [94, P.ham0], [96, P.ham0], [100, P.ham1, 'out'], [112, P.ham1], [122, P.air], [130, P.crouch], [138, P.crouch], [152, P.guard]];
 const CINE_D = [[0, P.hitHigh], [9, P.hitHigh], [30, P.flyA, 'lin'], [52, P.flyB, 'lin'], [61, P.flyB], [63, P.flyHit], [70, P.flyB], [73, P.flyHit], [80, P.flyB], [83, P.flyHit], [92, P.flyB], [99, P.flyB], [101, P.flyHit], [110, P.lyingB]];
+// Haltungen je Element: a = Angreifer, d = Getroffener
+const HAM = [[94, P.ham0], [96, P.ham0], [100, P.ham1, 'out'], [112, P.ham1], [118, P.air], [126, P.crouch], [136, P.crouch], [152, P.guard]];
+const TUMBLE_END = [[100, P.flyB], [102, P.flyHit], [110, P.lyingB]];
+const SCENES = {
+  fire: { a: CINE_A, d: CINE_D },
+  water: { a: [[0, P.spec1], [12, P.spec1], [22, P.pull], [28, P.push, 'out'], [44, P.push], [54, P.surf], [88, P.surf], [94, P.akick0], [98, P.high1, 'out'], [106, P.high1], [116, P.air], [126, P.crouch], [136, P.crouch], [152, P.guard]],
+    d: [[0, P.hitHigh], [14, P.hitHigh], [48, P.flyA, 'lin'], [78, P.flyB, 'lin'], ...TUMBLE_END] },
+  earth: { a: [[0, P.spec1], [10, P.spec1], [18, P.ham0], [21, P.ham0], [26, P.upper0, 'out'], [40, P.upper0], [52, P.raise], [58, P.raise], [62, P.push, 'out'], [68, P.raise], [72, P.raise], [76, P.push, 'out'], [82, P.crouch], [90, P.air], ...HAM],
+    d: [[0, P.hitLow], [26, P.hitLow], [34, P.flyHit], [60, P.flyB], [63, P.flyHit], [72, P.flyB], [77, P.flyHit], [88, P.flyB], ...TUMBLE_END] },
+  air: { a: [[0, P.spec1], [12, P.spec1], [24, P.crouch], [36, P.kick0], [44, spinY(P.high1, 360), 'lin'], [58, spinY(P.high1, 720), 'lin'], [72, spinY(P.high1, 1080), 'lin'], [84, spinY(P.air, 1080)], [94, spinY(P.ham0, 1080)], [96, spinY(P.ham0, 1080)], [100, spinY(P.ham1, 1080), 'out'], [112, spinY(P.ham1, 1080)], [126, spinY(P.crouch, 1080)], [152, spinY(P.guard, 1080)]],
+    d: [[0, P.hitHigh], [10, P.hitHigh], [22, spinY(P.zap, 200), 'lin'], [98, spinY(P.float, 1800), 'lin'], [102, spinY(P.flyHit, 1800)], [110, spinY(P.lyingB, 1800)]] },
+  bolt: { a: [[0, P.spec1], [14, P.pull], [18, P.dashF], [24, P.cross1, 'out'], [30, P.cross1], [35, P.pull], [40, P.high1, 'out'], [46, P.high1], [51, P.pull], [56, P.cross1, 'out'], [62, P.cross1], [67, P.pull], [72, P.kick1, 'out'], [78, P.guard], [88, P.pull], [96, P.raise, 'out'], [106, P.raise], [110, P.ham1, 'out'], [130, P.ham1], [152, P.guard]],
+    d: [[0, P.hitHigh], [22, P.hitHigh], [25, P.zap], [36, P.float], [41, P.zap], [52, P.float], [57, P.zap], [68, P.float], [73, P.zap], [84, P.float], [104, P.zap], [110, P.lying]] },
+  ghost: { a: [[0, P.spec1], [14, P.pull], [30, P.spread], [48, P.spread], [52, P.push, 'out'], [60, P.spread], [66, P.push, 'out'], [74, P.spread], [80, P.push, 'out'], [90, P.spread], ...HAM],
+    d: [[0, P.hitHigh], [16, P.hitHigh], [46, P.float], [51, P.float], [53, P.zap], [64, P.float], [67, P.hitLow], [78, P.float], [81, P.zap], [96, P.float], [101, P.flyHit], [110, P.lyingB]] },
+  dark: { a: [[0, P.spec1], [8, P.pull], [40, P.pull], [84, P.ham0], ...HAM],
+    d: [[0, P.hitHigh], [14, P.raise], [40, P.raise], [48, P.flyA], [58, P.flyB, 'lin'], [61, P.flyHit], [68, P.flyB], [71, P.flyHit], [78, P.flyB], [81, P.flyHit], [90, P.flyB], ...TUMBLE_END] },
+};
 const KEYS = Object.fromEntries(Object.entries(MOVES).map(([id, m]) => [id, ATTACK[id](m)]));
 
 // Liefert die Zielhaltung für den Zustand eines Kämpfers. t = Schritte im Zustand, time = Sekunden, dist = gelaufener Weg
-export function poseFor(f, t, time, walk) {
+export function poseFor(f, t, time, walk, loc) {
   const s = Math.sin;
   switch (f.state) {
     case 'attack': return track(KEYS[f.move], t);
-    case 'cineA': return track(CINE_A, t);
-    case 'cineD': return track(CINE_D, t);
-    case 'walkF': case 'walkB': {
+    case 'cineA': return track(SCENES[loc.el].a, t);
+    case 'cineD': return track(SCENES[loc.el].d, t);
+    case 'walk': {
+      // loc.f = Tempo vor/zurück, loc.l = Tempo seitlich (jeweils -1 bis 1)
       tmp.set(P.guard);
-      const ph = walk * 6.2, w = 24;
-      tmp[J.hl + 2] = 10 + s(ph) * w; tmp[J.hr + 2] = 4 - s(ph) * w;
-      tmp[J.kl + 2] = -20 - Math.max(0, Math.cos(ph)) * 34; tmp[J.kr + 2] = -20 - Math.max(0, -Math.cos(ph)) * 34;
+      const ph = walk * 6.2, w = 24 * loc.f, l = 17 * loc.l, c = Math.cos(ph), lift = 34;
+      tmp[J.hl + 2] = 14 + s(ph) * w; tmp[J.hr + 2] = -4 - s(ph) * w;
+      tmp[J.hl] = 8 - s(ph) * l; tmp[J.hr] = -8 + s(ph) * l;
+      tmp[J.kl + 2] = -22 - Math.max(0, c) * lift; tmp[J.kr + 2] = -22 - Math.max(0, -c) * lift;
       tmp[J.al + 2] = clamp(-(tmp[J.hl + 2] + tmp[J.kl + 2]), -20, 40); tmp[J.ar + 2] = clamp(-(tmp[J.hr + 2] + tmp[J.kr + 2]), -20, 40);
       tmp[J.sl + 2] += s(ph) * 5; tmp[J.sr + 2] -= s(ph) * 5; tmp[J.sp + 1] += s(ph) * 5;
+      return tmp;
+    }
+    case 'run': {
+      tmp.set(P.run1); const ph = walk * 3.7, c = Math.cos(ph);
+      tmp[J.hl + 2] = 16 + s(ph) * 48; tmp[J.hr + 2] = 16 - s(ph) * 48;
+      tmp[J.kl + 2] = -26 - Math.max(0, c) * 74; tmp[J.kr + 2] = -26 - Math.max(0, -c) * 74;
+      tmp[J.al + 2] = clamp(-(tmp[J.hl + 2] + tmp[J.kl + 2]), -34, 20); tmp[J.ar + 2] = clamp(-(tmp[J.hr + 2] + tmp[J.kr + 2]), -34, 20);
+      tmp[J.sl + 2] -= s(ph) * 46; tmp[J.sr + 2] += s(ph) * 46; tmp[J.ch + 1] += s(ph) * 12;
       return tmp;
     }
     case 'jump': tmp.set(P.air); return tmp;
@@ -123,15 +162,15 @@ export function poseFor(f, t, time, walk) {
     case 'block': tmp.set(P.block); return tmp;
     case 'cblock': tmp.set(P.cblock); return tmp;
     case 'bstun': tmp.set(P.bstun); return tmp;
-    case 'dashF': tmp.set(P.dashF); return tmp;
-    case 'dashB': tmp.set(P.dashB); return tmp;
+    case 'dash': tmp.set(loc.f < -.4 ? P.dashB : P.dashF); if (Math.abs(loc.l) > .5) { tmp[J.hl] -= loc.l * 22; tmp[J.hr] -= loc.l * 22; tmp[J.sp] += loc.l * 14; } return tmp;
+    case 'hero': tmp.set(P.hero); tmp[J.ch + 2] += s(time * 2.4) * 1.6; tmp[J.sl + 2] += s(time * 2.4) * 2; tmp[J.sr + 2] += s(time * 2.4) * 2; return tmp;
     case 'hit': { const h = f.hitLevel === 'high' ? P.hitHigh : P.hitLow; return track([[0, h], [f.stun * .35, h], [f.stun, P.guard]], t); }
     case 'airhit': return track([[0, P.hitHigh], [7, P.fly, 'out'], [34, P.lying]], t);
     case 'down': case 'ko': tmp.set(P.lying); return tmp;
     case 'getup': return track([[0, P.lying], [13, P.getup1], [26, P.guard]], t);
     default: {
       tmp.set(P.guard);
-      const b = s(time * 5.2 + f.facing), k = s(time * 2.6);
+      const b = s(time * 5.2), k = s(time * 2.6);
       tmp[J.hl + 2] += b * 2.5; tmp[J.kl + 2] -= b * 5; tmp[J.hr + 2] += b * 2; tmp[J.kr + 2] -= b * 5;
       tmp[J.al + 2] += b * 2.5; tmp[J.ar + 2] += b * 3;
       tmp[J.sl + 2] += b * 3; tmp[J.sr + 2] += k * 4; tmp[J.ch + 2] += b * 1.6; tmp[J.sp + 1] += k * 3;
@@ -140,4 +179,4 @@ export function poseFor(f, t, time, walk) {
   }
 }
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
-export const blendTime = state => ({ cineA: 2, cineD: 2, attack: 3, hit: 2, airhit: 2, bstun: 2, jump: 6, down: 5, ko: 5, getup: 4, dashF: 4, dashB: 4 }[state] ?? 8);
+export const blendTime = state => ({ cineA: 2, cineD: 2, attack: 3, hit: 2, airhit: 2, bstun: 2, jump: 6, down: 5, ko: 5, getup: 4, dash: 4, run: 6 }[state] ?? 8);

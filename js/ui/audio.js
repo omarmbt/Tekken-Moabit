@@ -23,7 +23,10 @@ export class Sound {
       case 'whoosh': this.noise(.22, .13, 'bandpass', 700 * r, 2200 * r); break;
       case 'special': this.tone(.22, .32, 'sawtooth', 90, 520); this.noise(.3, .36, 'bandpass', 400, 3200); break;
       case 'hit': { const k = Math.min(1, e.power / 14); this.noise(.5 + k * .4, .07 + k * .07, 'lowpass', 3600 * r, 500); this.tone(.6 + k * .4, .1 + k * .2, 'sine', (210 - k * 70) * r, 42); if (k > .6) this.noise(.45, .32, 'lowpass', 900, 90, .02); break; }
-      case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240); break;
+      case 'fence': [523, 731, 988].forEach((f, i) => this.tone(.12, .3, 'triangle', f * r, f * .96, i * .03)); this.noise(.25, .25, 'bandpass', 2400, 1300); break;
+      case 'ui': this.tone(.12, .06, 'square', 520, 640); break;
+      case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240);
+        ({ bolt: () => [.3, .6, .85, 1.1, 1.8].forEach(d => { this.noise(.6, .12, 'highpass', 2500, 900, d); this.tone(.3, .12, 'square', 1500, 120, d); }), ghost: () => [0, .5, 1].forEach(d => this.tone(.2, .6, 'sine', 320, 720, d)), dark: () => this.tone(.5, 1.4, 'triangle', 150, 32), earth: () => [.35, 1, 1.25].forEach(d => this.noise(.9, .3, 'lowpass', 500, 60, d)), water: () => this.noise(.6, 1.9, 'lowpass', 1400, 400, .3), air: () => this.noise(.5, 1.8, 'bandpass', 500, 1800, .1) })[e.id]?.(); break;
       case 'slam': this.tone(1, .9, 'sine', 95, 26); this.noise(1, 1.1, 'lowpass', 1800, 60); this.noise(.5, .25, 'highpass', 900, 500); break;
       case 'block': this.tone(.25, .07, 'square', 320 * r, 170); this.noise(.28, .06, 'highpass', 1800, 2400); break;
       case 'jump': this.noise(.12, .12, 'bandpass', 420, 900); break;

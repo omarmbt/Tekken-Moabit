@@ -8,26 +8,29 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kiezkampf Moabit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.1">
+<link rel="stylesheet" href="style.css?v=2.0">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=1.1",
-  "./js/data/moves.js": "./js/data/moves.js?v=1.1",
-  "./js/main.js": "./js/main.js?v=1.1",
-  "./js/render/arena.js": "./js/render/arena.js?v=1.1",
-  "./js/render/build.js": "./js/render/build.js?v=1.1",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=1.1",
-  "./js/render/fx.js": "./js/render/fx.js?v=1.1",
-  "./js/render/poses.js": "./js/render/poses.js?v=1.1",
-  "./js/render/view.js": "./js/render/view.js?v=1.1",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=1.1",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=1.1",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=1.1",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=1.1",
-  "./js/ui/input.js": "./js/ui/input.js?v=1.1"
+  "./js/data/elements.js": "./js/data/elements.js?v=2.0",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=2.0",
+  "./js/data/moves.js": "./js/data/moves.js?v=2.0",
+  "./js/main.js": "./js/main.js?v=2.0",
+  "./js/render/arena.js": "./js/render/arena.js?v=2.0",
+  "./js/render/build.js": "./js/render/build.js?v=2.0",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=2.0",
+  "./js/render/fx.js": "./js/render/fx.js?v=2.0",
+  "./js/render/poses.js": "./js/render/poses.js?v=2.0",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=2.0",
+  "./js/render/view.js": "./js/render/view.js?v=2.0",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=2.0",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=2.0",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=2.0",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=2.0",
+  "./js/ui/input.js": "./js/ui/input.js?v=2.0",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=2.0"
  }
 }
 </script>
@@ -37,11 +40,11 @@
 <canvas id="scene" aria-label="Kampfarena"></canvas>
 
 <div id="hud">
-  <div class="side p1"><b id="name0"></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="energy"><i id="en0"></i></div></div>
-  <div class="mid"><button id="reset" type="button">Reset</button><button id="pause" type="button">Menü</button></div>
-  <div class="side p2"><b id="name1"></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="energy"><i id="en1"></i></div></div>
-  <div id="last">Letzter Treffer: <span id="move">–</span> <b id="dmg">0</b></div>
+  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="energy"><i id="en0"></i></div></div>
+  <div class="mid"><button id="reset" type="button">Reset</button><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
+  <div class="side p2"><b><i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="energy"><i id="en1"></i></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
+  <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
   <div id="banner"></div>
   <div id="ko">K.O.!</div>
 </div>
@@ -51,37 +54,66 @@
   <div class="pad">
     <div class="btn special" id="btnSpecial" data-btn="special">Spezial</div>
     <div class="btn block" data-btn="block">Block</div>
+    <div class="btn jump" data-btn="jump">Sprung</div>
+    <div class="btn duck" data-btn="duck">Ducken</div>
     <div class="btn punch" data-btn="punch">Schlag</div>
     <div class="btn kick" data-btn="kick">Kick</div>
   </div>
 </div>
 
 <main id="menu">
-  <section class="title">
+  <section class="screen" id="m-title">
     <h1><span>Kiezkampf</span> Moabit</h1>
-    <button id="play" type="button">Training starten</button>
-    <div class="row"><button id="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
-    <p class="ver">Version <span id="ver">1.1</span></p>
+    <button class="big" type="button" data-go="fighter">Kämpfen</button>
+    <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
+    <p class="ver">Version <span id="ver">2.0</span></p>
   </section>
-  <section class="help">
+
+  <section class="screen pick" id="m-fighter" hidden>
+    <h2>Dein Kämpfer</h2>
+    <div class="cards" id="p1fig"></div>
+    <h3>Element <small id="p1move"></small></h3>
+    <div class="chips" id="p1el"></div>
+    <div class="nav"><button type="button" data-go="title">Zurück</button><button class="big" type="button" data-go="npc">Weiter zum Gegner</button></div>
+  </section>
+
+  <section class="screen pick" id="m-npc" hidden>
+    <h2>Dein Gegner</h2>
+    <div class="chips seg" id="level"></div>
+    <p class="hint" id="levelhint"></p>
+    <div class="cards small" id="p2fig"></div>
+    <h3>Element <small id="p2move"></small></h3>
+    <div class="chips" id="p2el"></div>
+    <div class="nav"><button type="button" data-go="fighter">Zurück</button><button type="button" id="refill"></button><button class="big" id="start" type="button">Kampf starten</button></div>
+  </section>
+
+  <section class="screen" id="m-pause" hidden>
+    <h2>Pause</h2>
+    <button class="big" id="resume" type="button">Weiterkämpfen</button>
+    <div class="row"><button type="button" data-go="npc">Gegner einstellen</button><button type="button" data-go="fighter">Kämpfer wechseln</button></div>
+    <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button></div>
+  </section>
+
+  <section class="screen" id="m-moves" hidden>
     <h2>Moves</h2>
     <dl>
       <dt>Schlag, Schlag, Schlag</dt><dd>Dreier-Kombo</dd>
       <dt>Schlag, Schlag, Kick</dt><dd>Kopfkick</dd>
       <dt>Kick, Kick</dt><dd>Drehkick</dd>
-      <dt>Ducken + Schlag</dt><dd>Aufwärtshaken, dann in der Luft nachsetzen</dd>
-      <dt>Ducken + Kick</dt><dd>Feger</dd>
-      <dt>Springen + Schlag oder Kick</dt><dd>Luftangriff</dd>
-      <dt>Spezial</dt><dd>Feuer-Angriff bei voller Energie. Treffer und lange Kombos laden sie auf</dd>
-      <dt>Zweimal vor oder zurück</dt><dd>Sprint oder Ausweichschritt</dd>
+      <dt>Ducken oder zurück + Schlag</dt><dd>Aufwärtshaken, dann in der Luft nachsetzen</dd>
+      <dt>Ducken oder zurück + Kick</dt><dd>Feger, geht unter dem Block durch</dd>
+      <dt>Sprung + Schlag oder Kick</dt><dd>Luftangriff</dd>
+      <dt>Spezial</dt><dd>Element-Szene bei voller Energie. Treffer und lange Kombos laden sie auf</dd>
+      <dt>Zweimal in eine Richtung</dt><dd>Schneller Schritt, seitlich weichst du Angriffen aus</dd>
+      <dt>Block + Ducken</dt><dd>Blockt auch den Feger</dd>
     </dl>
-    <h2 class="kb">Tastatur</h2>
-    <p class="keys kb"><kbd>A</kbd><kbd>D</kbd> laufen <kbd>W</kbd> springen <kbd>S</kbd> ducken <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
+    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Leertaste</kbd> Sprung <kbd>C</kbd> Ducken <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
+    <button class="big" id="movesback" type="button">Zurück</button>
   </section>
 </main>
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=1.1"></script>
+<script type="module" src="js/main.js?v=2.0"></script>
 </body>
 </html>

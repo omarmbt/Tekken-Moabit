@@ -1,4 +1,78 @@
-// Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingabe-Bits.
-// Später kommen hier Computergegner und Online-Spieler dazu, ohne die Kampflogik zu ändern.
+// Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
+// Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
+import { IN, dirBits, distance } from './fight.js';
+import { MOVES } from '../data/moves.js';
+
 export const humanController = input => ({ read: () => input.read() });
-export const dummyController = () => ({ read: () => 0 });
+
+// rest: Pause zwischen Angriffen | block/dodge: Chance, Angriffe zu blocken oder auszuweichen
+// combo: Chance, eine Kombo weiterzuführen | special: Chance auf den Spezialangriff bei voller Energie | late: Reaktionszeit
+export const LEVELS = {
+  still:  { name: 'Steht still' },
+  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   combo: .15, special: .3, late: 14, smart: 0 },
+  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, combo: .55, special: .6, late: 9,  smart: .35 },
+  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, combo: .85, special: .9, late: 5,  smart: .7 },
+  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, combo: 1,   special: 1,  late: 2,  smart: 1 },
+};
+const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick'], ['kick'], ['punch', 'punch']];
+const BIT = { punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL };
+
+export function npcController(level, seed = 7) {
+  const L = LEVELS[level];
+  if (!L.rest) return { read: () => 0 };
+  let r = seed * 7919 % 2147483646 + 1;
+  const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
+  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0;
+  return {
+    read(s, i) {
+      const f = s.f[i], o = s.f[1 - i], dist = distance(f, o);
+      if (s.cine) return 0;
+      const ux = (o.x - f.x) / (dist || 1), uz = (o.z - f.z) / (dist || 1);
+      const go = (fwd, lat) => dirBits(ux * fwd - uz * lat, uz * fwd + ux * lat);
+      if (tapped) { tapped = false; return 0; } // Taste kurz loslassen, damit der nächste Druck zählt
+      const press = b => { tapped = true; return b; };
+
+      if (['hit', 'airhit', 'down', 'ko'].includes(f.state)) { string = null; rest = Math.min(rest, between(L.rest) * .5); return L.smart > rnd() && f.state === 'hit' ? IN.BLOCK : 0; }
+      if (['ko', 'getup', 'down'].includes(o.state) || o.hp <= 0) { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
+
+      // Laufende Kombo
+      if (f.state === 'attack') {
+        const m = MOVES[f.move];
+        if (f.connected && f.energy >= 100 && !m.energy && rnd() < L.special * .3) return press(IN.SPECIAL);
+        if (string && at < string.length && f.connected && f.sf >= m.start + 2) { if (rnd() < L.combo) return press(BIT[string[at++]]); string = null; }
+        return 0;
+      }
+      // Gegner in der Luft weiter treffen
+      if (o.state === 'airhit' && o.y > .3 && o.vy < .03 && rnd() < L.smart && air < 3 && dist < 1.3) { air++; string = ['punch', 'punch', 'kick']; at = 1; return press(IN.PUNCH); }
+      if (o.state !== 'airhit') air = 0;
+
+      // Verteidigung: einmal pro Angriff entscheiden
+      if (o.state === 'attack' && dist < MOVES[o.move].reach + .7) {
+        const id = s.frame - o.sf;
+        if (seen !== id && o.sf >= Math.min(L.late, MOVES[o.move].start - 2)) {
+          seen = id; const q = rnd();
+          if (q < L.block) { guard = 16; low = MOVES[o.move].level === 'low' && rnd() < L.smart; }
+          else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; }
+        }
+      }
+      if (dodge > 0) { dodge--; return dodge === 1 ? 0 : go(0, side); } // zweimal tippen = Ausweichschritt
+      if (guard > 0) { guard--; if (guard === 0 && L.smart > rnd()) rest = 0; return IN.BLOCK | (low ? IN.DUCK : 0); }
+
+      if (rest > 0) rest--;
+      if (--sideT < 0) { sideT = 40 + rnd() * 80; side = rnd() < .5 ? 1 : -1; if (rnd() < .4) side = 0; }
+      if (rest <= 0) {
+        if (f.energy >= 100 && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
+        const want = string ? 1.05 : 1.05;
+        if (dist > want + .1) { if (dist > 1.9 && dist < 2.6 && rnd() < .004) return IN.JUMP | go(1, 0); return go(1, side * .25); }
+        rest = between(L.rest);
+        if (rnd() < .3 * L.smart + .06) { string = ['punch', 'punch', 'kick']; at = 1; return press(IN.DUCK | (rnd() < .65 ? IN.PUNCH : IN.KICK)); }
+        string = STRINGS[Math.floor(rnd() * STRINGS.length)]; at = 1;
+        return press(BIT[string[0]]);
+      }
+      // Abstand halten und umkreisen
+      if (dist > 2.3) return go(1, side * .4);
+      if (dist < 1.35 && rnd() < .5 + L.smart * .5) return go(-1, side * .6);
+      return side ? go(0, side) : 0;
+    },
+  };
+}

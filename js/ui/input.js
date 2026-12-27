@@ -1,21 +1,19 @@
-// Tastatur und Touch. Beides ergibt dieselben Eingabe-Bits.
-import { IN } from '../sim/fight.js';
+// Tastatur und Touch. Beides ergibt dieselben Eingabe-Bits. yaw = Blickrichtung der Kamera, damit "hoch" immer ins Bild hinein führt.
+import { IN, dirBits } from '../sim/fight.js';
 
-const KEYS = {
-  KeyA: IN.LEFT, ArrowLeft: IN.LEFT, KeyD: IN.RIGHT, ArrowRight: IN.RIGHT, KeyW: IN.UP, ArrowUp: IN.UP, Space: IN.UP, KeyS: IN.DOWN, ArrowDown: IN.DOWN,
-  KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL,
-};
-const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL };
+const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, Space: IN.JUMP, KeyC: IN.DUCK, ShiftLeft: IN.DUCK };
+const MOVE = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
+const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, duck: IN.DUCK };
 
 export class Input {
   constructor(layer) {
-    this.keys = new Set(); this.pointers = new Map(); this.latch = 0; this.enabled = false; this.layer = layer;
+    this.keys = new Set(); this.pointers = new Map(); this.latch = 0; this.enabled = false; this.yaw = 0; this.layer = layer;
     this.stick = layer.querySelector('.stick'); this.knob = layer.querySelector('.knob');
     this.buttons = [...layer.querySelectorAll('[data-btn]')].map(el => ({ el, bit: BTN[el.dataset.btn] }));
     addEventListener('keydown', e => {
-      if (!this.enabled || !(e.code in KEYS) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!this.enabled || !(e.code in KEYS || e.code in MOVE) || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault(); document.body.classList.add('keyboard');
-      if (!e.repeat) { this.keys.add(e.code); this.latch |= KEYS[e.code]; }
+      if (!e.repeat) { this.keys.add(e.code); this.latch |= KEYS[e.code] || 0; }
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
     addEventListener('blur', () => this.clear());
@@ -27,7 +25,14 @@ export class Input {
   }
   clear() { this.keys.clear(); this.pointers.clear(); this.latch = 0; this.draw(); }
   // Ein kurzer Tipper zwischen zwei Schritten geht nicht verloren.
-  read() { let b = this.latch; this.latch = 0; for (const k of this.keys) b |= KEYS[k]; for (const p of this.pointers.values()) b |= p.bits; return this.enabled ? b : 0; }
+  read() {
+    let b = this.latch, x = 0, y = 0; this.latch = 0;
+    for (const k of this.keys) { b |= KEYS[k] || 0; if (MOVE[k]) { x += MOVE[k][0]; y += MOVE[k][1]; } }
+    for (const p of this.pointers.values()) { b |= p.bits; if (p.dx || p.dy) { x = p.dx; y = p.dy; } }
+    if (!this.enabled) return 0;
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    return b | dirBits(x * c + y * s, -x * s + y * c);
+  }
 
   down(e) {
     if (e.pointerType === 'touch') document.body.classList.remove('keyboard');
@@ -42,7 +47,7 @@ export class Input {
     const old = p.bits; p.bits = 0;
     if (p.side === 'stick') {
       const dx = e.clientX - p.cx, dy = e.clientY - p.cy, d = Math.hypot(dx, dy) || 1, dead = p.r * .24;
-      if (d > dead) { const nx = dx / d, ny = dy / d; if (nx > .42) p.bits |= IN.RIGHT; if (nx < -.42) p.bits |= IN.LEFT; if (ny < -.56) p.bits |= IN.UP; if (ny > .56) p.bits |= IN.DOWN; }
+      p.dx = d > dead ? dx / d : 0; p.dy = d > dead ? dy / d : 0;
       const m = Math.min(d, p.r * .62) / d; p.kx = dx * m; p.ky = dy * m;
     } else {
       let best = null, bd = 1e9;

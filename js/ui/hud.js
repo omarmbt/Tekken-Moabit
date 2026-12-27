@@ -1,4 +1,5 @@
 // Anzeige über dem Spiel. Ändert die Seite nur, wenn sich ein Wert geändert hat.
+import { ELEMENTS } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { MOVES } from '../data/moves.js';
 import { MAX_ENERGY } from '../sim/fight.js';
@@ -6,19 +7,24 @@ const $ = id => document.getElementById(id);
 
 export class Hud {
   constructor(s) {
-    this.last = {}; this.ghost = s.f.map(f => f.hp); this.koT = 0;
-    s.f.forEach((f, i) => { $('name' + i).textContent = FIGHTERS[f.id].name; });
+    this.last = {}; this.koT = 0; this.reset(s);
   }
   set(id, prop, v) { const k = id + prop; if (this.last[k] === v) return false; this.last[k] = v; if (prop === 'text') $(id).textContent = v; else $(id).style[prop] = v; return true; }
   event(e) {
-    if (e.type === 'cine') { const b = $('banner'); b.textContent = MOVES.special.name; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+    if (e.type === 'cine') { const b = $('banner'), el = ELEMENTS[e.id]; b.textContent = el.move; b.style.color = el.light; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
     if (e.type === 'hit' && e.who === 0) {
-      $('move').textContent = MOVES[e.move].name; $('dmg').textContent = e.dmg;
+      $('move').textContent = e.move === 'special' ? this.special : MOVES[e.move].name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+    }
+    if (e.type === 'hit') {
       if (e.ko) { $('ko').classList.add('show'); this.koT = 1.5; }
     }
   }
-  reset(s) { this.ghost = s.f.map(f => f.hp); $('move').textContent = '–'; $('dmg').textContent = '0'; $('ko').classList.remove('show'); this.koT = 0; }
+  reset(s) {
+    this.ghost = s.f.map(f => f.hp); this.last = {}; this.special = ELEMENTS[s.f[0].el].move;
+    s.f.forEach((f, i) => { const el = ELEMENTS[f.el]; $('name' + i).textContent = FIGHTERS[f.id].name; $('el' + i).textContent = el.name; $('el' + i).style.color = el.light; });
+    $('btnSpecial').style.setProperty('--el', ELEMENTS[s.f[0].el].color);
+    $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
   update(s, dt) {
     s.f.forEach((f, i) => {
       const max = FIGHTERS[f.id].hp;
@@ -26,6 +32,7 @@ export class Hud {
       this.set('hp' + i, 'transform', `scaleX(${(f.hp / max).toFixed(3)})`); this.set('gh' + i, 'transform', `scaleX(${(this.ghost[i] / max).toFixed(3)})`);
       this.set('en' + i, 'transform', `scaleX(${(f.energy / MAX_ENERGY).toFixed(2)})`);
     });
+    this.set('wins', 'text', `${s.f[0].wins} : ${s.f[1].wins}`);
     const c = s.combo[0], show = c.hits > 0 && c.t < 75;
     if (show) { this.set('hits', 'text', String(c.hits)); this.set('hitw', 'text', c.hits === 1 ? 'Treffer' : 'Treffer!'); this.set('cdmg', 'text', c.dmg + ' Schaden'); }
     if (this.last.show !== show) { this.last.show = show; $('combo').classList.toggle('show', show); }
