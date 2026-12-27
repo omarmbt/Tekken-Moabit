@@ -1,6 +1,6 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
-import { IN, dirBits, distance } from './fight.js';
+import { IN, dirBits, distance, levelOf } from './fight.js';
 import { MOVES } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
@@ -22,11 +22,14 @@ export function npcController(level, seed = 7) {
   if (!L.rest) return { read: () => 0 };
   let r = seed * 7919 % 2147483646 + 1;
   const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
-  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false;
+  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1;
   return {
     read(s, i) {
       const f = s.f[i], o = s.f[1 - i], dist = distance(f, o);
       if (s.cine) return 0;
+      // Starke Gegner sparen manchmal auf eine höhere Stufe
+      if (f.state === 'attack' && f.move === 'special' && f.sf === 1) aim = 1 + Math.floor(rnd() * (1 + 2 * L.smart));
+      const ready = levelOf(f) >= aim || (levelOf(f) > 0 && f.hp < 250);
       const ux = (o.x - f.x) / (dist || 1), uz = (o.z - f.z) / (dist || 1);
       const go = (fwd, lat) => dirBits(ux * fwd - uz * lat, uz * fwd + ux * lat);
       if (tapped) { tapped = false; return 0; } // Taste kurz loslassen, damit der nächste Druck zählt
@@ -41,7 +44,7 @@ export function npcController(level, seed = 7) {
       // Laufende Kombo
       if (f.state === 'attack') {
         const m = MOVES[f.move];
-        if (f.connected && f.energy >= 100 && !m.energy && rnd() < L.special * .3) return press(IN.SPECIAL);
+        if (f.connected && ready && !m.energy && rnd() < L.special * .3) return press(IN.SPECIAL);
         if (string && at < string.length && f.connected && f.sf >= m.start + 2) { if (rnd() < L.combo) return press(BIT[string[at++]]); string = null; }
         return 0;
       }
@@ -67,7 +70,7 @@ export function npcController(level, seed = 7) {
       if (rest > 0) rest -= f.power > 0 ? 2 : 1;
       if (--sideT < 0) { sideT = 40 + rnd() * 80; side = rnd() < .5 ? 1 : -1; if (rnd() < .4) side = 0; }
       if (rest <= 0) {
-        if (f.energy >= 100 && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
+        if (ready && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
         if (dist > 1.15) { if (dist > 1.9 && dist < 2.6 && rnd() < .004) return IN.JUMP | go(1, 0); return go(1, side * .25); }
         rest = between(L.rest);
         if (rnd() < .3 * L.smart + .06) { string = ['punch', 'punch', 'kick']; at = 1; return press(IN.DUCK | (rnd() < .65 ? IN.PUNCH : IN.KICK)); }

@@ -111,8 +111,8 @@ export class FighterView {
 
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
-  update(f, p, sub, time, dt, shake, camYaw, el) {
-    const key = f.state + (f.move || ''), L = this.loc; L.el = el;
+  update(f, p, sub, time, dt, shake, camYaw, el, level = 2) {
+    const key = f.state + (f.move || ''), L = this.loc; L.el = el; L.level = level;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;

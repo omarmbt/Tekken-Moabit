@@ -1,7 +1,7 @@
 // Kampflogik. Kennt weder Grafik noch Tasten noch Uhrzeit: step(state, eingabe1, eingabe2) rechnet genau 1/60 s.
 // Der ganze Zustand ist ein einfaches Objekt (JSON-fähig) und das Ergebnis hängt nur von den Eingaben ab.
 // Darauf kann später der Online-Modus aufbauen. Deshalb hier: kein Math.random, kein Date, kein sin/cos im Ablauf.
-import { MOVES, MOVE_FOR, CINES, CINE } from '../data/moves.js';
+import { MOVES, MOVE_FOR, CINE, sceneFor } from '../data/moves.js';
 import { FIGHTERS } from '../data/fighters.js';
 
 // Eingabe = Tasten-Bits plus Laufrichtung (0 = keine, sonst 1 bis 32) in Weltkoordinaten
@@ -17,7 +17,9 @@ export function dirBits(x, z) {
 const dirOf = input => { const i = input >> DIR_SHIFT; return i ? DIRS[i - 1] : null; };
 
 export const FIELD = { x: 6.6, z: 4.7 };
-export const MAX_ENERGY = 100;
+// Energie hat drei Stufen zu je 100. Der Spezialangriff verbraucht alle vollen Stufen und wird mit jeder stärker.
+export const LEVEL_ENERGY = 100, MAX_ENERGY = 300;
+export const levelOf = f => Math.floor(f.energy / LEVEL_ENERGY);
 // Block: jeder geblockte Treffer kostet Schild, je stärker desto mehr. Bei 0 bricht er und man taumelt.
 export const MAX_GUARD = 100;
 const GUARD_COST = m => m.energy ? 60 : 12 + m.dmg * .15, GUARD_WAIT = 70, GUARD_REFILL = .8, BROKEN_TIME = 80;
@@ -34,7 +36,7 @@ const NEUTRAL = new Set(['idle', 'walk', 'run', 'crouch', 'block', 'cblock']);
 const HURT = new Set(['hit', 'airhit', 'down', 'ko', 'cineD']);
 
 const newFighter = ({ id, el }, x, fx) => ({
-  id, el, x, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx, fz: 0, hp: FIGHTERS[id].hp, energy: 0,
+  id, el, x, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx, fz: 0, hp: FIGHTERS[id].hp, energy: 0, level: 0,
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
   prev: 0, buf: null, bufT: 0, bufDir: 0, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, guard: MAX_GUARD, guardT: 0, power: 0, wins: 0,
 });
@@ -53,7 +55,7 @@ function startMove(s, i, id) {
   const f = s.f[i];
   face(f, s.f[1 - i]);
   f.move = id; f.connected = false; f.buf = null;
-  if (MOVES[id].energy) f.energy -= MOVES[id].energy;
+  if (MOVES[id].energy) { f.level = levelOf(f); f.energy -= f.level * LEVEL_ENERGY; }
   set(f, 'attack');
   s.events.push({ type: MOVES[id].fx ? 'special' : 'whoosh', who: i });
 }
@@ -242,9 +244,9 @@ function attack(s, i) {
   s.stop = m.stop;
   if (m.cine) {
     // Koordinaten der Szene: "vor" = Richtung des Angriffs, "seitlich" = quer dazu
-    s.cine = { id: a.el, who: i, t: 0, ox: d.x, oz: d.z, fx: a.fx, fz: a.fz, sa: -ahead, ss: -(dx * -a.fz + dz * a.fx), ay: a.y, dy: d.y, scale: boost * Math.max(.5, 1 - .1 * (c.hits - 1)) };
+    s.cine = { id: a.el, level: a.level, who: i, t: 0, ox: d.x, oz: d.z, fx: a.fx, fz: a.fz, sa: -ahead, ss: -(dx * -a.fz + dz * a.fx), ay: a.y, dy: d.y, scale: boost * Math.max(.5, 1 - .1 * (c.hits - 1)) };
     a.move = null; a.vx = a.vy = a.vz = d.vx = d.vy = d.vz = 0; set(a, 'cineA'); set(d, 'cineD');
-    s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko: false }, { type: 'cine', who: i, id: a.el });
+    s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko: false }, { type: 'cine', who: i, id: a.el, level: a.level });
     return;
   }
   const ko = d.hp <= 0, air = d.y > 0 || d.state === 'airhit';
@@ -277,7 +279,7 @@ function path(keys, t, start) {
   return p;
 }
 function cineStep(s) {
-  const c = s.cine, k = CINES[c.id], a = s.f[c.who], d = s.f[1 - c.who], t = ++c.t, m = s.combo[c.who];
+  const c = s.cine, k = sceneFor(c.id, c.level), C = CINE[c.level], a = s.f[c.who], d = s.f[1 - c.who], t = ++c.t, m = s.combo[c.who];
   a.sf = d.sf = t; a.buf = d.buf = null; d.safeT = 0; m.t = 0;
   const place = (f, [u, y, v]) => { f.x = clamp(c.ox + c.fx * u - c.fz * v, FIELD.x); f.z = clamp(c.oz + c.fz * u + c.fx * v, FIELD.z); f.y = y; };
   place(d, path(k.d, t, [0, c.dy, 0])); place(a, path(k.a, t, [c.sa, c.ay, c.ss]));
@@ -289,9 +291,9 @@ function cineStep(s) {
     const ko = alive && d.hp <= 0; if (ko) koScore(s, 1 - c.who);
     s.events.push({ type: 'hit', who: c.who, x: d.x - c.fx * .16, y: d.y + (slam ? .2 : 1), z: d.z - c.fz * .16, move: 'special', power, dmg: n, combo: m.hits, ko, quiet: true });
   };
-  if (k.hits.includes(t)) hurt(CINE.hitDmg, 7);
-  if (t === CINE.slam) { d.y = 0; hurt(CINE.slamDmg, 16, true); s.events.push({ type: 'slam', who: c.who, x: d.x, z: d.z, id: c.id }); if (d.hp <= 0) s.events.push({ type: 'kodown', who: 1 - c.who }); }
-  if (t >= CINE.end) { s.cine = null; a.y = d.y = 0; set(a, 'idle'); set(d, d.hp <= 0 ? 'ko' : 'down'); }
+  if (k.hits.includes(t)) hurt(C.hitDmg, 7);
+  if (t === C.slam) { d.y = 0; hurt(C.slamDmg, 16, true); s.events.push({ type: 'slam', who: c.who, x: d.x, z: d.z, id: c.id, level: c.level }); if (d.hp <= 0) s.events.push({ type: 'kodown', who: 1 - c.who }); }
+  if (t >= C.end) { s.cine = null; a.y = d.y = 0; set(a, 'idle'); set(d, d.hp <= 0 ? 'ko' : 'down'); }
 }
 
 function separate(s) {

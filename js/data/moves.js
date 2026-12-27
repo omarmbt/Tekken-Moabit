@@ -29,7 +29,16 @@ export const MOVES = {
 //   Meter ab der Stelle, an der der Gegner getroffen wurde. 'S' = bleibt am eigenen Startpunkt.
 //   Übergang: l gleichmäßig, o bremst ab, i beschleunigt, s springt sofort
 // hits = Schritte der Zwischentreffer (je HIT_DMG), am Ende immer Aufprall bei SLAM.
-export const CINE = { hitDmg: 35, slam: 111, slamDmg: 130, end: 152 };
+// CINE = Zeiten und Schaden je Stufe. Stufe 1 und 3 haben für alle Elemente denselben Weg, Stufe 2 je Element einen eigenen.
+export const CINE = {
+  1: { hitDmg: 30, slam: 64, slamDmg: 90, end: 98 },    // zusammen 180
+  2: { hitDmg: 35, slam: 111, slamDmg: 130, end: 152 }, // zusammen 330
+  3: { hitDmg: 42, slam: 148, slamDmg: 250, end: 200 }, // zusammen 520
+};
+const QUICK = { hits: [34], a: [[152, 'S']], d: [[14, 0, 0, 0], [33, .1, .25, 0, 'o'], [52, 3.0, 1.0, 0, 'o'], [64, 4.0, 0, 0, 'i']] };
+const ULTRA = { hits: [54, 66, 78, 90, 102], a: [[22, 'S'], [48, -2.3, 3.2, 0, 'o'], [160, -2.3, 3.4, 0, 'l'], [182, -2.0, 0, 0, 'i']],
+  d: [[12, 0, 0, 0], [44, 0, 1.3, 0, 'o'], [128, 0, 1.7, 0, 'l'], [138, 0, 1.6, 0], [148, .5, 0, 0, 'i']] };
+export const sceneFor = (id, level) => level === 1 ? QUICK : level === 3 ? ULTRA : CINES[id];
 export const CINES = {
   fire:  { hits: [62, 72, 82, 100], a: [[38, 'S'], [58, -.32, 3.05, 0, 'o'], [108, -.32, 3.05, 0], [130, -.32, 0, 0, 'i']],
     d: [[10, 0, 0, 0], [52, .5, 3.2, 0, 'o'], [101, .5, 3.2, 0], [111, 1.2, 0, 0, 'i']] },

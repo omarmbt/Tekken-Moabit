@@ -29,7 +29,7 @@ test('Aufwärtshaken hebt aus, danach Luftkombo', () => {
 test('Spezial geht nur mit voller Energie', () => { const s = fresh(1.4); assert.deepEqual(hits(run(s, 60, [[2, IN.SPECIAL]])), []); });
 test('Kombos laden Energie auf, längere stärker', () => { const s = fresh(); run(s, 70, [[2, IN.PUNCH], [14, IN.PUNCH], [32, IN.PUNCH]]); assert.equal(s.f[0].energy, 10 + 14 + 18); });
 test('Spezial-Szene läuft durch und macht Schaden', () => {
-  const s = fresh(1.4); s.f[0].energy = 100; const ev = run(s, 240, [[2, IN.SPECIAL], [60, 255, 60]]);
+  const s = fresh(1.4); s.f[0].energy = 200; const ev = run(s, 240, [[2, IN.SPECIAL], [60, 255, 60]]);
   assert.equal(hits(ev).length, 6); assert.equal(s.combo[0].dmg, 330); assert.ok(ev.some(e => e.type === 'slam')); assert.equal(s.cine, null); assert.equal(s.f[0].energy, 0);
 });
 test('Spezial an der Wand, geblockt und als K.o.', () => {
@@ -74,7 +74,7 @@ test('Zufallseingaben: gleiches Ergebnis, nichts bleibt hängen', () => {
 
 test('Jede Element-Szene läuft sauber durch', () => {
   for (const el of Object.keys(CINES)) {
-    const s = fresh(1.4); s.f[0].el = el; s.f[0].energy = 100; const ev = run(s, 260, [[2, IN.SPECIAL]]);
+    const s = fresh(1.4); s.f[0].el = el; s.f[0].energy = 200; const ev = run(s, 260, [[2, IN.SPECIAL]]);
     assert.equal(s.combo[0].dmg, 330, el); assert.equal(s.cine, null); for (const f of s.f) { assert.equal(f.y, 0); assert.ok(Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z); }
   }
 });
@@ -112,3 +112,9 @@ test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', 
   run(s, 520); assert.equal(s.f[0].power, 0);
 });
 test('Alle Angriffe laufen auch mit Aura sauber', () => { for (const [k, sc] of [['jab', [[2, IN.PUNCH]]], ['kick', [[2, IN.KICK]]], ['upper', [[0, IN.DUCK, 9], [4, IN.PUNCH]]], ['sweep', [[0, IN.DUCK, 9], [4, IN.KICK]]]]) for (let o = 0; o < 4; o++) { const s = fresh(.9); run(s, o); s.f[0].power = 400; assert.equal(hits(run(s, 60, sc))[0], k); } });
+
+test('Drei Stufen: höhere Stufe macht mehr Schaden und verbraucht alle vollen Stufen', () => {
+  for (const [energy, dmg, left] of [[100, 180, 0], [170, 180, 70], [230, 330, 30], [300, 520, 0]]) for (const el of Object.keys(CINES)) {
+    const s = fresh(1.4); s.f[0].el = el; s.f[0].energy = energy; const ev = run(s, 330, [[2, IN.SPECIAL]]); assert.equal(s.combo[0].dmg, dmg, el + energy); assert.equal(s.f[0].energy, left); assert.equal(s.cine, null); assert.equal(ev.filter(e => e.type === 'slam').length, 1);
+  }
+});

@@ -34,15 +34,35 @@ async function start() {
     if (playing) hud.mark(view.mark);
   }
   const portrait = matchMedia('(orientation: portrait)');
-  const loop = now => { const dt = Math.min(.25, (now - last) / 1000 || 0); last = now; if (!portrait.matches && !document.hidden) { frame(Math.min(dt, .1)); if (playing) view.watch(dt); } requestAnimationFrame(loop); };
+  const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.25, (now - last) / 1000 || 0); last = now; if (!portrait.matches && !document.hidden) { frame(Math.min(dt, .1)); if (playing) view.watch(dt); } };
 
   const canFull = !!(document.documentElement.requestFullscreen && document.fullscreenEnabled);
   async function fullscreen(on) { try { if (on) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } else await document.exitFullscreen(); } catch { /* manche Browser erlauben es nicht */ } }
+
+  // Aktualisieren: holt die neueste Startseite von GitHub. Alle anderen Dateien hängen an ihrer Versionsnummer.
+  const current = $('ver').textContent, page = location.pathname, say = t => { $('updatetext').textContent = t; };
+  let checked = 0;
+  async function newest(cache) { const r = await fetch(page, { cache }); if (!r.ok) throw new Error(r.status); return /id="ver">([\d.]+)/.exec(await r.text())?.[1]; }
+  async function checkUpdate() { // leise im Hintergrund, höchstens einmal pro Minute
+    if (TEST || Date.now() - checked < 60000) return; checked = Date.now();
+    try { const v = await newest('no-store'); if (v && v !== current) { say('Neue Version ' + v); $('update').classList.add('new'); } } catch { /* offline */ }
+  }
+  async function update() {
+    say('Prüfe …'); $('update').disabled = true;
+    try {
+      const v = await newest('reload'); // 'reload' ersetzt auch die gespeicherte Startseite
+      if (v && v !== current) { say('Lade ' + v + ' …'); location.reload(); return; }
+      say('Schon aktuell: ' + current);
+    } catch { say('Keine Verbindung'); }
+    $('update').disabled = false; setTimeout(() => { if (!$('update').classList.contains('new')) say('Aktualisieren'); }, 2500);
+  }
+  $('update').onclick = update;
 
   const setPlaying = on => { playing = on; input.enabled = on; input.clear(); document.body.classList.toggle('playing', on); $('menu').hidden = on; };
   const menu = new Menu(cfg, view.portraits(), {
     change() { restart(); sound.play({ type: 'ui' }); },
     show(screen) {
+      $('update').hidden = !['title', 'pause'].includes(screen); if (!$('update').hidden) checkUpdate();
       if (screen !== 'pause') { if (menu?.from === 'pause' && screen !== 'moves') restart(); view.menu = screen === 'fighter' ? { mode: 'p1', off: 1.05 } : screen === 'npc' ? { mode: 'p2', off: 1.05 } : screen === 'moves' ? view.menu : { mode: 'title' }; }
       if (screen !== 'moves' && menu) menu.from = screen;
     },

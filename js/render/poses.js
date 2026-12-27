@@ -129,6 +129,13 @@ const SCENES = {
   dark: { a: [[0, P.spec1], [8, P.pull], [40, P.pull], [84, P.ham0], ...HAM],
     d: [[0, P.hitHigh], [14, P.raise], [40, P.raise], [48, P.flyA], [58, P.flyB, 'lin'], [61, P.flyHit], [68, P.flyB], [71, P.flyHit], [78, P.flyB], [81, P.flyHit], [90, P.flyB], ...TUMBLE_END] },
 };
+// Stufe 1: Ladung in beiden Händen, dann ein Stoß. Stufe 3: aufsteigen, Trommelfeuer, riesige Kugel werfen.
+const QUICK = { a: [[0, P.spec1], [8, P.spec1], [20, P.pull, 'out'], [30, P.pull], [34, P.push, 'out'], [66, P.push], [98, P.guard]],
+  d: [[0, P.hitHigh], [14, P.hitHigh], [32, P.zap], [36, P.flyHit], [52, P.flyB], [62, P.lyingB]] };
+const STRIKE = (t, l) => [[t - 5, l ? P.spread : P.apunch0], [t, l ? P.airL : P.apunch1, 'out']];
+const ULTRA = { a: [[0, P.spec1], [12, P.spec1], [20, P.crouch], [28, P.upper1, 'out'], [48, P.spread], ...STRIKE(54, 0), ...STRIKE(66, 1), ...STRIKE(78, 0), ...STRIKE(90, 1), ...STRIKE(102, 0), [110, P.raise], [124, P.raise], [128, P.ham0], [131, P.ham1, 'out'], [152, P.ham1], [164, P.air], [184, P.crouch], [200, P.guard]],
+  d: [[0, P.hitHigh], [12, P.hitHigh], [44, P.float], [53, P.float], [55, P.zap], [64, P.float], [67, P.hitLow], [76, P.float], [79, P.zap], [88, P.float], [91, P.hitLow], [100, P.float], [103, P.zap], [116, P.float], [136, P.float], [139, P.flyHit], [147, P.lyingB]] };
+const scenePose = L => L.level === 1 ? QUICK : L.level === 3 ? ULTRA : SCENES[L.el];
 const KEYS = Object.fromEntries(Object.entries(MOVES).map(([id, m]) => [id, ATTACK[id](m)]));
 
 // Liefert die Zielhaltung für den Zustand eines Kämpfers. t = Schritte im Zustand, time = Sekunden, dist = gelaufener Weg
@@ -136,8 +143,8 @@ export function poseFor(f, t, time, walk, loc) {
   const s = Math.sin;
   switch (f.state) {
     case 'attack': return track(KEYS[f.move], t);
-    case 'cineA': return track(SCENES[loc.el].a, t);
-    case 'cineD': return track(SCENES[loc.el].d, t);
+    case 'cineA': return track(scenePose(loc).a, t);
+    case 'cineD': return track(scenePose(loc).d, t);
     case 'walk': {
       // loc.f = Tempo vor/zurück, loc.l = Tempo seitlich (jeweils -1 bis 1)
       tmp.set(P.guard);

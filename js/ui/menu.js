@@ -27,7 +27,7 @@ export class Menu {
     };
     const cards = Object.entries(FIGHTERS).map(([k, f]) => [k, `<img src="${portraits[k]}" alt=""><span>${f.name}</span>`]), els = Object.entries(ELEMENTS).map(([k, e]) => [k, e.name, e.color]);
     for (const p of ['p1', 'p2']) {
-      const move = () => { $(p + 'move').textContent = 'Spezial: ' + ELEMENTS[this.s[p].el].move; };
+      const move = () => { $(p + 'move').textContent = ELEMENTS[this.s[p].el].moves.map((m, i) => `${i + 1} ${m}`).join(' · '); };
       group($(p + 'fig'), cards, () => this.s[p].id, v => { this.s[p].id = v; });
       group($(p + 'el'), els, () => this.s[p].el, v => { this.s[p].el = v; move(); }); move();
     }

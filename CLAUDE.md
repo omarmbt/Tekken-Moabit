@@ -11,7 +11,7 @@ Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ord
 - `js/ui/` Eingabe, Ton (im Browser erzeugt), Anzeige, Menü (Auswahl in localStorage)
 - `vendor/three/` Three.js 0.188, verkleinert
 
-Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Bei vollem Balken löst ein Treffer die Szene des Elements aus: Wege in `CINES` (moves.js), Haltungen in `SCENES` (poses.js), Effekte in `SCENE_FX` (scenes.js), Name und Farbe in `elements.js`. Alle Elemente machen gleich viel Schaden.
+Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Drei Stufen zu je 100, der Spezialangriff nutzt die höchste volle Stufe. Stufe 1 und 3: gemeinsamer Ablauf `QUICK`/`ULTRA` (moves.js, poses.js, scenes.js) mit Teilchen je Element (`LOOK`). Stufe 2: eigene Szene je Element: Wege in `CINES` (moves.js), Haltungen in `SCENES` (poses.js), Effekte in `SCENE_FX` (scenes.js), Name und Farbe in `elements.js`. Alle Elemente machen gleich viel Schaden.
 Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`). Doppelsprung: `jumps`. Item (Dose): `item`, `power` und Werte in `POWER` (fight.js), abschaltbar im Menü.
 Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitzers).
 
@@ -23,8 +23,8 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 
 ## Vor jedem Hochladen
 1. `npm test`
-2. Im Browser prüfen (844x390 mit Touch, dazu PC mit Tastatur). `?test` in der Adresse hält die Zeit an und stellt `window.__game` bereit.
-3. `node tools/version.mjs <neue Version>`, sonst mischen Handys alte und neue Dateien.
+2. Auch in Echtzeit ohne `?test` mindestens eine Minute gegen „Sehr stark“ laufen lassen (Items, Szenen, K.o.) und auf Konsolenfehler achten. Im Browser prüfen (844x390 mit Touch, dazu PC mit Tastatur). `?test` in der Adresse hält die Zeit an und stellt `window.__game` bereit.
+3. `node tools/version.mjs <neue Version>`, sonst mischen Handys alte und neue Dateien. Der Knopf „Aktualisieren“ im Menü erkennt neue Stände nur an dieser Nummer.
 
 Lokal starten: `python3 -m http.server`
 

@@ -88,3 +88,55 @@ export const SCENE_FX = {
     show: t => t < 31 || t > 85, showD: t => t < 33 || t > 44,
   },
 };
+
+// ---- Stufe 1 und 3: gleicher Ablauf für alle, Teilchen und Kugel je Element ----
+const LOOK = {
+  fire: { tex: 'fire', aspect: .7, orb: '#ff6a1f' }, water: { tex: 'water', aspect: .75, orb: '#3aa4ff' }, earth: { tex: 'puff', color: '#c79a6a' }, air: { tex: 'swirl', orb: '#c8f5ea', big: 1.7 },
+  bolt: { tex: 'bolt', spin: 6, orb: '#ffe21f' }, ghost: { tex: 'ghost', big: 1.5 }, dark: { tex: 'puff', color: '#7a34e0', orb: '#2a1050' },
+};
+function emit(c, x, y, z, vx, vy, vz, size, life = .35) { const L = LOOK[c.id]; c.fx.spawn(L.tex, { x, y, z, vx, vy, vz, size: size * (L.big || 1), grow: -size, life, aspect: L.aspect || (L.tex === 'swirl' && R() < .5 ? -1 : 1), rot: L.spin ? R() * 6 : rr(-.3, .3), spin: L.spin || 0, color: L.color, alpha: L.tex === 'swirl' || L.tex === 'ghost' ? .75 : 1, depth: true, order: 3 }); }
+const burst = (c, x, y, z, n, v, size, life, up = 1) => { for (let i = 0; i < n; i++) { const q = i / n * TAU + R() * .3, s = v * rr(.5, 1.1); emit(c, x, y, z, Math.cos(q) * s, rr(0, v * .8) * up, Math.sin(q) * s, size * rr(.6, 1.2), life * rr(.6, 1.1)); } };
+
+export const QUICK_FX = {
+  tick(c) {
+    const { fx, t, d, dx, dz, once } = c, p = c.hand('handR'), hx = p.x, hy = p.y, hz = p.z;
+    if (t > 8 && t < 34) { for (let i = 0; i < 2; i++) { const q = R() * TAU, u = rr(-1, 1), r = .75; emit(c, hx + Math.cos(q) * r, hy + u * r, hz + Math.sin(q) * r, -Math.cos(q) * r * 4.5, -u * r * 4.5, -Math.sin(q) * r * 4.5, .26, .18); } fx.glow(hx, hy, hz, .35 + t * .016, c.el.color, .07); }
+    if (once(34)) { fx.glow(hx + dx * .3, hy, hz + dz * .3, 2.6, c.el.light, .22); fx.ring(c.a.x, c.a.z, c.el.light, .4, 6, .4); c.shake(.14); burst(c, d.x, d.y + 1, d.z, 12, 4, .4, .4); }
+    if (t > 33 && t < 58) for (let i = 0; i < 4; i++) { const w = rr(-.28, .28), h = rr(-.25, .25), u = R(); emit(c, hx + dx * (.3 + u) - dz * w, hy + h, hz + dz * (.3 + u) + dx * w, dx * rr(9, 13), rr(-.4, .6), dz * rr(9, 13), .5, .3); }
+    if (t > 36 && t < 66) emit(c, d.x + rr(-.2, .2), d.y + rr(.1, .7), d.z + rr(-.2, .2), 0, 1, 0, .4, .35);
+  },
+  slam(c, x, z) { burst(c, x, .2, z, 18, 4.5, .45, .5); c.fx.dust(x, z, 10); },
+};
+export const ULTRA_FX = {
+  tick(c) {
+    const { fx, t, a, d, dx, dz, once, id } = c, ghost = id === 'ghost', earth = id === 'earth';
+    if (once(24)) { fx.ring(a.x, a.z, c.el.light, .4, 11, .6); fx.ring(a.x, a.z, c.el.color, .2, 7, .7); c.shake(.16); burst(c, a.x, .2, a.z, 16, 5, .5, .5); }
+    if (t < 50) { for (let i = 0; i < 3; i++) { const q = c.time * 12 + i * 2.1, r = .55; emit(c, a.x + Math.cos(q) * r, a.y + rr(0, 1.6), a.z + Math.sin(q) * r, -Math.sin(q) * 2, 2.5, Math.cos(q) * 2, .42, .32); } if (t > 20) fx.glow(a.x, a.y + .9, a.z, 1.9, c.el.color, .12, 2); }
+    // Trommelfeuer: Geschosse vom Angreifer zum Gegner, jeder Treffer platzt auf
+    [54, 66, 78, 90, 102].forEach((at, n) => {
+      if (once(at - 5)) { const p = c.hand(n % 2 ? 'handL' : 'handR'), k = 11, X = p.x, Y = p.y, Z = p.z; for (let i = 0; i < 9; i++) { const j = k * rr(.7, 1.05); emit(c, X, Y, Z, (d.x - X) * j, (d.y + .9 - Y) * j, (d.z - Z) * j, .55, .11); } }
+      if (once(at)) { burst(c, d.x, d.y + .9, d.z, 12, 5, .42, .35); fx.glow(d.x, d.y + .9, d.z, 1.8, c.el.color, .14); c.shake(.08); }
+    });
+    // Kugel wächst über dem Kopf und fliegt dann auf den Gegner
+    const obj = earth ? fx.boulder : fx.orb, on = t > 58 && t < 148; obj.visible = on && !ghost;
+    if (on) {
+      const g = Math.min(1, (t - 58) / 62), u = t < 131 ? 0 : (t - 131) / 17, q = u * u, size = .3 + g * 2.5, X = a.x + (d.x - a.x) * q, Y = (a.y + 2.75 + g * .55) * (1 - q) + .9 * q, Z = a.z + (d.z - a.z) * q;
+      if (earth) { obj.position.set(X, Y, Z); obj.scale.setScalar(size * 1.45); obj.rotation.set(t * .04, t * .05, 0); }
+      else if (ghost) fx.spawn('ghost', { x: X, y: Y, z: Z, size: size * 1.35, life: .034, alpha: .95, depth: true, order: 3, rot: Math.sin(t * .15) * .12 });
+      else { obj.position.set(X, Y, Z); obj.scale.setScalar(size * (1 + Math.sin(t * .7) * .04)); obj.material.color.set(LOOK[id].orb); obj.material.opacity = id === 'air' ? .65 : 1; }
+      fx.glow(X, Y, Z, size * 1.6, id === 'dark' ? '#5a1fb0' : c.el.color, .06, 2);
+      for (let i = 0; i < 4; i++) { const e = R() * TAU, h = rr(-1, 1), r = size * .55, k = Math.sqrt(1 - h * h), x = Math.cos(e) * k, z = Math.sin(e) * k; if (u > 0) emit(c, X + x * r, Y + h * r, Z + z * r, -dx * 3, 4, -dz * 3, .75, .35); else emit(c, X + x * (r + 1), Y + h * (r + 1), Z + z * (r + 1), -x * 4.5 - z * 3, -h * 4.5, -z * 4.5 + x * 3, .42, .2); }
+      if (t > 112) c.shake(.02);
+    }
+    if (t > 148 && R() < .8) { const q = R() * TAU, r = rr(0, 2.4); emit(c, d.x + Math.cos(q) * r, .1, d.z + Math.sin(q) * r, 0, rr(1.5, 4), 0, .55, .45); }
+  },
+  slam(c, x, z) {
+    c.fx.orb.visible = c.fx.boulder.visible = false; c.shake(.5);
+    for (const [col, s, g, l] of [[c.el.light, .5, 24, .7], [c.el.color, .3, 17, .8], ['#ffffff', .2, 10, .5]]) c.fx.ring(x, z, col, s, g, l);
+    c.fx.glow(x, 1, z, 8, c.el.light, .4); burst(c, x, .3, z, 34, 9, .8, .8); burst(c, x, .5, z, 22, 4, .95, 1, 2.2);
+    for (let i = 0; i < (c.id === 'earth' ? 14 : 7); i++) { const q = R() * TAU, v = rr(3, 7); c.fx.rock(x + Math.cos(q) * .5, .2, z + Math.sin(q) * .5, Math.cos(q) * v, rr(5, 10), Math.sin(q) * v, rr(.5, 1.3), 1.3); }
+    if (c.id === 'bolt') for (let k = 0; k < 7; k++) { const q = k / 7 * TAU, r = k ? 2.2 : 0; for (let i = 0; i < 6; i++) c.fx.spawn('bolt', { x: x + Math.cos(q) * r, y: .45 + i * 1.05, z: z + Math.sin(q) * r, size: 1.5, aspect: R() < .5 ? .8 : -.8, life: rr(.15, .5), order: 5 }); }
+    c.fx.dust(x, z, 24, '#c9d6f2', 9);
+  },
+};
+export const sceneFx = (id, level) => level === 1 ? QUICK_FX : level === 3 ? ULTRA_FX : SCENE_FX[id];
