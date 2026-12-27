@@ -4,7 +4,7 @@ import sys, json, struct, os, zlib
 import numpy as np
 from sdf import *
 
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../assets/figuren'); QUALITY = .62
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../assets/figuren'); QUALITY = .8
 def hexc(h): return np.array([int(h[i:i+2], 16) for i in (1, 3, 5)], float) / 255
 def noise(p, s, seed=0):
     r = np.random.RandomState(seed); d = np.zeros(len(p))
@@ -41,7 +41,7 @@ class Figure:
             H = [box((0, -.047, -m * .008), (.04, .044, .016), .013), cone((0, .01, 0), (0, -.03, 0), .026 * a ** .5, .027)]
             for i, x in enumerate((-.031, -.0105, .0105, .031)):
                 e = (.0, .004, .003, -.003)[i]; k = [(x, -.09, -m * .01), (x, -.112 - e, m * .012), (x, -.094, m * .043), (x, -.07, m * .035)]
-                H += [cone(k[j], k[j + 1], .0112, .0105) for j in range(3)]
+                H += [cone(k[j], k[j + 1], .0106 - j * .0007, .0098 - j * .0006) for j in range(3)] + [ell(k[0], (.0114, .0116, .0118)), ell(k[1], (.0106, .0106, .0106))] + [cone((x * .5, -.02, -m * .019), (x, -.082, -m * .0215), .0034, .0042)]
             k = [(.038, -.03, m * .008), (.043, -.066, m * .038), (.016, -.092, m * .056)]; H += [cone(k[0], k[1], .015, .0125), cone(k[1], k[2], .0125, .011)]; return H
         g['hands'] = s.on('handL', *hand(1)) + s.on('handR', *hand(-1))
         thigh = lambda q: [cone((0, .02, 0), (0, -.42, 0), .082 * l, .05 * l), ell((.024, -.16, q * .006), (.07 * l, .175, .07 * l)), ell((-.03, -.18, 0), (.055 * l, .165, .06 * l))]
@@ -52,7 +52,7 @@ class Figure:
         H = s.on('hd', ell((-.012, .148, 0), (.096, .098, .078)), ell((.028, .105, 0), (.066, .086, .064)), ell((.032, .058, 0), (.062, .045, .05 * h['jaw'])), ell((.076, .034, 0), (.022, .02, .024 * h['jaw'])), cone((.0, .062, -.053 * h['jaw']), (.07, .036, -.018), .018, .016), cone((.0, .062, .053 * h['jaw']), (.07, .036, .018), .018, .016),
             ell((.064, .096, -.04), (.027, .018, .022)), ell((.064, .096, .04), (.027, .018, .022)), ell((.05, .07, -.036 * h['jaw']), (.034, .034, .02)), ell((.05, .07, .036 * h['jaw']), (.034, .034, .02)), cone((.083, .149, -.012), (.071, .147, -.05), .011 * h['brow'], .009), cone((.083, .149, .012), (.071, .147, .05), .011 * h['brow'], .009),
             cone((.09, .142, 0), (.11 + h['nose'] * .006, .1, 0), .0085, .0118 * h['nose']), ell((.1, .096, -.0115 * h['nose']), (.0105, .0085, .008)), ell((.1, .096, .0115 * h['nose']), (.0105, .0085, .008)), ell((.088, .062, 0), (.02, .021, .031)))
-        skull = union(H, .022); sock = [s.r.on('hd', ell((.094, .1255, q * .0325), (.0155, .0135, .0195))) for q in (-1, 1)]
+        skull = union(H, .0165); sock = [s.r.on('hd', ell((.094, .1255, q * .0325), (.0155, .0135, .0195))) for q in (-1, 1)]
         ear = union(s.on('hd', ell((-.01, .11, -.077), (.02, .031, .0095), (0, 14, 12)), ell((-.01, .11, .077), (.02, .031, .0095), (0, -14, 12))), .004)
         sm = h.get('smile', 0)  # Mundwinkel nach oben und außen
         mz, my = .019 + .006 * sm, .0585 + .0075 * sm; mouth = union(s.on('hd', cone((.1035, my, -mz), (.108, .0578, 0), .0022), cone((.1035, my, mz), (.108, .0578, 0), .0022)), .001)
@@ -62,8 +62,26 @@ class Figure:
             for q in sock: d = smax(d, -q(p), .012)
             return smax(d, -mouth(p), .004)
         head.b = skull.b; s.headf = head
-        s.es = 1.13 if fem else 1; s.eyec = lambda q: np.array([.0765, .1255, q * .0325])
+        s.es = 1.2 if fem else 1.1; s.eyec = lambda q: np.array([.0765, .1255, q * .0325])
 
+    def relief(s, p):  # > 0: Rille, < 0: Wölbung (Meter). Muskelzeichnung auf Haut und enger Kleidung
+        fem = s.B['fem']; k = .75 if fem else 1.45; G = lambda x, w: np.exp(-(x / w) ** 2); d = np.zeros(len(p)); q = s.r.loc('ch', p); x, y, z = q.T; az = np.abs(z); fr = 1 / (1 + np.exp(-(x - .035) * 90)); bk = 1 / (1 + np.exp((x + .03) * 90)); c = s.B['chest']
+        on = (az < .2) & (y > -.42) & (y < .33)
+        pec = .068 + 1.5 * (az - .075) ** 2 * (az > .075) - .15 * np.clip(.03 - az, 0, 1); W = G(np.clip(np.abs(y - .13) - .1, 0, 1), .03)
+        d += fr * on * (.0125 * (0 if fem else 1) * G(y - pec, .011) * G(np.clip(az - .115 * c, 0, 1), .02) + .0095 * (0 if fem else 1) * G(z, .009) * G(np.clip(np.abs(y - .15) - .07, 0, 1), .02))  # Brust: Unterkante, Mitte
+        d += fr * on * .006 * G(z, .0065) * G(np.clip(np.abs(y + .1) - .13, 0, 1), .025) * k; rows = (.03, -.035, -.1, -.165)  # Bauch: Mittellinie, Reihen, Seiten
+        for i, yy in enumerate(rows): d += fr * on * k * .0062 * G(y - yy - .01 * (i == 0), .0065) * G(np.clip(az - .044, 0, 1), .009)
+        d += fr * on * k * .0062 * G(az - .057 + .05 * np.clip(-.1 - y, 0, 1), .0075) * G(np.clip(np.abs(y + .08) - .11, 0, 1), .025); d -= fr * on * k * .003 * G(az - .028, .018) * G(np.clip(np.abs(y + .07) - .1, 0, 1), .02)
+        for i in range(4): d += on * k * .0022 * G(y - (.03 - i * .038) + .55 * (az - .125), .0065) * G(x - .035, .035) * G(az - .13, .022)  # Sägemuskel
+        d += bk * on * k * (.0075 * G(z, .011) + .0055 * G(y - .05 - .7 * (az - .06), .012) * G(az - .085, .05) + .0045 * G(az - .062, .01) * G(y - .16, .06))  # Rücken: Wirbelsäule, Schulterblatt
+        for n, o in (('sl', 'el'), ('sr', 'er')):
+            q = s.r.loc(n, p); X, Y, Z = q.T; a = (Y < .06) & (Y > -.27) & (np.hypot(X, Z) < .11); th = np.arctan2(Z, X); side = np.abs(np.abs(th) - 1.45)  # Linie zwischen Bizeps und Trizeps
+            d += a * k * (.0062 * G(side, .16) * G(np.clip(np.abs(Y + .155) - .075, 0, 1), .02) + .0055 * G(Y + .073 - .028 * np.cos(th * 2), .0095) + .003 * G(np.abs(th) - 2.6, .2) * G(Y + .13, .05)) - a * k * .0062 * G(Y + .14, .045) * (G(th, .8) + .8 * G(np.abs(th) - np.pi, .8)) - a * k * .0035 * G(Y + .02, .035)
+            q = s.r.loc(o, p); X, Y, Z = q.T; a = (Y < .02) & (Y > -.25) & (np.hypot(X, Z) < .08); th = np.arctan2(Z, X)
+            d += a * k * .0042 * (G(th - .5, .15) + G(th + 1.1, .15) + G(np.abs(th) - 2.5, .16)) * G(Y + .09, .075) - a * k * .0032 * G(Y + .07, .04)
+        return d
+    def carved(s, f, k=1):
+        g = lambda p: f(p) + s.relief(p) * k; g.b = f.b; return g
     def add(s, f, color, h=.007, rough=.8, metal=0, glow=0, tris=1200, bones=None, cut=None, tint=None, cover=True, k=1, var=.05, bounds=None):
         zone = 0
         if color[0] == '@': zone, color = {'@skin': 1, '@hair': 2, '@main': 3, '@second': 4, '@eye': 5}[color.split('*')[0]], '#%02x%02x%02x' % ((int(round(128 * float((color + '*1').split('*')[1]))),) * 3)
@@ -78,20 +96,30 @@ class Figure:
 
     # ---- Bausteine ----
     def face(s, skin, brow, lip, iris, tint=None):
-        s.add(s.headf, skin, .0036, .55, tris=3000, bones=['hd'], tint=tint, var=.03)
+        s.add(s.headf, skin, .0027, .5, tris=8000, bones=['hd'], tint=tint, var=.03)
         for q in (-1, 1):
             c, k_ = s.eyec(q), s.es; s.add(s.r.on('hd', ell(c, (.0165 * (.5 + .5 * k_),) * 3)), '#f4efe8', .0022, .15, tris=140, bones=['hd'], cover=False, var=0)
             s.add(s.r.on('hd', ell(c + [.0085 + (k_ - 1) * .004, 0, -q * .001], (.0091 * k_,) * 3)), '@eye', .0014, .12, tris=110, bones=['hd'], cover=False, var=0); s.add(s.r.on('hd', ell(c + [.0133 + (k_ - 1) * .009, 0, -q * .0013], (.0048 * k_,) * 3)), '#0c0a0c', .001, .08, tris=70, bones=['hd'], cover=False, var=0)
             r_ = .0186 * (.5 + .5 * k_); sph = ell(c, (r_, r_, r_)); op = .0076 * k_; up = lambda p, q=q: .1255 + op + .16 * (np.abs(p[:, 2]) - .03) - ((np.abs(p[:, 2]) - .0325) ** 2) * 14 - p[:, 1]
             lid = lambda p, sph=sph, up=up: np.minimum(smax(sph(p), up(p), .002), smax(sph(p), p[:, 1] - .1175 - ((np.abs(p[:, 2]) - .0325) ** 2) * 9, .002)); lid.b = sph.b
-            s.add(s.r.on('hd', lid), skin, .0017, .55, tris=420, bones=['hd'], cover=False, var=.02, tint=lambda p, col, up=up: col * np.where((np.abs(up(s.r.loc('hd', p))) < .0017 * k_)[:, None], .16, 1.0))
+            s.add(s.r.on('hd', lid), skin, .0017, .55, tris=420, bones=['hd'], cover=False, glow=.012, var=.02, tint=lambda p, col, up=up: col * np.where((np.abs(up(s.r.loc('hd', p))) < .0017 * k_)[:, None], .16, 1.0))
         b, sm, fl = s.B['head']['brow'], s.B['head'].get('smile', 0), .0012 if s.B['fem'] else 0; H = s.headf; T = lambda q: np.clip((np.abs(q[:, 2]) - .011) / .046, 0, 1)
         s.add(s.cloth(H, .0024, s.local('hd', lambda q: np.maximum.reduce([np.abs(q[:, 1] - .1478 - .0165 * T(q) + .0125 * T(q) ** 2) - .0041 * b * (1.05 - .72 * T(q)), np.abs(np.abs(q[:, 2]) - .034) - .0225, .02 - q[:, 0]])), .0006, 420, 5, .0014), brow, .0021, .9, tris=800, bones=['hd'], cover=False)
         mz, my = .0215 + .007 * sm, .0095 * sm; Z = lambda q: np.clip(np.abs(q[:, 2]) / mz, 0, 1.2); mid = lambda q: .0588 + my * Z(q) ** 2
         s.add(s.cloth(H, .0016, s.local('hd', lambda q: np.maximum.reduce([q[:, 1] - mid(q) - (.0064 + fl) * (1 - Z(q) ** 2) + .0016 * np.exp(-(q[:, 2] / .004) ** 2), mid(q) - (.0082 + fl) * (1 - Z(q) ** 2) - q[:, 1], np.abs(q[:, 2]) - mz, .05 - q[:, 0]])), k=.0016), lip, .0018, .42, tris=900, bones=['hd'], cover=False, var=.02, tint=lambda p, c: c * np.where(np.abs(s.r.loc('hd', p)[:, 1] - mid(s.r.loc('hd', p)))[:, None] < .0011, .35, 1))
-        if sm > .8: s.add(s.cloth(H, .0024, s.local('hd', lambda q: np.maximum.reduce([np.abs(q[:, 1] - mid(q) - .0004) - .0026 * (1 - (Z(q) * 1.12) ** 2), np.abs(q[:, 2]) - mz * .9, .05 - q[:, 0]])), k=.0008), '#f7f3ec', .0014, .25, tris=420, bones=['hd'], cover=False, var=0)
-    def skin(s, col, keys, tint=None, tris=2600): s.add(union(sum([s.g[k] for k in keys], []), .022), col, .0065, .55, tris=tris, tint=tint, var=.03)
-    def hands(s, col): s.add(union(s.g['hands'], .008), col, .0042, .55, tris=2200, bones=['handL', 'handR', 'el', 'er'], var=.03)
+        mi = ell((.078, .05, 0), (.0225, .026, .0255)); s.add(s.r.on('hd', mi), '#3a0a10', .0024, .4, 0, .02, tris=500, bones=['hd'], cover=False, var=0)  # Mundhöhle, erst bei offenem Mund zu sehen
+        if sm > .8 and False: s.add(s.cloth(H, .0024, s.local('hd', lambda q: np.maximum.reduce([np.abs(q[:, 1] - mid(q) - .0004) - .0026 * (1 - (Z(q) * 1.12) ** 2), np.abs(q[:, 2]) - mz * .9, .05 - q[:, 0]])), k=.0008), '#f7f3ec', .0014, .25, tris=420, bones=['hd'], cover=False, var=0)
+    def skin(s, col, keys, tint=None, tris=2600): s.add(s.carved(union(sum([s.g[k] for k in keys], []), .017)), col, .0048, .5, tris=tris, tint=lambda p, c: c * np.clip(1 - np.clip(s.relief(p), 0, .01)[:, None] * np.array([42, 58, 62]), .4, 1), var=.03)
+    def hands(s, col):
+        s.add(union(s.g['hands'], .0036), col, .0029, .5, tris=6200, bones=['handL', 'handR', 'el', 'er'], var=.03, tint=lambda p, c: c * s.crease(p)[:, None] ** np.array([1, 1.25, 1.3])); N = []
+        for b, m in (('handL', 1), ('handR', -1)): N += s.on(b, *[ell((x, -.0985, m * .0535), (.0052, .0058, .0024), (m * -10, 0, 0)) for x in (-.031, -.0105, .0105, .031)])
+        s.add(union(N, .0005), '@skin*1.16', .0018, .25, tris=500, bones=['handL', 'handR'], cover=False, var=0)
+    def crease(s, p):  # dunkle Falten zwischen den Fingern
+        d = np.ones(len(p))
+        for b in ('handL', 'handR'):
+            q = s.r.loc(b, p); a = (q[:, 1] < -.066) & (q[:, 1] > -.16) & (np.abs(q[:, 0]) < .05) & (np.abs(q[:, 2]) < .08)
+            for x in (-.0208, 0, .0208): d -= a * .5 * np.exp(-((q[:, 0] - x) / .0026) ** 2)
+        return np.clip(d, .4, 1)
     def trousers(s, col, t=.014, folds=.0045, low=.405): s.add(s.cloth(union(s.g['thigh'] + s.g['shin'] + s.on('pel', ell((-.01, -.0, 0), (.112 * s.B['hips'], .1, .15 * s.B['hips'])), ell((-.045, -.05, -.07), (.09, .092, .08)), ell((-.045, -.05, .07), (.09, .092, .08))), .03), t, lambda p: np.maximum(low - p[:, 1], p[:, 1] - 1.02), folds, 62), col, .008, .92, tris=2600)
     def boots(s, col, sole, trim, top=.42, t=.02, plate=None):
         F = lambda q: [ell((.075, -.042, 0), (.115, .04, .046)), ell((.0, -.03, 0), (.062, .05, .043)), cone((0, .06, 0), (0, -.02, 0), .046, .045)]
@@ -108,7 +136,7 @@ class Figure:
             b = union(s.on('e' + k, *[f for f in (cone((0, 0, 0), (0, -.25, 0), .036 * s.B['arm'], .028 * s.B['arm']), ell((.006, -.075, 0), (.043 * s.B['arm'], .085, .045 * s.B['arm'])))]), .02); L = lambda fn, k=k: s.local('e' + k, fn)
             s.add(s.cloth(b, t, L(lambda q: np.maximum(q[:, 1] - y0, y1 - q[:, 1]))), col, .005, rough, metal, tris=900, bones=['e' + k])
             for y in (y0 - .012, y1 + .012): s.add(s.cloth(b, t + .006, L(lambda q, y=y: np.abs(q[:, 1] - y) - .008)), trim, .0045, .35, .9, tris=350, bones=['e' + k])
-            if glow: s.add(s.cloth(b, t + .004, L(lambda q: np.maximum(np.abs(q[:, 1] - (y0 + y1) / 2) - .013, -.0 - q[:, 0] * 0))), '#ffffff', .0045, .4, 0, 1, tris=300, bones=['e' + k])
+            if glow: s.add(s.cloth(b, t + .004, L(lambda q: np.abs(q[:, 1] - (y0 + y1) / 2) - .009)), '#ffffff', .0045, .4, 0, 1, tris=300, bones=['e' + k])
     def belt(s, col, buckle, y=1.0, w=.028, t=.03, glow=False):
         b = union(s.g['torso'], .035); s.add(s.cloth(b, t, lambda p: np.abs(p[:, 1] - y - p[:, 0] * .06) - w), col, .006, .55, tris=900, bones=['pel', 'sp'])
         x = .108 * max(s.B['waist'], s.B['hips']) + t * .8; s.add(s.r.on('pel', box((x, y - .954, 0), (.014, w * 1.25, w * 1.35), .006)), buckle, .004, .3, .95, tris=300, bones=['pel']); s.add(s.r.on('pel', ell((x + .012, y - .954, 0), (.008, w * .62, w * .62))), '#ffffff' if glow else buckle, .003, .25, 0 if glow else .95, 1 if glow else 0, tris=200, bones=['pel'])
@@ -184,7 +212,7 @@ class Figure:
                         lo, hi = Q['b']; near = np.all((q > lo - d) & (q < hi + d), 1)
                         if near.any(): m[near] = np.minimum(m[near], Q['f'](q[near]))
                     occ += w * np.clip(d - m, 0, d * 1.6) / d
-                if not P['glow']: col *= np.clip(1 - occ * .72, .22, 1)[:, None]
+                if P['glow'] < .5: col *= np.clip(1 - occ * .72, .22, 1)[:, None]
                 use = P['bones'] or [b for b in names if b not in ('tail', 'wp')]; D = np.stack([np.min([segdist(v, a, b) - r for a, b, r in seg[b_]], 0) for b_ in use], 1); w = np.maximum(1 - (D - D.min(1, keepdims=True)) / .062, 0) ** 2
                 if set(use) == {'pel', 'hl', 'hr'}: u = np.clip((.99 - v[:, 1]) / .3, 0, 1) * .82; side = np.clip(.5 + v[:, 2] / .16, 0, 1); w = np.stack([1 - u, u * (1 - side), u * side], 1)
                 o = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, o, 1); idx = np.array([names.index(b) for b in use])[o]

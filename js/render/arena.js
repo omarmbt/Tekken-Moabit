@@ -99,7 +99,7 @@ export function buildLights(scene) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 20 }); sun.shadow.bias = -.002; sun.shadow.normalBias = .03;
   scene.add(hemi, sun, sun.target, rim, rim.target);
-  return { hemi, sun, rim, use(id) { const L = LIGHT[id]; sun.color.set(L[0]); sun.intensity = L[1]; hemi.color.set(L[2]); hemi.groundColor.set(L[3]); hemi.intensity = L[4]; rim.color.set(L[5]); rim.intensity = L[6]; scene.fog = new THREE.Fog(...FOG[id]); } };
+  return { hemi, sun, rim, dimTo(k) { const L = LIGHT[this.id]; sun.intensity = L[1] * k; hemi.intensity = L[4] * (.4 + .6 * k); rim.intensity = L[6] * k; }, use(id) { this.id = id; const L = LIGHT[id]; sun.color.set(L[0]); sun.intensity = L[1]; hemi.color.set(L[2]); hemi.groundColor.set(L[3]); hemi.intensity = L[4]; rim.color.set(L[5]); rim.intensity = L[6]; scene.fog = new THREE.Fog(...FOG[id]); } };
 }
 
 export function buildArena(world, id, lights) {

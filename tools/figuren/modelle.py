@@ -15,7 +15,7 @@ def faces(s, name, B):
     for i, sm in enumerate((0, .55, 1)):
         k = Figure(name, {**B, 'head': {**B['head'], 'smile': sm}}); k.cur = f'kopf{i}'; k.face('@skin', '@hair*.8', '#b05a55' if fem else '#9a5a4a', '@eye'); s.parts += k.parts
 def body(s):
-    s.cur = 'hals'; s.skin('@skin', ['neck'], tris=700); s.cur = 'arme'; s.skin('@skin', ['upper', 'fore'], tris=2800); s.cur = 'torso'; s.skin('@skin', ['torso'], tris=2800); s.cur = 'haende'; s.hands('@skin')
+    s.cur = 'hals'; s.skin('@skin', ['neck'], tris=700); s.cur = 'arme'; s.skin('@skin', ['upper', 'fore'], tris=6800); s.cur = 'torso'; s.skin('@skin', ['torso'], tris=7000); s.cur = 'haende'; s.hands('@skin')
 
 def hairs(s):
     L, H = s.local, s.headf; yes = lambda p: np.full(len(p), -1.); hd = lambda *f, k=.02: s.r.on('hd', union(list(f), k)); col = '@hair'

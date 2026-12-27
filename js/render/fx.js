@@ -1,6 +1,7 @@
 // Treffer-Effekte und Teilchen: Comic-Sterne, Splitter, Staub, Comic-Wörter, Bodenringe und Felsen.
 import * as THREE from 'three';
 import { canvasTexture, blob, merge, toon } from './build.js';
+import { Energy } from './energy.js';
 import { ELEMENTS } from '../data/elements.js';
 
 const INK = '#17121f', R = Math.random;
@@ -19,7 +20,8 @@ const layers = (c, list) => list.forEach(([k, col, dy]) => { c.fillStyle = col; 
 export class Effects {
   constructor(scene) {
     this.scene = scene; this.live = []; this.free = { true: [], false: [] }; this.rx = 1; this.rz = 0; this.v = new THREE.Vector3();
-    this.tex = {
+    this.en = new Energy(scene); this.tex = {
+      fog: T((c, W) => { for (let i = 0; i < 46; i++) { const a = R() * 6.3, r = R() ** .6 * W * .27, x = W / 2 + Math.cos(a) * r, y = W / 2 + Math.sin(a) * r, q = W * (.10 + R() * .12), g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,255,255,.17)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); } }, 256),
       hit: T((c, W) => { star(c, W, 9, .47, .2, '#ff7a2f', INK); star(c, W, 9, .35, .15, '#ffd21f'); star(c, W, 8, .2, .1, '#ffffff'); }, 256),
       block: T((c, W) => { star(c, W, 8, .44, .22, '#4fc3ff', INK); star(c, W, 8, .28, .14, '#ffffff'); }, 256),
       shard: T((c) => { c.fillStyle = INK; c.beginPath(); c.moveTo(2, 32); c.lineTo(32, 8); c.lineTo(62, 32); c.lineTo(32, 56); c.fill(); c.fillStyle = '#ffe04a'; c.beginPath(); c.moveTo(12, 32); c.lineTo(32, 17); c.lineTo(52, 32); c.lineTo(32, 47); c.fill(); }, 64),
@@ -45,6 +47,9 @@ export class Effects {
     // Felsen aus Pflastersteinen
     const rock = merge([[blob(.62, .5, .56, .42, 10), '#8d7f99'], [blob(.4, .3, .4, .45, 8), '#b3a4b8', [.16, .2, .1], [20, 30, 10]], [blob(.3, .26, .34, .45, 8), '#6b5c7d', [-.22, -.1, .16], [10, 60, 20]]]), mat = toon();
     this.rocks = Array.from({ length: 14 }, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(rock, mat)); g.visible = false; scene.add(g); return { g, t: 9, life: 1, v: new THREE.Vector3(), s: 1 }; }); this.nextRock = 0;
+    // Bleibende Schäden im Boden: Risse und Krater
+    const crack = big => T((c, W) => { const m = W / 2; if (big) { const g = c.createRadialGradient(m, m, 0, m, m, W * .34); g.addColorStop(0, 'rgba(14,9,18,.92)'); g.addColorStop(.55, 'rgba(24,16,28,.72)'); g.addColorStop(1, 'rgba(30,20,34,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); } c.lineCap = 'round'; c.lineJoin = 'round'; const n = big ? 13 : 8; for (let i = 0; i < n; i++) { const pts = []; let a = i / n * 6.283 + R() * .4, r = W * (big ? .1 : .02), x = m + Math.cos(a) * r, y = m + Math.sin(a) * r, L = W * (.24 + R() * .22); for (let k = 0; k < 9; k++) { pts.push([x, y]); a += (R() - .5) * .75; x += Math.cos(a) * L / 8; y += Math.sin(a) * L / 8; } for (const [col, w] of [['rgba(255,255,255,.28)', 1.5], ['rgba(16,10,20,.95)', 1]]) pts.forEach(([px, py], k) => { if (!k) return; c.strokeStyle = col; c.lineWidth = (big ? 11 : 7) * (1 - k / 9.5) * w; c.beginPath(); c.moveTo(pts[k - 1][0] + (w > 1 ? 2 : 0), pts[k - 1][1] + (w > 1 ? 2 : 0)); c.lineTo(px + (w > 1 ? 2 : 0), py + (w > 1 ? 2 : 0)); c.stroke(); }); if (i % 2) { const [bx, by] = pts[4]; let b = a + 1, X = bx, Y = by; c.lineWidth = big ? 5 : 3; c.beginPath(); c.moveTo(X, Y); for (let k = 0; k < 4; k++) { b += (R() - .5); X += Math.cos(b) * L / 12; Y += Math.sin(b) * L / 12; c.lineTo(X, Y); } c.stroke(); } } }, 512);
+    const cr = [crack(false), crack(true)]; this.scars = Array.from({ length: 16 }, (_, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: cr[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.y = .012 + i * .0006; m.visible = false; scene.add(m); return m; }); this.crackTex = cr; this.nextScar = 0;
     // Riesige Kugel für Stufe 3, dazu ein großer Brocken für Erde
     this.orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: T((c) => { const g = c.createRadialGradient(100, 96, 8, 128, 128, 122); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#e8e8e8'); g.addColorStop(.62, '#b4b4b4'); g.addColorStop(1, '#808080'); c.fillStyle = INK; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(128, 128, 119, 0, 7); c.fill(); }, 256), transparent: true, depthWrite: false, fog: false })); this.orb.visible = false; this.orb.renderOrder = 3; scene.add(this.orb);
     this.boulder = new THREE.Group(); this.boulder.add(new THREE.Mesh(rock, mat)); this.boulder.visible = false; scene.add(this.boulder);
@@ -58,6 +63,10 @@ export class Effects {
     if (o.vr) { p.vx += this.rx * o.vr; p.vz += this.rz * o.vr; }
     this.live.push(p);
   }
+  // Riss (level 1, 2) oder Krater (level 3), bleibt bis zum nächsten Kampf
+  scar(x, z, level) { const m = this.scars[this.nextScar = (this.nextScar + 1) % this.scars.length], s = [.8, 1.5, 2.8, 5][level]; m.material.map = this.crackTex[level > 2 ? 1 : 0]; m.material.opacity = level ? .92 : .6; m.position.x = x; m.position.z = z; m.rotation.z = R() * 6.3; m.scale.setScalar(s); m.visible = true; }
+  heal() { for (const m of this.scars) m.visible = false; }
+  fog(x, y, z, size, color, o = {}) { this.spawn('fog', { x, y, z, size, grow: size * .5, life: .7, alpha: .8, color, spin: (R() - .5) * 1.2, rot: R() * 6, depth: true, order: 4, ...o }); }
   ring(x, z, color, size = .5, grow = 9, life = .5) { const r = this.rings[this.nextRing = (this.nextRing + 1) % this.rings.length]; r.m.position.set(x, .03, z); r.m.material.color.set(color); Object.assign(r, { t: 0, life, size, grow }); }
   rock(x, y, z, vx, vy, vz, size = 1, life = .9) { const r = this.rocks[this.nextRock = (this.nextRock + 1) % this.rocks.length]; r.g.position.set(x, y, z); r.g.rotation.set(R() * 6, R() * 6, R() * 6); r.v.set(vx, vy, vz); Object.assign(r, { t: 0, life, s: size }); return r; }
 
@@ -80,7 +89,8 @@ export class Effects {
   dust(x, z, n = 5, color = '#c9d6f2', spread = 3) { for (let i = 0; i < n; i++) { const a = R() * 6.3, v = spread * (.4 + R() * .6) * .6; this.spawn('puff', { x: x + Math.cos(a) * .2, y: .08, z: z + Math.sin(a) * .2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + R() * .5, size: .12 + R() * .12, grow: .5, life: .3 + R() * .15, color, depth: true, order: 4 }); } }
   glow(x, y, z, size, color, life = .16, order = 6) { this.spawn('glow', { x, y, z, size, grow: -size * 1.5, life, color, add: true, order, depth: order < 5 }); }
 
-  update(dt) {
+  update(dt, cam, hold) {
+    this.en.update(dt, cam, hold);
     for (let i = this.live.length - 1; i >= 0; i--) {
       const p = this.live[i], m = p.s.material, q = p.s.position; p.t += dt;
       if (p.t >= p.life) { this.scene.remove(p.s); this.free[!!p.add].push(p.s); this.live.splice(i, 1); continue; }
@@ -95,5 +105,5 @@ export class Effects {
       r.g.rotation.x += r.v.z * dt * 2; r.g.rotation.z -= r.v.x * dt * 2; r.g.scale.setScalar(r.s * Math.min(1, (r.life - r.t) * 5));
     }
   }
-  clear() { for (const p of this.live) { this.scene.remove(p.s); this.free[!!p.add].push(p.s); } this.live.length = 0; for (const r of [...this.rings, ...this.rocks]) r.t = 9; this.hole.visible = this.orb.visible = this.boulder.visible = false; }
+  clear() { this.en.clear(); for (const p of this.live) { this.scene.remove(p.s); this.free[!!p.add].push(p.s); } this.live.length = 0; for (const r of [...this.rings, ...this.rocks]) r.t = 9; this.hole.visible = this.orb.visible = this.boulder.visible = false; }
 }

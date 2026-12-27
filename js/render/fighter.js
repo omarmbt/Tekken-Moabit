@@ -82,7 +82,20 @@ export class FighterView {
     if (this.fresh) { this.fresh = false; this.meshes[0].visible = true; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt);
 
+    this.mimic(f, sub, time, dt);
     this.flash = Math.max(0, this.flash - dt * 5); this.mat.emissive.setRGB(this.flash, this.flash * .7, this.flash * .5); this.mat.userData.pulse.value = .85 + Math.sin(time * 3.4) * .2 + (f.energy >= 100 ? .5 : 0) + (f.power > 0 ? .8 : 0);
+  }
+  // Mimik: böser Blick im Kampf, Schreien beim Schlag, verzerrtes Gesicht bei Treffern
+  mimic(f, sub, time, dt) {
+    const S = f.state, t = f.sf + sub, u = this.mat.userData, F = u.face.value, M = u.mouth.value, L = this.look, seedT = time + (this.nodes.pel.id % 7) * .6, blink = seedT % 3.4 < .13 ? 1 : 0; let a = .8, p = 0, c = blink, o = 0, cl = 1, k = 14;
+    if (S === 'hero' || S === 'idle0') a = L.smile ? 0 : .3; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
+    else if (S === 'attack' || S === 'throwA' || S === 'shoot') { a = 1; const big = S === 'throwA' || f.move && /hook|spin|high|air|upper|throw/.test(f.move); o = t > 3 && t < 22 ? big ? .8 : .42 : .2; cl = big ? 0 : 1; k = 24; }
+    else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
+    else if (['hit', 'airhit', 'cineD', 'held'].includes(S)) { a = .2; p = 1; c = S === 'cineD' && t % 40 > 26 ? .25 : .92; o = f.hitLevel === 'low' || S === 'held' ? .45 : .8; cl = o < .6 ? 1 : 0; k = 40; }
+    else if (S === 'block' || S === 'cblock' || S === 'bstun') { a = 1; o = S === 'bstun' ? .5 : .2; c = Math.max(c, S === 'bstun' ? .5 : .2); }
+    else if (S === 'broken') { a = 0; p = .7; c = .45 + Math.sin(time * 6) * .2; o = .5; cl = 0; } else if (S === 'ko' || S === 'down') { a = 0; p = .55; c = 1; o = .35; cl = 0; }
+    if (f.rage > 0 && !p) { a = 1.15; o = Math.max(o, .35); }
+    if (dt > .5) k = 99; const e = 1 - Math.exp(-dt * k), set = (i, v) => F.setComponent(i, F.getComponent(i) + (v - F.getComponent(i)) * e); set(0, a); set(1, p); F.z += (c - F.z) * (1 - Math.exp(-dt * Math.max(k, 34))); set(3, o); const sm = [0, .55, 1][L.smile] ?? 0; M.x = .0095 * sm; M.y = .0215 + .007 * sm; M.z += (cl - M.z) * e; M.w = 1 + (L.eyes - .5) * .62;
   }
   // Zweite Hand an die Waffe legen (zwei Gelenke, Lösung über den Kosinussatz), beim Bogen die Sehne ziehen
   secondHand(f, dt) {
