@@ -47,7 +47,7 @@ export function npcController(level, seed = 7) {
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen
-      const inc = s.shots.find(p => teamOf(p.who) !== teamOf(i) && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
+      const inc = s.shots.find(p => (s.free ? p.to === i : teamOf(p.who) !== teamOf(i)) && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
       if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) { guard = Math.max(guard, 12); sharp = rnd() < L.parry / L.block; } else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; } }
       // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
       if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }

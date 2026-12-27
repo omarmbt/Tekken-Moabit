@@ -469,3 +469,29 @@ test('Feste Kämpfer: verschiedene Werte, gleiche Kampfkraft, online nicht fäls
   }
   assert.equal(seen.size, 3); assert.equal(cleanWho({ typ: 'nix', stats: { kraft: -5 } }).stats.kraft, 0);
 });
+
+// ---- Freies Training im Box-Gym ----
+import { createGym, cleanGym, shell, BAGS, BAG_DOWN } from '../js/sim/fight.js';
+const ich = { id: 'riko', el: 'fire', weapon: 'box' }, gegner = n => ['amal', 'rito', 'bobo'].slice(0, n).map(id => ({ id, el: 'water', weapon: 'box' }));
+const amSack = (o = {}) => { const s = createGym({ me: ich, limit: false, ...o }), [x, z] = BAGS[0]; s.f[0].x = x - .85; s.f[0].z = z; return s; };
+test('Training: am Boxsack reißt eine lange Kombo nicht ab, er bleibt hängen', () => {
+  const s = amSack({ fill: 0 }); let best = 0, free = 0; for (let t = 0; t < 1200; t++) { step(s, t % 2 ? IN.PUNCH : 0); best = Math.max(best, s.combo[0].hits); free += s.events.filter(e => e.type === 'free' || e.ko).length; }
+  const b = s.f[s.f[0].tg]; assert.ok(b.bag); assert.ok(best >= 30, 'Kombo ' + best); assert.equal(free, 0); assert.deepEqual([b.x, b.z, b.y], [...BAGS[0], 0]); assert.equal(s.f[0].hp, s.f[0].maxHp); assert.ok(s.f[0].energy >= 200, 'Treffer laden Energie');
+});
+for (const fill of [1, 2, 3]) test(`Training: Spezialangriff Stufe ${fill} am Boxsack, danach hängt wieder einer`, () => {
+  const s = amSack({ fill }), b = s.f[1]; let cine = null, hits = 0; for (let t = 0; t < 700; t++) { step(s, t === 3 ? IN.SPECIAL : 0); for (const e of s.events) { if (e.type === 'cine') cine = e; hits += +(e.type === 'hit'); } }
+  assert.equal(cine?.level, fill); assert.equal(cine.to, 1); assert.ok(hits > 1); assert.equal(s.cine, null); assert.equal(b.state, 'idle'); assert.deepEqual([b.x, b.z], BAGS[0]); assert.equal(b.hp, b.maxHp); assert.equal(s.f[0].energy, fill * 100); assert.ok(BAG_DOWN[1] > BAG_DOWN[0]);
+});
+test('Training: Folge am Sack endet mit Spezial', () => { const s = amSack({ fill: 2 }); let flow = false; for (let t = 0; t < 300; t++) { const f = s.f[0]; step(s, t % 2 && !s.cine ? (f.str >= 1 && f.connected ? IN.SPECIAL : IN.PUNCH) : 0); flow ||= s.events.some(e => e.type === 'cine' && e.flow); } assert.ok(flow); });
+test('Training: drei Computer greifen an, ich bin trotzdem nie festgehalten, alles bleibt gültig und wiederholbar', () => {
+  const lauf = () => { const s = createGym({ me: ich, crew: gegner(3), act: 'fight', fill: 3, hurt: true, seed: 5 }), N = [1, 2, 3].map(k => npcController('strong', k)); let out = 0, ok = 0, best = 0, hits = 0; for (let t = 0; t < 3600; t++) { step(s, t % 40 === 0 ? IN.PUNCH : t % 611 === 0 ? IN.SPECIAL : 0, ...N.map((n, k) => n.read(s, k + 1)), 0, 0, 0, 0); hits += s.events.filter(e => e.type === 'hit' && e.to === 0).length; if (s.stop || s.cine || s.duel || s.f[0].hp <= 0 || s.f[0].state === 'ko') continue; out++; if (STUCK.has(s.f[0].state)) ok = 0; else if (++ok >= 15) out = 0; best = Math.max(best, out); } assert.ok(best < 420, 'fest für ' + best); assert.ok(hits > 10); for (const f of s.f) assert.ok([f.x, f.y, f.z, f.hp, f.energy].every(Number.isFinite)); return JSON.stringify(s); };
+  assert.equal(lauf(), lauf());
+});
+test('Training: Kombo-Grenze gilt für Partner nur auf Wunsch, unendliches Leben füllt auf', () => {
+  for (const limit of [true, false]) { const s = createGym({ me: ich, crew: gegner(1), act: 'still', limit, fill: 0, hurt: false }); let free = 0; for (let t = 0; t < 1500; t++) { const [f, o] = s.f, d = distance(f, o); step(s, (d > .9 ? dirBits(o.x - f.x, o.z - f.z) : 0) | ((!limit || f.state !== 'attack') && t % 2 ? IN.PUNCH : 0)); free += s.events.filter(e => e.type === 'free').length; } assert.equal(free > 0, limit, 'frei ' + free); assert.ok(s.f[1].hp > 0); }
+});
+test('Training mit Freunden: Mitspieler steckt Kombos ein, Spezial spielt keine Szene, ohne Mitspieler ist die Hülle weg', () => {
+  const s = createGym({ me: ich, mates: true, fill: 1 }); let hits = 0, cine = 0, sp = 0; for (let t = 0; t < 400; t++) { shell(s, { id: 4, x: .85, z: 0, fx: -1, fz: 0 }); step(s, t === 300 ? IN.SPECIAL : t < 250 && t % 2 ? IN.PUNCH : 0); hits = Math.max(hits, s.combo[0].hits); cine += +!!s.cine; sp += s.events.filter(e => e.type === 'hit' && e.move === 'special' && e.to === 1).length; }
+  assert.ok(hits > 8, 'Kombo ' + hits); assert.equal(cine, 0); assert.equal(sp, 1); shell(s, null); step(s, 0); assert.ok(s.f[0].tg !== 1);
+});
+test('Training: kaputte Einstellungen werden bereinigt', () => { assert.deepEqual(cleanGym({ crew: 9, act: 'x', fill: -1, arms: 7 }), cleanGym(null)); assert.equal(cleanGym({ crew: 2 }).crew, 2); });

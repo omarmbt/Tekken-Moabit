@@ -33,6 +33,7 @@
   "./js/net/rollback.js": "./js/net/rollback.js?v=5.11",
   "./js/net/room.js": "./js/net/room.js?v=5.11",
   "./js/render/arena.js": "./js/render/arena.js?v=5.11",
+  "./js/render/bag.js": "./js/render/bag.js?v=5.11",
   "./js/render/boxer.js": "./js/render/boxer.js?v=5.11",
   "./js/render/build.js": "./js/render/build.js?v=5.11",
   "./js/render/crowd.js": "./js/render/crowd.js?v=5.11",
@@ -84,7 +85,7 @@
 </div>
 
 <div id="coach" hidden><div class="ctop"><b id="cname"></b><span id="cprog"></span></div><div id="ckeys"></div><p id="ctext"></p><button id="cdemo" type="button">Zeig es mir</button><button id="cnext" type="button">Nächste Übung</button></div>
-<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gstart" data-i="▶️" hidden>Start</button></div>
+<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button></div>
 <div id="tags"></div>
 <div id="entry" hidden><small id="ewhat"></small><b id="ewho"></b><i id="ehow"></i></div>
 
@@ -140,10 +141,18 @@
   </section>
 
   <section class="screen" id="m-training" hidden>
-    <div class="head"><h2>Training</h2><button class="big" type="button" id="free" data-i="🎯">Freies Training</button></div>
+    <div class="head"><h2>Training</h2><button class="big" type="button" id="free" data-i="🥊">Freies Training</button></div>
     <p class="hint">Oder tippe auf eine Folge und übe sie einzeln. Auf Wunsch macht dein Kämpfer sie dir vor.</p>
     <div class="drills" id="drills"></div>
     <button type="button" class="back" data-go="title">Zurück</button>
+  </section>
+
+  <section class="screen" id="m-gym" hidden>
+    <h2>Freies Training</h2>
+    <p class="hint">Mach im Box-Gym, was du willst. Tippe auf eine Kachel, um sie umzuschalten.</p>
+    <div class="sets"><button type="button" id="ycrew"></button><button type="button" id="yfriends"></button><button type="button" id="yact"></button><button type="button" id="ylevel"></button><button type="button" id="yfill"></button><button type="button" id="ylimit"></button><button type="button" id="yhurt"></button><button type="button" id="yarms"></button></div>
+    <p class="hint" id="yinfo"></p>
+    <div class="row"><button class="big" type="button" id="ygo" data-i="▶️"></button><button type="button" class="back" id="yback">Zurück</button></div>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -198,7 +207,7 @@
   <section class="screen" id="m-pause" hidden>
     <h2>Pause</h2>
     <button class="big" id="resume" type="button" data-i="▶️">Weiterkämpfen</button>
-    <div class="row"><button id="again" type="button" data-i="🔄">Neu starten</button><button id="quit" type="button" data-i="🚪">Kampf beenden</button><button type="button" id="plevel" data-i="🤖"></button></div>
+    <div class="row"><button id="again" type="button" data-i="🔄">Neu starten</button><button id="quit" type="button" data-i="🚪">Kampf beenden</button><button type="button" id="plevel" data-i="🔧">Training einstellen</button></div>
     <div class="row"><button type="button" data-go="moves" data-i="📖">Moves</button><button type="button" data-go="options" data-i="⚙️">Einstellungen</button></div>
   </section>
 

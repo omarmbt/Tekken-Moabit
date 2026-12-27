@@ -2,7 +2,7 @@
 import { FIGHTERS, FIXED, SLOTS, TYPES } from '../data/fighters.js';
 import { WEAPONS, OPTIONS } from '../data/looks.js';
 import { ELEMENTS, BEATS, weakTo, effect } from '../data/elements.js';
-import { RULES, cleanRules } from '../sim/fight.js';
+import { RULES, cleanRules, cleanGym, ACTS } from '../sim/fight.js';
 import { ARENAS } from '../render/arena.js';
 import { ARCADE, TASK_REWARD, ALL_REWARD } from '../data/extras.js';
 import { OPT, SIZES, opt, setOpt } from './settings.js';
@@ -30,7 +30,7 @@ const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] ? o.sparring : 'still', arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -74,7 +74,7 @@ export class Menu {
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
     document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
-    $('start').onclick = () => this.on.start(); $('free').onclick = () => this.on.free(); this.cards(); this.mark();
+    $('start').onclick = () => this.on.start(); $('free').onclick = () => this.show('gym'); this.setupGym(); this.cards(); this.mark();
   }
   mark() { this.marks.forEach(m => m()); }
   keep() { save(this.s); }
@@ -98,6 +98,18 @@ export class Menu {
   rules(host, back) { this.ruleGet = host?.get; this.ruleSet = host?.set; this.ruleBack = back; $('ritems').hidden = !!host; $('rarms').hidden = !host; this.drawRules(); this.show('rules'); }
   markPresets(r) { $('rpreset').querySelectorAll('button').forEach(b => { const p = PRESETS[b.dataset.preset]; b.setAttribute('aria-pressed', p.need === r.need && p.time === r.time && p.hp === r.hp); }); }
   drawRules(r = this.rule()) { for (const [k, id] of [['need', 'rneed'], ['time', 'rtime'], ['hp', 'rhp'], ['arms', 'rarmsel']]) $(id).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === r[k]); }); $('rhint').textContent = 'Leben gilt für beide Kämpfer gleich.'; }
+  // Freies Training: jede Kachel schaltet beim Antippen weiter, gespeichert wird sofort
+  setupGym() {
+    const G = () => this.s.gym, next = (L, v) => L[(L.indexOf(v) + 1) % L.length], set = o => { this.s.gym = cleanGym({ ...G(), ...o }); this.keep(); this.drawGym(); }, N = [0, 1, 2, 3], on = (id, go) => { $(id).onclick = go; };
+    on('ycrew', () => set({ crew: next(N, G().crew) })); on('yact', () => set({ act: next(ACTS, G().act) })); on('ylevel', () => { this.s.sparring = next(Object.keys(LEVELS).filter(k => k !== 'still'), this.s.sparring); this.keep(); this.drawGym(); });
+    on('yfill', () => set({ fill: next([3, 2, 1, 0], G().fill) })); on('ylimit', () => set({ limit: !G().limit })); on('yhurt', () => set({ hurt: !G().hurt })); on('yarms', () => set({ arms: next(ARMS.map(a => a[0]), G().arms) })); on('yfriends', () => this.on.gym.friends()); on('ygo', () => this.on.gym.go()); on('yback', () => this.on.gym.back());
+  }
+  drawGym() {
+    const g = this.s.gym, room = this.on.gym.room(), act = { fight: ['🥊', 'Kämpft mit dir'], block: ['🛡️', 'Blockt nur'], still: ['🧍', 'Steht still'], bag: ['💪', 'Boxt am Sack'] }[g.act], tile = (id, i, t, v, show = true) => { const s = document.createElement('small'), b = document.createElement('b'); s.textContent = t; b.textContent = v; $(id).dataset.i = i; $(id).replaceChildren(s, b); $(id).hidden = !show; };
+    tile('ycrew', g.crew ? '🤖' : '🧘', 'Mit dabei', g.crew ? `${g.crew} Computer` : 'Nur du', !room); tile('yact', act[0], 'Computer', act[1], !room && g.crew > 0); tile('ylevel', FACE[this.s.sparring], 'Stärke', LEVELS[this.s.sparring].name, !room && g.crew > 0 && g.act === 'fight'); tile('yfriends', '👥', 'Mit Freunden', 'Raum öffnen', !room);
+    tile('yfill', '⚡', 'Spezialangriff', g.fill ? `Immer Stufe ${g.fill}` : 'Wie im Kampf'); tile('ylimit', '🔗', 'Kombos', g.limit ? 'Wie im Kampf' : 'Ohne Grenze', !room && g.crew > 0); tile('yhurt', '❤️', 'Leben', g.hurt ? 'Wie im Kampf' : 'Unendlich', !room && g.crew > 0); tile('yarms', ARMS[g.arms][3], 'Waffen', ['Nur Fäuste', 'In der Arena', 'Eigene'][g.arms], !room);
+    $('yinfo').textContent = room ? 'Gilt nur für dich, solange du im Gym wartest.' : g.crew && g.act === 'fight' && !g.fill && g.limit && g.hurt ? 'Gleiche Regeln wie im Kampf: Jeder K.o. bringt halbe Erfahrung.' : 'Vier Boxsäcke hängen bereit. An ihnen reißt keine Kombo ab.'; $('ygo').textContent = room ? 'Zurück ins Gym' : 'Ins Box-Gym';
+  }
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {
     const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? 'Hier anfangen: 9 kurze Übungen' : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
@@ -127,7 +139,7 @@ export class Menu {
   }
   show(screen) {
     if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
-    if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
+    if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); this.on.show(screen);
   }
 }
