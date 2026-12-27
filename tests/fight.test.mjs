@@ -349,3 +349,41 @@ test('Online zu viert: drei Geräte, ein Computergegner, Verlust, und einer vers
   const n = Math.min(S[0].safe, S[1].safe); assert.ok(n > 3000, 'nur ' + n); for (const p of [0, 1, 2, 3]) assert.deepEqual(S[0].inputs[p].slice(0, n), S[1].inputs[p].slice(0, n), 'Tasten ' + p);
   const ref = mk(); for (let f = 0; f < Z.cur; f++) step(ref, ...S[0].inputs.map(I => I[f])); assert.equal(Z.sum(), Z.sum(ref)); for (const q of [S[0], S[1]]) { q.tick(() => 0); const f = Math.min(q.safe, q.cur) - 1; if (q.saved.has(f) && q.dirty === Infinity) { const x = mk(); for (let k = 0; k < f; k++) step(x, ...S[0].inputs.map(I => I[k])); assert.equal(q.sum(q.saved.get(f)), q.sum(x)); } }
 });
+
+// ---- Niemand wird festgehalten ----
+import { LOCK, shove } from '../js/sim/fight.js';
+const STUCK = new Set(['hit', 'airhit', 'down', 'getup', 'broken', 'held', 'bstun']);
+// Alle Angreifer hämmern auf Platz 1 ein. Ergebnis: längste Zeit in Sekunden, in der er nie wenigstens 15 Schritte am Stück handeln konnte
+function spam(s, n, key, victim, chain) {
+  let run = 0, ok = 0, best = 0, r = 9; s.f.forEach((f, i) => { f.x = [-.5, .5, 1.4, 8][i]; f.z = i === 3 ? 6 : 0; }); s.f[1].hp = s.f[1].maxHp = 1e7;
+  for (let t = 0; t < n; t++) {
+    step(s, ...s.f.map((f, i) => {
+      if (i === 3) return 0; if (i === 1) return victim === 'schlag' ? (t % 4 < 2 ? IN.PUNCH : 0) : victim === 'block' ? IN.BLOCK : 0;
+      const o = s.f[1], d = distance(f, o), go = d > (key === IN.KI ? 3 : .95) ? dirBits(o.x - f.x, o.z - f.z) : 0; f.energy = Math.min(90, f.energy + 1); r = r * 48271 % 2147483647; let k = key || [IN.PUNCH, IN.KICK, IN.PUNCH | IN.DUCK, IN.KICK | IN.DUCK][r % 4];
+      if (key === IN.BLOCK) return go | (t % 8 < 4 ? IN.BLOCK : 0) | (t % 8 === 3 ? IN.PUNCH : 0); // Griff
+      const duck = k & IN.DUCK && d < 1.2 ? IN.DUCK : 0; k &= ~IN.DUCK; return go | duck | ((f.state !== 'attack' || chain) && (t + i) % 2 && d < 5 ? k : 0);
+    })); run++; if (s.stop > 0) continue; if (STUCK.has(s.f[1].state)) ok = 0; else if (++ok >= 15) run = 0; best = Math.max(best, run);
+  } return best / 60;
+}
+for (const n of [2, 4]) for (const w of ['faust', 'box', 'schwert', 'hammer', 'stab', 'bogen']) test(`Niemand wird festgehalten: ${n === 2 ? 'einer' : 'zwei'} gegen einen, ${w}`, () => {
+  const p = (id, weapon) => ({ id, el: 'fire', weapon });
+  for (const key of [IN.PUNCH, IN.KICK, IN.KI, IN.PUNCH | IN.DUCK, IN.KICK | IN.DUCK, IN.BLOCK, 0]) for (const v of ['nichts', 'schlag', 'block']) for (const chain of [false, true]) {
+    const s = createState({ p1: p('riko', w), p2: p('bobo', 'box'), ...(n === 4 ? { p3: p('amal', w), p4: p('nala', 'box') } : {}), refill: false }), t = spam(s, 1500, key, v, chain); assert.ok(t < (v === 'block' ? 7.5 : 5), `Taste ${key}, ${v}: ${t.toFixed(1)} s ohne Ausweg`);
+  }
+});
+test('Losreißen: nach zu vielen Treffern frei, Angreifer weg, kurz unverwundbar, danach wieder normal', () => {
+  const s = armed('box', .8); s.refill = false; let n = 0, ev = []; for (let t = 0; t < 400; t++) { const f = s.f[0]; step(s, (distance(f, s.f[1]) > .9 ? RIGHT : 0) | (f.state !== 'attack' && t % 2 ? IN.PUNCH : 0), 0); ev = s.events; n += ev.filter(e => e.type === 'hit').length; if (ev.some(e => e.type === 'free')) break; }
+  assert.ok(ev.some(e => e.type === 'free' && e.who === 1)); assert.equal(n, LOCK.hits); assert.equal(s.f[1].state, 'idle'); assert.equal(s.f[0].state, 'bstun'); const hp = s.f[1].hp;
+  while (s.stop) step(s, 0, 0); run(s, 14); assert.ok(distance(s.f[0], s.f[1]) > 1.2, 'weggestoßen'); s.f[0].x = s.f[1].x - .8; run(s, 25, [[6, IN.PUNCH]]); assert.equal(s.f[1].hp, hp, 'geschützt');
+  run(s, 60); s.f[0].x = s.f[1].x - .8; run(s, 30, [[2, IN.PUNCH]]); assert.ok(s.f[1].hp < hp, 'wieder verwundbar');
+});
+test('Nach dem Aufstehen kurz geschützt, der eigene Treffer verkürzt den Schutz', () => {
+  const s = armed('box', .9); s.refill = false; run(s, 40, [[0, IN.DUCK, 9], [4, IN.KICK]]); for (let t = 0; t < 200 && s.f[1].state !== 'idle'; t++) step(s, 0, 0);
+  assert.ok(s.f[1].safe > LOCK.own); s.f[0].x = s.f[1].x - .8; const ev = run(s, 9, [], [[0, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'hit' && e.who === 1)); assert.ok(s.f[1].safe <= LOCK.own);
+});
+test('Gym: auch mehrere Mitspieler können niemanden festhalten', () => {
+  for (const move of ['jab', 'box_upper', 'hook']) for (const block of [0, IN.BLOCK]) {
+    const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, gym: true }); let run = 0, ok = 0, best = 0;
+    for (let t = 0; t < 1500; t++) { if (t % 8 === 0) shove(s, { move, fx: 1, fz: 0 }); step(s, block, 0); run++; if (STUCK.has(s.f[0].state)) ok = 0; else if (++ok >= 15) run = 0; best = Math.max(best, run); } assert.ok(best < 300, `${move} ${block}: ${best}`);
+  }
+});

@@ -43,7 +43,7 @@ export function npcController(level, seed = 7) {
       const press = b => { tapped = true; return b; };
 
       if (['hit', 'airhit', 'down', 'ko'].includes(f.state)) { string = null; rest = Math.min(rest, between(L.rest) * .5); return L.smart > rnd() && f.state === 'hit' ? IN.BLOCK | IN.SOFT : 0; }
-      if (['ko', 'getup', 'down'].includes(o.state) || o.hp <= 0) { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
+      if (['ko', 'getup', 'down'].includes(o.state) || o.hp <= 0 || o.safe > 10 && o.state !== 'attack') { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen

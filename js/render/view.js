@@ -103,6 +103,7 @@ export class View {
     const f = s.f[e.who], to = e.to ?? 1 - e.who, el = f && ELEMENTS[f.el]; // Item-Ereignisse gehören zu keinem Kämpfer
     if (e.type === 'slam') this.smash(e.x, e.z, [0, 1.6, 2.4, 4][e.level]); else if (e.type === 'fence') this.smash(e.x, e.z, 1.25); else if (e.type === 'fizzle') this.smash(e.x, e.z, .9); else if (e.type === 'land' && e.hard) this.smash(f.x, f.z, .9);
     if (e.type === 'parry') { this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .7, grow: 3, life: .2 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 2.4, '#fff3c0', .2); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
+    if (e.type === 'free') { this.fx.ring(f.x, f.z, '#ffffff', .4, 10, .4); this.fx.ring(f.x, f.z, el.light, .3, 6, .5); this.fx.glow(f.x, 1.1, f.z, 2.6, '#dff1ff', .22); this.fx.dust(f.x, f.z, 8); this.shake = Math.max(this.shake, .06); return; }
     if (e.type === 'tech') { this.fx.block({ ...e, y: 1.2 }); return; }
     if (e.type === 'rage') { this.fx.glow(f.x, 1, f.z, 4, '#ff3b2f', .4); this.fx.ring(f.x, f.z, '#ff3b2f', .3, 9, .5); this.fx.ring(f.x, f.z, '#ffb21f', .2, 5, .7); this.shake = Math.max(this.shake, .1); this.zoom = 1; return; }
     if (e.type === 'duel') { this.shake = .16; this.fx.glow(f.x, 1.2, f.z, 5, '#ffffff', .3); return; }
@@ -263,6 +264,7 @@ this.ctx = this.context(q, w, a, d, t, last); const c2 = M && this.context({ ...
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match); else this.views[i].wear = 0;
       const won = s.match && s.winner === teamOf(i) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : f, pos[i], s.stop > 0 || still(i) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + s.stop * .0032) : 0, this.yaw, s.cine ? s.cine.id : f.el, s.cine?.level);
+      if (f.safe > 0 && !this.menu && !s.cine && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
       if (f.state === 'broken') this.fx.dizzy(this.views[i].nodes.hd.localToWorld(this.v.set(0, .06, 0)), this.time);
       if (f.state === 'attack' && MOVES[f.move].fx && f.sf < MOVES[f.move].start + 8) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el]; this.fx.glow(p.x, p.y, p.z, f.sf > 12 ? .8 : .5, el.color); this.aura(i, f, 1.8); }

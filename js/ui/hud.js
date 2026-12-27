@@ -16,7 +16,7 @@ export class Hud {
   event(e, s) {
     const me = this.me; if (e.type === 'cine' || (e.type === 'power' && e.who === me)) { const el = ELEMENTS[e.id || this.el]; this.banner(e.id ? el.moves[e.level - 1] : el.name + '-Aura!', el.light); }
     if (e.type === 'round') this.banner(e.last ? 'Letzte Runde' : 'Runde ' + e.n); if (e.type === 'go') { this.banner('Kampf!', '#ff6a4a'); $('ko').classList.remove('show'); this.koT = 0; } if (e.type === 'time') this.banner(e.who < 0 ? 'Unentschieden' : 'Zeit um!');
-    if (e.type === 'rage') this.banner(e.who === me ? 'Wut! Jetzt bist du stärker' : teamOf(e.who) === teamOf(me) ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech') this.banner('Griff gelöst'); if (e.type === 'duel') this.banner('Strahlenduell!', '#ffffff');
+    if (e.type === 'rage') this.banner(e.who === me ? 'Wut! Jetzt bist du stärker' : teamOf(e.who) === teamOf(me) ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech') this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'duel') this.banner('Strahlenduell!', '#ffffff');
     if (e.type === 'cine' && e.who === me) this.special = ELEMENTS[e.id].moves[e.level - 1];
     if (e.type === 'hit' && e.who === me) {
       $('move').textContent = e.move === 'special' ? this.special : (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');

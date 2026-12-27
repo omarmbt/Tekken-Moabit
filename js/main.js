@@ -39,7 +39,7 @@ async function start() {
   function newFight(show = false) { // gegen den Computer. stage >= 0: Arcade, train: Training, coach: Übung
     const who = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: FIGHTERS[c.id].stats }), a = ARCADE[stage], free = train || !!coach; net = null; body.remove('watching'); body.toggle('coached', !!coach); view.low = !!coach; $('coach').hidden = !coach;
     view.setArena(a ? a.arena : cfg.arena); const me = humanController(input); controllers = coach ? [{ read: st => coach.me(st, me.read()) }, { read: st => coach.foe(st) }] : [me, npcController(a ? a.level : train ? cfg.sparring : cfg.level, rnd())];
-    begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
+    begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, limit: !coach, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
   }
   const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => newFight(); newFight();
 

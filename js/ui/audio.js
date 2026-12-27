@@ -69,6 +69,7 @@ export class Sound {
       case 'power': [262, 392, 523, 784].forEach((f, i) => this.tone(.2, .35, 'sawtooth', f, f * 1.5, i * .06)); this.noise(.5, .7, 'bandpass', 400, 3000); break;
       case 'parry': [1568, 2093, 3136].forEach((f, i) => this.tone(.2, .4, 'triangle', f, f, i * .025)); this.noise(.5, .12, 'highpass', 2600, 1800); break;
       case 'grab': this.noise(.45, .14, 'lowpass', 1300, 300); this.tone(.4, .12, 'sine', 150, 70); break;
+      case 'free': this.noise(.5, .22, 'bandpass', 500, 2600); this.tone(.3, .2, 'sine', 180, 520); break;
       case 'tech': this.noise(.4, .12, 'bandpass', 1200, 2400); this.tone(.2, .1, 'square', 400, 240); break;
       case 'rage': this.tone(.5, .9, 'sawtooth', 70, 300); this.noise(.6, .9, 'bandpass', 250, 2200); break;
       case 'duel': this.noise(.6, 1.2, 'bandpass', 500, 3400); this.tone(.35, 1.1, 'sawtooth', 110, 660); break;
