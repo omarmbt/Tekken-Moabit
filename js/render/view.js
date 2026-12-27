@@ -10,7 +10,7 @@ import { buildArena, buildLights } from './arena.js';
 import { Effects } from './fx.js';
 import { sceneFx, shotFx, shotBurst, flyFx, auraFx, strikeFx } from './scenes.js';
 import { CAGE } from './arena.js';
-import { levelOf, DROPS, SHOW } from '../sim/fight.js';
+import { levelOf, DROPS, SHOW, BAG } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -87,7 +87,7 @@ export class View {
     if (e.type === 'duel') { this.shake = .16; this.fx.glow(f.x, 1.2, f.z, 5, '#ffffff', .3); return; }
     if (e.type === 'round') { this.arena.reset(); return; }
     if (e.kind === 'ki' && ['hit', 'block', 'break'].includes(e.type)) shotBurst(this.fx, f.el, el, e.x, e.y, e.z, 1);
-    if (e.type === 'hit') { if (f.power > 0 && !e.kind && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); if (s.bag) { const S = this.sw; if (S) { S.vx += f.fx * (.35 + e.power * .07); S.vz += f.fz * (.35 + e.power * .07); } this.fx.dust(e.x, e.z, 1); this.fx.glow(e.x, e.y, e.z, 1.2, '#ffd9a0', .1); this.shake = Math.max(this.shake, e.power * .004); return; } this.fx.hit(e, f, el); this.views[1 - e.who].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.move === 'special' || e.ko) this.zoom = 1; }
+    if (e.type === 'hit') { if (f.power > 0 && !e.kind && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); if (s.gym) { if (e.bag) this.swing(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, 1); this.fx.glow(e.x, e.y, e.z, 1.2, '#ffd9a0', .1); this.shake = Math.max(this.shake, e.power * .004); return; } this.fx.hit(e, f, el); this.views[1 - e.who].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.move === 'special' || e.ko) this.zoom = 1; }
     else if (e.type === 'slam') {
       this.fx.glow(e.x, .6, e.z, 5, el.light, .4); this.fx.ring(e.x, e.z, el.light, .5, 9, .5); this.fx.ring(e.x, e.z, el.color, .2, 6, .6);
       this.shake = [0, .16, .3, .3][e.level]; this.fx.scar(e.x, e.z, e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level).slam(this.context({ id: e.id, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[1 - e.who], 0, -1), e.x, e.z);
@@ -172,11 +172,17 @@ this.ctx = this.context(q, w, a, d, t, last);
     while (this.fxT > 0 && n++ < 3) { this.fxT -= 1 / 60; S.tick(this.ctx); this.ctx.once = () => false; }
   }
 
+  swing(x, z, power) { const S = this.sw; if (S) { S.vx += x * (.35 + power * .07); S.vz += z * (.35 + power * .07); } }
+  // Mitspieler im Gym: L = [{ id, look, el, f }], f = zuletzt gemeldeter Zustand. Bewegung wird dazwischen weich ergänzt.
+  guests(L, dt) {
+    const G = this.mates ||= new Map(); for (const [id, g] of G) if (!L.some(q => q.id === id && q.key === g.key)) { g.v.dispose(); G.delete(id); }
+    for (const q of L) { let g = G.get(q.id); if (!g) { G.set(q.id, g = { key: q.key, v: new FighterView(this.scene, q.look, ELEMENTS[q.el], 'faust'), x: q.f.x, y: q.f.y, z: q.f.z }); g.v.ready.catch(() => {}); } const k = 1 - Math.exp(-dt * 14), far = Math.hypot(q.f.x - g.x, q.f.z - g.z) > 2.5; for (const n of ['x', 'y', 'z']) g[n] = far ? q.f[n] : g[n] + (q.f[n] - g[n]) * k; g.v.update(q.f, g, 0, this.time + q.id * 1.7, dt, 0, this.yaw, q.el); }
+  }
   // Boxsack im Gym: schwingt nach jedem Treffer aus. Er steht dort, wo die Kampflogik den zweiten Kämpfer sieht.
   showBag(s, dt) {
-    const on = !!s.bag && !this.menu; if (!on) { if (this.sack) this.sack.visible = false; return; }
+    const on = !!s.gym && !this.menu; if (!on) { if (this.sack) this.sack.visible = false; return; }
     if (!this.sack) { const g = this.sack = new THREE.Group(), m = new THREE.Mesh(merge([[cyl(.018, .018, 3.2, 6), '#9aa0aa', [0, -1.6, 0]], [cyl(.3, .29, 1.35, 28), '#8e1f23', [0, -4.35, 0]], [blob(.6, .2, .6, .9, 20), '#7a181c', [0, -5.02, 0]], [blob(.6, .2, .6, .9, 20), '#7a181c', [0, -3.68, 0]], [cyl(.305, .305, .1, 28), '#17121f', [0, -3.86, 0]], [cyl(.3, .3, .1, 28), '#17121f', [0, -4.85, 0]], [cyl(.306, .306, .3, 28), '#e8e2d4', [0, -4.3, 0]], ...[0, 90, 180, 270].map(a => [cyl(.012, .012, .5, 6), '#9aa0aa', [Math.cos(a * Math.PI / 180) * .13, -3.4, Math.sin(a * Math.PI / 180) * .13], [Math.sin(a * Math.PI / 180) * 26, 0, -Math.cos(a * Math.PI / 180) * -26]])]), toon({ roughness: .45 })); m.castShadow = true; g.add(m); this.scene.add(g); this.sw = { x: 0, z: 0, vx: 0, vz: 0 }; }
-    const S = this.sw, f = s.f[1]; for (const [k, v] of [['x', 'vx'], ['z', 'vz']]) { S[v] += (-S[k] * 13 - S[v] * 1.3) * dt; S[k] += S[v] * dt; } this.sack.visible = true; this.sack.position.set(f.x, 6.2, f.z); this.sack.rotation.set(-S.z, 0, S.x);
+    const S = this.sw; for (const [k, v] of [['x', 'vx'], ['z', 'vz']]) { S[v] += (-S[k] * 13 - S[v] * 1.3) * dt; S[k] += S[v] * dt; } this.sack.visible = true; this.sack.position.set(BAG.x, 6.2, BAG.z); this.sack.rotation.set(-S.z, 0, S.x);
   }
 
   // ---- Einlauf: Flug durch die Arena, dann kommt einer nach dem anderen und zeigt seine Folge ----
@@ -201,15 +207,16 @@ this.ctx = this.context(q, w, a, d, t, last);
 
   render(s, prev, alpha, dt, animDt = dt) {
     this.time += animDt; this.cast(s);
-    const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })), [A, B] = pos;
+    if (!s.gym && this.mates?.size) this.guests([], dt); const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })), [A, B] = pos;
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
+    if (s.gym && !this.menu) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) { B.x = A.x + (B.x - A.x) * 2.6 / d; B.z = A.z + (B.z - A.z) * 2.6 / d; B.y = A.y; } } // weit weg: nur der eigenen Figur folgen
     const dx = B.x - A.x, dz = B.z - A.z, sep = Math.hypot(dx, dz), slow = s.cine ? 0 : 1;
-    if (sep > .3 && slow) {
+    if (sep > .3 && slow && !(s.gym && sep > 2.4)) {
       let want = Math.atan2(-dz, dx); if (Math.cos(want - this.yaw) < 0) want += Math.PI;
       const diff = wrap(want - this.yaw); this.yaw = wrap(this.yaw + diff * (1 - Math.exp(-dt * (sep > 3 ? 1.5 : 3))));
     }
     const E = this.stage(s, alpha); let ent = null; if (E?.who >= 0) ent = this.entrance(E, s, pos, animDt); if (!E) this.boom = -1;
-    if (!s.cine || this.menu) this.views.forEach((v, i) => v.show(s.bag && i === 1 && !this.menu ? false : E ? i === E.who : !this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1)));
+    if (!s.cine || this.menu) this.views.forEach((v, i) => v.show(s.gym && i === 1 && !this.menu ? false : E ? i === E.who : !this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1)));
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
     s.f.forEach((f, i) => {
       if (s.arms === 1) { this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); }
@@ -235,8 +242,10 @@ this.ctx = this.context(q, w, a, d, t, last);
     this.cinema(s, pos, dt, alpha); this.fx.update(dt, this.cam, s.stop > 0);
 
     const tan = Math.tan(this.cam.fov * Math.PI / 360), top = Math.max(A.y, B.y, 0);
-    let want = Math.min(15, Math.max((2.95 + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))); const k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
-    if (this.low) want = want * 1.3; this.dist += (want - this.dist) * k; this.cx += ((A.x + B.x) / 2 - this.cx) * ck; this.cz += ((A.z + B.z) / 2 - this.cz) * ck;
+    // Die Kamera folgt der eigenen Figur (me), der Gegner bleibt immer mit im Bild. Zuschauer sehen die Mitte.
+    const fit = Math.max(0, (16.5 * tan * this.cam.aspect - 1.1) / Math.max(1, sep) - .5), lean = this.me === 0 || this.me === 1 ? Math.min(fit, .24 * Math.min(1, Math.max(0, sep - 1.2) / 2.5)) : 0, wa = .5 + (this.me === 1 ? -lean : lean);
+    let want = Math.min(16.5, Math.max((2.95 + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep * (1 + 2 * lean) + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))); const k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
+    if (this.low) want = want * 1.3; this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) this.shake = 0;
     const d = this.dist * (1 - .07 * this.zoom), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
     const look = h * (this.low ? .45 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * .1;
@@ -265,6 +274,6 @@ this.ctx = this.context(q, w, a, d, t, last);
     const hot = Math.max(s.cine || s.duel ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), s.phase === 'over' || s.phase === 'done' || s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = E ? 1 : this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
     this.cam.updateMatrixWorld(); this.showItem(s, dt); this.showArm(s, dt); this.showBag(s, dt);
-    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); for (const q of this.views) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); this.r.render(this.scene, this.cam);
+    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); this.r.render(this.scene, this.cam);
   }
 }

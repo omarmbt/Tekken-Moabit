@@ -9,7 +9,7 @@ export class Session {
   // local: 0 oder 1 = eigener Kämpfer, -1 = nur zuschauen
   constructor(state, local) {
     this.s = state; this.local = local; this.cur = 0; this.inputs = [[], []]; this.used = [[], []]; this.saved = new Map(); this.seen = new Set(); this.dirty = Infinity; this.remoteCur = 0; this.remoteLead = 0; this.ack = 0; this.skip = 0;
-    if (local >= 0) for (let i = 0; i < DELAY; i++) { this.inputs[0][i] = 0; this.inputs[1][i] = 0; }
+    for (let i = 0; i < DELAY; i++) { this.inputs[0][i] = 0; this.inputs[1][i] = 0; }
   }
   confirmed(p) { return this.inputs[p].length; }
   get lead() { return this.cur - this.remoteCur; }

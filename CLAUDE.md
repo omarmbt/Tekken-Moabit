@@ -22,7 +22,10 @@ Waffen: Regel `arms` (0 Fäuste, 1 fallen in die Arena, 2 eigene). `state.arm` =
 Kampfstile: `ARTS` in poses.js, nur Optik (Haltung, Schläge, Auftritt `SIGN`), Feld `art` im Aussehen.
 Einlauf: `SHOW` in fight.js (überspringbar, online nur gemeinsam), Kamera `introCam` in view.js. Revanche ohne Einlauf.
 Tutorial und Training: `ui/coach.js` (erkennt, macht vor, zählt), Fortschritt in `wallet.learned`.
-Gym (Warteraum): Bereit und Countdown (`setReady`, `checkReady` in room.js), Sparring ohne Schaden (`soft`) zwischen Gastgeber und erstem Gast (`spar`), sonst Boxsack (`bag`) mit 30-Sekunden-Rekord.
+Online-Ablauf (Wunsch des Besitzers): Raum öffnen, Code schicken, Beitretende kommen direkt zur Kämpferwahl, „Bereit“ führt automatisch ins Box-Gym, dort sind alle Bereiten zusammen. Sind alle bereit: 10 Sekunden Countdown, Kampf startet von selbst.
+Gym: jeder rechnet nur seine Figur (`gym` in createState), `f[1]` ist eine Hülle (`shell`) für das nächste Ziel (Mitspieler oder Sandsack `BAG`). Orte gehen als kurze Listen (`gymSend`, `cleanPlace`), Treffer als `gymHit`/`shove`, ohne Schaden. Mitspieler zeichnet `guests` in view.js.
+Kamera: folgt der eigenen Figur (`view.me`), der Gegner bleibt im Bild, Zuschauer sehen die Mitte.
+Skelett-Physik: `ragdoll.js` übernimmt bei airhit/down/ko alle Gelenke (Verlet-Punkte), die Hüfte folgt der Kampflogik. Nur Optik, gilt für jede Figur.
 Menü: Start, Hauptmenü mit fünf Kacheln, dann Schritt 1 Kämpfer, 2 Gegner, 3 Arena. Regel des Besitzers: übersichtlich, pro Bildschirm eine Entscheidung, Seltenes hinter „Mehr“ oder „Feinheiten“. Ergebnis zählt hoch und vergibt Punkte direkt (`tally`, `spend` in main.js).
 Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/over/done. Perfekter Block `PARRY`, Griff `throw` (Block + Waffe), Wut `RAGE`, Strahlenduell `DUEL`. Computergegner fliegen Fliegenden nach (Test vorhanden, nicht kaputt machen).
 Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `link.js` (Transport: mehrere freie MQTT-Vermittler gleichzeitig, mit dem Raumcode verschlüsselt, dazu WebRTC als schnelle Abkürzung), `room.js` (Raum, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener MQTT-Vermittler über WebSocket und `?vermittler=localhost:9001` (`&umweg=1` = ohne Abkürzung). Echtes Internet: `tools/netz.html` auf zwei Geräten.
@@ -52,6 +55,6 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 5.1 (Gym mit Bereit-Knopf, Sparring, Boxsack), davor: neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+1. Fertig bis 5.2 (gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik), davor: neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
 2. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
 3. Online-Speicherung der Profile

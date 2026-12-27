@@ -292,3 +292,7 @@ test('Einlauf: läuft ab, lässt sich überspringen, online nur gemeinsam', () =
   const mk = both => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, match: true, show: true, both }), len = (s, a, b) => { let n = 0; while (s.phase === 'intro' && n < 2000) { n++; const k = n > 40 && n < 44 ? IN.PUNCH : 0; step(s, a ? k : 0, b ? k : 0); } return n; };
   const full = len(mk(false)); assert.ok(full > 550 && full < 700); assert.ok(len(mk(false), 1) < 200); assert.equal(len(mk(true), 1), full); assert.ok(len(mk(true), 1, 1) < 200);
 });
+test('Online: Zuschauer kommen mit, auch wenn das allererste Paket verloren geht', () => {
+  const st = () => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, seed: 3 }), A = new Session(st(), 0), B = new Session(st(), 1), Z = new Session(st(), -1);
+  for (let t = 0; t < 300; t++) { A.tick(() => t % 40 < 3 ? IN.PUNCH : 0); B.tick(() => 0); const a = structuredClone(A.packet()), b = structuredClone(B.packet()); A.onPacket(1, b); Z.onPacket(1, b); if (t > 2) { B.onPacket(0, a); Z.onPacket(0, a); } Z.tick(); } assert.ok(Z.cur > 250, 'Zuschauer hängt bei ' + Z.cur);
+});

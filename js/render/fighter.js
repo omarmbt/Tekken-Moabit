@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { outlineMaterial } from './build.js';
 import { poseFor, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
 import { Motion } from './motion.js';
+import { Ragdoll } from './ragdoll.js';
 import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
@@ -21,7 +22,7 @@ export class FighterView {
     this.scene = scene; this.weapon = weapon; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
     this.mat = fighterMaterial(el.color); this.inkMat = inkMaterial(this.mat); this.auraMat = outlineMaterial(.03, el.color, { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.nodes = {}; for (const n of NODES) { this.nodes[n] = new THREE.Bone(); this.nodes[n].matrixAutoUpdate = true; } this.tall = 1; this.meshes = [];
-    this.cur = new Float32Array(SIZE); this.motion = new Motion();
+    this.cur = new Float32Array(SIZE); this.motion = new Motion(); this.rag = new Ragdoll();
     this.key = ''; this.blend = 1; this.walk = 0; this.yaw = null; this.flip = 1; this.flash = 0; this.first = true; this.v = new THREE.Vector3(); this.loc = { f: 0, l: 0, el: 'fire' }; this.ik = 0; this.draw = 0; this.wear = 0;
     // Schlagspur der Waffe
     this.trail = { n: 34, pts: [], on: 0 }; const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.trail.n * 6), 3)); tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.trail.n * 6), 3)); const ti = []; for (let i = 0; i < this.trail.n - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ti);
@@ -76,7 +77,7 @@ export class FighterView {
     const yaw = Math.atan2(-f.fz, f.fx); if (this.yaw === null) this.yaw = yaw;
     this.yaw += wrap(yaw - this.yaw) * (1 - Math.exp(-dt * (f.state === 'attack' ? 30 : 15)));
     const side = Math.sin(this.yaw) * Math.sin(camYaw) + Math.cos(this.yaw) * Math.cos(camYaw); // > 0: Brust zur Kamera
-    if (side * this.flip < (CAN_FLIP.has(f.state) ? -.05 : -.45)) this.flip *= -1;
+    if (!this.rag.busy && !['airhit', 'down', 'ko'].includes(f.state) && side * this.flip < (CAN_FLIP.has(f.state) ? -.05 : -.45)) this.flip *= -1;
 
     this.root.position.set(p.x + f.fx * c[OX] + Math.cos(camYaw) * shake, 0, p.z + f.fz * c[OX] - Math.sin(camYaw) * shake);
     this.root.rotation.y = this.yaw; this.root.scale.set(this.tall, this.tall, this.tall * this.flip); this.body.rotation.y = c[RY] * RAD;
@@ -87,7 +88,7 @@ export class FighterView {
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(...off).applyMatrix4(this.nodes[n].matrixWorld).y - r);
     this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift, 0); this.root.updateMatrixWorld(true);
-    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step);
+    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step);
     if (this.fresh) { this.fresh = false; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt);
 

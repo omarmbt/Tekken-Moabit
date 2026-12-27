@@ -72,11 +72,11 @@ const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1 }, x, fx) 
 });
 
 // p1/p2: { id: Figur, el: Element }. refill: Leben füllt sich nach einer Pause von selbst auf.
-export function createState({ p1, p2, refill = true, items = false, seed = 1, match = false, rules = null, show = false, both = false, soft = false, bag = false }) {
+export function createState({ p1, p2, refill = true, items = false, seed = 1, match = false, rules = null, show = false, both = false, soft = false, gym = false }) {
   const R = rules ? cleanRules(rules) : { need: MATCH.need, time: MATCH.time / 60, hp: 100, arms: 2 }, big = q => { const p = R.arms === 2 ? q : { ...q, weapon: 'faust' }; return match ? { ...p, bulk: (p.bulk || 1) * R.hp / 100 } : p; };
   const combo = () => ({ hits: 0, dmg: 0, last: 0, t: 0 });
   const stat = () => ({ dmg: 0, hits: 0, best: 0, parry: 0, grab: 0, special: 0, ki: 0 });
-  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: [stat(), stat()], duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show, both, soft, bag, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: [newFighter(big(p1), -1.1, 1), newFighter(big(p2), 1.1, -1)], combo: [combo(), combo()], events: [] };
+  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: [stat(), stat()], duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show, both, soft, gym, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: [newFighter(big(p1), -1.1, 1), newFighter(big(p2), 1.1, -1)], combo: [combo(), combo()], events: [] };
 }
 
 export const distance = (a, b) => Math.sqrt(sq(a.x - b.x) + sq(a.z - b.z));
@@ -494,6 +494,16 @@ function phaseStep(s) {
   } else if (s.phase === 'over' && s.pt >= MATCH.over && !s.cine) { if (s.f.some(f => f.wins >= s.need)) { s.phase = 'done'; s.events.push({ type: 'match', winner: s.f[0].wins >= s.need ? 0 : 1 }); } else newRound(s); }
 }
 
+// ---- Gym: f[0] ist man selbst, f[1] nur eine Hülle für den, der gerade am nächsten steht (Mitspieler oder Sandsack) ----
+export const BAG = { x: 5.4, z: -2.6 };
+export function shell(s, o) { Object.assign(s.f[1], { x: o.x, y: o.y || 0, z: o.z, vx: 0, vy: 0, vz: 0, fx: o.fx || 0, fz: o.fz || 0, state: o.block ? 'block' : 'idle', sf: 9, blockT: 99, fresh: false, move: null, hp: 1000, maxHp: 1000, guard: MAX_GUARD, uses: -1, armor: 0, juggle: 0 }); s.f[0].energy = 0; s.f[0].hp = s.f[0].maxHp; }
+export function shove(s, h) { // Treffer eines Mitspielers einstecken, ohne Schaden
+  const f = s.f[0], m = MOVES[h.move]; if (!m || ['down', 'getup', 'airhit'].includes(f.state) && !m.launch) return; const at = { who: 1, x: f.x - h.fx * .16, y: 1.2, z: f.z - h.fz * .16, move: h.move, power: m.stop, limb: m.limb };
+  if (inBlock(f) && f.y <= 0) { f.stun = m.bstun; f.vx = h.fx * m.push; f.vz = h.fz * m.push; set(f, 'bstun'); return { type: 'block', ...at }; }
+  f.move = null; f.buf = null; f.flying = false; f.fx = -h.fx; f.fz = -h.fz; f.hitLevel = m.y[1] < 1.4 ? 'low' : 'high'; if (m.launch || m.knock || f.y > 0) { f.vy = m.launch ? .13 : .088; f.y = Math.max(f.y, .001); f.vx = h.fx * m.push * .6; f.vz = h.fz * m.push * .6; set(f, 'airhit'); } else { f.stun = m.stun; f.vx = h.fx * m.push; f.vz = h.fz * m.push; set(f, 'hit'); }
+  return { type: 'hit', ...at, dmg: 0, combo: 1, ko: false };
+}
+
 function separate(s) {
   const [a, b] = s.f, lying = f => f.state === 'down' || f.state === 'ko';
   const solid = Math.abs(a.y - b.y) < 1.1 && !lying(a) && !lying(b);
@@ -527,7 +537,6 @@ export function step(s, in1, in2) {
   if (s.cine) { cineStep(s); return s; }
   for (let i = 0; i < 2; i++) { s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
   for (let i = 0; i < 2; i++) move(s, i);
-  if (s.bag) { const b = s.f[1]; b.x = 1.1; b.z = b.y = b.vx = b.vy = b.vz = 0; if (['airhit', 'down', 'getup', 'broken', 'held'].includes(b.state)) { b.state = 'hit'; b.stun = 26; b.sf = 0; } b.fx = -1; b.fz = 0; }
   separate(s);
   if (live) { itemStep(s); armStep(s); } shotStep(s);
   attack(s, 0); if (!s.cine && !s.duel) attack(s, 1);
