@@ -1,7 +1,7 @@
 // Zeigt eine Figur und bewegt ihre Gelenke. Liest den Kampfzustand nur, verändert ihn nie.
 import * as THREE from 'three';
 import { outlineMaterial } from './build.js';
-import { poseFor, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
+import { poseFor, poseTime, flipLift, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
 import { Motion } from './motion.js';
 import { Ragdoll } from './ragdoll.js';
 import { Strike, reactionOf } from './impact.js';
@@ -77,7 +77,7 @@ export class FighterView {
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;
-    const target = poseFor(f, f.sf + sub, time, this.walk, L), c = this.cur;
+    const target = poseFor(f, poseTime(f, f.sf + sub), time, this.walk, L), c = this.cur;
     const Mo = this.motion, fresh = key !== this.key || f.sf + sub < this.lastT - 2; if (fresh) { if (['hit', 'airhit', 'bstun'].includes(f.state) && dt < .2) Mo.jolt(f.state === 'bstun' ? 3 : 4 + (f.stun || 20) * .28, f.hitLevel !== 'low'); this.key = key; }
     this.lastT = f.sf + sub; Mo.blend(this.pose ||= new Float32Array(SIZE), target, fresh, blendTime(f.state), this.first ? 9 : dt); c.set(this.pose); Mo.sway(c, f, L, this.first ? 9 : dt);
 
@@ -94,7 +94,7 @@ export class FighterView {
 
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(off[0], n[0] === 'a' ? -this.len.ankle : off[1], off[2]).applyMatrix4(this.nodes[n].matrixWorld).y - r);
-    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift, 0); this.root.updateMatrixWorld(true);
+    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : 0), 0); this.root.updateMatrixWorld(true);
     const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub);
     if (this.fresh) { this.fresh = false; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
@@ -109,7 +109,7 @@ export class FighterView {
     else if (S === 'attack' || S === 'throwA' || S === 'shoot') { a = 1; const big = S === 'throwA' || f.move && /hook|spin|high|air|upper|throw/.test(f.move); o = t > 3 && t < 22 ? big ? .8 : .42 : .2; cl = big ? 0 : 1; k = 24; }
     else if (S === 'sign') { a = 1; o = t % 13 < 7 ? .5 : .1; } else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
     else if (['hit', 'airhit', 'cineD', 'held'].includes(S)) { a = .2; p = 1; c = S === 'cineD' && t % 40 > 26 ? .25 : .92; o = f.hitLevel === 'low' || S === 'held' ? .45 : .8; cl = o < .6 ? 1 : 0; k = 40; }
-    else if (S === 'block' || S === 'cblock' || S === 'bstun') { a = 1; o = S === 'bstun' ? .5 : .2; c = Math.max(c, S === 'bstun' ? .5 : .2); }
+    else if (S === 'block' || S === 'bstun') { a = 1; o = S === 'bstun' ? .5 : .2; c = Math.max(c, S === 'bstun' ? .5 : .2); }
     else if (S === 'broken') { a = 0; p = .7; c = .45 + Math.sin(time * 6) * .2; o = .5; cl = 0; } else if (S === 'ko' || S === 'down') { a = 0; p = .55; c = 1; o = .35; cl = 0; }
     if (f.rage > 0 && !p) { a = 1.15; o = Math.max(o, .35); }
     if (dt > .5) k = 99; const e = 1 - Math.exp(-dt * k), set = (i, v) => F.setComponent(i, F.getComponent(i) + (v - F.getComponent(i)) * e); set(0, a); set(1, p); F.z += (c - F.z) * (1 - Math.exp(-dt * Math.max(k, 34))); set(3, o); const sm = [0, .55, 1][L.smile] ?? 0; M.x = .0095 * sm; M.y = .0215 + .007 * sm; M.z += (cl - M.z) * e; u.gaze.value.set(Math.sin(seedT * .7) > .92 ? .12 : 0, 0);

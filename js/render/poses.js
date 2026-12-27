@@ -1,6 +1,6 @@
 // Körperhaltungen und Bewegungsabläufe. Winkel in Grad je Gelenk als [x, y, z].
 // z hebt Arme und Beine nach vorn, Knie beugen mit negativem z, Oberkörper lehnt mit negativem z nach vorn.
-import { MOVES, SHOTS } from '../data/moves.js';
+import { MOVES, SHOTS, heavyOf } from '../data/moves.js';
 
 const JOINTS = ['pel', 'sp', 'ch', 'hd', 'sl', 'el', 'sr', 'er', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
 export const J = Object.fromEntries(JOINTS.map((n, i) => [n, i * 3]));
@@ -33,7 +33,10 @@ const LYING = { wp: [0, 0, -60], pel: [0, -10, 88], sp: [0, 0, 2], ch: [0, 0, 2]
 const P = Object.fromEntries(Object.entries({
   guard: GUARD, crouch: CROUCH, air: AIR, lying: LYING,
   block: from(GUARD, { sp: [0, 0, -4], ch: [0, 6, -12], hd: [0, 0, -4], sl: [-10, 0, 82], el: [0, 0, 98], sr: [8, 0, 84], er: [0, 0, 92], hl: [8, 0, 38], kl: [0, 0, -48], hr: [-8, 0, -14], kr: [0, 0, -44] }),
-  cblock: from(CROUCH, { ch: [0, 6, -14], sl: [-10, 0, 98], el: [0, 0, 92], sr: [8, 0, 100], er: [0, 0, 86], hd: [0, 0, 8] }),
+  // Rückwärtssalto: Schwung holen, Arme hoch, einrollen, zur Landung strecken
+  salto0: from(CROUCH, { pel: [0, -14, 4], sp: [0, 0, 0], ch: [0, 0, 2], hd: [0, 0, 4], sl: [14, 0, 10], el: [0, 0, 20], sr: [-14, 0, 10], er: [0, 0, 20], hl: [8, 0, 62], kl: [0, 0, -92], hr: [-8, 0, 40], kr: [0, 0, -92] }),
+  salto1: from(AIR, { pel: [0, -6, 0], sp: [0, 0, 14], ch: [0, 0, 16], hd: [0, 0, 26], sl: [12, 0, 170], el: [0, 0, 12], sr: [-12, 0, 170], er: [0, 0, 12], hl: [6, 0, 6], kl: [0, 0, -24], hr: [-6, 0, -8], kr: [0, 0, -20], al: [0, 0, -30], ar: [0, 0, -34] }),
+  salto2: from(AIR, { pel: [0, -4, 0], sp: [0, 0, -22], ch: [0, 0, -20], hd: [0, 0, 4], sl: [16, 0, 84], el: [0, 0, 62], sr: [-16, 0, 84], er: [0, 0, 62], hl: [8, 0, 112], kl: [0, 0, -122], hr: [-8, 0, 104], kr: [0, 0, -120], al: [0, 0, -20], ar: [0, 0, -20] }),
   dashF: from(GUARD, { sp: [0, -8, -18], ch: [0, -8, -12], hd: [0, 0, 24], hl: [6, 0, 58], kl: [0, 0, -50], hr: [-6, 0, -42], kr: [0, 0, -22] }),
   dashB: from(GUARD, { sp: [0, -8, 6], hl: [6, 0, 42], kl: [0, 0, -14], hr: [-6, 0, 8], kr: [0, 0, -52] }),
 
@@ -255,7 +258,7 @@ const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK
   const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon], add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
   const e = add(end); if (p[1][RY] > 200) e[RY] = 360; return [id, strike(p[0], p[1], { base: add(base), end: e, hold: (m.pose || m.base) === 'hook' ? 7 : 3 })(m)];
 }));
-KEYS.throw = [[0, P.guard], [MOVES.throw.start, P.push, 'out'], [MOVES.throw.start + 6, P.push], [MOVES.throw.start + MOVES.throw.active + MOVES.throw.rec, P.guard]]; // Greifen, noch ohne Gegner
+KEYS.throw = [[0, P.guard], [MOVES.throw.start * .55, P.pull, 'out'], [MOVES.throw.start, P.push, 'hit'], [MOVES.throw.start + 6, P.push], [MOVES.throw.start + MOVES.throw.active + MOVES.throw.rec, P.guard]]; // Greifen, noch ohne Gegner
 // ---- Kampfstile: gleiche Knöpfe und Werte, andere Haltung, andere Schläge und Tritte, eigene Auftrittsfolge ----
 const G_ = o => from(GUARD, o), ARTS = {
   strasse: { guard: {}, moves: {} },
@@ -292,13 +295,14 @@ const SIGN = {
 };
 export const ART_NAMES = Object.keys(ARTS), SIGN_LEN = 130;
 
+const SALTO = [[0, P.guard], [2.5, P.salto0, 'out'], [6, P.salto1, 'out'], [10, P.salto2], [14, P.salto2], [18, P.salto0], [21, P.crouch], [28, P.guard]], HOPS = [[0, P.guard], [2.5, P.salto0, 'out'], [7, P.air, 'out'], [13, P.air], [17, P.salto0], [27, P.guard]];
 // In welchen Zuständen wird die Waffe normal gehalten?
-const HOLDS = new Set(['idle', 'walk', 'run', 'crouch', 'dash', 'jump', 'block', 'cblock', 'bstun', 'getup', 'fly']);
+const HOLDS = new Set(['idle', 'walk', 'run', 'dash', 'jump', 'block', 'bstun', 'getup', 'fly']);
 function withHold(a, w, k = 1) { const h = HOLD[w]; if (h) for (let i = 0; i < SIZE; i++) a[i] += h[i] * k; return a; }
 export function poseFor(f, t, time, walk, loc) {
   const kicks = f.state === 'attack' && !MOVES[f.move].weapon && !MOVES[f.move].fx, a = poseBase(f, t, time, walk, loc), free = f.weapon === 'faust' || f.weapon === 'box';
   if (free && loc.art && (f.state === 'idle' || f.state === 'walk')) { const d = ART[loc.art]?.d; if (d) for (let i = 0; i < SIZE; i++) a[i] += d[i]; if (loc.art === 'capoeira' && f.state === 'idle') { const g = Math.sin(time * 3.1); a[J.pel] += g * 9; a[J.sp] -= g * 6; a[J.hl] += g * 10; a[J.hr] += g * 10; a[J.sl + 2] += g * 26; a[J.sr + 2] -= g * 26; } }
-  if (kicks || (HOLDS.has(f.state) && !(f.state === 'jump' && f.jumps === 2 && t < 20))) withHold(a, f.weapon, ['block', 'cblock', 'bstun'].includes(f.state) ? .55 : 1); return a;
+  if (kicks || (HOLDS.has(f.state) && !(f.state === 'jump' && f.jumps === 2 && t < 20))) withHold(a, f.weapon, ['block', 'bstun'].includes(f.state) ? .55 : 1); return a;
 }
 // Greift die zweite Hand an die Waffe? (0 bis 1)
 export const gripFor = f => HOLDS.has(f.state) || f.state === 'shoot' && f.shot === 'arrow' ? 1 : f.state === 'attack' && MOVES[f.move].weapon ? 1 : 0;
@@ -313,7 +317,9 @@ export const runLift = walk => Math.max(0, Math.sin((walk * .60 * 2 - .52) * Mat
 function poseBase(f, t, time, walk, loc) {
   const s = Math.sin;
   switch (f.state) {
-    case 'attack': return track(ART[loc.art]?.K[f.move] || KEYS[f.move], t);
+    case 'attack': { // Fehlschlag: er taumelt vornüber und fängt sich erst wieder
+      const m = MOVES[f.move], over = t - m.start - m.active - m.rec * .6, len = m.rec * .4 + (f.lag || 0) + (heavyOf(m) ? 14 : 0); track(ART[loc.art]?.K[f.move] || KEYS[f.move], t); if (f.connected === false && over > 0 && (f.lag || heavyOf(m))) { const k = s(Math.PI * Math.min(1, over / len)) * .85; for (let i = 0; i < SIZE; i++) if (i !== RY) tmp[i] += (P.rRunter[i] - tmp[i]) * k; } return tmp;
+    }
     case 'sign': track(SIGN[loc.art] || SIGN.strasse, t); return tmp;
     case 'cineA': return track(scenePose(loc).a, t);
     case 'cineD': return track(scenePose(loc).d, t);
@@ -329,9 +335,11 @@ function poseBase(f, t, time, walk, loc) {
     }
     case 'jump': tmp.set(P.air); if (f.jumps === 2) { const u = Math.min(1, t / 24); tmp[J.pel + 2] -= 360 * u * u * (3 - 2 * u); if (u < 1) { tmp[J.hr + 2] = 84; tmp[J.kr + 2] = -112; tmp[J.hl + 2] = 92; tmp[J.kl + 2] = -116; } } return tmp;
     case 'broken': { const w = s(t * .16); lerp(tmp, P.hitHigh, P.float, .45); tmp[J.sp] += w * 14; tmp[J.sp + 2] += Math.cos(t * .16) * 9; tmp[J.hd] += w * 20; tmp[J.sl + 2] = 14; tmp[J.sr + 2] = 6; return tmp; }
-    case 'crouch': tmp.set(P.crouch); tmp[J.ch + 2] += s(time * 4) * 1.5; return tmp;
     case 'block': tmp.set(P.block); return tmp;
-    case 'cblock': tmp.set(P.cblock); return tmp;
+    case 'flip': { // Ausweichen: Salto nach hinten oder Sprung zur Seite
+      if (f.stun) { track(HOPS, t, 0); const w = Math.sin(Math.PI * clamp(t / 20, 0, 1)); tmp[J.pel] += loc.l * 16 * w; tmp[J.hl] -= loc.l * 18 * w; tmp[J.hr] -= loc.l * 18 * w; tmp[J.sp] += loc.l * 10 * w; return tmp; }
+      track(SALTO, t, 0); const u = clamp((t - 2) / 16, 0, 1); tmp[J.pel + 2] += 360 * u * u * (3 - 2 * u); return tmp;
+    }
     case 'bstun': tmp.set(P.bstun); return tmp;
     case 'dash': tmp.set(loc.f < -.4 ? P.dashB : P.dashF); if (Math.abs(loc.l) > .5) { tmp[J.hl] -= loc.l * 22; tmp[J.hr] -= loc.l * 22; tmp[J.sp] += loc.l * 14; } return tmp;
     case 'fly': tmp.set(FLYING); tmp[J.pel + 2] -= loc.f * 24; tmp[J.sp + 2] -= loc.f * 8; tmp[J.hd + 2] += loc.f * 24; tmp[J.pel] += loc.l * 16; tmp[J.hl + 2] += s(time * 3) * 5 - loc.f * 20; tmp[J.hr + 2] -= s(time * 3) * 5 + loc.f * 16; tmp[J.sl] += s(time * 2.4) * 5; tmp[J.sr] -= s(time * 2.4) * 5; return tmp;
@@ -363,5 +371,9 @@ function poseBase(f, t, time, walk, loc) {
     }
   }
 }
+// Ausgeholt wird langsam (tell), zugeschlagen im vollen Tempo
+export const poseTime = (f, t) => { if (f.state !== 'attack' || !f.tell) return t; const w = MOVES[f.move].start * .62; return t < w ? Math.max(0, (t + f.tell) / (w + f.tell) * w) : t; };
+// Wie hoch springt er beim Ausweichen (nur im Bild, für die Kampflogik bleibt er am Boden)?
+export const flipLift = (f, t) => Math.sin(Math.PI * clamp((t - 2) / (f.stun ? 15 : 17), 0, 1)) * (f.stun ? .36 : .62);
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
-export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airhit: 3, bstun: 3, shoot: 4, fly: 12, jump: 8, down: 7, ko: 7, getup: 6, dash: 6, run: 9, broken: 6 }[state] ?? 12);
+export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airhit: 3, bstun: 3, shoot: 4, fly: 12, jump: 8, down: 7, ko: 7, getup: 6, dash: 6, flip: 4, run: 9, broken: 6 }[state] ?? 12);

@@ -1,18 +1,23 @@
 // Tutorial und Kombo-Training: zeigt Schritt für Schritt, was zu drücken ist, erkennt es am Kampfzustand und kann es vormachen.
-import { MOVES, COMBOS, TURNS } from '../data/moves.js';
+import { MOVES, COMBOS, TURNS, warnOf } from '../data/moves.js';
 import { IN, distance, dirBits, MAX_ENERGY, MAX_GUARD } from '../sim/fight.js';
 const $ = id => document.getElementById(id), baseOf = id => MOVES[id]?.base || id;
-const BIT = { punch: IN.PUNCH, kick: IN.KICK, jump: IN.JUMP, special: IN.SPECIAL, ki: IN.KI, block: IN.BLOCK };
-export const KEY = { punch: 'Schlag', kick: 'Kick', jump: 'Sprung', special: 'Spezial', block: 'Block', ki: 'Ki', vor: '', zurueck: '', hoch: '', runter: '', stick: 'Joystick' };
-// Übungen im Tutorial. foe = Verhalten des Gegners, gap = Startabstand, seq = Folge, all = alle davon einmal, count = zählt Ereignisse oder Schritte
+const BIT = { punch: IN.PUNCH, kick: IN.KICK, jump: IN.JUMP, special: IN.SPECIAL, ki: IN.KI, block: IN.BLOCK, dodge: IN.DODGE };
+export const KEY = { punch: 'Schlag', kick: 'Kick', jump: 'Sprung', special: 'Spezial', block: 'Block', dodge: 'Ausweichen', ki: 'Ki', vor: '', zurueck: '', hoch: '', runter: '', stick: 'Joystick' };
+// Übungen im Tutorial. foe = Verhalten des Gegners (attack schnelle Schläge, red rote, white weiße, mix beide, grab Griffe), cue = passender Knopf leuchtet im richtigen Moment, hint = Hinweis nach einem Fehler, gap = Startabstand, seq = Folge, all = alle davon einmal, count = zählt Ereignisse oder Schritte
 export const LESSONS = [
   { id: 't1', name: 'Laufen', keys: ['stick'], text: 'Links ist dein Joystick. Lauf zu deinem Gegner hin.', gap: 6, need: 1, tick: s => +(distance(...s.f) < 1.15) },
   { id: 't2', name: 'Schlagen und treten', keys: ['punch', 'kick'], text: 'Triff ihn viermal, egal womit.', need: 4, count: e => +(e.type === 'hit' && e.who === 0) },
   { id: 't3', name: 'Deine erste Folge', ...pick(COMBOS[0]), text: 'Drück den nächsten Knopf, sobald der letzte Schlag trifft.', need: 2 },
   { id: 't4', name: 'Richtung + Knopf', keys: ['hoch+kick', 'runter+kick'], text: 'Joystick hoch und Kick, dann Joystick runter und Kick. Das sind zwei verschiedene Angriffe.', all: ['ukick', 'sweep'], demo: ['hoch+kick'], need: 2 },
-  { id: 't5', name: 'Blocken', keys: ['block'], text: 'Er greift an. Halte Block gedrückt und wehre drei Schläge ab.', foe: 'attack', need: 3, count: e => +((e.type === 'block' || e.type === 'parry') && (e.type === 'block' ? e.who === 1 : e.who === 0)) },
+  { id: 't5', name: 'Blocken', keys: ['block'], text: 'Er greift an. Halte Block gedrückt und wehre drei Schläge ab. Nicht ewig halten: Dein Arm wird müde.', foe: 'attack', need: 3, count: e => +((e.type === 'block' || e.type === 'parry') && (e.type === 'block' ? e.who === 1 : e.who === 0)) },
+  { id: 't10', name: 'Ausweichen', keys: ['dodge'], text: 'Leuchtet sein Fuß rot, hilft Blocken kaum. Drück Ausweichen: Du springst mit einem Salto nach hinten.', foe: 'red', cue: 9, hint: 'Drück Ausweichen, sobald es rot leuchtet.', need: 3, count: e => +(e.type === 'evade' && e.who === 0) },
+  { id: 't11', name: 'Rot oder weiß?', keys: ['block', 'dodge'], text: 'Achte auf Hand und Fuß, wenn er ausholt. Weiß heißt blocken, rot heißt ausweichen.', foe: 'mix', cue: 2, hint: 'Weiß heißt blocken, rot heißt ausweichen. Schau auf seinen Fuß.', need: 5, count: (e, c) => +(c.kind === 'red' ? e.type === 'evade' && e.who === 0 : e.type === 'block' && e.who === 1 || e.type === 'parry' && e.who === 0) },
+  { id: 't14', name: 'Perfekt ausweichen', keys: ['dodge'], text: 'Warte, bis sein Schlag fast da ist, und weich erst dann aus. Dann taumelt er und du hast freie Bahn.', foe: 'red', hint: 'Zu spät. Einen Moment früher drücken.', need: 2, count: (e, c) => { if (e.type !== 'evade' || e.who) return 0; c.early = !e.perfect; return +!!e.perfect; } },
+  { id: 't12', name: 'Zurückschlagen', keys: ['punch'], text: 'Wer einen starken Schlag daneben setzt, steht kurz offen. Blocke oder weiche aus, dann schlag sofort zu.', foe: 'mix', hint: 'Erst abwehren, dann schlagen.', need: 2, count: (e, c) => { if (e.type === 'evade' && e.who === 0 || e.type === 'block' && e.who === 1 || e.type === 'parry' && e.who === 0) c.open = 75; if (e.type === 'hit' && e.who === 0 && c.open > 0) { c.open = 0; return 1; } return 0; } },
   { id: 't6', name: 'Griff', keys: ['block', 'punch'], text: 'Er blockt nur noch. Geh ganz nah ran, halte Block und drück Schlag: So packst du ihn.', foe: 'block', gap: .8, need: 1, count: e => +(e.type === 'hit' && e.who === 0 && e.move === 'throw') },
-  { id: 't7', name: 'Fliegen', keys: ['jump'], text: 'Halte Sprung gedrückt, bis du fliegst. Loslassen schwebt, Ducken sinkt.', gap: 2.5, need: 60, tick: s => +(s.f[0].state === 'fly') },
+  { id: 't13', name: 'Griff abwehren', keys: ['punch'], text: 'Leuchten beide Hände rot, will er dich packen. Ein schneller Schlag stoppt ihn. Hat er dich schon, drück auch Schlag.', foe: 'grab', cue: 9, hint: 'Ein Griff geht durch jeden Block. Drück sofort Schlag oder weich aus.', need: 2, count: (e, c) => { const ok = (e.type === 'evade' || e.type === 'tech' || e.type === 'hit' && c.open > 0) && e.who === 0; if (ok) c.open = 0; return +ok; } },
+  { id: 't7', name: 'Fliegen', keys: ['jump'], text: 'Halte Sprung gedrückt, bis du fliegst. Loslassen schwebt, Ausweichen sinkt.', gap: 2.5, need: 60, tick: s => +(s.f[0].state === 'fly') },
   { id: 't8', name: 'Ki-Bombe', keys: ['ki'], text: 'Triff ihn aus der Ferne mit drei Ki-Bomben. Sie kosten etwas Energie.', gap: 5, need: 3, energy: 300, count: e => +(e.type === 'hit' && e.who === 0 && e.move === 'ki') },
   { id: 't9', name: 'Spezialangriff', keys: ['punch', 'punch', 'special'], seq: ['punch', 'punch', 'special'], moves: ['jab', 'cross', 'special'], demo: ['punch', 'punch', 'special'], text: 'Treffer laden deine Energie. Jetzt ist sie voll: Beende eine Folge mit Spezial.', energy: 200, need: 1 },
 ];
@@ -29,7 +34,7 @@ export class Coach {
   // on: done(übung), next(), win() | list = Übungen, at = Start, auto = von selbst weiter
   constructor(list, at, auto, on) { Object.assign(this, { list, at, auto, on, ref: null }); this.begin(); }
   get g() { return this.list[this.at]; }
-  begin() { this.have = 0; this.p = 0; this.got = new Set(); this.state = 'do'; this.wait = 0; this.demo = null; this.t = 0; this.fresh = true; this.draw(); }
+  begin() { this.have = 0; this.p = 0; this.got = new Set(); this.state = 'do'; this.wait = 0; this.demo = null; this.t = 0; this.fresh = true; this.rest = 70; this.act = 0; this.kind = null; this.open = 0; this.miss = this.early = false; this.draw(); }
   place(s, gap) { const d = (gap || this.g.gap || .95) / 2; s.f.forEach((f, i) => { Object.assign(f, { x: i ? d : -d, z: 0, y: 0, vx: 0, vy: 0, vz: 0, fx: i ? -1 : 1, fz: 0, state: 'idle', sf: 0, move: null, buf: null, hp: f.maxHp, flying: false, guard: MAX_GUARD }); }); s.cine = s.duel = null; s.shots = []; s.stop = 0; s.combo.forEach(c => { c.hits = 0; }); }
   me(s, input) { // eigene Eingabe, beim Vormachen kommt sie vom Trainer
     const D = this.demo; if (!D) return this.state === 'done' ? input & ~(IN.PUNCH | IN.KICK | IN.SPECIAL) : input; const f = s.f[0], m = f.move && MOVES[f.move]; D.t++;
@@ -39,28 +44,44 @@ export class Coach {
     return 0;
   }
   foe(s) {
-    const f = s.f[1], o = s.f[0], k = this.g.foe, d = distance(f, o); if (k === 'block') return IN.BLOCK | IN.SOFT; if (k !== 'attack' || this.state === 'done') return 0;
+    const f = s.f[1], o = s.f[0], k = this.g.foe, d = distance(f, o); if (k === 'block') return IN.BLOCK | IN.SOFT; if (!k || this.state === 'done') return 0;
+    if (k !== 'attack') return this.lesson(f, o, k, d);
     if (d > 1.05) return dirBits(o.x - f.x, o.z - f.z); return this.t % 95 < 3 ? IN.PUNCH : 0;
+  }
+  // Übungsgegner: kommt heran, wartet kurz, holt dann gut sichtbar aus. Reihenfolge gemischt, aber fest.
+  lesson(f, o, k, d) {
+    if (this.act > 0) { this.act--; return k === 'grab' ? IN.BLOCK | IN.SOFT | (this.act < 2 ? IN.PUNCH : 0) : this.bits; }
+    if (f.state !== 'idle' && f.state !== 'walk' || ['down', 'getup', 'airhit', 'ko', 'flip', 'held'].includes(o.state)) return 0;
+    if (--this.rest > 0 || d > 1.05) return d > .95 ? dirBits(o.x - f.x, o.z - f.z) : 0;
+    const n = this.turn = (this.turn || 0) + 1; this.kind = k === 'mix' ? [1, 0, 1, 1, 0, 0, 1, 0][n % 8] ? 'white' : 'red' : k === 'grab' ? 'red' : k; this.rest = 62 + n * 37 % 40; this.act = k === 'grab' ? 4 : 2;
+    this.bits = this.kind === 'red' ? IN.UP | IN.KICK | dirBits(f.fx, f.fz) : n % 2 ? IN.DOWN | IN.KICK | dirBits(f.fx, f.fz) : IN.KICK | dirBits(-f.fx, -f.fz); return k === 'grab' ? IN.BLOCK | IN.SOFT : this.bits;
+  }
+  // Der richtige Knopf leuchtet, solange der Gegner ausholt (cue = bei so vielen Erfolgen hört die Hilfe auf)
+  cue(s) {
+    const g = this.g; if (!g.cue) return; const f = s.f[1], m = f.state === 'attack' && MOVES[f.move], w = this.state !== 'done' && this.have < g.cue && m && f.sf < m.start ? m.grab ? 'punch' : warnOf(m) : s.f[0].state === 'held' ? 'punch' : ''; if (w === this.lit) return; this.lit = w;
+    document.querySelectorAll('#controls [data-btn]').forEach(b => b.classList.toggle('want', b.dataset.btn === w));
   }
   after(s, ev) { // nach jedem Schritt
     const g = this.g; this.t++; if (this.fresh) { this.fresh = false; this.place(s); }
-    if (g.energy && !s.cine) s.f[0].energy = Math.max(s.f[0].energy, Math.min(MAX_ENERGY, g.energy)); if (g.foe === 'block') s.f[1].guard = MAX_GUARD; if (g.foe === 'attack') s.f[0].guard = Math.max(40, s.f[0].guard);
+    if (g.energy && !s.cine) s.f[0].energy = Math.max(s.f[0].energy, Math.min(MAX_ENERGY, g.energy)); if (g.foe === 'block') s.f[1].guard = MAX_GUARD; if (g.foe && g.foe !== 'block') s.f[0].guard = Math.max(40, s.f[0].guard);
+    this.cue(s); if (this.open > 0) this.open--; if (s.f[1].move === 'throw' && s.f[1].state === 'attack') this.open = 6; if (this.early && ev.some(e => e.type === 'tell')) { this.early = false; this.draw(); }
+    if (g.hint && this.state !== 'done') for (const e of ev) { const bad = e.type === 'hit' && e.who === 1 || g.cue && this.kind === 'red' && e.type === 'block' && e.who === 1; if (bad !== this.miss && (bad || e.type === 'evade' || e.type === 'block' || e.type === 'tech')) { this.miss = !!bad; this.draw(); } }
     if (this.state === 'done') { if (--this.wait === 0 && this.auto) this.next(); return; } if (this.demo) return;
     if (g.seq) {
       const f = s.f[0]; for (const e of ev) if (e.type === 'hit' && e.who === 0 && !e.quiet) { const b = baseOf(e.move), M = g.moves; this.p = b === M[this.p] && (this.p === 0 || e.combo > 1) ? this.p + 1 : b === M[0] ? 1 : 0; if (this.p === M.length) { this.p = 0; this.have++; this.late = false; this.draw(g.seq.length); this.hold = 40; } else this.draw(this.p); }
       if (f.move === 'hop' && f.sf === 1) this.draw(this.p + 1); if (this.hold > 0 && --this.hold === 0) this.draw(0);
       if (this.p > 0 && f.state === 'idle' && s.f[1].state === 'idle') { this.p = 0; this.late = true; this.draw(0); }
     } else if (g.all) { for (const e of ev) if (e.type === 'hit' && e.who === 0) { const b = baseOf(e.move); if (g.all.includes(b) && !this.got.has(b)) { this.got.add(b); this.have++; this.draw(); } } }
-    else { const was = this.have; if (g.count) for (const e of ev) this.have += g.count(e); if (g.tick) this.have += g.tick(s); if (this.have !== was && (g.need < 20 || this.have % 6 === 0)) this.draw(); }
+    else { const was = this.have; if (g.count) for (const e of ev) this.have += g.count(e, this); if (g.tick) this.have += g.tick(s); if (this.have !== was && (g.need < 20 || this.have % 6 === 0)) this.draw(); }
     if (this.have >= g.need) { this.state = 'done'; this.wait = 110; this.draw(g.keys.length); this.on.done(g); }
   }
   show(s) { this.demo = { steps: this.g.demo, at: 0, t: 0, up: true, end: 0 }; this.p = 0; this.place(s, .95); this.draw(0); }
   next() { if (this.at + 1 >= this.list.length) { this.on.win(); return; } this.at++; this.begin(); }
   draw(lit = 0) {
     const g = this.g, done = this.state === 'done', n = Math.min(this.have, g.need); $('coach').className = done ? 'done' : this.demo ? 'demo' : ''; $('cname').textContent = done ? 'Geschafft!' : this.demo ? 'So geht es' : g.name;
-    $('cprog').textContent = g.need > 20 ? Math.round(n / g.need * 100) + ' %' : g.need > 1 ? `${n} von ${g.need}` : ''; $('ctext').textContent = this.late && !done && !this.demo ? 'Zu langsam. Drück den nächsten Knopf direkt nach dem Treffer.' : g.text;
+    $('cprog').textContent = g.need > 20 ? Math.round(n / g.need * 100) + ' %' : g.need > 1 ? `${n} von ${g.need}` : ''; $('ctext').textContent = this.late && !done && !this.demo ? 'Zu langsam. Drück den nächsten Knopf direkt nach dem Treffer.' : this.early && !done ? 'Zu früh. Warte, bis der Schlag fast da ist.' : this.miss && !done ? g.hint : g.text;
     const c = keyChips(g.keys); $('ckeys').replaceChildren(...c); c.forEach((e, i) => { if (g.all ? this.got.has(g.all[i]) : i < lit) e.classList.add('lit'); });
-    $('cdemo').hidden = !g.demo || done || !!this.demo; $('cnext').hidden = !done || this.auto; const nx = !done && !this.demo && (g.all ? g.keys.find((_, i) => !this.got.has(g.all[i])) : g.keys[Math.min(lit, g.keys.length - 1)]);
+    $('cdemo').hidden = !g.demo || done || !!this.demo; $('cnext').hidden = !done || this.auto; const nx = !done && !this.demo && (g.all ? g.keys.find((_, i) => !this.got.has(g.all[i])) : g.cue ? '' : g.keys[Math.min(lit, g.keys.length - 1)]); this.lit = '';
     const want = nx ? nx.split('+').pop() : ''; document.querySelectorAll('#controls [data-btn]').forEach(b => b.classList.toggle('want', b.dataset.btn === want)); document.querySelector('#controls .stick').classList.toggle('want', want === 'stick' || !!nx && nx.includes('+'));
   }
   end() { document.querySelectorAll('#controls .want').forEach(b => b.classList.remove('want')); }

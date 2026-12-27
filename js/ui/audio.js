@@ -42,7 +42,7 @@ export class Sound {
     const S = window.speechSynthesis; if (!this.on || !opt.voice || !S) return; const v = S.getVoices().find(q => q.lang?.toLowerCase().startsWith('de')); if (!v) return;
     S.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = .55; u.rate = 1.15; u.volume = .9; S.speak(u);
   }
-  announce(e, names) { switch (e.type) { case 'round': this.say(e.last ? 'Letzte Runde' : 'Runde ' + e.n); break; case 'go': this.say('Kampf!'); break; case 'time': this.say('Die Zeit ist um'); break; case 'parry': this.say('Perfekt!'); break; case 'duel': this.say('Strahlenduell!'); break; case 'team': this.say('Teamangriff!'); break; case 'hit': if (e.ko) this.say('K.O.!'); break; case 'match': this.say(names[e.winner].toLowerCase() + ' gewinnt!'); break; } }
+  announce(e, names) { switch (e.type) { case 'round': this.say(e.last ? 'Letzte Runde' : 'Runde ' + e.n); break; case 'go': this.say('Kampf!'); break; case 'time': this.say('Die Zeit ist um'); break; case 'parry': this.say('Perfekt!'); break; case 'evade': if (e.perfect) this.say('Konter!'); break; case 'duel': this.say('Strahlenduell!'); break; case 'team': this.say('Teamangriff!'); break; case 'hit': if (e.ko) this.say('K.O.!'); break; case 'match': this.say(names[e.winner].toLowerCase() + ' gewinnt!'); break; } }
   // Kampfruf: Stimmband-Ton durch zwei Vokalfilter. pitch je Figur
   shout(pitch, kind) {
     const c = this.ctx, t = c.currentTime, long = kind === 'ko' ? .55 : kind === 'big' ? .34 : .13 + Math.random() * .06, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; const p = pitch * (.94 + Math.random() * .12); o.frequency.setValueAtTime(p * (kind === 'hurt' ? 1.35 : 1.1), t); o.frequency.exponentialRampToValueAtTime(p * (kind === 'big' ? 1.5 : .75), t + long);
@@ -101,6 +101,9 @@ export class Sound {
       case 'slam': if (e.level === 3) { this.tone(1, 1.8, 'sine', 70, 20); this.noise(1, 2.2, 'lowpass', 1200, 40, .05); } this.tone(1, .9, 'sine', 95, 26); this.noise(1, 1.1, 'lowpass', 1800, 60); this.noise(.5, .25, 'highpass', 900, 500); break;
       case 'block': this.tone(.25, .07, 'square', 320 * r, 170); this.noise(.28, .06, 'highpass', 1800, 2400); break;
       case 'jump': this.noise(.12, .12, 'bandpass', 420, 900); break;
+      case 'flip': this.noise(.24, .16, 'bandpass', 600, 1700); break;
+      case 'evade': this.noise(.2, .14, 'highpass', 1800, 3600); this.tone(.16, .16, 'sine', 740, 1480); break;
+      case 'tell': if (e.warn === 'dodge') { this.tone(.2, .22, 'sawtooth', 180, 330); this.tone(.16, .1, 'triangle', 1040, 1040); } break;
       case 'dash': this.noise(.18, .14, 'bandpass', 900, 380); break;
       case 'land': this.tone(e.hard ? .7 : .25, e.hard ? .2 : .09, 'sine', 120, 38); this.noise(e.hard ? .4 : .14, .12, 'lowpass', 800, 160); break;
       case 'kodown': [392, 311, 262].forEach((f, i) => this.tone(.16, .22, 'square', f, f * .98, .1 + i * .13)); break;

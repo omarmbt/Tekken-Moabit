@@ -66,7 +66,7 @@ body.warm #hud, body.warm #controls { opacity: .012; transition: none; }
 .punch, .kick { width: calc(var(--u) * 1.16); height: calc(var(--u) * 1.16); }
 .punch { left: calc(var(--u) * 1.86); bottom: 0; background: var(--red); }
 .kick { right: 0; bottom: calc(var(--u) * .28); background: var(--blue); }
-.duck { left: calc(var(--u) * .82); bottom: calc(var(--u) * .02); background: #6b5b86; }
+.dodge { font-size: calc(var(--u) * .2); left: calc(var(--u) * .82); bottom: calc(var(--u) * .02); background: #6b5b86; }
 .block { left: calc(var(--u) * 1.1); bottom: calc(var(--u) * 1.1); background: #6b5b86; }
 .special { left: calc(var(--u) * 2.2); bottom: calc(var(--u) * 1.3); background: var(--el, var(--sign)); color: #fff; text-shadow: 0 1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); }
 .jump { right: calc(var(--u) * .02); bottom: calc(var(--u) * 1.52); background: #2a9d5b; }
