@@ -1,10 +1,8 @@
 // Werkzeuge zum Bauen von Formen im Code: viele Teile werden zu einer Form mit Farben pro Punkt verschmolzen.
 import * as THREE from 'three';
 
-const grad = new THREE.DataTexture(new Uint8Array([105, 175, 255]), 3, 1, THREE.RedFormat);
-grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
 
-export const toon = (opts = {}) => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad, ...opts });
+export const toon = (opts = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0, envMapIntensity: .6, ...opts });
 
 export function outlineMaterial(width = .013, color = '#14101c', extra = {}) {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...extra });

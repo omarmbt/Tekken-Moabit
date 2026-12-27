@@ -24,6 +24,26 @@ export const MOVES = {
   special:{ name: 'Spezialangriff', start: 18, active: 5, rec: 28, dmg: 60, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 100, fx: true, cine: true },
 };
 
+// Waffen ersetzen die Schläge. Nicht genannte Werte kommen vom Faustschlag.
+const ARMED = {
+  schwert: { jab: { name: 'Hieb', start: 7, dmg: 45, reach: 1.55, stun: 23, stop: 6 }, cross: { name: 'Aufwärtsschnitt', start: 8, dmg: 58, reach: 1.6, stun: 27, stop: 7 }, hook: { name: 'Spaltschlag', start: 13, dmg: 100, reach: 1.7, stun: 28 }, upper: { name: 'Steigende Klinge', start: 10, dmg: 85, reach: 1.5 }, apunch: { name: 'Sturzhieb', reach: 1.45, dmg: 65 } },
+  hammer:  { jab: { name: 'Hammerstoß', start: 11, rec: 15, dmg: 72, reach: 1.45, stun: 29, stop: 9, push: .06 }, cross: { name: 'Hammerschwung', start: 13, rec: 19, dmg: 88, reach: 1.5, stun: 35, stop: 11, push: .07, wide: .6 }, hook: { name: 'Erdspalter', start: 20, rec: 28, dmg: 160, reach: 1.6, stop: 17, push: .16, wide: .6 }, upper: { name: 'Himmelsschlag', start: 14, rec: 28, dmg: 115, reach: 1.4, stop: 13, launch: .165 }, apunch: { name: 'Fallhammer', start: 10, dmg: 95, reach: 1.35, stop: 11 } },
+  stab:    { jab: { name: 'Stabstoß', start: 7, dmg: 40, reach: 1.85, stun: 23 }, cross: { name: 'Stabschwung', start: 8, dmg: 50, reach: 1.75, stun: 28, wide: .8 }, hook: { name: 'Wirbelstab', start: 14, dmg: 92, reach: 1.75, wide: 1.1, active: 5 }, upper: { name: 'Hebestoß', start: 10, dmg: 75, reach: 1.6 }, apunch: { name: 'Luftwirbel', reach: 1.6, dmg: 58, wide: .7 } },
+  bogen:   { jab: { name: 'Bogenhieb', start: 6, dmg: 38, reach: 1.25, limb: 'handL' }, cross: { name: 'Pfeilstich', start: 6, dmg: 48, reach: 1.2 }, hook: { name: 'Nahschuss', start: 13, dmg: 92, reach: 1.7, stun: 28 }, upper: { name: 'Pfeilheber', dmg: 72 }, apunch: { name: 'Luftstich', dmg: 55 } },
+  box:     { jab: { start: 4, rec: 9, dmg: 42 }, cross: { start: 5, rec: 12, dmg: 58 }, hook: { start: 8, dmg: 104 }, upper: { start: 8, dmg: 88 }, apunch: {} },
+};
+export const WEAPON_MOVES = ['jab', 'cross', 'hook', 'upper', 'apunch'];
+for (const [w, set] of Object.entries(ARMED)) for (const id of WEAPON_MOVES) {
+  const m = { ...MOVES[id], ...set[id], base: id, weapon: w };
+  if (m.chain) m.chain = Object.fromEntries(Object.entries(m.chain).map(([k, v]) => [k, WEAPON_MOVES.includes(v) ? w + '_' + v : v]));
+  MOVES[w + '_' + id] = m;
+}
+// Geschosse: Ki-Bomben kosten etwas Energie, Pfeile nichts, sind dafür langsamer nachgeladen.
+export const SHOTS = {
+  ki:    { name: 'Ki-Bombe', cost: 12, at: 6, next: 10, end: 17, dmg: 26, speed: .17, stun: 13, bstun: 8, push: .035, guard: 6, r: .5, home: .03, life: 95 },
+  arrow: { name: 'Pfeil', cost: 0, at: 17, next: 24, end: 34, dmg: 48, speed: .3, stun: 18, bstun: 11, push: .05, guard: 11, r: .42, home: .006, life: 60 },
+};
+
 // Szenen, die ein getroffener Spezialangriff auslöst, eine je Element.
 // a = Weg des Angreifers, d = Weg des Getroffenen: [schritt, vor, hoch, seitlich, übergang]
 //   Meter ab der Stelle, an der der Gegner getroffen wurde. 'S' = bleibt am eigenen Startpunkt.
@@ -57,8 +77,9 @@ export const CINES = {
 };
 
 // Welche Taste löst in welcher Haltung welchen Angriff aus?
-export const MOVE_FOR = {
+const MOVE_FOR = {
   stand:  { punch: 'jab',    kick: 'kick',  special: 'special' },
   crouch: { punch: 'upper',  kick: 'sweep', special: 'special' },
   air:    { punch: 'apunch', kick: 'akick' },
 };
+export const moveFor = (weapon, stance, button) => { const id = MOVE_FOR[stance][button]; return id && WEAPON_MOVES.includes(id) ? weapon + '_' + id : id; };

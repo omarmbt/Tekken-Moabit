@@ -1,7 +1,7 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
 import { IN, dirBits, distance, levelOf } from './fight.js';
-import { MOVES } from '../data/moves.js';
+import { MOVES, SHOTS } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
 
@@ -9,20 +9,20 @@ export const humanController = input => ({ read: () => input.read() });
 // combo: Chance, eine Kombo weiterzuführen | special: Chance auf den Spezialangriff bei voller Energie | late: Reaktionszeit
 export const LEVELS = {
   still:  { name: 'Steht still' },
-  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, combo: .15, special: .3, late: 14, smart: 0 },
-  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, combo: .55, special: .6, late: 9,  smart: .35 },
-  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, combo: .85, special: .9, late: 5,  smart: .7 },
-  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, combo: 1,   special: 1,  late: 2,  smart: 1 },
+  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, smart: 0 },
+  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  smart: .35 },
+  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  smart: .7 },
+  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  smart: 1 },
 };
 const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick'], ['kick'], ['punch', 'punch']];
-const BIT = { punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL };
+const BIT = { punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
 
 export function npcController(level, seed = 7) {
   const L = LEVELS[level];
   if (!L.rest) return { read: () => 0 };
   let r = seed * 7919 % 2147483646 + 1;
   const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
-  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1;
+  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0;
   return {
     read(s, i) {
       const f = s.f[i], o = s.f[1 - i], dist = distance(f, o);
@@ -39,6 +39,18 @@ export function npcController(level, seed = 7) {
       if (['ko', 'getup', 'down'].includes(o.state) || o.hp <= 0) { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
 
       if (f.state === 'broken') return 0;
+      // Geschosse: rechtzeitig blocken oder ausweichen
+      const inc = s.shots.find(p => p.who !== i && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
+      if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) guard = Math.max(guard, 12); else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; } }
+      // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
+      if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }
+      const flier = o.y > 1.1 && ['fly', 'shoot', 'attack', 'jump'].includes(o.state);
+      if (--volleyT < 0 && guard <= 0) { volleyT = 40 + rnd() * 130 * (1.4 - L.smart); const can = f.weapon === 'bogen' ? dist > 2.2 : f.energy >= SHOTS.ki.cost * 3; if (can && (dist > 2.6 || flier) && rnd() < L.ki + (flier ? .3 : 0)) { volley = 1 + Math.floor(rnd() * (1 + 4 * L.smart)); return 0; } }
+      if (f.state === 'fly') {
+        const dy = o.y - f.y; if (!flier && f.y < 1.2) return IN.DUCK; if (dist < 1.25 && Math.abs(dy) < .7 && rest <= 0) { rest = between(L.rest); return press(rnd() < .5 ? IN.PUNCH : IN.KICK); }
+        rest--; return go(1, side * .2) | (dy > .25 ? IN.JUMP : dy < -.25 ? IN.DUCK : 0);
+      }
+      if (flier && L.smart > .3 && f.fly > 200 && dist < 3.5 && (f.state === 'jump' || (f.y <= 0 && rnd() < .04 * L.smart + (f.prev & IN.JUMP ? 1 : 0)))) return IN.JUMP | go(1, 0);
       if (o.state === 'broken') rest = 0; // Block gebrochen: Chance nutzen
 
       // Laufende Kombo

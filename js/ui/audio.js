@@ -27,6 +27,11 @@ export class Sound {
       case 'power': [262, 392, 523, 784].forEach((f, i) => this.tone(.2, .35, 'sawtooth', f, f * 1.5, i * .06)); this.noise(.5, .7, 'bandpass', 400, 3000); break;
       case 'break': [2100, 1500, 2700].forEach((f, i) => this.tone(.22, .28, 'triangle', f * r, f * .5, i * .035)); this.noise(.8, .35, 'highpass', 1600, 700); this.tone(.7, .3, 'sine', 170, 40); break;
       case 'jump2': this.noise(.2, .16, 'bandpass', 700, 1900); this.tone(.1, .12, 'sine', 380, 720); break;
+      case 'fire': if (e.kind === 'arrow') { this.noise(.35, .12, 'highpass', 1800, 700); this.tone(.2, .08, 'triangle', 420, 160); } else { this.tone(.24, .2, 'sawtooth', 760 * r, 150); this.noise(.22, .18, 'bandpass', 1500, 500); } break;
+      case 'fizzle': if (e.kind === 'ki') this.noise(.25, .16, 'lowpass', 900, 200); break;
+      case 'clash': this.noise(.6, .3, 'lowpass', 2400, 200); this.tone(.4, .25, 'sine', 300, 60); break;
+      case 'fly': this.noise(.3, .5, 'bandpass', 300, 1500); this.tone(.12, .4, 'sine', 180, 460); break;
+      case 'level': [523, 659, 784, 1047].forEach((f, i) => this.tone(.16, .3, 'triangle', f, f, i * .09)); break;
       case 'fence': [523, 731, 988].forEach((f, i) => this.tone(.12, .3, 'triangle', f * r, f * .96, i * .03)); this.noise(.25, .25, 'bandpass', 2400, 1300); break;
       case 'ui': this.tone(.12, .06, 'square', 520, 640); break;
       case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240);

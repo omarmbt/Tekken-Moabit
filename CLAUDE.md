@@ -4,22 +4,26 @@
 Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ordner `/`). Kein Build-Schritt, nur relative Pfade, keine CDNs.
 
 ## Aufbau
-- `js/data/` Moves und Szenen-Wege (`moves.js`), Kämpfer (`fighters.js`), Elemente (`elements.js`) als reine Daten
+- `js/data/` Moves und Szenen-Wege (`moves.js`), Kämpfer und Vorlagen (`fighters.js`), Baukasten-Auswahl (`looks.js`), Profil mit Leveln (`profile.js`), Elemente (`elements.js`) als reine Daten
 - `js/sim/fight.js` Kampflogik: 60 Schritte/s, deterministisch, JSON-fähiger Zustand, Bewegung in x und z. Kein DOM, kein Three.js, kein `Math.random`/`Date`. Eingabe = Tasten-Bits plus Laufrichtung in Weltkoordinaten (`dirBits`).
 - `js/sim/controllers.js` Wer steuert einen Kämpfer: Mensch oder Computergegner (`LEVELS`), später Online
-- `js/render/` Three.js: `poses.js` Haltungen, `fighter.js` Figuren (Körperbau `BUILD`), `arena.js` Bolzplatz, `fx.js` Teilchen, `scenes.js` Element-Szenen, `view.js` Kamera
+- `js/render/` Three.js: `poses.js` Haltungen (Waffen: `WP`, `ARMS`), `model.js` setzt Figuren aus Teilen zusammen und formt den Körper, `fighter.js` bewegt sie, `arena.js` Bolzplatz, `fx.js` Teilchen, `scenes.js` Element-Szenen, `view.js` Kamera
 - `js/ui/` Eingabe, Ton (im Browser erzeugt), Anzeige, Menü (Auswahl in localStorage)
 - `vendor/three/` Three.js 0.188, verkleinert
 
 Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Drei Stufen zu je 100, der Spezialangriff nutzt die höchste volle Stufe. Stufe 1 und 3: gemeinsamer Ablauf `QUICK`/`ULTRA` (moves.js, poses.js, scenes.js) mit Teilchen je Element (`LOOK`). Stufe 2: eigene Szene je Element: Wege in `CINES` (moves.js), Haltungen in `SCENES` (poses.js), Effekte in `SCENE_FX` (scenes.js), Name und Farbe in `elements.js`. Alle Elemente machen gleich viel Schaden.
 Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`). Doppelsprung: `jumps`. Item (Dose): `item`, `power` und Werte in `POWER` (fight.js), abschaltbar im Menü.
+Waffen: `ARMED` in moves.js ersetzt die Schläge je Waffe (`schwert_jab` usw.). Ki-Bomben und Pfeile: `SHOTS`, Zustand `shoot`, Liste `state.shots`. Fliegen: Sprung halten, Zustand `fly`, Flugkraft `fly`, Werte in `FLY`.
+Figuren-Baukasten: `assets/figuren/<m|f|w>/<teil>.bin`, gebaut mit `python3 tools/figuren/modelle.py [m|f|w] [teil ...]` (braucht numpy, scikit-image, fast-simplification). `tools/schau.html` zeigt Figuren und Haltungen zum Prüfen (`?s=jab:8&looks=[...]`).
+Profil: Riko und Amal sind fest, dazu drei eigene Plätze mit Level (höchstens 10 Punkte je Wert, Wirkung bewusst klein). Liegt in localStorage, Umzug über einen Link mit `#profil=`. Eingelesene Daten immer über `cleanSlot`/`cleanLook` prüfen. Eine Online-Speicherung gibt es noch nicht, sie soll in `profile.js` andocken.
+Editor-Teile sind an bekannte Vorbilder nur angelehnt: keine fremden Zeichen, Frisuren oder kompletten Kostüme nachbauen.
 Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitzers).
 
 ## Regeln
 - Nur eigene Figuren, Namen, Moves und Logos. Nichts aus Tekken oder anderen Spielen.
 - Das Repo ist öffentlich: nur Spitznamen, keine echten Fotos, vollen Namen, Passwörter oder Schlüssel.
 - Freunde nur mit ihrem Einverständnis als Figur einbauen.
-- Fortschritt schaltet vor allem Moves und Outfits frei, nicht einfach mehr Schaden.
+- Level machen Kämpfer etwas stärker (Wunsch des Besitzers), aber begrenzt. Für Online-Kämpfe einen fairen Modus ohne Werte vorsehen.
 
 ## Vor jedem Hochladen
 1. `npm test`
@@ -29,9 +33,7 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Training, Energie, Feuer-Szene (1.0, 1.1)
-2. Freie Bewegung auf dem Bolzplatz, 6 Kämpfer, 7 Elemente, Gegner in 5 Stufen (2.0)
-3. Feinschliff nach Feedback, Figuren nach Vorbild der Freunde (mit Einverständnis)
-4. Charakter-Editor und Fortschritt
-5. Online 1 gegen 1 per Einladungslink
-6. Turnier mit Zuschauen
+1. Fertig bis 3.0: Bolzplatz, 7 Elemente, 3 Spezialstufen, Items, realistischere Figuren mit Waffen, Fliegen, Ki-Bomben, Editor, Level, Profil auf dem Gerät
+2. Runden und Ergebnisbildschirm
+3. Online-Speicherung der Profile (z. B. Firebase) und Online 1 gegen 1 per Einladungslink
+4. Turnier mit Zuschauen

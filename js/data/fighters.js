@@ -1,12 +1,13 @@
-// Kämpfer als reine Daten. Neue Figur = neuer Eintrag. Nur Spitznamen, keine vollen Namen (öffentliches Repo).
-// build: m (sportlich), big (kräftig), f (sportlich) | hair: fade, cap, bald, pony, braid, scarf | outfit: track, tee, hoodie
-const BASE = { hp: 1000 };
-
-export const FIGHTERS = {
-  riko:  { ...BASE, name: 'RIKO',  build: 'm',   look: { skin: '#d99a6c', hair: '#1c1512', beard: '#2a1d17', style: 'fade', outfit: 'track', top: '#d92b34', topDark: '#8f1a2c', stripe: '#fff3dc', pants: '#23202f', shoe: '#fff3dc', sole: '#d92b34', chain: '#ffc928' } },
-  nala:  { ...BASE, name: 'NALA',  build: 'f',   look: { skin: '#8a5636', hair: '#17110f', style: 'braid', outfit: 'track', top: '#12a08e', topDark: '#0b5f5c', stripe: '#ffd21f', pants: '#1f2438', shoe: '#ffd21f', sole: '#fff3dc' } },
-  bobo:  { ...BASE, name: 'BOBO',  build: 'big', look: { skin: '#b97a52', hair: '#1c1512', beard: '#1c1512', style: 'bald', outfit: 'tee', top: '#2f8f4e', topDark: '#1c5a34', stripe: '#fff3dc', pants: '#3a3340', shoe: '#20232e', sole: '#fff3dc' } },
-  mila:  { ...BASE, name: 'MILA',  build: 'f',   look: { skin: '#f0bd95', hair: '#d9a441', style: 'pony', outfit: 'tee', top: '#7b46d6', topDark: '#4a2590', stripe: '#fff3dc', pants: '#20232e', shoe: '#fff3dc', sole: '#7b46d6' } },
-  kalle: { ...BASE, name: 'KALLE', build: 'm',   look: { skin: '#f0bd95', hair: '#7a4a22', style: 'cap', cap: '#ffd21f', outfit: 'hoodie', top: '#2f7fd6', topDark: '#1d4c93', stripe: '#ffd21f', pants: '#5b6472', shoe: '#20232e', sole: '#fff3dc' } },
-  amal:  { ...BASE, name: 'AMAL',  build: 'f',   look: { skin: '#dba27a', hair: '#2a1d17', style: 'scarf', scarf: '#2b3350', outfit: 'hoodie', top: '#e8743b', topDark: '#a3431f', stripe: '#fff3dc', pants: '#2b3350', shoe: '#fff3dc', sole: '#e8743b' } },
+// Riko und Amal sind feste Kämpfer, dazu kommen drei eigene Plätze (profile.js). Bobo und Nala sind Vorlagen im Editor.
+// Aussehen siehe looks.js. Nur Spitznamen, keine vollen Namen (öffentliches Repo).
+import { cleanLook, DEFAULT_LOOK } from './looks.js';
+export const HP = 1000;
+export const TEMPLATES = {
+  riko: { name: 'RIKO', look: cleanLook({ sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .1, skin: '#c98d63', hair: '#15100f', eye: '#3a2212', smile: 0, style: 'fade', beard: 'kurz', outfit: 'klinge', main: '#b0242c', second: '#1f1c26', weapon: 'schwert' }) },
+  bobo: { name: 'BOBO', look: cleanLook({ sex: 'm', tall: 1, muscle: 1, broad: 1, fat: .45, face: .85, skin: '#a8704b', hair: '#15100f', eye: '#7a8794', smile: 0, style: 'glatze', beard: 'voll', outfit: 'berserker', main: '#2f8f4e', second: '#5a3a26', weapon: 'hammer' }) },
+  amal: { name: 'AMAL', look: cleanLook({ sex: 'f', tall: .45, muscle: .45, broad: .4, fat: .15, skin: '#cf9a72', hair: '#3a2418', eye: '#6b4423', smile: 0, style: 'glatze', hat: 'hijab', outfit: 'wache', main: '#e07a1f', second: '#26335c', weapon: 'stab' }) },
+  nala: { name: 'NALA', look: cleanLook({ sex: 'f', tall: .55, muscle: .55, broad: .45, fat: .1, skin: '#8a5636', hair: '#15100f', eye: '#3a2212', smile: 0, style: 'zopf', outfit: 'jagd', main: '#12857a', second: '#5a3a26', weapon: 'bogen' }) },
 };
+export const FIXED = ['riko', 'amal'], SLOTS = ['p1', 'p2', 'p3'];
+// Alle spielbaren Kämpfer. Die eigenen Plätze trägt profile.js ein, leere Plätze sind null.
+export const FIGHTERS = { riko: TEMPLATES.riko, amal: TEMPLATES.amal, p1: null, p2: null, p3: null };

@@ -8,29 +8,33 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kiezkampf Moabit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=2.3">
+<link rel="stylesheet" href="style.css?v=3.0">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/elements.js": "./js/data/elements.js?v=2.3",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=2.3",
-  "./js/data/moves.js": "./js/data/moves.js?v=2.3",
-  "./js/main.js": "./js/main.js?v=2.3",
-  "./js/render/arena.js": "./js/render/arena.js?v=2.3",
-  "./js/render/build.js": "./js/render/build.js?v=2.3",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=2.3",
-  "./js/render/fx.js": "./js/render/fx.js?v=2.3",
-  "./js/render/poses.js": "./js/render/poses.js?v=2.3",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=2.3",
-  "./js/render/view.js": "./js/render/view.js?v=2.3",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=2.3",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=2.3",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=2.3",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=2.3",
-  "./js/ui/input.js": "./js/ui/input.js?v=2.3",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=2.3"
+  "./js/data/elements.js": "./js/data/elements.js?v=3.0",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=3.0",
+  "./js/data/looks.js": "./js/data/looks.js?v=3.0",
+  "./js/data/moves.js": "./js/data/moves.js?v=3.0",
+  "./js/data/profile.js": "./js/data/profile.js?v=3.0",
+  "./js/main.js": "./js/main.js?v=3.0",
+  "./js/render/arena.js": "./js/render/arena.js?v=3.0",
+  "./js/render/build.js": "./js/render/build.js?v=3.0",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=3.0",
+  "./js/render/fx.js": "./js/render/fx.js?v=3.0",
+  "./js/render/model.js": "./js/render/model.js?v=3.0",
+  "./js/render/poses.js": "./js/render/poses.js?v=3.0",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=3.0",
+  "./js/render/view.js": "./js/render/view.js?v=3.0",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=3.0",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=3.0",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=3.0",
+  "./js/ui/editor.js": "./js/ui/editor.js?v=3.0",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=3.0",
+  "./js/ui/input.js": "./js/ui/input.js?v=3.0",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=3.0"
  }
 }
 </script>
@@ -45,6 +49,8 @@
   <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
   <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
+  <div id="flybar"><span>Flug</span><u><i id="flyfill"></i></u></div>
+  <div id="toast"></div>
   <div id="mark" hidden><i id="markarrow"></i><span>Item</span></div>
   <div id="banner"></div>
   <div id="ko">K.O.!</div>
@@ -57,7 +63,8 @@
     <div class="btn block" id="btnBlock" data-btn="block">Block</div>
     <div class="btn jump" data-btn="jump">Sprung</div>
     <div class="btn duck" data-btn="duck">Ducken</div>
-    <div class="btn punch" data-btn="punch">Schlag</div>
+    <div class="btn punch" data-btn="punch">Waffe</div>
+    <div class="btn ki" id="btnKi" data-btn="ki"><span>Ki<small id="kin">0</small></span></div>
     <div class="btn kick" data-btn="kick">Kick</div>
   </div>
 </div>
@@ -67,16 +74,32 @@
   <section class="screen" id="m-title">
     <h1><span>Kiezkampf</span> Moabit</h1>
     <button class="big" type="button" data-go="fighter">Kämpfen</button>
-    <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
-    <p class="ver">Version <span id="ver">2.3</span></p>
+    <div class="row"><button type="button" data-go="moves">Moves</button><button type="button" data-go="profile">Profil</button><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
+    <p class="ver">Version <span id="ver">3.0</span></p>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
-    <h2>Dein Kämpfer</h2>
+    <div class="head"><h2>Dein Kämpfer</h2><button type="button" id="edit">Anpassen</button></div>
     <div class="cards" id="p1fig"></div>
+    <p class="hint" id="p1info"></p>
     <h3>Element <small id="p1move"></small></h3>
     <div class="chips" id="p1el"></div>
     <div class="nav"><button type="button" data-back="title">Zurück</button><button class="big" type="button" data-go="npc">Weiter zum Gegner</button></div>
+  </section>
+
+  <section class="screen pick" id="m-edit" hidden>
+    <div class="head"><input id="ename" maxlength="10" autocomplete="off" spellcheck="false" aria-label="Name deines Kämpfers"><button class="big" type="button" id="edone">Fertig</button></div>
+    <div class="chips tabs" id="etabs"></div>
+    <div id="ebody"></div>
+  </section>
+
+  <section class="screen" id="m-profile" hidden>
+    <h2>Dein Profil</h2>
+    <p class="hint">Deine drei Kämpfer mit Level und Werten sind auf diesem Gerät gespeichert. Mit dem Sicherungslink holst du sie auf ein anderes Handy oder zurück, falls der Browser seine Daten löscht. Der Link enthält nur Name, Aussehen und Werte.</p>
+    <div class="row"><button class="big" type="button" id="psave">Link kopieren</button><button type="button" data-go="title">Zurück</button></div>
+    <label class="hint" for="pcode">Sicherung laden: Link hier einfügen</label>
+    <div class="row"><input id="pcode" autocomplete="off" spellcheck="false" placeholder="https://…#profil=…"><button type="button" id="pload">Laden</button></div>
+    <p class="hint" id="pinfo" role="status"></p>
   </section>
 
   <section class="screen pick" id="m-npc" hidden>
@@ -100,26 +123,27 @@
   <section class="screen" id="m-moves" hidden>
     <h2>Moves</h2>
     <dl>
-      <dt>Schlag, Schlag, Schlag</dt><dd>Dreier-Kombo</dd>
-      <dt>Schlag, Schlag, Kick</dt><dd>Kopfkick</dd>
+      <dt>Waffe, Waffe, Waffe oder Kick</dt><dd>Kombo, sieht mit jeder Waffe anders aus</dd>
       <dt>Kick, Kick</dt><dd>Drehkick</dd>
-      <dt>Ducken oder zurück + Schlag</dt><dd>Aufwärtshaken, dann in der Luft nachsetzen</dd>
+      <dt>Ducken oder zurück + Waffe</dt><dd>Aufwärtshaken, dann in der Luft nachsetzen</dd>
       <dt>Ducken oder zurück + Kick</dt><dd>Feger, geht unter dem Block durch</dd>
-      <dt>Sprung + Schlag oder Kick</dt><dd>Luftangriff</dd>
+      <dt>Sprung + Waffe oder Kick</dt><dd>Luftangriff</dd>
       <dt>Spezial</dt><dd>3 Stufen, laden sich durch Treffer auf. Sparen lohnt sich: 180, 330 oder 520 Schaden</dd>
       <dt>Zweimal in eine Richtung</dt><dd>Schneller Schritt, seitlich weichst du Angriffen aus</dd>
-      <dt>Zweimal Sprung</dt><dd>Doppelsprung, in der Luft die Richtung ändern</dd>
+      <dt>Zweimal Sprung</dt><dd>Doppelsprung</dd>
+      <dt>Sprung gedrückt halten</dt><dd>Fliegen: halten steigt, loslassen schwebt, Ducken sinkt</dd>
+      <dt>Ki</dt><dd>Ki-Bombe deines Elements, kostet etwas Spezial-Energie</dd>
       <dt>Leuchtende Dose</dt><dd>8 Sekunden Element-Aura: schneller, stärker, höher, mehr Energie</dd>
       <dt>Block halten</dt><dd>Bricht nach etwa 5 Treffern, dann taumelst du. Pause lädt ihn auf</dd>
       <dt>Block + Ducken</dt><dd>Blockt auch den Feger</dd>
     </dl>
-    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Leertaste</kbd> Sprung <kbd>C</kbd> Ducken <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
+    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Waffe <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung <kbd>C</kbd> Ducken <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
     <button class="big" id="movesback" type="button">Zurück</button>
   </section>
 </main>
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=2.3"></script>
+<script type="module" src="js/main.js?v=3.0"></script>
 </body>
 </html>

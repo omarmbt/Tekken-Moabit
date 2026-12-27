@@ -1,6 +1,6 @@
 // Kulisse: blauer Bolzplatz mit Käfigzaun an einer Straße in Moabit, abends. Alle Läden, Namen und Tags sind erfunden.
 import * as THREE from 'three';
-import { toon, merge, box, cyl, blob, torus, limb, canvasTexture, outlineMaterial } from './build.js';
+import { toon, merge, box, cyl, blob, torus, limb, canvasTexture } from './build.js';
 
 const FONT = '"Barlow Condensed"';
 let seed = 21; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -106,7 +106,7 @@ export function buildArena(scene) {
     c.strokeStyle = '#ffd21f'; c.lineWidth = 5; for (const q of [-1, 1]) line(() => c.ellipse(X(q * 7), H / 2, X(3.6) - W / 2, Z(3.6) - H / 2, 0, q > 0 ? Math.PI / 2 : -Math.PI / 2, q > 0 ? Math.PI * 1.5 : Math.PI / 2));
     c.save(); c.translate(W / 2, H / 2); c.scale(1, .97); c.globalAlpha = .9; c.fillStyle = '#f7f2e6'; c.font = `italic 900 92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('21', 0, 6); c.restore();
   });
-  const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshToonMaterial({ map })); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m); return m; };
+  const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m); return m; };
   floor(cobble, STREET.x + 1, STREET.z + 1, -.13);
   const ring = paving.clone(); ring.repeat.set(9.6, 7.8); floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
   floor(court, CAGE.x, CAGE.z, 0).receiveShadow = true;
@@ -146,7 +146,7 @@ export function buildArena(scene) {
     for (const y of [.35, 1.95, 3.76]) addN(cyl(.03, .03, half * 2, 8), steel, [0, y, 0], [0, 0, 90]);
     addN(box(half * 2, .3, .05), '#16356f', [0, .16, -.02]);
     props(addN, near, g);
-    for (const [list, to] of [[P, g], [N, near]]) if (list.length) { const m = merge(list); to.add(new THREE.Mesh(m, toon()), new THREE.Mesh(m, outlineMaterial(.016))); }
+    for (const [list, to] of [[P, g], [N, near]]) if (list.length) { const m = merge(list); const o = new THREE.Mesh(m, toon()); o.receiveShadow = false; to.add(o); }
     sides.push({ near, nx: Math.sin(rot), nz: Math.cos(rot), dist, fence, shake: 0 });
   }
   const car = (add, x, z, col) => {
@@ -179,14 +179,14 @@ export function buildArena(scene) {
 
   // Ein Fußball zum Wegkicken (nur Deko, ohne Einfluss auf den Kampf)
   const ballGeo = merge([[blob(.24, .24, .24, 1, 16), '#fdf8ee'], ...[[0, 1, 0], [0, -1, 0], [.9, .4, 0], [-.9, .4, 0], [.3, .4, .87], [.3, -.4, -.87], [-.5, -.4, .75], [-.4, .4, -.8], [.8, -.4, .45]].map(([x, y, z]) => { const l = Math.hypot(x, y, z) / .113; return [blob(.07, .07, .07, 1, 8), '#1b1726', [x / l, y / l, z / l]]; })]);
-  const ball = new THREE.Group(); ball.add(new THREE.Mesh(ballGeo, toon()), new THREE.Mesh(ballGeo, outlineMaterial(.008))); ball.children[0].castShadow = true; ball.position.set(-3.2, .12, -2.4); scene.add(ball);
+  const ball = new THREE.Group(); ball.add(new THREE.Mesh(ballGeo, toon())); ball.children[0].castShadow = true; ball.position.set(-3.2, .12, -2.4); scene.add(ball);
   const bv = new THREE.Vector3(), axis = new THREE.Vector3();
 
   // Licht: warme Hauptlampe mit Schatten, kühles Gegenlicht
-  scene.add(new THREE.HemisphereLight('#c9b6ff', '#5a5a8e', 1.6));
-  const sun = new THREE.DirectionalLight('#ffe2b8', 2.3); sun.castShadow = true;
+  scene.add(new THREE.HemisphereLight('#b9b4ff', '#4a4a86', 1.15));
+  const sun = new THREE.DirectionalLight('#ffdcae', 2.9); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 20 }); sun.shadow.bias = -.002; sun.shadow.normalBias = .03;
-  const rim = new THREE.DirectionalLight('#ff6f9a', 1.1);
+  const rim = new THREE.DirectionalLight('#ff7fa8', 2.2);
   scene.add(sun, sun.target, rim, rim.target);
   return {
     sun,

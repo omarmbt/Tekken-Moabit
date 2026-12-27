@@ -1,0 +1,37 @@
+// Der Figuren-Baukasten: was man im Editor wählen kann. Die Teile liegen in assets/figuren (gebaut mit tools/figuren).
+export const OPTIONS = {
+  smile: [[0, 'Ernst'], [1, 'Lächeln'], [2, 'Grinsen']],
+  style: [['glatze', 'Glatze'], ['fade', 'Fade'], ['wild', 'Wild'], ['locken', 'Locken'], ['zopf', 'Zöpfe'], ['pferd', 'Pferdeschwanz'], ['dutt', 'Dutt'], ['lang', 'Lang']],
+  beard: [['', 'Ohne'], ['stoppeln', 'Stoppeln'], ['schnurrbart', 'Schnurrbart'], ['kurz', 'Kurz'], ['voll', 'Vollbart']],
+  hat: [['', 'Ohne'], ['strohhut', 'Strohhut'], ['cap', 'Cap'], ['muetze', 'Mütze'], ['stirnband', 'Stirnband'], ['hijab', 'Hijab']],
+  outfit: [['klinge', 'Klingenrüstung'], ['berserker', 'Berserker'], ['wache', 'Schuppenpanzer'], ['jagd', 'Jagdleder'], ['kampfanzug', 'Kampfanzug']],
+};
+// Waffen: Schlag-Taste. Alle Figuren können jede Waffe tragen.
+export const WEAPONS = {
+  schwert: { name: 'Schwert', info: 'Ausgewogen, gute Reichweite' },
+  hammer:  { name: 'Kriegshammer', info: 'Langsam, aber sehr hart' },
+  stab:    { name: 'Kampfstab', info: 'Größte Reichweite, trifft breit' },
+  bogen:   { name: 'Bogen', info: 'Schießt Pfeile auf Abstand' },
+  box:     { name: 'Boxhandschuhe', info: 'Schnellste Schläge, kurze Reichweite' },
+};
+export const COLORS = {
+  skin: ['#f3cba8', '#e5b088', '#cf9a72', '#c98d63', '#a8704b', '#8a5636', '#6a3f28', '#4a2b1d'],
+  hair: ['#15100f', '#3a2418', '#6b4226', '#a86a32', '#d9a441', '#e9e2d6', '#b3262e', '#3f6fd6', '#8a3ff0'],
+  eye: ['#3a2212', '#6b4423', '#4d7a3a', '#3a78b8', '#7a8794', '#c98a1a'],
+  main: ['#b0242c', '#e07a1f', '#d9b02c', '#2f8f4e', '#12857a', '#2a62c4', '#6b3fc0', '#2b2b34', '#e6dfd2'],
+  second: ['#26335c', '#1f1c26', '#5a3a26', '#8e1d24', '#0f5c56', '#2a62c4', '#d9a441', '#e6dfd2'],
+};
+export const SLIDERS = [['tall', 'Größe'], ['muscle', 'Muskeln'], ['broad', 'Breite'], ['fat', 'Gewicht'], ['face', 'Gesicht breit']];
+export const DEFAULT_LOOK = { sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .15, face: .5, skin: '#cf9a72', hair: '#15100f', eye: '#3a2212', smile: 1, style: 'wild', beard: '', hat: '', outfit: 'kampfanzug', main: '#e07a1f', second: '#26335c', weapon: 'box' };
+
+const has = (list, v) => list.some(([k]) => k === v), hex = v => /^#[0-9a-f]{6}$/i.test(v);
+// Gespeicherte oder fremde Daten prüfen: alles Unbekannte wird durch den Standard ersetzt.
+export function cleanLook(o) {
+  const d = DEFAULT_LOOK, r = { ...d }; if (!o || typeof o !== 'object') return r;
+  r.sex = o.sex === 'f' ? 'f' : 'm';
+  for (const [k] of SLIDERS) if (Number.isFinite(o[k])) r[k] = Math.max(0, Math.min(1, o[k]));
+  for (const k in OPTIONS) if (has(OPTIONS[k], o[k])) r[k] = o[k];
+  for (const k in COLORS) if (hex(o[k])) r[k] = o[k];
+  if (WEAPONS[o.weapon]) r.weapon = o.weapon; if (r.sex === 'f') r.beard = '';
+  return r;
+}

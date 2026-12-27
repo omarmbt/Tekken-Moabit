@@ -140,3 +140,12 @@ export const ULTRA_FX = {
   },
 };
 export const sceneFx = (id, level) => level === 1 ? QUICK_FX : level === 3 ? ULTRA_FX : SCENE_FX[id];
+
+// ---- Geschosse und Fliegen ----
+export function shotFx(fx, p, x, y, z, el, time) {
+  const c = { id: p.el, fx, el }; if (p.kind === 'arrow') { fx.glow(x, y, z, .34, el.color, .05, 4); if (R() < .6) emit(c, x, y, z, 0, .3, 0, .13, .18); return; }
+  fx.glow(x, y, z, .95 + Math.sin(time * 40) * .12, el.color, .045, 4); fx.glow(x, y, z, .5, '#ffffff', .045, 5);
+  for (let i = 0; i < 2; i++) emit(c, x + rr(-.1, .1), y + rr(-.1, .1), z + rr(-.1, .1), -p.vx * 14 + rr(-.6, .6), rr(-.4, .8), -p.vz * 14 + rr(-.6, .6), .3, .22);
+}
+export function shotBurst(fx, id, el, x, y, z, big = 1) { const c = { id, fx, el }; fx.glow(x, y, z, 1.7 * big, el.light, .16); for (let i = 0; i < 9 * big; i++) { const q = R() * TAU, h = rr(-1, 1), k = Math.sqrt(1 - h * h), v = rr(1.5, 4) * big; emit(c, x, y, z, Math.cos(q) * k * v, h * v + .6, Math.sin(q) * k * v, .3 * big, .32); } }
+export function flyFx(fx, id, el, x, y, z) { const c = { id, fx, el }; for (let i = 0; i < 2; i++) emit(c, x + rr(-.16, .16), y + rr(-.05, .15), z + rr(-.16, .16), 0, -1.8, 0, .26, .26); fx.glow(x, y, z, .75, el.color, .08, 2); }

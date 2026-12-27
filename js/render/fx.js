@@ -1,6 +1,6 @@
 // Treffer-Effekte und Teilchen: Comic-Sterne, Splitter, Staub, Comic-Wörter, Bodenringe und Felsen.
 import * as THREE from 'three';
-import { canvasTexture, blob, merge, toon, outlineMaterial } from './build.js';
+import { canvasTexture, blob, merge, toon } from './build.js';
 import { ELEMENTS } from '../data/elements.js';
 
 const INK = '#17121f', R = Math.random;
@@ -43,11 +43,11 @@ export class Effects {
     this.rings = Array.from({ length: 5 }, () => flat(ringTex)); this.nextRing = 0;
     this.hole = flat(T(c => { const g = c.createRadialGradient(128, 128, 10, 128, 128, 126); g.addColorStop(0, '#000'); g.addColorStop(.66, '#07020f'); g.addColorStop(.8, '#6a1fd0'); g.addColorStop(.88, '#d08aff'); g.addColorStop(1, 'rgba(120,40,240,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }, 256)).m;
     // Felsen aus Pflastersteinen
-    const rock = merge([[blob(.62, .5, .56, .42, 10), '#8d7f99'], [blob(.4, .3, .4, .45, 8), '#b3a4b8', [.16, .2, .1], [20, 30, 10]], [blob(.3, .26, .34, .45, 8), '#6b5c7d', [-.22, -.1, .16], [10, 60, 20]]]), out = outlineMaterial(.018), mat = toon();
-    this.rocks = Array.from({ length: 14 }, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(rock, mat), new THREE.Mesh(rock, out)); g.visible = false; scene.add(g); return { g, t: 9, life: 1, v: new THREE.Vector3(), s: 1 }; }); this.nextRock = 0;
+    const rock = merge([[blob(.62, .5, .56, .42, 10), '#8d7f99'], [blob(.4, .3, .4, .45, 8), '#b3a4b8', [.16, .2, .1], [20, 30, 10]], [blob(.3, .26, .34, .45, 8), '#6b5c7d', [-.22, -.1, .16], [10, 60, 20]]]), mat = toon();
+    this.rocks = Array.from({ length: 14 }, () => { const g = new THREE.Group(); g.add(new THREE.Mesh(rock, mat)); g.visible = false; scene.add(g); return { g, t: 9, life: 1, v: new THREE.Vector3(), s: 1 }; }); this.nextRock = 0;
     // Riesige Kugel für Stufe 3, dazu ein großer Brocken für Erde
     this.orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: T((c) => { const g = c.createRadialGradient(100, 96, 8, 128, 128, 122); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#e8e8e8'); g.addColorStop(.62, '#b4b4b4'); g.addColorStop(1, '#808080'); c.fillStyle = INK; c.beginPath(); c.arc(128, 128, 126, 0, 7); c.fill(); c.fillStyle = g; c.beginPath(); c.arc(128, 128, 119, 0, 7); c.fill(); }, 256), transparent: true, depthWrite: false, fog: false })); this.orb.visible = false; this.orb.renderOrder = 3; scene.add(this.orb);
-    this.boulder = new THREE.Group(); this.boulder.add(new THREE.Mesh(rock, mat), new THREE.Mesh(rock, out)); this.boulder.visible = false; scene.add(this.boulder);
+    this.boulder = new THREE.Group(); this.boulder.add(new THREE.Mesh(rock, mat)); this.boulder.visible = false; scene.add(this.boulder);
   }
   // vr = Tempo nach rechts im Bild, vx/vz = Tempo in der Welt
   spawn(tex, o) {
