@@ -24,7 +24,17 @@ test('Aufwärtshaken hebt aus, danach Luftkombo', () => {
   const s = fresh(), ev = run(s, 110, [[0, IN.DOWN, 8], [4, IN.PUNCH], [48, IN.PUNCH], [60, IN.PUNCH]]);
   assert.equal(hits(ev)[0], 'upper'); assert.ok(s.combo[0].hits >= 2, JSON.stringify(hits(ev)));
 });
-test('Spezial verbraucht Energie und trifft', () => { const s = fresh(1.8); const ev = run(s, 45, [[2, IN.SPECIAL]]); assert.deepEqual(hits(ev), ['special']); assert.ok(s.f[0].energy < 65); });
+test('Spezial geht nur mit voller Energie', () => { const s = fresh(1.4); assert.deepEqual(hits(run(s, 60, [[2, IN.SPECIAL]])), []); });
+test('Kombos laden Energie auf, längere stärker', () => { const s = fresh(); run(s, 70, [[2, IN.PUNCH], [14, IN.PUNCH], [32, IN.PUNCH]]); assert.equal(s.f[0].energy, 10 + 14 + 18); });
+test('Spezial-Szene läuft durch und macht Schaden', () => {
+  const s = fresh(1.4); s.f[0].energy = 100; const ev = run(s, 240, [[2, IN.SPECIAL], [60, 255, 60]]);
+  assert.equal(hits(ev).length, 6); assert.equal(s.combo[0].dmg, 330); assert.ok(ev.some(e => e.type === 'slam')); assert.equal(s.cine, null); assert.equal(s.f[0].energy, 0);
+});
+test('Spezial an der Wand, geblockt und als K.o.', () => {
+  let s = fresh(1.4); s.f[0].energy = 100; s.f[0].x = STAGE - 1.2; s.f[1].x = STAGE; run(s, 300, [[2, IN.SPECIAL]]); assert.ok(Math.abs(s.f[1].x) <= STAGE);
+  s = fresh(1.4); s.f[0].energy = 100; run(s, 80, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 99]]); assert.equal(s.f[1].hp, 1000); assert.equal(s.cine, null);
+  s = fresh(1.4); s.f[0].energy = 100; s.f[1].hp = 50; const ev = run(s, 400, [[2, IN.SPECIAL]]); assert.equal(ev.filter(e => e.type === 'hit' && e.ko).length, 1); assert.equal(s.f[1].hp, 1000);
+});
 test('Alle Angriffe treffen aus der Nähe', () => {
   for (const [k, sc] of Object.entries({ kick: [[2, IN.KICK]], sweep: [[0, IN.DOWN, 9], [4, IN.KICK]], akick: [[0, IN.UP | IN.RIGHT, 3], [20, IN.KICK]], apunch: [[0, IN.UP, 3], [24, IN.PUNCH]] }))
     assert.equal(hits(run(fresh(k === 'akick' ? 1.8 : .9), 70, sc))[0], k, k);

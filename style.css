@@ -52,7 +52,16 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .kick { right: 0; bottom: calc(var(--u) * .34); width: calc(var(--u) * 1.12); height: calc(var(--u) * 1.12); background: var(--blue); }
 .block { left: 0; top: 0; background: #6b5b86; }
 .special { left: calc(var(--u) * 1.08); top: calc(var(--u) * -.22); background: var(--sign); color: var(--ink); }
-.special.empty { background: #55506a; color: #bdb6cc; }
+.special { box-shadow: 0 4px 0 var(--ink), 0 0 0 5px var(--orange), 0 0 22px 6px rgb(255 122 47 / .8); animation: ready .7s ease-in-out infinite alternate; }
+@keyframes ready { to { filter: brightness(1.2); box-shadow: 0 4px 0 var(--ink), 0 0 0 8px var(--orange), 0 0 30px 12px rgb(255 122 47 / .9); } }
+.special.empty { animation: none; color: var(--paper); background: radial-gradient(circle, #3b3350 58%, transparent 60%), conic-gradient(var(--sign) var(--fill, 0deg), #6b6480 0); box-shadow: 0 4px 0 var(--ink); }
+.energy.full i { background: var(--orange); animation: glow .35s linear infinite alternate; }
+@keyframes glow { to { background: #ffe04a; } }
+#banner { position: absolute; left: 0; right: 0; bottom: 9%; text-align: center; font: italic 900 min(19vh, 110px)/1 "Barlow Condensed", sans-serif; color: var(--sign); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; opacity: 0; }
+#banner.show { animation: banner 1.5s both; }
+@keyframes banner { 0% { opacity: 0; transform: translateX(-60%) skewX(-20deg); } 14% { opacity: 1; transform: translateX(-2%); } 80% { opacity: 1; transform: translateX(2%); } 100% { opacity: 0; transform: translateX(60%) skewX(-20deg); } }
+#controls { transition: opacity .2s; }
+.cine #controls, .cine .mid, .cine #last { opacity: 0; }
 
 #menu { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding: 12px var(--r) 12px calc(var(--l) + 12px); background: linear-gradient(90deg, rgb(23 18 31 / .9), rgb(23 18 31 / .55)); z-index: 5; }
 h1 { font: italic 900 clamp(50px, 19vh, 116px)/.8 "Barlow Condensed", sans-serif; color: var(--sign); text-shadow: 0 5px 0 var(--ink); margin-bottom: 20px; }

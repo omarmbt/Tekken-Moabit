@@ -94,6 +94,7 @@ export class FighterView {
     this.first = false;
     // Drehung um die eigene Achse nicht zurückspulen
     if (this.snap[RY] > 200 && target[RY] < 100) this.snap[RY] -= 360;
+    if (this.snap[J.pel + 2] - target[J.pel + 2] > 200) this.snap[J.pel + 2] -= 360;
     for (let i = 0; i < SIZE; i++) c[i] = this.snap[i] + (target[i] - this.snap[i]) * e;
 
     if (f.facing !== this.facing) { if (this.facing) this.turn = Math.PI; this.facing = f.facing; }

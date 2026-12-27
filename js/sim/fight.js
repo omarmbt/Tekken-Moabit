@@ -1,7 +1,7 @@
 // Kampflogik. Kennt weder Grafik noch Tasten noch Uhrzeit: step(state, eingabe1, eingabe2) rechnet genau 1/60 s.
 // Der ganze Zustand ist ein einfaches Objekt (JSON-fähig) und das Ergebnis hängt nur von den Eingaben ab.
 // Darauf kann später der Online-Modus aufbauen. Deshalb hier: kein Math.random, kein Date, kein sin/cos.
-import { MOVES, MOVE_FOR } from '../data/moves.js';
+import { MOVES, MOVE_FOR, CINES } from '../data/moves.js';
 import { FIGHTERS } from '../data/fighters.js';
 
 export const IN = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, PUNCH: 16, KICK: 32, BLOCK: 64, SPECIAL: 128 };
@@ -13,17 +13,17 @@ const BUFFER = 9, DASH_WINDOW = 13, DASH_LEN = 16;
 const REFILL_DELAY = 75, KO_TIME = 130;
 const BUTTONS = [['special', IN.SPECIAL], ['punch', IN.PUNCH], ['kick', IN.KICK]];
 const NEUTRAL = new Set(['idle', 'walkF', 'walkB', 'crouch', 'block', 'cblock']);
-const HURT = new Set(['hit', 'airhit', 'down', 'ko']);
+const HURT = new Set(['hit', 'airhit', 'down', 'ko', 'cineD']);
 
 const newFighter = (id, x, facing) => ({
-  id, x, y: 0, vx: 0, vy: 0, facing, hp: FIGHTERS[id].hp, energy: MAX_ENERGY,
+  id, x, y: 0, vx: 0, vy: 0, facing, hp: FIGHTERS[id].hp, energy: 0,
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
   prev: 0, buf: null, bufT: 0, tapDir: 0, tapT: 0, safeT: 0, juggle: 0,
 });
 
 export function createState({ p1, p2, training = false }) {
   return {
-    frame: 0, stop: 0, training,
+    frame: 0, stop: 0, training, cine: null,
     f: [newFighter(p1, -1.1, 1), newFighter(p2, 1.1, -1)],
     combo: [{ hits: 0, dmg: 0, last: 0, t: 0 }, { hits: 0, dmg: 0, last: 0, t: 0 }],
     events: [],
@@ -172,9 +172,17 @@ function attack(s, i) {
   const dmg = Math.round(m.dmg * Math.max(.4, 1 - .1 * c.hits));
   c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0;
   d.hp = Math.max(0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null;
-  a.energy = Math.min(MAX_ENERGY, a.energy + 8);
+  // Energie gibt es nur für Treffer, und je länger die Kombo, desto mehr.
+  if (!m.energy) a.energy = Math.min(MAX_ENERGY, a.energy + 6 + 4 * Math.min(c.hits, 5));
+  d.energy = Math.min(MAX_ENERGY, d.energy + 3);
   d.facing = -a.facing; d.hitLevel = m.y[1] < 1.4 ? 'low' : 'high';
   s.stop = m.stop;
+  if (m.cine) {
+    s.cine = { id: m.cine, who: i, t: 0, ax: a.x, dx: d.x, ay: a.y, dy: d.y, dir: a.facing, scale: Math.max(.5, 1 - .1 * (c.hits - 1)) };
+    a.move = null; a.vx = a.vy = d.vx = d.vy = 0; set(a, 'cineA'); set(d, 'cineD');
+    s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko: false }, { type: 'cine', who: i, id: m.cine });
+    return;
+  }
   const ko = d.hp <= 0, air = d.y > 0 || d.state === 'airhit';
   if (m.launch || m.knock || air || ko) {
     if (!air) d.juggle = 0;
@@ -188,6 +196,30 @@ function attack(s, i) {
     set(d, 'hit');
   }
   s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko });
+}
+
+// Szene nach einem getroffenen Spezialangriff: beide folgen einem festen Ablauf, Eingaben zählen nicht.
+const part = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const easeOut = u => 1 - (1 - u) * (1 - u);
+function cineStep(s) {
+  const c = s.cine, k = CINES[c.id], a = s.f[c.who], d = s.f[1 - c.who], t = ++c.t;
+  a.sf = d.sf = t; a.buf = d.buf = null; d.safeT = 0; s.combo[c.who].t = 0;
+  const wall = STAGE - .1, up = easeOut(part(t, 10, 52)), fall = part(t, 101, k.slam[0]);
+  d.x = Math.max(-wall, Math.min(wall, c.dx + c.dir * (.5 * up + .7 * fall)));
+  d.y = t >= k.slam[0] ? 0 : c.dy * (1 - up) + 3.2 * up * (1 - fall * fall);
+  const rise = easeOut(part(t, 38, 58)), drop = part(t, 108, 130);
+  const goal = Math.max(-wall, Math.min(wall, c.dx + c.dir * .5)) - c.dir * .82;
+  a.x = c.ax + (goal - c.ax) * part(t, 20, 58);
+  a.y = 3.05 * rise * (1 - drop * drop) + c.ay * (1 - part(t, 0, 12));
+  const hurt = (dmg, power, ko, slam) => {
+    const n = Math.round(dmg * c.scale), m = s.combo[c.who];
+    m.hits++; m.dmg += n; m.last = n; d.hp = Math.max(0, d.hp - n); s.stop = slam ? 10 : 4;
+    s.events.push({ type: 'hit', who: c.who, x: d.x - c.dir * .16, y: d.y + (slam ? .2 : 1), move: 'special', power, dmg: n, combo: m.hits, ko: ko && d.hp <= 0, quiet: true, limb: 'handR' });
+  };
+  for (const [at, dmg] of k.hits) if (t === at) hurt(dmg, 7);
+  if (t === k.slam[0]) { hurt(k.slam[1], 16, true, true); s.events.push({ type: 'slam', who: c.who, x: d.x }); if (d.hp <= 0) s.events.push({ type: 'kodown', who: 1 - c.who }); }
+  if (t === 130) s.events.push({ type: 'land', who: c.who, hard: false });
+  if (t >= k.end) { s.cine = null; a.y = d.y = 0; set(a, 'idle'); set(d, d.hp <= 0 ? 'ko' : 'down'); }
 }
 
 function separate(s) {
@@ -214,6 +246,7 @@ export function step(s, in1, in2) {
   const pressed = s.f.map((f, i) => readInput(f, inputs[i]));
   if (s.stop > 0) { s.stop--; return s; }
   s.frame++;
+  if (s.cine) { cineStep(s); return s; }
   for (let i = 0; i < 2; i++) { s.f[i].sf++; control(s, i, inputs[i], pressed[i]); }
   for (let i = 0; i < 2; i++) move(s, i);
   separate(s);
@@ -226,7 +259,6 @@ export function step(s, in1, in2) {
     if (s.training) {
       if (HURT.has(f.state) || f.hp <= 0) f.safeT = 0;
       else if (++f.safeT > REFILL_DELAY) f.hp = Math.min(FIGHTERS[f.id].hp, f.hp + 12);
-      if (f.state !== 'attack') f.energy = Math.min(MAX_ENERGY, f.energy + .4);
     }
   }
   return s;

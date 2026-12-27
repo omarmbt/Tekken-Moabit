@@ -8,26 +8,26 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kiezkampf Moabit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=1.0">
+<link rel="stylesheet" href="style.css?v=1.1">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=1.0",
-  "./js/data/moves.js": "./js/data/moves.js?v=1.0",
-  "./js/main.js": "./js/main.js?v=1.0",
-  "./js/render/arena.js": "./js/render/arena.js?v=1.0",
-  "./js/render/build.js": "./js/render/build.js?v=1.0",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=1.0",
-  "./js/render/fx.js": "./js/render/fx.js?v=1.0",
-  "./js/render/poses.js": "./js/render/poses.js?v=1.0",
-  "./js/render/view.js": "./js/render/view.js?v=1.0",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=1.0",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=1.0",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=1.0",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=1.0",
-  "./js/ui/input.js": "./js/ui/input.js?v=1.0"
+  "./js/data/fighters.js": "./js/data/fighters.js?v=1.1",
+  "./js/data/moves.js": "./js/data/moves.js?v=1.1",
+  "./js/main.js": "./js/main.js?v=1.1",
+  "./js/render/arena.js": "./js/render/arena.js?v=1.1",
+  "./js/render/build.js": "./js/render/build.js?v=1.1",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=1.1",
+  "./js/render/fx.js": "./js/render/fx.js?v=1.1",
+  "./js/render/poses.js": "./js/render/poses.js?v=1.1",
+  "./js/render/view.js": "./js/render/view.js?v=1.1",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=1.1",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=1.1",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=1.1",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=1.1",
+  "./js/ui/input.js": "./js/ui/input.js?v=1.1"
  }
 }
 </script>
@@ -42,6 +42,7 @@
   <div class="side p2"><b id="name1"></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="energy"><i id="en1"></i></div></div>
   <div id="last">Letzter Treffer: <span id="move">–</span> <b id="dmg">0</b></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
+  <div id="banner"></div>
   <div id="ko">K.O.!</div>
 </div>
 
@@ -60,7 +61,7 @@
     <h1><span>Kiezkampf</span> Moabit</h1>
     <button id="play" type="button">Training starten</button>
     <div class="row"><button id="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
-    <p class="ver">Version <span id="ver">1.0</span></p>
+    <p class="ver">Version <span id="ver">1.1</span></p>
   </section>
   <section class="help">
     <h2>Moves</h2>
@@ -71,7 +72,7 @@
       <dt>Ducken + Schlag</dt><dd>Aufwärtshaken, dann in der Luft nachsetzen</dd>
       <dt>Ducken + Kick</dt><dd>Feger</dd>
       <dt>Springen + Schlag oder Kick</dt><dd>Luftangriff</dd>
-      <dt>Spezial</dt><dd>Ringbahn-Faust, kostet die halbe Energie</dd>
+      <dt>Spezial</dt><dd>Feuer-Angriff bei voller Energie. Treffer und lange Kombos laden sie auf</dd>
       <dt>Zweimal vor oder zurück</dt><dd>Sprint oder Ausweichschritt</dd>
     </dl>
     <h2 class="kb">Tastatur</h2>
@@ -81,6 +82,6 @@
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=1.0"></script>
+<script type="module" src="js/main.js?v=1.1"></script>
 </body>
 </html>

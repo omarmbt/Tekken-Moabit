@@ -11,6 +11,8 @@ Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ord
 - `js/ui/` Eingabe, Ton (im Browser erzeugt), Anzeige
 - `vendor/three/` Three.js 0.188, verkleinert
 
+Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Bei vollem Balken löst ein Treffer eine Szene aus: Ablauf in `CINES` (moves.js) und `cineStep` (fight.js), Haltungen `CINE_A`/`CINE_D` (poses.js), Kamera und Feuer in `cinema` (view.js).
+
 ## Regeln
 - Nur eigene Figuren, Namen, Moves und Logos. Nichts aus Tekken oder anderen Spielen.
 - Das Repo ist öffentlich: nur Spitznamen, keine echten Fotos, vollen Namen, Passwörter oder Schlüssel.
@@ -26,7 +28,7 @@ Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
 1. Training gegen stillstehenden Gegner (fertig in 1.0)
-2. Feinschliff nach Feedback
+2. Feinschliff nach Feedback (1.1: Energie über Kombos, Feuer-Szene). Geplant: eigene Spezialszene je Figur nach Wünschen des Besitzers
 3. Figurenauswahl, Editor, Speichern
 4. Computergegner
 5. Online 1 gegen 1 per Einladungslink

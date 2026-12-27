@@ -20,7 +20,12 @@ export const MOVES = {
   sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true },
   apunch: { name: 'Sprungschlag', start: 6,  active: 8, rec: 10, dmg: 60, reach: 1.1,  y: [0, 1.4],    level: 'mid',  stun: 24, bstun: 14, push: .05,  stop: 7,  lunge: 0,   limb: 'handR', air: true },
   akick:  { name: 'Sprungkick',   start: 7,  active: 9, rec: 10, dmg: 75, reach: 1.3,  y: [-.2, 1.2],  level: 'mid',  stun: 26, bstun: 15, push: .07,  stop: 8,  lunge: 0,   limb: 'footR', air: true },
-  special:{ name: 'Ringbahn-Faust', start: 18, active: 5, rec: 28, dmg: 180, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 50, fx: true },
+  special:{ name: 'Ringbahn-Faust', start: 18, active: 5, rec: 28, dmg: 60, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 100, fx: true, cine: 'fire' },
+};
+
+// Szenen, die ein getroffener Spezialangriff auslöst. hits: [schritt, schaden], slam = Aufprall am Boden
+export const CINES = {
+  fire: { hits: [[62, 35], [72, 35], [82, 35], [100, 35]], slam: [111, 130], end: 152 },
 };
 
 // Welche Taste löst in welcher Haltung welchen Angriff aus?

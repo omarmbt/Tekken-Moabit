@@ -33,7 +33,7 @@ async function start() {
   const canFull = !!(document.documentElement.requestFullscreen && document.fullscreenEnabled);
   async function fullscreen(on) { try { if (on) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation?.lock?.('landscape'); } else await document.exitFullscreen(); } catch { /* manche Browser erlauben es nicht */ } }
   function setMenu(open) { playing = !open; input.enabled = playing; input.clear(); document.body.classList.toggle('playing', playing); $('menu').hidden = !open; if (open) $('play').textContent = 'Weiter trainieren'; }
-  function reset() { s = newState(); prev = pos(); acc = 0; slowmo = 0; hud.reset(s); input.clear(); }
+  function reset() { s = newState(); document.body.classList.remove('cine'); prev = pos(); acc = 0; slowmo = 0; hud.reset(s); input.clear(); }
 
   $('play').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); setMenu(false); $('play').blur(); };
   $('pause').onclick = () => setMenu(true); $('reset').onclick = () => { reset(); $('reset').blur(); };
