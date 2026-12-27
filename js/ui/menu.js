@@ -38,7 +38,13 @@ export class Menu {
     const life = () => { $('refill').textContent = 'Leben auffüllen: ' + (this.s.refill ? 'an' : 'aus'); $('refill').setAttribute('aria-pressed', this.s.refill); }; life();
     $('refill').onclick = () => { this.s.refill = !this.s.refill; life(); save(this.s); this.on.change(this.s); };
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
+    // Zurück führt zum pausierten Kampf, solange dort nichts geändert wurde. Sonst einen Schritt zurück.
+    document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.entry === this.screen ? 'pause' : b.dataset.back); });
     $('start').onclick = () => this.on.start();
   }
-  show(screen) { this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); this.on.show(screen); }
+  // entry = Bildschirm, der direkt aus der Pause geöffnet wurde (null, sobald der alte Kampf weg ist)
+  show(screen) {
+    if (this.screen === 'pause' && ['fighter', 'npc'].includes(screen)) this.entry = screen; else if (['title', 'pause'].includes(screen)) this.entry = null;
+    this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); this.on.show(screen);
+  }
 }

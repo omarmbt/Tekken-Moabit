@@ -60,10 +60,10 @@ async function start() {
 
   const setPlaying = on => { playing = on; input.enabled = on; input.clear(); document.body.classList.toggle('playing', on); $('menu').hidden = on; };
   const menu = new Menu(cfg, view.portraits(), {
-    change() { restart(); sound.play({ type: 'ui' }); },
+    change() { menu.entry = null; restart(); sound.play({ type: 'ui' }); },
     show(screen) {
       $('update').hidden = !['title', 'pause'].includes(screen); if (!$('update').hidden) checkUpdate();
-      if (screen !== 'pause') { if (menu?.from === 'pause' && screen !== 'moves') restart(); view.menu = screen === 'fighter' ? { mode: 'p1', off: 1.05 } : screen === 'npc' ? { mode: 'p2', off: 1.05 } : screen === 'moves' ? view.menu : { mode: 'title' }; }
+      if (screen !== 'pause') { view.menu = screen === 'fighter' ? { mode: 'p1', off: 1.05 } : screen === 'npc' ? { mode: 'p2', off: 1.05 } : screen === 'moves' ? view.menu : { mode: 'title' }; }
       if (screen !== 'moves' && menu) menu.from = screen;
     },
     start() { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); restart(); view.menu = null; setPlaying(true); document.activeElement?.blur(); },
@@ -72,6 +72,7 @@ async function start() {
   function pause() { if (!playing) return; setPlaying(false); view.menu = null; menu.show('pause'); }
   function resume() { view.menu = null; setPlaying(true); document.activeElement?.blur(); }
 
+  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { restart(); menu.show('title'); };
   $('pause').onclick = pause; $('resume').onclick = resume; $('reset').onclick = () => { restart(); $('reset').blur(); };
   $('movesback').onclick = () => menu.show(menu.from || 'title');
   $('full').hidden = !canFull; $('full').onclick = () => fullscreen(!document.fullscreenElement);

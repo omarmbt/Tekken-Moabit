@@ -8,29 +8,29 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kiezkampf Moabit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=2.2">
+<link rel="stylesheet" href="style.css?v=2.3">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/elements.js": "./js/data/elements.js?v=2.2",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=2.2",
-  "./js/data/moves.js": "./js/data/moves.js?v=2.2",
-  "./js/main.js": "./js/main.js?v=2.2",
-  "./js/render/arena.js": "./js/render/arena.js?v=2.2",
-  "./js/render/build.js": "./js/render/build.js?v=2.2",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=2.2",
-  "./js/render/fx.js": "./js/render/fx.js?v=2.2",
-  "./js/render/poses.js": "./js/render/poses.js?v=2.2",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=2.2",
-  "./js/render/view.js": "./js/render/view.js?v=2.2",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=2.2",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=2.2",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=2.2",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=2.2",
-  "./js/ui/input.js": "./js/ui/input.js?v=2.2",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=2.2"
+  "./js/data/elements.js": "./js/data/elements.js?v=2.3",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=2.3",
+  "./js/data/moves.js": "./js/data/moves.js?v=2.3",
+  "./js/main.js": "./js/main.js?v=2.3",
+  "./js/render/arena.js": "./js/render/arena.js?v=2.3",
+  "./js/render/build.js": "./js/render/build.js?v=2.3",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=2.3",
+  "./js/render/fx.js": "./js/render/fx.js?v=2.3",
+  "./js/render/poses.js": "./js/render/poses.js?v=2.3",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=2.3",
+  "./js/render/view.js": "./js/render/view.js?v=2.3",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=2.3",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=2.3",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=2.3",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=2.3",
+  "./js/ui/input.js": "./js/ui/input.js?v=2.3",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=2.3"
  }
 }
 </script>
@@ -68,7 +68,7 @@
     <h1><span>Kiezkampf</span> Moabit</h1>
     <button class="big" type="button" data-go="fighter">Kämpfen</button>
     <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
-    <p class="ver">Version <span id="ver">2.2</span></p>
+    <p class="ver">Version <span id="ver">2.3</span></p>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -76,7 +76,7 @@
     <div class="cards" id="p1fig"></div>
     <h3>Element <small id="p1move"></small></h3>
     <div class="chips" id="p1el"></div>
-    <div class="nav"><button type="button" data-go="title">Zurück</button><button class="big" type="button" data-go="npc">Weiter zum Gegner</button></div>
+    <div class="nav"><button type="button" data-back="title">Zurück</button><button class="big" type="button" data-go="npc">Weiter zum Gegner</button></div>
   </section>
 
   <section class="screen pick" id="m-npc" hidden>
@@ -86,13 +86,14 @@
     <div class="cards small" id="p2fig"></div>
     <h3>Element <small id="p2move"></small></h3>
     <div class="chips" id="p2el"></div>
-    <div class="nav"><button type="button" data-go="fighter">Zurück</button><button type="button" id="refill"></button><button class="big" id="start" type="button">Kampf starten</button></div>
+    <div class="nav"><button type="button" data-back="fighter">Zurück</button><button type="button" id="refill"></button><button class="big" id="start" type="button">Kampf starten</button></div>
   </section>
 
   <section class="screen" id="m-pause" hidden>
     <h2>Pause</h2>
     <button class="big" id="resume" type="button">Weiterkämpfen</button>
-    <div class="row"><button type="button" data-go="npc">Gegner einstellen</button><button type="button" data-go="fighter">Kämpfer wechseln</button></div>
+    <div class="row"><button id="again" type="button">Kampf neu starten</button><button id="quit" type="button">Kampf beenden</button></div>
+    <div class="row"><button type="button" data-go="fighter">Kämpfer wechseln</button><button type="button" data-go="npc">Gegner einstellen</button></div>
     <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button></div>
   </section>
 
@@ -119,6 +120,6 @@
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=2.2"></script>
+<script type="module" src="js/main.js?v=2.3"></script>
 </body>
 </html>

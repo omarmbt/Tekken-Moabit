@@ -98,7 +98,7 @@ export class View {
   }
 
   cinema(s, pos, dt, alpha) {
-    const on = !!s.cine, c = this.cam2;
+    const on = !!s.cine && !this.menu, c = this.cam2;
     this.cine = on ? Math.min(1, this.cine + dt * 5) : Math.max(0, this.cine - dt * 2);
     this.dim.visible = this.cine > 0; this.lamp.intensity *= Math.exp(-dt * 6);
     this.auraT -= dt;
@@ -130,7 +130,7 @@ export class View {
       let want = Math.atan2(-dz, dx); if (Math.cos(want - this.yaw) < 0) want += Math.PI;
       const diff = wrap(want - this.yaw); this.yaw = wrap(this.yaw + diff * (1 - Math.exp(-dt * 3.2)));
     }
-    if (!s.cine) this.views.forEach((v, i) => { v.root.visible = !this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1); });
+    if (!s.cine || this.menu) this.views.forEach((v, i) => { v.root.visible = !this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1); });
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
     s.f.forEach((f, i) => {
       const hurt = s.stop > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
