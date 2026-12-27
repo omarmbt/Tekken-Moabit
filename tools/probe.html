@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Probe</title><body style="font:13px monospace;background:#111;color:#eee;white-space:pre-wrap" id="b">
+<script type="module">
+const t0 = performance.now(), L = [], log = (...a) => { L.push(Math.round(performance.now() - t0) + ' ' + a.join(' ').slice(0, 170)); document.getElementById('b').textContent = L.slice(-70).join('\n'); }, r = Math.random().toString(36).slice(2, 10);
+const pj = (n, send) => { const w = new WebSocket(`wss://0.peerjs.com/peerjs?key=peerjs&id=tmx${r}${n}&token=tok${n}abc&version=1.5.4`); w.onmessage = e => log('PJ', n, 'rx', e.data); w.onclose = e => log('PJ', n, 'zu', e.code, e.reason); w.onopen = () => { log('PJ', n, 'offen'); send?.(w); }; return w; };
+pj(1); pj(2); const w3 = pj(3, w => { setInterval(() => w.readyState === 1 && w.send('{"type":"HEARTBEAT"}'), 5000);
+ setTimeout(() => w.send(JSON.stringify({ type: 'OFFER', dst: `tmx${r}1`, payload: { d: 'AAAA' } })), 2500);
+ setTimeout(() => w.send(JSON.stringify({ type: 'CANDIDATE', dst: `tmx${r}2`, payload: { candidate: { candidate: 'x'.repeat(300) }, type: 'data', connectionId: 'dc_1' } })), 4000);
+ setTimeout(() => w.send(JSON.stringify({ type: 'OFFER', dst: `tmx${r}2`, payload: { sdp: { type: 'offer', sdp: 'y'.repeat(50) }, type: 'data', connectionId: 'dc_1', label: 'dc_1', reliable: false, serialization: 'binary' } })), 5500);
+ setTimeout(() => w.send(JSON.stringify({ type: 'OFFER', dst: `tmxniemand${r}`, payload: { d: 'AAAA' } })), 7000);
+ setTimeout(() => { for (let i = 0; i < 12; i++) w.send(JSON.stringify({ type: 'CANDIDATE', dst: `tmx${r}2`, payload: { d: 'n' + i } })); }, 9000); });
+const nt = new WebSocket(`wss://ntfy.sh/tm${r}/ws`); nt.onopen = () => { log('NTFY offen'); fetch(`https://ntfy.sh/tm${r}`, { method: 'POST', body: 'hallo' }).then(x => log('NTFY post', x.status), e => log('NTFY post', e)); }; nt.onmessage = e => log('NTFY rx', e.data); nt.onclose = e => log('NTFY zu', e.code);
+for (const [u, p] of [['wss://relay.damus.io'], ['wss://relay.primal.net'], ['wss://nostr.mom'], ['wss://relay.snort.social'], ['wss://offchain.pub'], ['wss://nostr.oxtr.dev'], ['wss://public.cloud.shiftr.io', 'mqtt'], ['wss://mqtt.eclipseprojects.io/mqtt', 'mqtt'], ['wss://test.mosquitto.org/mqtt', 'mqtt'], ['wss://broker.hivemq.com:8884/mqtt', 'mqtt'], ['wss://broker.emqx.io:8084/mqtt', 'mqtt'], ['wss://tracker.openwebtorrent.com'], ['wss://tracker.webtorrent.dev'], ['wss://tracker.btorrent.xyz']]) { const w = new WebSocket(u, p || []); w.onopen = () => { log('OFFEN', u); if (/nostr|relay|offchain/.test(u)) w.send(JSON.stringify(['REQ', 'a', { kinds: [21999], '#t': ['tm' + r] }])); }; w.onmessage = e => log(u, String(e.data).slice(0, 90)); w.onclose = e => log('zu', u, e.code); }
+</script>
