@@ -14,6 +14,12 @@ export class Sound {
     if (this.ctx.state !== 'running') this.ctx.resume();
   }
   toggle() { this.on = !this.on; if (this.gain) this.gain.gain.value = this.on ? .8 : 0; try { localStorage.setItem('ton', this.on ? 'an' : 'aus'); } catch { /* privat */ } return this.on; }
+  // Publikum: Gemurmel und Jubel, k = Stimmung 0 bis 1
+  crowd(k) {
+    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx;
+    if (!this.cr) { const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 720; f.Q.value = .55; h.type = 'peaking'; h.frequency.value = 1150; h.gain.value = 9; h.Q.value = 1.6; g.gain.value = 0; l.frequency.value = 5.2; lg.gain.value = 160; l.connect(lg).connect(f.frequency); s.connect(f).connect(h).connect(g).connect(this.gain); s.start(); l.start(); this.cr = { f, g }; }
+    this.cr.g.gain.setTargetAtTime(k < 0 ? 0 : .012 + k * k * .13, c.currentTime, .22); this.cr.f.frequency.setTargetAtTime(560 + k * 420, c.currentTime, .3);
+  }
   // Tonspur für die Aufnahme eines Clips
   stream() { if (!this.ctx?.createMediaStreamDestination) return null; if (!this.rec) { this.rec = this.ctx.createMediaStreamDestination(); this.gain.connect(this.rec); } return this.rec.stream; }
   // mood: 'menu', 'fight', 'hot' (wenig Leben), '' = aus. Wird bei jedem Bild aufgerufen und plant etwas voraus.

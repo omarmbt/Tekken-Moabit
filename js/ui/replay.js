@@ -19,9 +19,9 @@ export const canRecord = () => !!(window.MediaRecorder && HTMLCanvasElement.prot
 export function record(canvas, audio) { // liefert stop() -> Datei
   const type = TYPES.find(t => MediaRecorder.isTypeSupported(t)), stream = canvas.captureStream(30); audio?.getAudioTracks().forEach(t => stream.addTrack(t));
   const r = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 }), parts = []; r.ondataavailable = e => { if (e.data.size) parts.push(e.data); }; r.start(500);
-  return () => new Promise(ok => { r.onstop = () => { stream.getVideoTracks().forEach(t => t.stop()); const base = type.split(';')[0]; ok(parts.length ? new File(parts, 'kiezkampf-ko.' + (base === 'video/mp4' ? 'mp4' : 'webm'), { type: base }) : null); }; r.stop(); });
+  return () => new Promise(ok => { r.onstop = () => { stream.getVideoTracks().forEach(t => t.stop()); const base = type.split(';')[0]; ok(parts.length ? new File(parts, 'tekken-moabit-ko.' + (base === 'video/mp4' ? 'mp4' : 'webm'), { type: base }) : null); }; r.stop(); });
 }
 export async function shareFile(file) { // Teilen-Menü des Handys, sonst Herunterladen
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Kiezkampf Moabit' }); return 'geteilt'; } catch (e) { if (e.name === 'AbortError') return ''; } }
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Tekken-Moabit' }); return 'geteilt'; } catch (e) { if (e.name === 'AbortError') return ''; } }
   const a = document.createElement('a'), u = URL.createObjectURL(file); a.href = u; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); return 'gespeichert';
 }

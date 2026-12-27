@@ -1,7 +1,8 @@
 // Menü: Titel, Kämpfer wählen, Editor, Gegner einstellen, Profil, Move-Liste. Die Auswahl bleibt auf dem Gerät gespeichert.
 import { FIGHTERS, FIXED, SLOTS } from '../data/fighters.js';
 import { WEAPONS } from '../data/looks.js';
-import { ELEMENTS } from '../data/elements.js';
+import { ELEMENTS, BEATS, weakTo, effect } from '../data/elements.js';
+import { RULES, cleanRules } from '../sim/fight.js';
 import { ARENAS } from '../render/arena.js';
 import { ARCADE, TASK_REWARD, ALL_REWARD } from '../data/extras.js';
 import { OPT, SIZES, opt, setOpt } from './settings.js';
@@ -9,14 +10,17 @@ import { wallet, daily, store, points, toCode, fromCode, apply } from '../data/p
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
 const $ = id => document.getElementById(id);
-const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true };
+const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true, rules: cleanRules(null) };
+const list = ids => ids.map(k => ELEMENTS[k].name).join(' und ');
+const PRESETS = { Blitz: { need: 1, time: 30, hp: 50 }, Normal: { need: 2, time: 60, hp: 100 }, Marathon: { need: 3, time: 99, hp: 200 } };
+export const rulesText = r => `${r.need === 1 ? '1 Sieg' : r.need + ' Siege'}, ${r.time ? r.time + ' s' : 'ohne Uhr'}, ${r.hp} % Leben`;
 const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
   const mode = ['match', 'training'].includes(o.mode) ? o.mode : 'match'; // ältere Stände kannten nur das Training
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && (o.mode || o.level !== 'still') ? o.level : DEFAULT.level, mode, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false };
+  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && (o.mode || o.level !== 'still') ? o.level : DEFAULT.level, mode, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -40,14 +44,18 @@ export class Menu {
     this.marks.push(() => {
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own;
       $('p1info').textContent = WEAPONS[f.look.weapon].name + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ', fester Kämpfer. Eigene Kämpfer steigen im Level auf.');
-      $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('mode').textContent = this.s.mode === 'match' ? 'Zwei Siege' : 'Training'; $('arena').textContent = 'Ort: ' + ARENAS[this.s.arena];
+      $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('mode').textContent = this.s.mode === 'match' ? 'Regeln' : 'Training'; $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`; $('kindmatch').setAttribute('aria-pressed', this.s.mode === 'match'); $('kindtraining').setAttribute('aria-pressed', this.s.mode !== 'match'); $('arena').textContent = 'Ort: ' + ARENAS[this.s.arena];
     });
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => { this.s.mode = next(['match', 'training'], this.s.mode); this.mark(); this.changed(); $('levelhint').textContent = this.s.mode === 'match' ? 'Wer zuerst zwei Runden gewinnt. 60 Sekunden je Runde.' : 'Ohne Ende: Leben füllt sich von selbst auf. Halbe Erfahrung, keine Taler.'; }; $('arena').onclick = () => { this.s.arena = next(Object.keys(ARENAS), this.s.arena); this.mark(); this.changed(); };
+    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'npc'); for (const k of ['match', 'training']) $('kind' + k).onclick = () => { this.s.mode = k; this.mark(); this.drawRules(); this.changed(); };
+    const setR = o => { const r = cleanRules({ ...this.rule(), ...o }); if (this.ruleSet) this.ruleSet(r); else { this.s.rules = r; this.changed(); } this.drawRules(r); };
+    for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.preset = n; b.onclick = () => setR(p); $('rpreset').append(b); }
+    for (const [k, name] of [['need', v => v === 1 ? '1 Sieg' : v + ' Siege'], ['time', v => v ? v + ' s' : 'Ohne Uhr'], ['hp', v => v + ' %']]) for (const v of RULES[k]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name(v); b.dataset.v = v; b.onclick = () => setR({ [k]: v }); $('r' + k).append(b); }
+    $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start(); $('arena').onclick = () => { this.s.arena = next(Object.keys(ARENAS), this.s.arena); this.mark(); this.changed(); };
     // Einstellungen
     const O = $('opts'); for (const [k, [name]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
-    this.editor = new Editor({ change: part => { this.dirty = true; this.entry = null; this.on.look(part); }, done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
+    this.editor = new Editor({ change: part => { this.dirty = true; this.entry = null; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
     $('edit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
     document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
     $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
@@ -73,6 +81,10 @@ export class Menu {
       }));
     }
   }
+  // Regeln: für den eigenen Kampf (host = null) oder für den Online-Raum
+  rule() { return this.ruleGet ? this.ruleGet() : this.s.rules; }
+  rules(host, back) { this.ruleGet = host?.get; this.ruleSet = host?.set; this.ruleBack = back; $('rkind').hidden = !!host; this.drawRules(); this.show('rules'); }
+  drawRules(r = this.rule()) { for (const k of ['need', 'time', 'hp']) $('r' + k).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === r[k]); }); $('rpreset').querySelectorAll('button').forEach(b => { const p = PRESETS[b.dataset.preset]; b.setAttribute('aria-pressed', p.need === r.need && p.time === r.time && p.hp === r.hp); }); $('rdetail').hidden = !this.ruleSet && this.s.mode !== 'match'; $('rhint').textContent = !this.ruleSet && this.s.mode !== 'match' ? 'Training ohne Ende: Leben füllt sich von selbst auf. Halbe Erfahrung, keine Taler.' : 'Leben gilt für beide Kämpfer gleich.'; }
   // Arcade: acht Gegner in einer Reihe, geschafft sind die ersten wallet.arcade
   arcade() {
     $('acards').replaceChildren(...ARCADE.map((a, i) => {

@@ -161,7 +161,7 @@ this.ctx = this.context(q, w, a, d, t, last);
     const dx = B.x - A.x, dz = B.z - A.z, sep = Math.hypot(dx, dz), slow = s.cine ? 0 : 1;
     if (sep > .3 && slow) {
       let want = Math.atan2(-dz, dx); if (Math.cos(want - this.yaw) < 0) want += Math.PI;
-      const diff = wrap(want - this.yaw); this.yaw = wrap(this.yaw + diff * (1 - Math.exp(-dt * 3.2)));
+      const diff = wrap(want - this.yaw); this.yaw = wrap(this.yaw + diff * (1 - Math.exp(-dt * (sep > 3 ? 1.5 : 3))));
     }
     if (!s.cine || this.menu) this.views.forEach((v, i) => v.show(!this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1)));
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
@@ -187,7 +187,7 @@ this.ctx = this.context(q, w, a, d, t, last);
     this.cinema(s, pos, dt, alpha); this.fx.update(dt, this.cam, s.stop > 0);
 
     const tan = Math.tan(this.cam.fov * Math.PI / 360), top = Math.max(A.y, B.y, 0);
-    const want = Math.min(12, Math.max((2.95 + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))), k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
+    const want = Math.min(15, Math.max((2.95 + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))), k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
     this.dist += (want - this.dist) * k; this.cx += ((A.x + B.x) / 2 - this.cx) * ck; this.cz += ((A.z + B.z) / 2 - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) this.shake = 0;
     const d = this.dist * (1 - .07 * this.zoom), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
@@ -203,12 +203,17 @@ this.ctx = this.context(q, w, a, d, t, last);
     if (this.menu) { // Menü: Kamera zeigt die gewählte Figur von vorn oder kreist um den Platz
       const m = this.menu; m.k = Math.min(1, (m.k || 0) + dt * 3);
       if (m.mode === 'title') { const y = this.time * .07 + .5; P.set(Math.sin(y) * 6.3, 2.5, Math.cos(y) * 4.9); T.set(-Math.sin(y) * 2, 1.4, -Math.cos(y) * 2); }
-      else { const i = m.mode === 'p2' ? 1 : 0, f = s.f[i], y = Math.atan2(f.fx, f.fz) + (i ? .12 : -.12), off = m.off || 0; P.set(pos[i].x + Math.sin(y) * 4.1, 1.35, pos[i].z + Math.cos(y) * 4.1); T.set(pos[i].x, .98, pos[i].z); const ox = Math.cos(y) * off, oz = -Math.sin(y) * off; P.x += ox; P.z += oz; T.x += ox; T.z += oz; }
+      else { // turn = Drehung durch Wischen, zoom = Ausschnitt: [Abstand, Höhe], pinch = feiner Abstand
+        const i = m.mode === 'p2' ? 1 : 0, f = s.f[i], head = Math.max(1.35, this.views[i].nodes.hd.getWorldPosition(this.v).y + .08), Z = { ganz: [4.1, .98], gesicht: [1.55, head], koerper: [2.35, head * .74], beine: [2.5, head * .27] }[m.zoom] || [4.1, .98], e = 1 - Math.exp(-dt * 9), C = m.c ||= { d: Z[0], y: Z[1], t: 0 };
+        C.d += (Math.max(1.1, Math.min(5.5, Z[0] * (m.pinch || 1))) - C.d) * e; C.y += (Z[1] + (m.lift || 0) - C.y) * e; C.t += ((m.turn || 0) - C.t) * (1 - Math.exp(-dt * 16));
+        const y = Math.atan2(f.fx, f.fz) + (i ? .12 : -.12) - C.t, off = m.off ? .275 * 2 * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect * C.d : 0; P.set(pos[i].x + Math.sin(y) * C.d, C.y + .09 * C.d, pos[i].z + Math.cos(y) * C.d); T.set(pos[i].x, C.y, pos[i].z); const ox = Math.cos(y) * off, oz = -Math.sin(y) * off; P.x += ox; P.z += oz; T.x += ox; T.z += oz; }
     }
     // Kamera bleibt vor den Häuserfronten
-    P.x = Math.max(-16.6, Math.min(16.6, P.x)); P.z = Math.max(-15.2, Math.min(15.2, P.z)); if (this.arenaId === 'ubahn') P.y = Math.min(6, P.y); this.cam.lookAt(T);
+    P.x = Math.max(-20, Math.min(20, P.x)); const lim = this.arenaId === 'ubahn' ? 15 : 17.6; P.z = Math.max(-lim, Math.min(lim, P.z)); if (this.arenaId === 'ubahn') P.y = Math.min(6, P.y); this.cam.lookAt(T);
     if (this.dim.visible) { this.dim.material.opacity = this.cine * (s.cine?.level === 1 ? .42 : s.cine?.level === 3 || s.cine?.id === 'dark' ? .82 : .62); this.dim.rotation.y = dimYaw; this.dim.position.set(T.x - Math.sin(dimYaw) * 2.6, 12, T.z - Math.cos(dimYaw) * 2.6); }
     if (this.flicker > 0) { this.flicker -= dt; const q = this.flicker > 0 && Math.sin(this.time * 47) * Math.sin(this.time * 13) > .2; this.r.toneMappingExposure = 1; this.lights.dimTo(q ? .45 : 1); }
+    // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.
+    const hot = Math.max(s.cine || s.duel ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), s.phase === 'over' || s.phase === 'done' || s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
     this.cam.updateMatrixWorld(); this.showItem(s, dt);
     this.r.render(this.scene, this.cam);

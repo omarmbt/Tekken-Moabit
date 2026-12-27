@@ -82,10 +82,11 @@ function sign(text, w, h, bg, fg) {
 const glowTex = () => canvasTexture(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,225,150,1)'); g.addColorStop(.25, 'rgba(255,190,90,.45)'); g.addColorStop(1, 'rgba(255,160,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 
 
-export const CAGE = { x: 7.5, z: 5.6 };       // Zaun
-const STREET = { x: 17.5, z: 16 };            // Häuserfronten
+import { Crowd } from './crowd.js';
+export const CAGE = { x: 10.1, z: 7.5 };       // Zaun
+const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
-export const ARENAS = { platz: 'Bolzplatz', ubahn: 'U-Bahnhof', dach: 'Dach', spree: 'Spreeufer' };
+export const ARENAS = { platz: 'Bolzplatz', ubahn: 'Birkenstraße', dach: 'Dach', spree: 'Spreeufer' };
 const SKY = {
   platz: [[0, '#1d1a4a'], [.35, '#43317a'], [.55, '#a0487f'], [.7, '#f0716a'], [.84, '#ffb066'], [1, '#ffd27a']],
   dach: [[0, '#070a24'], [.4, '#121a4a'], [.66, '#2b2f78'], [.8, '#6a4a94'], [.9, '#c96a86'], [1, '#ff9f6a']],
@@ -117,17 +118,17 @@ export function buildArena(world, id, lights) {
   const court = canvasTexture(1024, 768, (c, W, H) => {
     const X = v => (v / CAGE.x + 1) * W / 2, Z = v => (v / CAGE.z + 1) * H / 2, line = f => { c.beginPath(); f(); c.stroke(); };
     if (!city) { ground(id, c, W, H, X, Z); return; }
-    c.fillStyle = '#2474d8'; c.fillRect(0, 0, W, H); c.fillStyle = '#1c60bd'; c.fillRect(X(-2.6), Z(-4.9), X(2.6) - X(-2.6), Z(4.9) - Z(-4.9));
+    c.fillStyle = '#2474d8'; c.fillRect(0, 0, W, H); c.fillStyle = '#1c60bd'; c.fillRect(X(-3.4), Z(-6.7), X(3.4) - X(-3.4), Z(6.7) - Z(-6.7));
     for (let i = 0; i < 5200; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(5,15,70,.12)'; c.fillRect(rnd() * W, rnd() * H, 2.4, 2.4); }
     for (let i = 0; i < 18; i++) { c.fillStyle = 'rgba(8,20,80,.10)'; c.beginPath(); c.ellipse(rnd() * W, rnd() * H, 20 + rnd() * 60, 8 + rnd() * 22, rnd() * 3, 0, 7); c.fill(); }
-    c.strokeStyle = '#f7f2e6'; c.lineWidth = 7; c.strokeRect(X(-7), Z(-5.1), X(7) - X(-7), Z(5.1) - Z(-5.1)); line(() => { c.moveTo(W / 2, Z(-5.1)); c.lineTo(W / 2, Z(5.1)); }); line(() => c.ellipse(W / 2, H / 2, X(1.7) - W / 2, Z(1.7) - H / 2, 0, 0, 7));
-    for (const q of [-1, 1]) line(() => { c.moveTo(X(q * 7), Z(-2.3)); c.lineTo(X(q * 5), Z(-2.3)); c.lineTo(X(q * 5), Z(2.3)); c.lineTo(X(q * 7), Z(2.3)); });
-    c.strokeStyle = '#ffd21f'; c.lineWidth = 5; for (const q of [-1, 1]) line(() => c.ellipse(X(q * 7), H / 2, X(3.6) - W / 2, Z(3.6) - H / 2, 0, q > 0 ? Math.PI / 2 : -Math.PI / 2, q > 0 ? Math.PI * 1.5 : Math.PI / 2));
+    c.strokeStyle = '#f7f2e6'; c.lineWidth = 7; c.strokeRect(X(-9.5), Z(-6.9), X(9.5) - X(-9.5), Z(6.9) - Z(-6.9)); line(() => { c.moveTo(W / 2, Z(-6.9)); c.lineTo(W / 2, Z(6.9)); }); line(() => c.ellipse(W / 2, H / 2, X(1.7) - W / 2, Z(1.7) - H / 2, 0, 0, 7));
+    for (const q of [-1, 1]) line(() => { c.moveTo(X(q * 9.5), Z(-2.6)); c.lineTo(X(q * 7), Z(-2.6)); c.lineTo(X(q * 7), Z(2.6)); c.lineTo(X(q * 9.5), Z(2.6)); });
+    c.strokeStyle = '#ffd21f'; c.lineWidth = 5; for (const q of [-1, 1]) line(() => c.ellipse(X(q * 9.5), H / 2, X(4.4) - W / 2, Z(4.4) - H / 2, 0, q > 0 ? Math.PI / 2 : -Math.PI / 2, q > 0 ? Math.PI * 1.5 : Math.PI / 2));
     c.save(); c.translate(W / 2, H / 2); c.scale(1, .97); c.globalAlpha = .9; c.fillStyle = '#f7f2e6'; c.font = `italic 900 92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('21', 0, 6); c.restore();
   });
   const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m); return m; };
   if (city) floor(cobble, STREET.x + 1, STREET.z + 1, -.13);
-  const ring = paving.clone(); ring.repeat.set(9.6, 7.8); if (city) floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
+  const ring = paving.clone(); ring.repeat.set(12.4, 9.8); if (city) floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
   floor(court, CAGE.x, CAGE.z, 0).receiveShadow = true;
 
   const facades = !city && id !== 'spree' ? [] : BUILDINGS.map(b => new THREE.MeshBasicMaterial({ map: facade(b) }));
@@ -191,14 +192,17 @@ export function buildArena(world, id, lights) {
   };
   const hoop = add => { add(cyl(.06, .07, 3.4, 10), dark, [0, 1.7, -.25]); add(box(1.5, .95, .06), '#fff3dc', [0, 3.15, .55]); add(box(.55, .4, .02), '#e5383b', [0, 3.0, .59]); add(box(.4, .28, .025), '#fff3dc', [0, 3.0, .592]); add(box(.08, .08, .8), dark, [0, 3.2, .15]); add(torus(.23, .02, 18), '#ff7a2f', [0, 2.75, .85], [90, 0, 0]); };
 
-  const anim = [];
+  const anim = [], crowd = new Crowd();
+  // Zuschauer in zwei Reihen, mit Lücken
+  const fans = (g, half, z, n, skip = () => false) => { const L = []; for (const row of [0, 1]) for (let i = 0; i < n; i++) { const x = -half + (i + .5 + row * .5) * half * 2 / n + (rnd() - .5) * .3; if (x < half && !skip(x) && rnd() < .9) L.push([x, z - row * .75 - rnd() * .15]); } crowd.row(g, L, rnd); };
   if (city) {
-  side({ rot: 0, half: CAGE.x, dist: CAGE.z, deep: STREET.z - CAGE.z, houses: [0, 1, 2, 3, 4, 5], props(add, near) { car(add, 5.2, -4, '#3f9c8f'); car(add, -4.6, -4, '#e0a02f'); lamp(add, near, -4.4, -1.1); lamp(add, near, 4.4, -1.1); bike(add, .6, -.7); banner('BOLZPLATZ MOABIT', 4.2, '#fff3dc', '#16356f', -2.6, 2.85, near); } });
-  side({ rot: Math.PI, half: CAGE.x, dist: CAGE.z, deep: STREET.z - CAGE.z, houses: [3, 5, 4, 1, 0, 2], props(add, near) { car(add, 1.5, -4, '#a13f5b'); car(add, -7, -4, '#5b6fd6'); lamp(add, near, -4.4, -1.1); lamp(add, near, 4.4, -1.1); bench(add, -1.4, -.9); bench(add, 1.2, -.9); banner('KIEZ GEGEN KIEZ', 3.8, '#ffd21f', '#17121f', 3, 2.85, near); } });
-  side({ rot: Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [5, 3, 0, 4, 2], props(add, near) { goal(add); hoop(add); tree(add, -4, -3); tree(add, 3.6, -3.4, 1.1); bins(add, -.8, -3.4); } });
-  side({ rot: -Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [2, 0, 1, 3, 5], props(add, near) { goal(add); hoop(add); tree(add, 4.2, -3); tree(add, -3.4, -3.4, 1.1); add(cyl(.62, .62, 2.7, 20), '#e8d8c0', [0, 1.35, -4]); add(cyl(.72, .72, .16, 20), '#2f5d50', [0, 2.75, -4]); add(blob(1.2, .6, 1.2, .9, 12), '#2f5d50', [0, 2.85, -4]); add(box(.6, .85, .04), '#e5383b', [0, 1.75, -3.38]); add(blob(.32, .32, .05, 1, 10), '#ffd21f', [0, 1.7, -3.36]); } });
+  side({ rot: 0, half: CAGE.x, dist: CAGE.z, deep: STREET.z - CAGE.z, houses: [2, 0, 1, 2, 3, 4, 5], props(add, near) { car(add, 5.2, -4, '#3f9c8f'); car(add, -4.6, -4, '#e0a02f'); lamp(add, near, -4.4, -1.1); lamp(add, near, 4.4, -1.1); bike(add, .6, -.7); banner('BOLZPLATZ MOABIT', 4.2, '#fff3dc', '#16356f', -2.6, 2.85, near); } });
+  side({ rot: Math.PI, half: CAGE.x, dist: CAGE.z, deep: STREET.z - CAGE.z, houses: [4, 3, 5, 4, 1, 0, 2], props(add, near) { car(add, 1.5, -4, '#a13f5b'); car(add, -7, -4, '#5b6fd6'); lamp(add, near, -4.4, -1.1); lamp(add, near, 4.4, -1.1); bench(add, -1.4, -.9); bench(add, 1.2, -.9); banner('KIEZ GEGEN KIEZ', 3.8, '#ffd21f', '#17121f', 3, 2.85, near); } });
+  side({ rot: Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [1, 5, 3, 0, 4, 2], props(add, near) { goal(add); hoop(add); tree(add, -4, -3); tree(add, 3.6, -3.4, 1.1); bins(add, -.8, -3.4); } });
+  side({ rot: -Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [2, 0, 1, 3, 5, 4], props(add, near) { goal(add); hoop(add); tree(add, 4.2, -3); tree(add, -3.4, -3.4, 1.1); add(cyl(.62, .62, 2.7, 20), '#e8d8c0', [0, 1.35, -4]); add(cyl(.72, .72, .16, 20), '#2f5d50', [0, 2.75, -4]); add(blob(1.2, .6, 1.2, .9, 12), '#2f5d50', [0, 2.85, -4]); add(box(.6, .85, .04), '#e5383b', [0, 1.75, -3.38]); add(blob(.32, .32, .05, 1, 10), '#ffd21f', [0, 1.7, -3.36]); } });
 
-  } else SETS[id]({ scene, sides, glow, glows, anim, facades, CAGE });
+  sides.forEach((q, i) => fans(q.near, i < 2 ? CAGE.x - .5 : CAGE.z - .5, -1.3, i < 2 ? 10 : 7, x => i > 1 && Math.abs(x) < 1.7));
+  } else SETS[id]({ scene, sides, glow, glows, anim, facades, CAGE, fans });
 
   // Ein Fußball zum Wegkicken (nur Deko, ohne Einfluss auf den Kampf)
   const ballGeo = merge([[blob(.24, .24, .24, 1, 16), '#fdf8ee'], ...[[0, 1, 0], [0, -1, 0], [.9, .4, 0], [-.9, .4, 0], [.3, .4, .87], [.3, -.4, -.87], [-.5, -.4, .75], [-.4, .4, -.8], [.8, -.4, .45]].map(([x, y, z]) => { const l = Math.hypot(x, y, z) / .113; return [blob(.07, .07, .07, 1, 8), '#1b1726', [x / l, y / l, z / l]]; })]);
@@ -208,10 +212,10 @@ export function buildArena(world, id, lights) {
   // Zerstörbares am Rand: geht kaputt, wenn jemand dagegen fliegt oder in der Nähe etwas einschlägt
   const props = [], P_ = (x, z, big) => { const L = [], w = big ? .62 : .5; if (id === 'dach' || id === 'platz' || id === 'spree') { L.push([box(w, w, w), '#a8743c', [0, w / 2, 0]]); for (const y of [.05, w - .05]) for (const q of [-1, 1]) { L.push([box(w + .03, .09, .05), '#7a4f26', [0, y, q * w / 2]], [box(.05, .09, w + .03), '#7a4f26', [q * w / 2, y, 0]]); } L.push([box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, w / 2 + .005], [0, 0, 45]], [box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, -w / 2 - .005], [0, 0, 45]]); } else L.push([cyl(.23, .2, .78, 16), '#d8a21c', [0, .39, 0]], [cyl(.25, .25, .06, 16), '#2b2f3a', [0, .8, 0]], [cyl(.236, .23, .12, 16), '#2b2f3a', [0, .52, 0]]);
     const m = new THREE.Mesh(merge(L), toon()); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = rnd() * 1.2 - .6; scene.add(m); props.push({ m, x, z, ok: true, color: id === 'ubahn' ? '#d8a21c' : '#a8743c' }); };
-  for (const [x, z, k] of [[-6.95, -5.05, 1], [-6.35, -5.15, 0], [7.0, 5.0, 1], [6.4, 5.2, 0], [6.95, -5.0, 0], [-6.95, 5.05, 1], [0, -5.2, 0], [.7, 5.2, 0]]) P_(x, z, k);
+  for (const [x, z, k] of [[-9.55, -6.95, 1], [-8.95, -7.05, 0], [9.6, 6.9, 1], [9.0, 7.1, 0], [9.55, -6.9, 0], [-9.55, 6.95, 1], [-3.4, -7.1, 0], [3.7, 7.1, 0], [3.2, -7.1, 1], [-9.6, 2.9, 0], [9.6, -2.9, 0]]) P_(x, z, k);
 
   return {
-    root: scene, props,
+    root: scene, props, crowd,
     reset() { for (const p of props) { p.ok = true; p.m.visible = true; } },
     // liefert alles, was im Umkreis kaputtgeht
     smash(x, z, r) { const out = props.filter(p => p.ok && Math.hypot(p.x - x, p.z - z) < r); for (const p of out) { p.ok = false; p.m.visible = false; } return out; },
@@ -241,8 +245,8 @@ function ground(id, c, W, H, X, Z) {
   const speck = (n, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? a : b; c.fillRect(rnd() * W, rnd() * H, 2.6, 2.6); } };
   if (id === 'ubahn') {
     c.fillStyle = '#6f6a62'; c.fillRect(0, 0, W, H); const n = 34; for (let x = 0; x < n; x++) for (let y = 0; y < n * .75; y++) { const v = rnd() * 16; c.fillStyle = `rgb(${188 + v},${180 + v},${166 + v})`; c.fillRect(x * W / n + 1.5, y * W / n + 1.5, W / n - 3, W / n - 3); }
-    speck(5000, 'rgba(255,255,255,.13)', 'rgba(40,30,20,.13)'); for (const q of [-1, 1]) { c.fillStyle = '#f4f1e6'; c.fillRect(0, Z(q * 5.05) - 16, W, 32); c.fillStyle = '#c9c2b0'; for (let x = 0; x < W; x += 14) c.fillRect(x, Z(q * 5.05) - 13, 7, 26); }
-    c.strokeStyle = '#0f6f8f'; c.lineWidth = 9; c.beginPath(); c.arc(W / 2, H / 2, 112, 0, 7); c.stroke(); c.fillStyle = '#0f6f8f'; c.font = `italic 900 96px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('U21', W / 2, H / 2 + 6);
+    speck(5000, 'rgba(255,255,255,.13)', 'rgba(40,30,20,.13)'); for (const q of [-1, 1]) { c.fillStyle = '#f4f1e6'; c.fillRect(0, Z(q * 6.95) - 14, W, 28); c.fillStyle = '#c9c2b0'; for (let x = 0; x < W; x += 12) c.fillRect(x, Z(q * 6.95) - 11, 6, 22); }
+    c.strokeStyle = '#0f6f8f'; c.lineWidth = 9; c.beginPath(); c.arc(W / 2, H / 2, 112, 0, 7); c.stroke(); c.fillStyle = '#0f6f8f'; c.font = `italic 900 96px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('U9', W / 2, H / 2 + 6);
   } else if (id === 'dach') {
     c.fillStyle = '#4c4a5c'; c.fillRect(0, 0, W, H); for (let y = 0; y < 8; y++) { const v = rnd() * 10; c.fillStyle = `rgb(${72 + v},${70 + v},${88 + v})`; c.fillRect(0, y * H / 8 + 2, W, H / 8 - 4); c.fillStyle = 'rgba(20,16,34,.5)'; c.fillRect(0, y * H / 8, W, 4); } speck(9000, 'rgba(200,200,230,.10)', 'rgba(10,8,24,.22)');
     for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(120,140,200,.10)'; c.beginPath(); c.ellipse(rnd() * W, rnd() * H, 30 + rnd() * 80, 12 + rnd() * 30, rnd() * 3, 0, 7); c.fill(); }
@@ -261,20 +265,21 @@ const SETS = {
   ubahn(o) {
     const { CAGE } = o, tile = canvasTexture(512, 512, (c, W, H) => { c.fillStyle = '#0c4f63'; c.fillRect(0, 0, W, H); for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 22; c.fillStyle = y === 5 || y === 6 ? `rgb(${236},${214 + v * .3},${120 + v})` : `rgb(${22 + v},${116 + v},${140 + v})`; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } });
     // Bahnsteig, Gleise, Wände mit Kacheln, Decke
-    const all = []; all.push([box(60, .5, CAGE.z * 2 + .2), '#8d8474', [0, -.26, 0]], [box(60, .1, 34), '#2b2a2e', [0, -1.15, 0]], [box(60, .4, 34), '#d9d4c6', [0, 6.6, 0]]);
-    for (const q of [-1, 1]) { for (const k of [7.2, 8.6]) all.push([box(60, .13, .09), '#9aa0aa', [0, -1.02, q * k]]); for (let x = -26; x <= 26; x += 1.3) all.push([box(.26, .1, 2.3), '#4a3a2c', [x, -1.09, q * 7.9]]); for (let x = -21; x <= 21; x += 7) all.push([box(.24, .3, 32), '#b8b2a2', [x, 6.32, 0]]); }
-    put(o.scene, all);
+    const edge = CAGE.z + 2.1, rail = edge + 1.75, all = []; all.push([box(60, .5, edge * 2), '#a59c8a', [0, -.26, 0]], [box(60, .1, 40), '#2b2a2e', [0, -1.15, 0]], [box(60, .4, 40), '#d9d4c6', [0, 6.6, 0]]);
+    for (const q of [-1, 1]) { all.push([box(60, .06, .34), '#f4f1e6', [0, .0, q * (edge - .2)]]); for (const k of [-.72, .72]) all.push([box(60, .13, .09), '#9aa0aa', [0, -1.02, q * (rail + k)]]); for (let x = -26; x <= 26; x += 1.3) all.push([box(.26, .1, 2.3), '#4a3a2c', [x, -1.09, q * rail]]); for (let x = -21; x <= 21; x += 7) all.push([box(.24, .3, 38), '#b8b2a2', [x, 6.32, 0]]); }
+    put(o.scene, all); const wallZ = 15.6;
     for (const q of [-1, 1]) {
-      const t = tile.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(15, 2); const w = new THREE.Mesh(new THREE.PlaneGeometry(60, 7.8), new THREE.MeshStandardMaterial({ map: t, roughness: .35, envMapIntensity: .8 })); w.position.set(0, 2.6, q * -15.4); w.rotation.y = q > 0 ? 0 : Math.PI; o.scene.add(w);
-      const { g, near } = wing(o, q > 0 ? 0 : Math.PI, CAGE.z); for (const x of [-12, 0, 12]) label(g, 'KIEZRING', 4.6, .9, '#0b3f8f', '#ffffff', x, 2.7, -9.7); label(g, 'NÄCHSTER HALT: FINALE', 4.2, .8, '#e5383b', '#fff3dc', 6, 3.2, -9.68); label(g, 'SPÄTI IM ZWISCHENGESCHOSS', 4.6, .8, '#ffd21f', '#17121f', -6, 3.2, -9.68);
-      const N = []; for (const x of [-9.5, -3.2, 3.2, 9.5]) N.push([cyl(.26, .26, 6.6, 20), '#0f6f8f', [x, 3.2, -.75]], [cyl(.4, .28, .5, 20), '#e8d9a8', [x, 6.1, -.75]], [cyl(.3, .3, .24, 20), '#e8d9a8', [x, .12, -.75]]); for (const x of [-6.3, 6.3]) { N.push([box(1.9, .08, .5), '#c9462f', [x, .5, -.65]], [box(1.9, .5, .07), '#c9462f', [x, .86, -.9]]); for (const k of [-.75, .75]) N.push([box(.08, .5, .4), '#3a3f4a', [x + k, .25, -.65]]); } put(near, N);
+      const t = tile.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(15, 2); const w = new THREE.Mesh(new THREE.PlaneGeometry(60, 7.8), new THREE.MeshStandardMaterial({ map: t, roughness: .35, envMapIntensity: .8 })); w.position.set(0, 2.6, q * -wallZ); w.rotation.y = q > 0 ? 0 : Math.PI; o.scene.add(w);
+      const { g, near } = wing(o, q > 0 ? 0 : Math.PI, CAGE.z), back = -(wallZ - CAGE.z) + .06; for (const x of [-14, -4.7, 4.7, 14]) label(g, 'BIRKENSTRASSE', 5.2, .95, '#0b3f8f', '#ffffff', x, 2.5, back); label(g, 'U9 ZUM FINALE', 4.2, .8, '#ff7a2f', '#fff3dc', 9.4, 3.8, back); label(g, 'MOABIT IST MEHR', 4.4, .8, '#ffd21f', '#17121f', 0, 3.8, back); label(g, 'SPÄTI IM ZWISCHENGESCHOSS', 4.6, .8, '#e5383b', '#fff3dc', -9.4, 3.8, back);
+      const N = []; for (const x of [-9.8, -3.3, 3.3, 9.8]) N.push([cyl(.26, .26, 6.6, 20), '#d8672a', [x, 3.2, -.75]], [cyl(.4, .28, .5, 20), '#e8d9a8', [x, 6.1, -.75]], [cyl(.3, .3, .24, 20), '#e8d9a8', [x, .12, -.75]]); for (const x of [-6.5, 6.5]) { N.push([box(2.6, .62, .1), '#0b3f8f', [x, 3.9, -.75]], [box(.05, 2.2, .05), '#9aa0aa', [x - 1.1, 5.2, -.75]], [box(.05, 2.2, .05), '#9aa0aa', [x + 1.1, 5.2, -.75]]); label(near, 'BIRKENSTRASSE', 2.5, .5, '#0b3f8f', '#ffffff', x, 3.9, -.68); } put(near, N);
+      o.fans(near, CAGE.x + 1.5, -.75, 11, x => [-9.8, -3.3, 3.3, 9.8].some(p => Math.abs(x - p) < .5));
       const L = []; for (const x of [-15, -5, 5, 15]) { L.push([box(4.4, .1, .3), '#ffffff', [x, 6.1, .9]]); } const lm = new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ color: '#fffbe8' })); g.add(lm); for (const x of [-5, 5]) o.glows.push(o.glow(g, x, 6, .9, 5, .5));
     }
     // Zug, der regelmäßig durchfährt
     const T = []; for (let k = 0; k < 3; k++) { const x = k * 12.4; T.push([box(12, 2.7, 2.2), '#f2c21a', [x, 1.05, 0]], [box(12.02, .3, 2.24), '#2b2f3a', [x, -.2, 0]], [box(12.02, .16, 2.24), '#ffffff', [x, .55, 0]]); for (let w = 0; w < 5; w++) for (const q of [-1, 1]) T.push([box(1.35, 1, .04), '#bfe6ff', [x - 4.7 + w * 2.35, 1.45, q * 1.12]], [box(.7, 1.9, .05), '#d9a90f', [x - 3.5 + w * 2.35, .85, q * 1.115]]); }
-    const train = put(o.scene, T, { emissive: '#3a2f10' }); train.position.set(80, 0, -7.9); let at = 6, dir = -1;
-    o.anim.push((t, dt) => { at -= dt; if (at < 0) { train.position.x += dir * dt * 26; if (Math.abs(train.position.x) > 90) { dir *= -1; train.position.z = -Math.sign(train.position.z) * 7.9; train.position.x = -dir * 88; at = 9 + rnd() * 6; } } });
-    for (const q of [-1, 1]) { const { near, g } = wing(o, q > 0 ? Math.PI / 2 : -Math.PI / 2, CAGE.x + 6.5); const N = []; for (let k = 0; k < 9; k++) N.push([box(6, .22, .5), '#b5ad9b', [0, .11 + k * .22, -.25 - k * .5]]); for (const x of [-3.1, 3.1]) N.push([cyl(.05, .05, 6, 8), '#c9ced8', [x, 1.9, -2.3], [66, 0, 0]], [box(.24, 7, .24), '#0f6f8f', [x, 3, .2]]); put(near, N); label(near, 'AUSGANG', 3, .7, '#2b2f3a', '#ffffff', 0, 4.4, .1); void g; }
+    const train = put(o.scene, T, { emissive: '#3a2f10' }); train.position.set(80, 0, -rail); let at = 6, dir = -1;
+    o.anim.push((t, dt) => { at -= dt; if (at < 0) { train.position.x += dir * dt * 26; if (Math.abs(train.position.x) > 90) { dir *= -1; train.position.z = -Math.sign(train.position.z) * rail; train.position.x = -dir * 88; at = 9 + rnd() * 6; } } });
+    for (const q of [-1, 1]) { const { near, g } = wing(o, q > 0 ? Math.PI / 2 : -Math.PI / 2, CAGE.x + 6.5); const N = []; for (let k = 0; k < 9; k++) N.push([box(6, .22, .5), '#b5ad9b', [0, .11 + k * .22, -.25 - k * .5]]); for (const x of [-3.1, 3.1]) N.push([cyl(.05, .05, 6, 8), '#c9ced8', [x, 1.9, -2.3], [66, 0, 0]], [box(.24, 7, .24), '#0f6f8f', [x, 3, .2]]); put(near, N); label(near, 'AUSGANG', 3, .7, '#2b2f3a', '#ffffff', 0, 4.4, .1); const e = new THREE.Group(); e.position.z = 5.4; near.add(e); o.fans(e, CAGE.z - .6, -.4, 8); void g; }
   },
   dach(o) {
     const { CAGE } = o, win = canvasTexture(256, 512, (c, W, H) => { c.fillStyle = '#1a1c3a'; c.fillRect(0, 0, W, H); for (let y = 0; y < 22; y++) for (let x = 0; x < 9; x++) { c.fillStyle = rnd() < .42 ? pick(['#ffd98a', '#ffc46b', '#fff0c4', '#a8d6ff']) : '#262a52'; c.fillRect(8 + x * 28, 8 + y * 23, 15, 13); } });
@@ -282,10 +287,10 @@ const SETS = {
     for (let k = 0; k < 46; k++) { const a = k / 46 * 6.283 + rnd() * .1, R = 27 + rnd() * 26, h = 12 + rnd() * 20, w = 5 + rnd() * 6, t = win.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.round(w / 4), Math.round(h / 9)); const m = new THREE.Mesh(box(w, h, w * .9), new THREE.MeshBasicMaterial({ map: t, color: '#9a94c8' })); m.position.set(Math.cos(a) * R, h / 2 - 15 + (R - 27) * .14, Math.sin(a) * R); m.rotation.y = -a; o.scene.add(m); }
     // Fernsehturm-artige Silhouette ist bewusst ein Fantasieturm
     put(o.scene, [[cyl(.5, 1.4, 34, 14), '#8e8ab8', [-34, 4, -38]], [blob(5.4, 3.4, 5.4, .8, 18), '#c9c4e8', [-34, 21, -38]], [cyl(.1, .3, 12, 8), '#e5383b', [-34, 28, -38]]]);
-    put(o.scene, [[box(CAGE.x * 2 + 3.2, 14, CAGE.z * 2 + 3.2), '#5b4458', [0, -7.03, 0]]]);
+    put(o.scene, [[box(CAGE.x * 2 + 4.8, 14, CAGE.z * 2 + 4.8), '#5b4458', [0, -7.03, 0]]]);
     for (const [rot, half, dist] of [[0, CAGE.x, CAGE.z], [Math.PI, CAGE.x, CAGE.z], [Math.PI / 2, CAGE.z, CAGE.x], [-Math.PI / 2, CAGE.z, CAGE.x]]) {
-      const { near } = wing(o, rot, dist), N = [[box(half * 2 + 3.2, .95, .3), '#7a4a4a', [0, .46, -1.4]], [box(half * 2 + 3.4, .1, .46), '#b89a94', [0, .98, -1.4]]];
-      if (dist === CAGE.z) { for (const x of [-4.6, 4.2]) N.push([box(1.5, 2.1, .9), '#8c4f48', [x, 1.05, -.75]], [box(1.66, .16, 1.06), '#b89a94', [x, 2.16, -.75]], ...[-.45, 0, .45].map(k => [cyl(.13, .15, .5, 10), '#b5603c', [x + k, 2.45, -.75]])); N.push([cyl(.03, .04, 3.6, 8), '#c9ced8', [0, 1.8, -.8]], ...[2.4, 2.8, 3.2, 3.5].map((y, i) => [cyl(.014, .014, 1.3 - i * .22, 6), '#c9ced8', [0, y, -.8], [0, 0, 90]])); }
+      const { near } = wing(o, rot, dist); o.fans(near, half - .3, -.65, dist === CAGE.z ? 9 : 7, x => dist === CAGE.z ? Math.abs(x + 4.6) < 1.1 || Math.abs(x - 4.2) < 1.1 || Math.abs(x) < .4 : Math.abs(x) > 1.0 && Math.abs(x) < 3.9 + 0); const N = [[box(half * 2 + 4.8, .95, .3), '#7a4a4a', [0, .46, -2.25]], [box(half * 2 + 5, .1, .46), '#b89a94', [0, .98, -2.25]]];
+      if (dist === CAGE.z) { for (const x of [-4.6, 4.2]) N.push([box(1.5, 2.1, .9), '#8c4f48', [x, 1.05, -1.6]], [box(1.66, .16, 1.06), '#b89a94', [x, 2.16, -1.6]], ...[-.45, 0, .45].map(k => [cyl(.13, .15, .5, 10), '#b5603c', [x + k, 2.45, -1.6]])); N.push([cyl(.03, .04, 3.6, 8), '#c9ced8', [0, 1.8, -.8]], ...[2.4, 2.8, 3.2, 3.5].map((y, i) => [cyl(.014, .014, 1.3 - i * .22, 6), '#c9ced8', [0, y, -.8], [0, 0, 90]])); }
       else { N.push([box(2.4, 1.3, 1), '#8f97a8', [-2.4, .65, -.8]], [cyl(.42, .42, .1, 20), '#3a4050', [-2.9, .7, -.28], [90, 0, 0]], [cyl(.42, .42, .1, 20), '#3a4050', [-1.9, .7, -.28], [90, 0, 0]], [cyl(.95, .95, 1.8, 20), '#a8743c', [2.6, 1.9, -.7]], [cyl(.05, 1.05, .6, 20), '#5a3a2c', [2.6, 3.1, -.7]]); for (const [x, z] of [[-.6, -.5], [.6, -.5], [-.6, .5], [.6, .5]]) N.push([box(.1, 1, .1), '#5a3a2c', [2.6 + x, .5, -.7 + z]]); }
       put(near, N); if (dist === CAGE.z) label(near, rot ? 'KIEZ ÜBER ALLEM' : 'MOABIT BEI NACHT', 4.6, .8, '#17121f', rot ? '#ff6fa8' : '#6fe0ff', 0, 1.7, -1.2);
       // Lichterkette
@@ -295,16 +300,16 @@ const SETS = {
   spree(o) {
     const { CAGE } = o, wt = canvasTexture(512, 512, (c, W, H) => { const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2f7f9a'); g.addColorStop(1, '#246a88'); c.fillStyle = g; c.fillRect(0, 0, W, H); for (let i = 0; i < 240; i++) { c.strokeStyle = i % 3 ? 'rgba(190,235,240,.35)' : 'rgba(10,50,80,.35)'; c.lineWidth = 2 + rnd() * 2; const x = rnd() * W, y = rnd() * H, w = 20 + rnd() * 50; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 7, x + w, y); c.stroke(); } }); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(14, 9);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(150, 90), new THREE.MeshStandardMaterial({ map: wt, roughness: .18, metalness: .25, envMapIntensity: 1.1 })); water.rotation.x = -Math.PI / 2; water.position.set(0, -.8, -30); o.scene.add(water); o.anim.push((t, dt) => { wt.offset.x += dt * .02; wt.offset.y = Math.sin(t * .4) * .01; });
-    put(o.scene, [[box(CAGE.x * 2 + 4, .3, CAGE.z * 2 + .4), '#7a5a38', [0, -.16, 0]], ...[-8, -4, 0, 4, 8].map(x => [cyl(.2, .2, 1.6, 10), '#5a3f26', [x, -.8, -5.7]]), [box(90, .7, 24), '#7f9a55', [0, -.38, 18]], [box(90, .72, 3), '#d8c9a0', [0, -.37, 8.4]]]);
+    put(o.scene, [[box(CAGE.x * 2 + 4, .3, CAGE.z * 2 + .4), '#7a5a38', [0, -.16, 0]], ...[-8, -4, 0, 4, 8].map(x => [cyl(.2, .2, 1.6, 10), '#5a3f26', [x, -.8, -CAGE.z - .1]]), [box(90, .7, 24), '#7f9a55', [0, -.38, 12.4 + CAGE.z]], [box(90, .72, 3), '#d8c9a0', [0, -.37, CAGE.z + 2.8]]]);
     const tree = (N, x, z, k = 1) => { N.push([limb(.1, .17, 3.4), '#5a4030', [x, 3.3, z]]); for (let i = 0; i < 8; i++) N.push([blob(1.9 * k, 1.5 * k, 1.8 * k, .9, 9), pick(['#5f9a3f', '#74ad4a', '#4c8338']), [x + (rnd() - .5) * 2.2, 3.9 + rnd() * 1.7, z + (rnd() - .5) * 1.8]]); };
     // Wasserseite: Geländer, Ausflugsboot, Brücke, anderes Ufer
-    { const { g, near } = wing(o, 0, CAGE.z), N = []; for (let x = -9; x <= 9; x += 1.5) N.push([cyl(.045, .045, 1.1, 8), '#2f4a58', [x, .55, 0]]); for (const y of [.45, .8, 1.1]) N.push([cyl(.03, .03, 18, 8), '#2f4a58', [0, y, 0], [0, 0, 90]]); for (const x of [-7.5, 0, 7.5]) { N.push([cyl(.05, .07, 3.6, 10), '#2f4a58', [x, 1.8, -.2]], [blob(.42, .42, .42, 1, 12), '#fff3c8', [x, 3.7, -.2]]); } put(near, N); label(near, 'BADEN VERBOTEN', 2.4, .6, '#fff3dc', '#e5383b', 3.7, .95, .05);
+    { const { g, near } = wing(o, 0, CAGE.z), N = []; for (let x = -10.5; x <= 10.5; x += 1.5) N.push([cyl(.045, .045, 1.1, 8), '#2f4a58', [x, .55, 0]]); for (const y of [.45, .8, 1.1]) N.push([cyl(.03, .03, 21, 8), '#2f4a58', [0, y, 0], [0, 0, 90]]); for (const x of [-7.5, 0, 7.5]) { N.push([cyl(.05, .07, 3.6, 10), '#2f4a58', [x, 1.8, -.2]], [blob(.42, .42, .42, 1, 12), '#fff3c8', [x, 3.7, -.2]]); } put(near, N); label(near, 'BADEN VERBOTEN', 2.4, .6, '#fff3dc', '#e5383b', 3.7, .95, .05);
       const F = []; for (let k = 0; k < 13; k++) { const x = (k - 6) * 7; F.push([box(6.6, 7 + (k * 5 % 4), 6), pick(['#d9a88a', '#e8c79a', '#c98579', '#cdb3c4', '#e3d3b8']), [x, 2.6 + (k * 5 % 4) / 2, -42]], [box(6.8, .4, 6.2), '#8a4f3f', [x, 6.4 + (k * 5 % 4), -42]]); for (let w = 0; w < 12; w++) F.push([box(.8, 1.1, .1), '#5f7f98', [x - 2.2 + (w % 4) * 1.5, 1.4 + Math.floor(w / 4) * 2, -38.95]]); } F.push([box(100, 1.6, 8), '#8a8070', [0, -.6, -40]]); for (let k = 0; k < 9; k++) tree(F, (k - 4) * 9 + 3, -36.6, 1.1); put(g, F);
       const K = [[box(70, .8, 4.4), '#b06a4a', [0, 4.4, -26]], [box(70, .5, .4), '#8a4f3a', [0, 5, -23.9]]]; for (const x of [-24, -8, 8, 24]) K.push([box(2.6, 6.4, 4), '#b06a4a', [x, 1.2, -26]], [cyl(.9, 1.1, 5, 14), '#c47a56', [x, 6.4, -26]], [cyl(.02, 1.2, 1.6, 14), '#5f3a34', [x, 9.6, -26]]); put(g, K);
       const boat = put(g, [[blob(9, 1.5, 2.6, .5, 20), '#f7f2e6', [0, .1, 0]], [box(6.4, 1, 2), '#2a62c4', [-.4, 1.1, 0]], [box(6.8, .14, 2.4), '#ffffff', [-.4, 1.68, 0]], ...[-2.6, -1.3, 0, 1.3].map(x => [box(.9, .5, 2.04), '#bfe6ff', [x, 1.2, 0]]), [box(9.02, .16, 2.62), '#e5383b', [0, .3, 0]]]); boat.position.set(-30, -.5, -13); o.anim.push((t, dt) => { boat.position.x += dt * 1.5; if (boat.position.x > 44) boat.position.x = -44; boat.position.y = -.5 + Math.sin(t * 1.3) * .06; boat.rotation.z = Math.sin(t) * .012; }); }
     // Parkseite: Wiese, Bäume, Bänke, dahinter Häuser
-    { const { g, near } = wing(o, Math.PI, CAGE.z), N = []; for (const x of [-10, -5.6, 5.2, 10.4]) tree(N, x, -4.4 - rnd() * 1.5); for (const x of [-2.6, 2.4]) { for (const y of [.45, .72, .9]) N.push([box(1.8, .07, y < .5 ? .42 : .06), '#b0713a', [x, y, y < .5 ? -2.2 : -2.42]]); for (const q of [-.75, .75]) N.push([box(.07, .92, .4), '#22303a', [x + q, .45, -2.22]]); } N.push([box(1.5, 1.6, 1.2), '#e5383b', [0, .8, -4.2]], [box(1.8, .1, 1.7), '#fff3dc', [0, 1.95, -3.9]], ...[-.8, .8].map(x => [cyl(.03, .03, .7, 6), '#fff3dc', [x, 1.6, -3.3]])); put(near, N); label(near, 'EIS & POMMES', 1.5, .4, '#fff3dc', '#e5383b', 0, 1.2, -3.58);
+    { const { g, near } = wing(o, Math.PI, CAGE.z), N = []; o.fans(near, CAGE.x - .3, -.75, 13); for (const x of [-10, -5.6, 5.2, 10.4]) tree(N, x, -4.4 - rnd() * 1.5); for (const x of [-2.6, 2.4]) { for (const y of [.45, .72, .9]) N.push([box(1.8, .07, y < .5 ? .42 : .06), '#b0713a', [x, y, y < .5 ? -2.2 : -2.42]]); for (const q of [-.75, .75]) N.push([box(.07, .92, .4), '#22303a', [x + q, .45, -2.22]]); } N.push([box(1.5, 1.6, 1.2), '#e5383b', [0, .8, -4.2]], [box(1.8, .1, 1.7), '#fff3dc', [0, 1.95, -3.9]], ...[-.8, .8].map(x => [cyl(.03, .03, .7, 6), '#fff3dc', [x, 1.6, -3.3]])); put(near, N); label(near, 'EIS & POMMES', 1.5, .4, '#fff3dc', '#e5383b', 0, 1.2, -3.58);
       [0, 1, 2, 3, 4, 5].forEach((h, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(7, 13.2), o.facades[h]); m.position.set((i - 2.5) * 7, 6.4, -12); g.add(m); }); }
-    for (const q of [1, -1]) { const { near } = wing(o, q * Math.PI / 2, CAGE.x), N = []; for (let x = -5; x <= 5; x += 1.25) N.push([cyl(.045, .045, 1.1, 8), '#2f4a58', [x, .55, 0]]); for (const y of [.45, .8, 1.1]) N.push([cyl(.03, .03, 10, 8), '#2f4a58', [0, y, 0], [0, 0, 90]]); const back = q > 0 ? -1 : 1; tree(N, 6.5 * back, -5); tree(N, 9 * back, -8); N.push([blob(2.6, .5, 1.2, .7, 14), '#e07a1f', [-3 * back, -.55, -4]], [box(1.6, .1, .3), '#7a5a38', [-3 * back, -.3, -4]]); put(near, N); }
+    for (const q of [1, -1]) { const { near } = wing(o, q * Math.PI / 2, CAGE.x), N = []; o.fans(near, 2.6, -.9, 4); for (let x = -7.5; x <= 7.5; x += 1.25) N.push([cyl(.045, .045, 1.1, 8), '#2f4a58', [x, .55, 0]]); for (const y of [.45, .8, 1.1]) N.push([cyl(.03, .03, 15, 8), '#2f4a58', [0, y, 0], [0, 0, 90]]); const back = q > 0 ? -1 : 1; tree(N, 6.5 * back, -5); tree(N, 9 * back, -8); N.push([blob(2.6, .5, 1.2, .7, 14), '#e07a1f', [-3 * back, -.55, -4]], [box(1.6, .1, .3), '#7a5a38', [-3 * back, -.3, -4]]); put(near, N); }
   },
 };

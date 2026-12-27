@@ -1,5 +1,5 @@
 // Elemente bestimmen Farbe und Szene des Spezialangriffs. moves = Namen der drei Stufen.
-// Alle Elemente machen auf derselben Stufe gleich viel Schaden, damit es fair bleibt.
+// Grundschaden ist überall gleich. Dazu kommt, was gegen was wirkt: jedes Element ist stark gegen zwei und schwach gegen zwei.
 export const ELEMENTS = {
   fire:  { name: 'Feuer',      moves: ['Funkenschlag', 'Ringbahn-Faust', 'Meteor über Moabit'],  color: '#ff6a1f', light: '#ffd23f', word: 'BOOOM!' },
   water: { name: 'Wasser',     moves: ['Wasserstoß', 'Spreeflut', 'Jahrhundertflut'],       color: '#1f8fff', light: '#a8ecff', word: 'PLATSCH!' },
@@ -9,3 +9,9 @@ export const ELEMENTS = {
   ghost: { name: 'Geist',      moves: ['Spuk', 'Kiezgeist', 'Geisterstunde'],       color: '#5ff0a0', light: '#e6fff0', word: 'BUHUUU!' },
   dark:  { name: 'Dunkelheit', moves: ['Schattenhieb', 'Mitternacht', 'Schwarzes Loch'],     color: '#8a3ff0', light: '#e0a8ff', word: 'ZAPP!' },
 };
+export const BEATS = { water: ['fire', 'earth'], fire: ['dark', 'ghost'], earth: ['bolt', 'fire'], air: ['ghost', 'earth'], bolt: ['water', 'air'], dark: ['bolt', 'air'], ghost: ['water', 'dark'] };
+export const EFFECT = { strong: 1.2, weak: .84 };
+// Wirkung von Element a auf Element d: 1 = stark, -1 = schwach, 0 = normal
+export const effect = (a, d) => BEATS[a].includes(d) ? 1 : BEATS[d].includes(a) ? -1 : 0;
+export const effectMult = (a, d) => [EFFECT.weak, 1, EFFECT.strong][effect(a, d) + 1];
+export const weakTo = id => Object.keys(BEATS).filter(k => BEATS[k].includes(id));

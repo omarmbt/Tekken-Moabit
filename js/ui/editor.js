@@ -12,11 +12,11 @@ export const newSlot = () => ({ name: 'NEU', look: cleanLook({ ...DEFAULT_LOOK }
 export class Editor {
   constructor(on) { // on.change(): Figur neu zeigen, on.done(slot)
     this.on = on; this.tab = 'koerper';
-    for (const [k, t] of Object.entries(TABS)) { const b = el('button', '', t); b.dataset.tab = k; b.onclick = () => { this.tab = k; this.draw(); $('m-edit').scrollTop = 0; }; $('etabs').append(b); }
+    for (const [k, t] of Object.entries(TABS)) { const b = el('button', '', t); b.dataset.tab = k; b.onclick = () => { this.tab = k; this.on.tab?.(k); this.draw(); $('m-edit').scrollTop = 0; }; $('etabs').append(b); }
     $('ename').oninput = () => { this.f.name = cleanName($('ename').value) || 'NEU'; }; $('ename').onchange = () => { $('ename').value = this.f.name; store(); }; $('ename').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); };
     $('edone').onclick = () => { store(); this.on.done(this.slot); };
   }
-  open(slot) { this.slot = slot; this.f = FIGHTERS[slot]; $('ename').value = this.f.name; this.tab = points(this.f) > 0 ? 'werte' : 'koerper'; this.draw(); }
+  open(slot) { this.slot = slot; this.f = FIGHTERS[slot]; $('ename').value = this.f.name; this.tab = points(this.f) > 0 ? 'werte' : 'koerper'; this.draw(); this.on.tab?.(this.tab); }
   set(k, v, redraw = false) { this.f.look = cleanLook({ ...this.f.look, [k]: v }); store(); this.on.change(k); if (redraw) this.draw(); }
   chips(label, list, k) {
     const w = el('div', 'op'), c = el('div', 'chips'); if (label) w.append(el('span', '', label));

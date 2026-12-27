@@ -8,7 +8,7 @@ import { cleanLook } from '../js/data/looks.js';
 import * as P from '../js/data/profile.js';
 import { MOVES, CINES } from '../js/data/moves.js';
 
-const fresh = (gap = .9) => { const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'water' } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
+const fresh = (gap = .9) => { const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
 // script: [[schritt, tasten, dauer], ...]
 function run(s, n, script = [], script2 = []) {
   const ev = [];
@@ -77,7 +77,7 @@ test('Zufallseingaben: gleiches Ergebnis, nichts bleibt hängen', () => {
 
 test('Jede Element-Szene läuft sauber durch', () => {
   for (const el of Object.keys(CINES)) {
-    const s = fresh(1.4); s.f[0].el = el; s.f[0].energy = 200; const ev = run(s, 260, [[2, IN.SPECIAL]]);
+    const s = fresh(1.4); s.f[0].el = s.f[1].el = el; s.f[0].energy = 200; const ev = run(s, 260, [[2, IN.SPECIAL]]);
     assert.equal(s.combo[0].dmg, 330, el); assert.equal(s.cine, null); for (const f of s.f) { assert.equal(f.y, 0); assert.ok(Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z); }
   }
 });
@@ -107,10 +107,10 @@ test('Block bricht nach mehreren Treffern und erholt sich in Pausen', () => {
 });
 
 test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', () => {
-  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'water' }, items: true, seed: 5 }); let spawned = 0;
+  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, items: true, seed: 5 }); let spawned = 0;
   for (let t = 0; t < 600 && !s.item; t++) { step(s, 0, 0); } assert.ok(s.item); assert.ok(Math.abs(s.item.x) <= FIELD.x && Math.abs(s.item.z) <= FIELD.z);
   s.f[0].x = s.item.x; s.f[0].z = s.item.z; step(s, 0, 0); assert.ok(s.f[0].power > 400); assert.equal(s.item, null);
-  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 40);
+  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 35);
   const way = p => { const q = fresh(6); q.f[0].power = p; const x = q.f[0].x; run(q, 30, [[0, RIGHT, 30]]); return q.f[0].x - x; }; assert.ok(way(400) > way(0) * 1.2);
   run(s, 520); assert.equal(s.f[0].power, 0);
 });
@@ -118,11 +118,11 @@ test('Alle Angriffe laufen auch mit Aura sauber', () => { for (const [k, sc] of 
 
 test('Drei Stufen: höhere Stufe macht mehr Schaden und verbraucht alle vollen Stufen', () => {
   for (const [energy, dmg, left] of [[100, 180, 0], [170, 180, 70], [230, 330, 30], [300, 520, 0]]) for (const el of Object.keys(CINES)) {
-    const s = fresh(1.4); s.f[0].el = el; s.f[0].energy = energy; const ev = run(s, 330, [[2, IN.SPECIAL]]); assert.equal(s.combo[0].dmg, dmg, el + energy); assert.equal(s.f[0].energy, left); assert.equal(s.cine, null); assert.equal(ev.filter(e => e.type === 'slam').length, 1);
+    const s = fresh(1.4); s.f[0].el = s.f[1].el = el; s.f[0].energy = energy; const ev = run(s, 330, [[2, IN.SPECIAL]]); assert.equal(s.combo[0].dmg, dmg, el + energy); assert.equal(s.f[0].energy, left); assert.equal(s.cine, null); assert.equal(ev.filter(e => e.type === 'slam').length, 1);
   }
 });
 
-const armed = (w, gap = 1.1) => { const s = createState({ p1: { id: 'riko', el: 'fire', weapon: w }, p2: { id: 'nala', el: 'water', weapon: 'box' } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
+const armed = (w, gap = 1.1) => { const s = createState({ p1: { id: 'riko', el: 'fire', weapon: w }, p2: { id: 'nala', el: 'air', weapon: 'box' } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
 test('Jede Waffe: Dreier-Kombo ist durchgehend, alle Schläge treffen', () => {
   for (const w of ['schwert', 'hammer', 'stab', 'bogen', 'box']) {
     const s = armed(w, .95), seen = []; let last = null;
@@ -149,7 +149,7 @@ test('Fliegen: Sprung halten steigt, loslassen schwebt, Flugkraft geht aus, am B
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
-  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 38); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
+  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 34); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
 });
 test('Profil: Sicherungslink hin und zurück, Unsinn wird abgewiesen', () => {
   FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3 }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
@@ -236,3 +236,21 @@ test('Tagesaufgaben und Freischalten', () => {
 });
 import { poseFor } from '../js/render/poses.js';
 test('Jeder Angriff hat eine Haltung', () => { for (const id in MOVES) for (const t of [0, 5, 20, 90]) { const a = poseFor({ state: 'attack', move: id, weapon: 'box', sf: t, energy: 0, power: 0, vy: 0, y: 0, jumps: 0 }, t, 0, 0, { f: 0, l: 0, el: 'fire', level: 1, pose: 'jubel' }); assert.ok(a && [...a].every(Number.isFinite), id); } });
+
+import { BEATS, effect, ELEMENTS } from '../js/data/elements.js';
+import { STAM, cleanRules } from '../js/sim/fight.js';
+test('Elemente: jedes ist stark gegen zwei und schwach gegen zwei, nie beides', () => {
+  const E = Object.keys(ELEMENTS); assert.deepEqual(Object.keys(BEATS).sort(), [...E].sort());
+  for (const a of E) { assert.equal(E.filter(d => effect(a, d) === 1).length, 2); assert.equal(E.filter(d => effect(a, d) === -1).length, 2); for (const d of E) assert.equal(effect(a, d) + effect(d, a), 0); }
+  const hit = (a, d) => { const s = createState({ p1: { id: 'riko', el: a }, p2: { id: 'bobo', el: d }, refill: false }); s.f[0].x = -.45; s.f[1].x = .45; s.f[0].energy = 200; step(s, IN.SPECIAL, 0); let e = 0; for (let t = 0; t < 300; t++) { step(s, 0, 0); for (const q of s.events) if (q.eff) e = q.eff; } return [1000 - s.f[1].hp, e]; };
+  const [strong, e1] = hit('water', 'fire'), [weak, e2] = hit('fire', 'water'), [normal, e0] = hit('fire', 'air'); assert.ok(strong > normal && normal > weak, `${strong} ${normal} ${weak}`); assert.deepEqual([e1, e2, e0], [1, -1, 0]);
+});
+test('Regeln: Siege, Zeit und Leben sind einstellbar, Unsinn wird ersetzt', () => {
+  assert.deepEqual(cleanRules({ need: 99, time: 'x', hp: -1 }), { need: 2, time: 60, hp: 100 });
+  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, rules: { need: 1, time: 30, hp: 200 } }); assert.equal(s.f[0].maxHp, 2000); s.f[1].hp = 500; let t = 0; while (s.phase !== 'done' && t++ < 4000) step(s, 0, 0); assert.equal(s.phase, 'done'); assert.equal(s.f[0].wins, 1); assert.ok(t < 30 * 60 + 400);
+  const u = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, rules: { need: 1, time: 0, hp: 100 } }); for (let k = 0; k < 9000; k++) step(u, 0, 0); assert.equal(u.phase, 'fight');
+});
+test('Weglaufen: man kommt vom Gegner los, aber nur solange die Ausdauer reicht', () => {
+  const s = fresh(1); s.f[0].x = 5; s.f[1].x = 6; const L = dirBits(-1, 0); for (let k = 0; k < 60; k++) step(s, L, 0); assert.equal(s.f[0].state, 'run'); assert.ok(s.f[1].x - s.f[0].x > 4, 'zu langsam: ' + (s.f[1].x - s.f[0].x));
+  const q = fresh(1); q.f[0].x = -1; q.f[1].x = 1; let tired = 0; for (let k = 0; k < 900; k++) { const f = q.f[0], o = q.f[1], d = Math.hypot(f.x - o.x, f.z - o.z) || 1, a = (f.x - o.x) / d, b = (f.z - o.z) / d; step(q, dirBits(a, b), dirBits(-(o.x - f.x), -(o.z - f.z))); tired += f.tired; assert.ok(Math.abs(f.x) <= FIELD.x + 1e-9); } assert.ok(tired > 0 && q.f[0].stam <= STAM.max);
+});

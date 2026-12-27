@@ -1,4 +1,4 @@
-# Kiezkampf Moabit
+# Tekken-Moabit
 
 3D-Kampfspiel im Browser (Comic-Look, Handy-Querformat) für den Besitzer und seine Freunde. Er ist kein Programmierer: auf Deutsch und einfach erklären.
 Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ordner `/`). Kein Build-Schritt, nur relative Pfade, keine CDNs.
@@ -21,11 +21,15 @@ Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/ov
 Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `room.js` (Raum über PeerJS, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener PeerServer und `?vermittler=localhost:9000`.
 Freischalten, Tagesaufgaben, Arcade: `js/data/extras.js`, Taler in `wallet` (profile.js). Nur Aussehen, nie Stärke, nie echtes Geld.
 Arenen: `ARENAS` und `SETS` in `arena.js`. Einstellungen: `ui/settings.js`. Wiederholung und Clip: `ui/replay.js`. Musik, Ansager, Rufe: `ui/audio.js`.
+Energie-Effekte: `js/render/energy.js` zeichnet zusammenhängende Strahlen (`beam`), Säulen, Kugeln, Druckwellen, Wasserwelle und Blitze; `scenes.js` ruft sie je Takt auf, was nicht mehr aufgerufen wird, verschwindet. Teilchen (`fx.js`) nur als Beiwerk. Bodenschäden: `fx.scar`, nur Optik.
+Mimik: `mimic` in fighter.js setzt böse/Schmerz/Augen zu/Mund auf, gezeichnet im Material (`fighterMaterial`, Attribut `aHead`). Muskelrelief und Finger: `relief` und `hands` in `tools/figuren/figuren.py`.
+Zuschauer und Flaggen: `crowd.js`. Element-Wirkung: `BEATS` in elements.js (Spezial, Ki, Schläge mit Aura). Regeln: `cleanRules` in fight.js. Weglaufen kostet Ausdauer (`STAM`).
+Titelbild und App-Symbole entstehen aus `tools/titel.html`. Startbildschirm: `manifest.webmanifest`.
 Editor-Teile sind an bekannte Vorbilder nur angelehnt: keine fremden Zeichen, Frisuren oder kompletten Kostüme nachbauen.
 Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitzers).
 
 ## Regeln
-- Nur eigene Figuren, Namen, Moves und Logos. Nichts aus Tekken oder anderen Spielen.
+- Das Spiel heißt auf Wunsch des Besitzers „Tekken-Moabit“ (Graffiti-Schriftzug, eigenes Design). Tekken ist eine fremde Marke, er weiß Bescheid. Sonst nur eigene Figuren, Namen, Moves und Logos, nichts aus Tekken oder anderen Spielen.
 - Das Repo ist öffentlich: nur Spitznamen, keine echten Fotos, vollen Namen, Passwörter oder Schlüssel.
 - Freunde nur mit ihrem Einverständnis als Figur einbauen.
 - Level machen Kämpfer etwas stärker (Wunsch des Besitzers), aber begrenzt. Für Online-Kämpfe einen fairen Modus ohne Werte vorsehen.
@@ -38,10 +42,9 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 4.0: dazu Runden, Ergebnis, Wiederholung, Arcade, Online 1 gegen 1 und Turnier, vier Arenen, Musik, Aufgaben
-2. Aussehen: Muskeln, Finger, Gesichter mit Mimik, Editor mit Drehen und Zoom, Spezialangriffe als zusammenhängende Strahlen/Wellen/Blitze/Nebel, Aura in Schlägen
-3. Mehr Bewegungsfreiheit, Zuschauer mit Flaggen, U-Bahnhof Birkenstraße, Arena-Schaden (nur Optik)
-4. Element-Stärken: Wasser>Feuer,Erde; Feuer>Dunkelheit,Geist; Erde>Blitz,Feuer; Luft>Geist,Erde; Blitz>Wasser,Luft; Dunkelheit>Blitz,Luft; Geist>Wasser,Dunkelheit
-5. Kampfstile nach echten Kampfsportarten, Tutorial, besondere Tastenfolgen, Runden/Zeit/Leben einstellbar, einfache Steuerung
-6. Online: Warteraum im Box-Gym mit Bereit-Knopf, 2 gegen 2 mit Teamangriffen
-7. Online-Speicherung der Profile
+1. Fertig bis 4.1: dazu Mimik, Muskeln, neue Spezialeffekte, größere Arenen, Weglaufen, Zuschauer mit Flaggen, Birkenstraße, Element-Wirkung, einstellbare Regeln, Drehen und Zoomen im Editor
+2. Tutorial im Training und höchstens fünf besondere Tastenfolgen, einfache Steuerung mit weniger Knöpfen
+3. Kampfstile je Figur (Taekwondo, Boxen, Judo/Ringen, Capoeira, Karate/Kung-Fu): gleiche Knöpfe und Werte, andere Tritte und Würfe
+4. Online: Warteraum im Box-Gym mit Bereit-Knopf und Countdown
+5. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
+6. Online-Speicherung der Profile

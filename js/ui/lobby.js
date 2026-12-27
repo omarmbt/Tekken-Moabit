@@ -4,6 +4,7 @@ import { roundName, nextMatch } from '../net/bracket.js';
 import { ARENAS } from '../render/arena.js';
 import { WEAPONS } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
+import { rulesText } from './menu.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const WHY = { 'peer-unavailable': 'Diesen Raum gibt es nicht (mehr). Prüfe den Code.', network: 'Keine Verbindung zum Vermittlungsdienst. Bist du online?', 'server-error': 'Der Vermittlungsdienst antwortet nicht. Versuch es gleich noch einmal.', 'browser-incompatible': 'Dieser Browser kann keine direkten Verbindungen.', webrtc: 'Die direkte Verbindung klappt in diesem Netz nicht. Probier es mit WLAN oder mobilen Daten.' };
 
@@ -13,7 +14,7 @@ export class Lobby {
     this.o = o; this.room = null; this.busy = false;
     $('ocreate').onclick = () => this.go(null); $('ojoin').onclick = () => this.go($('ocode').value); $('ocode').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') this.go($('ocode').value); }; $('ocode').oninput = () => { $('ocode').value = cleanCode($('ocode').value); };
     $('lshare').onclick = () => this.share(); $('lstart').onclick = () => this.room?.start(); $('lleave').onclick = () => { this.leave(); o.show('online'); };
-    const ids = Object.keys(ARENAS); $('larena').onclick = () => { const p = this.room.opts; this.room.setOpts({ arena: ids[(ids.indexOf(p.arena) + 1) % ids.length] }); }; $('litems').onclick = () => this.room.setOpts({ items: !this.room.opts.items }); $('lfair').onclick = () => this.room.setOpts({ fair: !this.room.opts.fair });
+    const ids = Object.keys(ARENAS); $('larena').onclick = () => { const p = this.room.opts; this.room.setOpts({ arena: ids[(ids.indexOf(p.arena) + 1) % ids.length] }); }; $('litems').onclick = () => this.room.setOpts({ items: !this.room.opts.items }); $('lrules').onclick = () => o.rules({ get: () => this.room.opts.rules, set: r => this.room.setOpts({ rules: r }) }); $('lfair').onclick = () => this.room.setOpts({ fair: !this.room.opts.fair });
     for (const box of document.querySelectorAll('.emotes')) EMOTES.forEach((t, k) => { const b = el('button', '', t); b.onclick = () => this.room?.emote(k); box.append(b); });
   }
   get active() { return !!this.room; }
@@ -28,14 +29,14 @@ export class Lobby {
   }
   leave() { this.room?.leave(); this.room = null; this.o.closed(); }
   async share() {
-    const url = this.room.link, text = 'Kiezkampf Moabit: Komm in meinen Raum ' + this.room.code; if (navigator.share) { try { await navigator.share({ title: 'Kiezkampf Moabit', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const url = this.room.link, text = 'Tekken-Moabit: Komm in meinen Raum ' + this.room.code; if (navigator.share) { try { await navigator.share({ title: 'Tekken-Moabit', text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); $('linfo').textContent = 'Link kopiert.'; } catch { $('linfo').textContent = url; }
   }
   draw() {
     const r = this.room; if (!r || !r.players.length) return; const n = r.players.length, b = r.bracket, name = id => r.players.find(p => p.id === id)?.name ?? (id === null ? 'frei' : 'weg'), nx = b && nextMatch(b);
     $('lcode').textContent = r.code; $('lplayers').replaceChildren(...r.players.map(p => { const li = el('li', p.id === r.me ? 'me' : ''), c = el('b', '', p.name); c.style.color = ELEMENTS[p.el].light; li.append(c, el('small', '', `${WEAPONS[p.look.weapon].name}, Level ${p.level}` + (p.id === 0 ? ', Gastgeber' : ''))); return li; }));
     $('ltree').hidden = !b; if (b) $('ltree').replaceChildren(...b.rounds.map((R, i) => { const d = el('div'); d.append(el('span', '', roundName(b, i))); R.forEach(m => { if (m.b === null && m.w !== null && i === 0) { d.append(el('p', 'done', name(m.a) + ' ist weiter')); return; } const now = nx && nx.a === m.a && nx.b === m.b && m.w === null, p = el('p', now ? 'now' : m.w !== null ? 'done' : ''); for (const [q, id] of [m.a, m.b].entries()) { if (q) p.append(' gegen '); p.append(el(m.w === id && id !== null ? 'b' : 'span', '', name(id))); } d.append(p); }); return d; }));
-    const host = r.isHost; for (const [k, t] of [['larena', 'Ort: ' + (ARENAS[r.opts.arena] || ARENAS.platz)], ['litems', 'Items: ' + (r.opts.items ? 'an' : 'aus')], ['lfair', 'Werte: ' + (r.opts.fair ? 'gleich' : 'Level zählt')]]) { $(k).textContent = t; $(k).disabled = !host; }
+    const host = r.isHost; for (const [k, t] of [['larena', 'Ort: ' + (ARENAS[r.opts.arena] || ARENAS.platz)], ['litems', 'Items: ' + (r.opts.items ? 'an' : 'aus')], ['lrules', rulesText(r.opts.rules)], ['lfair', 'Werte: ' + (r.opts.fair ? 'gleich' : 'Level zählt')]]) { $(k).textContent = t; $(k).disabled = !host; }
     $('lstart').hidden = !host; $('lstart').disabled = n < 2; $('lstart').textContent = b && b.champion === null ? 'Nächster Kampf' : n > 2 ? 'Turnier starten' : 'Kampf starten';
     $('linfo').textContent = b?.champion !== null && b ? `${name(b.champion)} gewinnt das Turnier!` : n < 2 ? 'Schick den Link an deine Freunde. Lass das Spiel dabei offen.' : host ? (n > 2 ? `${n} Spieler: Turnier, wer gerade nicht kämpft, schaut zu.` : 'Ihr seid bereit.') : 'Der Gastgeber startet den Kampf.';
   }

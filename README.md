@@ -1,4 +1,4 @@
-# Kiezkampf Moabit
+# Tekken-Moabit
 
 3D-Kampfspiel im Browser. Spielen: https://omarmbt.github.io/Tekken-Moabit/
 

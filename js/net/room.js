@@ -3,6 +3,7 @@
 import { cleanLook } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
 import { cleanName, cleanStats } from '../data/profile.js';
+import { cleanRules } from '../sim/fight.js';
 import { createBracket, nextMatch, report } from './bracket.js';
 
 export const MAX_PLAYERS = 8, EMOTES = ['Stark!', 'Haha!', 'Respekt!', 'Ohaaa!', 'Zu einfach!', 'Nochmal!'];
@@ -18,7 +19,7 @@ const server = () => { const m = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URL
 
 export class Room {
   // on: update(), match(info), input(p, paket), feed(from, a, b), emote(name, text), forfeit(winner), closed(text)
-  constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = { arena: 'platz', items: true, fair: true }; this.bracket = null; this.live = null; this.me = 0; this.conns = new Map(); this.matchNo = 0; }
+  constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = { arena: 'platz', items: true, fair: true, rules: cleanRules(null) }; this.bracket = null; this.live = null; this.me = 0; this.conns = new Map(); this.matchNo = 0; }
   get isHost() { return this.host === true; }
   get link() { return location.origin + location.pathname + location.search + '#raum=' + this.code; }
 
@@ -106,8 +107,8 @@ export class Room {
     if (!m || typeof m !== 'object') return; if (Number.isInteger(m.you)) this.me = m.you;
     const who = p => ({ id: Number(p?.id) || 0, ...cleanWho(p) }), L = this.live;
     if (m.bracket !== undefined) this.bracket = cleanBracket(m.bracket);
-    if (m.t === 'lobby' && Array.isArray(m.players)) { this.players = m.players.slice(0, MAX_PLAYERS).map(who); this.opts = { arena: String(m.opts?.arena), items: !!m.opts?.items, fair: !!m.opts?.fair }; this.on.update(); }
-    else if (m.t === 'match' && m.info) { const i = m.info; this.live = { no: Number(i.no), a: who(i.a), b: who(i.b), seed: Math.floor(Number(i.seed)) || 1, opts: { arena: String(i.opts?.arena), items: !!i.opts?.items, fair: !!i.opts?.fair } }; this.on.match(this.live); }
+    if (m.t === 'lobby' && Array.isArray(m.players)) { this.players = m.players.slice(0, MAX_PLAYERS).map(who); this.opts = { arena: String(m.opts?.arena), items: !!m.opts?.items, fair: !!m.opts?.fair, rules: cleanRules(m.opts?.rules) }; this.on.update(); }
+    else if (m.t === 'match' && m.info) { const i = m.info; this.live = { no: Number(i.no), a: who(i.a), b: who(i.b), seed: Math.floor(Number(i.seed)) || 1, opts: { arena: String(i.opts?.arena), items: !!i.opts?.items, fair: !!i.opts?.fair, rules: cleanRules(i.opts?.rules) } }; this.on.match(this.live); }
     else if (m.t === 'in' && L && m.m === L.no) this.on.input(L.a.id === this.me ? 1 : 0, m);
     else if (m.t === 'feed' && L && m.no === L.no) this.on.feed(m.f, m.a, m.b);
     else if (m.t === 'result') { this.live = null; this.on.update(); this.on.result(m.winner ? 1 : 0); }

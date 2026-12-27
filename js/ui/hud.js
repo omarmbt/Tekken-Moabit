@@ -3,7 +3,7 @@ import { ELEMENTS } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { MOVES } from '../data/moves.js';
 import { SHOTS } from '../data/moves.js';
-import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, FLY } from '../sim/fight.js';
+import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, FLY, STAM } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
 
 export class Hud {
@@ -21,6 +21,7 @@ export class Hud {
       $('move').textContent = e.move === 'special' ? this.special : (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
     }
+    if (e.type === 'hit' && e.eff) { const x = $('eff'); x.textContent = e.eff > 0 ? 'Volle Wirkung!' : 'Kaum Wirkung …'; x.className = e.eff > 0 ? 'show good' : 'show'; clearTimeout(this.effT); this.effT = setTimeout(() => { x.className = ''; }, 1300); }
     if (e.type === 'hit') {
       if (e.ko) { $('ko').classList.add('show'); this.koT = 1.5; }
     }
@@ -42,7 +43,7 @@ export class Hud {
       this.set('hp' + i, 'transform', `scaleX(${(f.hp / max).toFixed(3)})`); this.set('gh' + i, 'transform', `scaleX(${(this.ghost[i] / max).toFixed(3)})`);
       this.set('en' + i, 'transform', `scaleX(${(f.energy / MAX_ENERGY).toFixed(2)})`);
     });
-    if (s.match) { const c = Math.ceil(s.clock / 60); this.set('clock', 'text', String(c)); if (this.last.hurry !== c <= 10) { this.last.hurry = c <= 10; $('clock').classList.toggle('low', c <= 10); } }
+    if (s.match) { const c = Math.ceil(s.clock / 60), h = !!s.time && c <= 10; this.set('clock', 'text', s.time ? String(c) : '∞'); if (this.last.hurry !== h) { this.last.hurry = h; $('clock').classList.toggle('low', h); } }
     const du = !!s.duel; if (this.last.duel !== du) { this.last.duel = du; $('duel').hidden = !du; } if (du) this.set('duelbar', 'transform', `scaleX(${Math.max(.04, Math.min(.96, .5 + (s.duel.n[0] - s.duel.n[1]) / DUEL.lead / 2)).toFixed(3)})`);
     this.set('wins', 'text', `${s.f[0].wins} : ${s.f[1].wins}`);
     s.f.forEach((f, i) => { this.set('pw' + i, 'text', f.power > 0 ? 'Aura ' + Math.ceil(f.power / 60) : ''); });
@@ -55,7 +56,7 @@ export class Hud {
     const c = s.combo[this.me], show = c.hits > 0 && c.t < 75;
     if (show) { this.set('hits', 'text', String(c.hits)); this.set('hitw', 'text', c.hits === 1 ? 'Treffer' : 'Treffer!'); this.set('cdmg', 'text', c.dmg + ' Schaden'); }
     if (this.last.show !== show) { this.last.show = show; $('combo').classList.toggle('show', show); }
-    const me = s.f[this.me], flying = me.fly < FLY.max - 5; if (this.last.fl !== flying) { this.last.fl = flying; $('flybar').classList.toggle('show', flying); } this.set('flyfill', 'transform', `scaleX(${(me.fly / FLY.max).toFixed(2)})`);
+    const me = s.f[this.me], flying = me.fly < FLY.max - 5, run = !flying && me.stam < STAM.max - 8, bar = flying ? 'Flug' : run ? me.tired ? 'Puste weg' : 'Ausdauer' : ''; if (this.last.fl !== bar) { this.last.fl = bar; $('flybar').classList.toggle('show', !!bar); $('flybar').classList.toggle('low', me.tired); if (bar) $('flylabel').textContent = bar; } this.set('flyfill', 'transform', `scaleX(${(flying ? me.fly / FLY.max : me.stam / STAM.max).toFixed(2)})`);
     const ammo = Math.floor(me.energy / SHOTS.ki.cost); if (this.last.am !== ammo) { this.last.am = ammo; $('kin').textContent = ammo; $('btnKi').classList.toggle('empty', !ammo); }
     const lv = levelOf(me), fill = (lv === 3 ? 360 : me.energy % LEVEL_ENERGY / LEVEL_ENERGY * 360).toFixed(0) + 'deg';
     if (this.last.fill !== fill) { this.last.fill = fill; $('btnSpecial').style.setProperty('--fill', fill); }

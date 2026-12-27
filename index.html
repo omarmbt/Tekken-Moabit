@@ -6,42 +6,48 @@
 <meta name="theme-color" content="#17121f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Kiezkampf Moabit</title>
+<title>Tekken-Moabit</title>
+<meta name="description" content="Kampfspiel aus dem Kiez, direkt im Browser. Allein, in der Arcade oder online mit Freunden.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Tekken-Moabit">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=4.0">
+<link rel="stylesheet" href="style.css?v=4.1">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/elements.js": "./js/data/elements.js?v=4.0",
-  "./js/data/extras.js": "./js/data/extras.js?v=4.0",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=4.0",
-  "./js/data/looks.js": "./js/data/looks.js?v=4.0",
-  "./js/data/moves.js": "./js/data/moves.js?v=4.0",
-  "./js/data/profile.js": "./js/data/profile.js?v=4.0",
-  "./js/main.js": "./js/main.js?v=4.0",
-  "./js/net/bracket.js": "./js/net/bracket.js?v=4.0",
-  "./js/net/rollback.js": "./js/net/rollback.js?v=4.0",
-  "./js/net/room.js": "./js/net/room.js?v=4.0",
-  "./js/render/arena.js": "./js/render/arena.js?v=4.0",
-  "./js/render/build.js": "./js/render/build.js?v=4.0",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=4.0",
-  "./js/render/fx.js": "./js/render/fx.js?v=4.0",
-  "./js/render/model.js": "./js/render/model.js?v=4.0",
-  "./js/render/poses.js": "./js/render/poses.js?v=4.0",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=4.0",
-  "./js/render/view.js": "./js/render/view.js?v=4.0",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=4.0",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=4.0",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=4.0",
-  "./js/ui/editor.js": "./js/ui/editor.js?v=4.0",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=4.0",
-  "./js/ui/input.js": "./js/ui/input.js?v=4.0",
-  "./js/ui/lobby.js": "./js/ui/lobby.js?v=4.0",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=4.0",
-  "./js/ui/replay.js": "./js/ui/replay.js?v=4.0",
-  "./js/ui/settings.js": "./js/ui/settings.js?v=4.0"
+  "./js/data/elements.js": "./js/data/elements.js?v=4.1",
+  "./js/data/extras.js": "./js/data/extras.js?v=4.1",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=4.1",
+  "./js/data/looks.js": "./js/data/looks.js?v=4.1",
+  "./js/data/moves.js": "./js/data/moves.js?v=4.1",
+  "./js/data/profile.js": "./js/data/profile.js?v=4.1",
+  "./js/main.js": "./js/main.js?v=4.1",
+  "./js/net/bracket.js": "./js/net/bracket.js?v=4.1",
+  "./js/net/rollback.js": "./js/net/rollback.js?v=4.1",
+  "./js/net/room.js": "./js/net/room.js?v=4.1",
+  "./js/render/arena.js": "./js/render/arena.js?v=4.1",
+  "./js/render/build.js": "./js/render/build.js?v=4.1",
+  "./js/render/crowd.js": "./js/render/crowd.js?v=4.1",
+  "./js/render/energy.js": "./js/render/energy.js?v=4.1",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=4.1",
+  "./js/render/fx.js": "./js/render/fx.js?v=4.1",
+  "./js/render/model.js": "./js/render/model.js?v=4.1",
+  "./js/render/poses.js": "./js/render/poses.js?v=4.1",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=4.1",
+  "./js/render/view.js": "./js/render/view.js?v=4.1",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=4.1",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=4.1",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=4.1",
+  "./js/ui/editor.js": "./js/ui/editor.js?v=4.1",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=4.1",
+  "./js/ui/input.js": "./js/ui/input.js?v=4.1",
+  "./js/ui/lobby.js": "./js/ui/lobby.js?v=4.1",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=4.1",
+  "./js/ui/replay.js": "./js/ui/replay.js?v=4.1",
+  "./js/ui/settings.js": "./js/ui/settings.js?v=4.1"
  }
 }
 </script>
@@ -56,7 +62,8 @@
   <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
   <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
-  <div id="flybar"><span>Flug</span><u><i id="flyfill"></i></u></div>
+  <div id="eff"></div>
+  <div id="flybar"><span id="flylabel">Flug</span><u><i id="flyfill"></i></u></div>
   <div id="duel" hidden><b>TIPPEN!</b><u><i id="duelbar"></i></u></div>
   <div id="mark" hidden><i id="markarrow"></i><span>Item</span></div>
   <div id="banner"></div>
@@ -80,12 +87,13 @@
 </div>
 
 <main id="menu">
+  <div id="zoom" hidden><button type="button" data-zoom="ganz">Ganz</button><button type="button" data-zoom="gesicht">Gesicht</button><button type="button" data-zoom="koerper">Körper</button><button type="button" data-zoom="beine">Beine</button></div>
   <button id="update" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg><span id="updatetext">Aktualisieren</span></button>
   <section class="screen" id="m-title">
-    <h1><span>Kiezkampf</span> Moabit</h1>
-    <div class="row"><button class="big" type="button" data-go="fighter">Kämpfen</button><button class="big b2" type="button" data-go="arcade">Arcade</button><button class="big b3" type="button" data-go="online">Mit Freunden</button></div>
+    <h1><img src="assets/titel.webp?v=4.1" width="1050" height="602" alt="Tekken-Moabit"></h1>
+    <div class="row"><button class="big" type="button" id="quick">Schnellstart</button><button class="big b0" type="button" data-go="fighter">Kämpfen</button><button class="big b2" type="button" data-go="arcade">Arcade</button><button class="big b3" type="button" data-go="online">Mit Freunden</button></div>
     <div class="row"><button type="button" data-go="tasks">Aufgaben</button><button type="button" data-go="moves">Moves</button><button type="button" data-go="profile">Profil</button><button type="button" data-go="options">Einstellungen</button></div>
-    <p class="ver">Version <span id="ver">4.0</span></p>
+    <p class="ver"><span id="qinfo"></span> · Version <span id="ver">4.1</span></p>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -94,6 +102,7 @@
     <p class="hint" id="p1info"></p>
     <h3>Element <small id="p1move"></small></h3>
     <div class="chips" id="p1el"></div>
+    <p class="hint" id="p1beat"></p>
     <div class="nav"><button type="button" data-back="title">Zurück</button><button class="big" type="button" id="fnext">Weiter zum Gegner</button></div>
   </section>
 
@@ -117,7 +126,7 @@
     <div class="chips seg" id="level"></div>
     <p class="hint" id="levelhint"></p>
     <div class="cards small" id="p2fig"></div>
-    <h3>Element <small id="p2move"></small></h3>
+    <h3>Element <small id="p2beat"></small><small id="p2move" hidden></small></h3>
     <div class="chips" id="p2el"></div>
     <div class="nav"><button type="button" data-back="fighter">Zurück</button><button type="button" id="items"></button><button type="button" id="mode"></button><button class="big" id="start" type="button">Kampf starten</button></div>
   </section>
@@ -158,9 +167,21 @@
     <p class="hint" id="linfo" role="status"></p>
     <ul id="lplayers"></ul>
     <div id="ltree" hidden></div>
-    <div class="chips"><button type="button" id="larena"></button><button type="button" id="litems"></button><button type="button" id="lfair"></button></div>
+    <div class="chips"><button type="button" id="larena"></button><button type="button" id="litems"></button><button type="button" id="lrules"></button><button type="button" id="lfair"></button></div>
     <div class="row"><button class="big" type="button" id="lstart"></button><button type="button" data-fighter="lobby">Kämpfer wechseln</button><button type="button" id="lleave">Verlassen</button></div>
     <div class="chips emotes"></div>
+  </section>
+
+  <section class="screen" id="m-rules" hidden>
+    <div class="head"><h2>Regeln</h2><button class="big" type="button" id="rulesback">Fertig</button></div>
+    <div class="chips seg" id="rkind"><button type="button" id="kindmatch">Kampf mit Runden</button><button type="button" id="kindtraining">Training</button></div>
+    <div id="rdetail">
+      <div class="op"><span>Schnellwahl</span><div class="chips" id="rpreset"></div></div>
+      <div class="op"><span>Wer gewinnt?</span><div class="chips" id="rneed"></div></div>
+      <div class="op"><span>Zeit je Runde</span><div class="chips" id="rtime"></div></div>
+      <div class="op"><span>Leben</span><div class="chips" id="rhp"></div></div>
+    </div>
+    <p class="hint" id="rhint"></p>
   </section>
 
   <section class="screen" id="m-tasks" hidden>
@@ -180,6 +201,7 @@
 
   <section class="screen" id="m-moves" hidden>
     <h2>Moves</h2>
+    <p class="hint">Elemente: Wasser schlägt Feuer und Erde. Feuer schlägt Dunkelheit und Geist. Erde schlägt Blitz und Feuer. Luft schlägt Geist und Erde. Blitz schlägt Wasser und Luft. Dunkelheit schlägt Blitz und Luft. Geist schlägt Wasser und Dunkelheit. Das zählt für Spezialangriffe, Ki-Bomben und Schläge mit Aura.</p>
     <dl>
       <dt>Waffe, Waffe, Waffe oder Kick</dt><dd>Kombo, sieht mit jeder Waffe anders aus</dd>
       <dt>Kick, Kick</dt><dd>Drehkick</dd>
@@ -187,6 +209,7 @@
       <dt>Ducken oder zurück + Kick</dt><dd>Feger, geht unter dem Block durch</dd>
       <dt>Sprung + Waffe oder Kick</dt><dd>Luftangriff</dd>
       <dt>Spezial</dt><dd>3 Stufen, laden sich durch Treffer auf. Sparen lohnt sich: 180, 330 oder 520 Schaden</dd>
+      <dt>Vom Gegner weg lenken</dt><dd>Umdrehen und wegrennen, solange die Ausdauer reicht</dd>
       <dt>Zweimal in eine Richtung</dt><dd>Schneller Schritt, seitlich weichst du Angriffen aus</dd>
       <dt>Zweimal Sprung</dt><dd>Doppelsprung</dd>
       <dt>Sprung gedrückt halten</dt><dd>Fliegen: halten steigt, loslassen schwebt, Ducken sinkt</dd>
@@ -206,6 +229,6 @@
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=4.0"></script>
+<script type="module" src="js/main.js?v=4.1"></script>
 </body>
 </html>
