@@ -156,3 +156,5 @@ input { font: 600 18px/1 "Barlow Condensed", sans-serif; min-height: 46px; paddi
 .xp { position: relative; height: 14px; background: var(--ink); border: 2px solid var(--paper); } .xp i { position: absolute; inset: 0; background: var(--sign); transform-origin: left; }
 @media (max-width: 760px) { .sl { grid-template-columns: 90px 1fr; } .sw > span { width: 90px; } .sw button { width: 31px; height: 38px; } }
 .head .big, .row .big { min-height: 48px; padding: 0 22px 3px; border: 0; background: var(--red); }
+.pick .nav { position: sticky; bottom: -12px; padding: 6px 0; background: rgb(23 18 31 / .92); z-index: 1; }
+@media (max-width: 620px) { .life, #refill { font-size: 14px; } .nav { gap: 6px; } .nav button:not(.big) { padding: 0 8px; } .big { padding: 4px 12px 6px; font-size: 20px; } }

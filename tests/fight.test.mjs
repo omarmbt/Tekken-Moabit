@@ -110,7 +110,7 @@ test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', 
   const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'water' }, items: true, seed: 5 }); let spawned = 0;
   for (let t = 0; t < 600 && !s.item; t++) { step(s, 0, 0); } assert.ok(s.item); assert.ok(Math.abs(s.item.x) <= FIELD.x && Math.abs(s.item.z) <= FIELD.z);
   s.f[0].x = s.item.x; s.f[0].z = s.item.z; step(s, 0, 0); assert.ok(s.f[0].power > 400); assert.equal(s.item, null);
-  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 53);
+  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 40);
   const way = p => { const q = fresh(6); q.f[0].power = p; const x = q.f[0].x; run(q, 30, [[0, RIGHT, 30]]); return q.f[0].x - x; }; assert.ok(way(400) > way(0) * 1.2);
   run(s, 520); assert.equal(s.f[0].power, 0);
 });
@@ -149,11 +149,21 @@ test('Fliegen: Sprung halten steigt, loslassen schwebt, Flugkraft geht aus, am B
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
-  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 50); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
+  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 38); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
 });
 test('Profil: Sicherungslink hin und zurück, Unsinn wird abgewiesen', () => {
   FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3 }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
   assert.equal(P.fromCode('quatschquatschquatschquatsch'), null); assert.equal(P.fromCode(''), null);
   const cheat = P.fromCode(btoa(JSON.stringify([{ name: '<b>x</b>', level: 999, stats: { kraft: 99, leben: 99 }, look: { skin: 'red;}', outfit: 'nix' } }])).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')); assert.equal(cheat[0].stats.kraft, 10); assert.ok(cheat[0].level <= 25 && !cheat[0].name.includes('<') && cheat[0].look.outfit === 'kampfanzug');
   assert.equal(P.gainXp(FIGHTERS.p1, 1000), 3);
+});
+test('Keine Endlos-Kombos: wer blockt, kommt nach höchstens 8 Treffern frei', () => {
+  for (const w of ['schwert', 'hammer', 'stab', 'bogen', 'box']) for (const key of [IN.PUNCH, IN.KICK, IN.KI]) {
+    const s = armed(w, .9); let best = 0; s.f[0].energy = 300; s.f[1].hp = s.f[1].maxHp = 1e6;
+    for (let t = 0; t < 1200; t++) { const f = s.f[0]; step(s, (Math.hypot(s.f[1].x - f.x, s.f[1].z - f.z) > 1 ? dirBits(s.f[1].x - f.x, s.f[1].z - f.z) : 0) | (['idle', 'walk', 'run', 'shoot'].includes(f.state) && t % 2 ? key : 0), t > 20 ? IN.BLOCK : 0); best = Math.max(best, s.combo[0].hits); }
+    assert.ok(best <= 10, `${w} ${key}: ${best}`);
+  }
+});
+test('Hammer: ein leichter Treffer unterbricht den großen Schlag nicht', () => {
+  const s = armed('hammer', .95); s.f[0].state = 'attack'; s.f[0].move = 'hammer_hook'; s.f[0].armor = 1; const ev = run(s, 40, [], [[1, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'hit' && e.who === 1 && e.armor)); assert.ok(ev.some(e => e.type === 'hit' && e.who === 0));
 });

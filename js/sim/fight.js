@@ -32,6 +32,9 @@ const ITEM = { first: 480, wait: [780, 1260], stay: 660, near: .62 };
 // Fliegen: Sprung gedrückt halten. Die Flugkraft reicht einige Sekunden und lädt am Boden nach.
 export const FLY = { max: 420, hold: 13, up: .05, down: .062, speed: .062, top: 4.1 };
 
+// Gegen Endlos-Kombos: ab dem 4. Treffer wird die Trefferstarre kürzer, der 8. Treffer wirft immer um.
+const COMBO_MAX = 8, stunFor = (stun, hits) => Math.round(stun * Math.max(.4, 1 - .16 * Math.max(0, hits - 3)));
+
 const G = .0078, JUMP_V = .15, MIN_DIST = .66;
 const WALK = .042, BACK = .034, SIDE = .036, RUN = .072, JUMP_MOVE = .05, RUN_DIST = 2.7;
 const BUFFER = 9, DASH_WINDOW = 14, DASH_LEN = 16, REFILL_DELAY = 75, KO_TIME = 130;
@@ -43,7 +46,7 @@ const HURT = new Set(['hit', 'airhit', 'down', 'ko', 'cineD']);
 const newFighter = ({ id, el, weapon = 'box', stats: q = {} }, x, fx) => ({
   id, el, weapon, maxHp: Math.round(HP * (1 + .025 * (q.leben || 0))), mDmg: 1 + .02 * (q.kraft || 0), mSpeed: 1 + .015 * (q.tempo || 0), mEnergy: 1 + .03 * (q.energie || 0), x, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx, fz: 0, hp: Math.round(HP * (1 + .025 * (q.leben || 0))), energy: 0, level: 0,
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
-  prev: 0, buf: null, bufT: 0, bufDir: 0, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, wins: 0,
+  prev: 0, buf: null, bufT: 0, bufDir: 0, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, armor: 0, wins: 0,
 });
 
 // p1/p2: { id: Figur, el: Element }. refill: Leben füllt sich nach einer Pause von selbst auf.
@@ -61,6 +64,7 @@ function startMove(s, i, id) {
   face(f, s.f[1 - i]);
   f.move = id; f.connected = false; f.buf = null; f.flying = f.state === 'fly' || (f.flying && f.y > 0);
   if (MOVES[id].energy) { f.level = levelOf(f); f.energy -= f.level * LEVEL_ENERGY; }
+  f.armor = MOVES[id].armor || 0;
   set(f, 'attack');
   s.events.push({ type: MOVES[id].fx ? 'special' : 'whoosh', who: i });
 }
@@ -106,7 +110,7 @@ function shotHit(s, p, k) {
   const dmg = Math.round(k.dmg * p.boost * Math.max(.4, 1 - .1 * c.hits)); c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0;
   d.hp = Math.max(0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null; d.flying = false; s.stop = 2; d.fx = -ux; d.fz = -uz; d.hitLevel = 'high'; if (p.kind === 'arrow') a.energy = Math.min(MAX_ENERGY, a.energy + 6);
   const ko = d.hp <= 0, air = d.y > 0 || d.state === 'airhit'; if (ko) koScore(s, 1 - p.who);
-  if (air || ko) { d.juggle = air ? d.juggle + 1 : 1; d.vy = ko ? .088 : Math.max(.03, .07 - .012 * d.juggle); d.vx = ux * .03; d.vz = uz * .03; d.y = Math.max(d.y, .001); set(d, 'airhit'); } else { d.stun = k.stun; d.vx = ux * k.push; d.vz = uz * k.push; set(d, 'hit'); }
+  if (air || ko || c.hits >= COMBO_MAX) { d.juggle = air ? d.juggle + 1 : 1; d.vy = ko ? .088 : Math.max(.03, .07 - .012 * d.juggle); d.vx = ux * .03; d.vz = uz * .03; d.y = Math.max(d.y, .001); set(d, 'airhit'); } else { d.stun = stunFor(k.stun, c.hits); d.vx = ux * k.push; d.vz = uz * k.push; set(d, 'hit'); }
   s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko });
 }
 
@@ -296,6 +300,7 @@ function attack(s, i) {
   }
 
   if (d.state === 'broken') d.guard = MAX_GUARD;
+  const keep = { move: d.move, sf: d.sf, connected: d.connected }; if (d.state !== 'attack') d.armor = 0;
   const c = s.combo[i];
   if (!HURT.has(d.state)) { c.hits = 0; c.dmg = 0; }
   // Lange Kombos: jeder weitere Treffer macht etwas weniger Schaden.
@@ -317,7 +322,9 @@ function attack(s, i) {
   }
   const ko = d.hp <= 0, air = d.y > 0 || d.state === 'airhit';
   if (ko) koScore(s, 1 - i);
-  if (m.launch || m.knock || air || ko) {
+  // Schwere Waffe: leichte Treffer unterbrechen einen Hammerschlag nicht, machen aber Schaden.
+  if (!ko && !air && d.armor > 0 && !m.launch && !m.knock && m.stop < 10) { d.armor--; d.state = 'attack'; d.move = keep.move; d.sf = keep.sf; d.connected = keep.connected; s.stop = 3; s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko, armor: true }); return; }
+  if (m.launch || m.knock || air || ko || c.hits >= COMBO_MAX) {
     if (!air) d.juggle = 0;
     d.juggle++;
     d.vy = m.launch ? Math.max(.09, m.launch - .02 * (d.juggle - 1)) : air && !m.knock ? Math.max(.045, .1 - .012 * d.juggle) : a.move === 'sweep' ? .06 : .088;
@@ -325,7 +332,7 @@ function attack(s, i) {
     d.y = Math.max(d.y, .001);
     set(d, 'airhit');
   } else {
-    d.stun = m.stun; push(m.push);
+    d.stun = stunFor(m.stun, c.hits); push(m.push);
     set(d, 'hit');
   }
   s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko });

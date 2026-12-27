@@ -12,6 +12,7 @@ Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ord
 - `vendor/three/` Three.js 0.188, verkleinert
 
 Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Drei Stufen zu je 100, der Spezialangriff nutzt die höchste volle Stufe. Stufe 1 und 3: gemeinsamer Ablauf `QUICK`/`ULTRA` (moves.js, poses.js, scenes.js) mit Teilchen je Element (`LOOK`). Stufe 2: eigene Szene je Element: Wege in `CINES` (moves.js), Haltungen in `SCENES` (poses.js), Effekte in `SCENE_FX` (scenes.js), Name und Farbe in `elements.js`. Alle Elemente machen gleich viel Schaden.
+Kombo-Grenze: ab dem 4. Treffer kürzere Starre (`stunFor`), der 8. wirft um (`COMBO_MAX`). Hammer: `armor` hält einen leichten Treffer aus. Nach Änderungen an Waffenwerten Computergegner gegeneinander antreten lassen, Ziel 40 bis 60 % Siege je Waffe.
 Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`). Doppelsprung: `jumps`. Item (Dose): `item`, `power` und Werte in `POWER` (fight.js), abschaltbar im Menü.
 Waffen: `ARMED` in moves.js ersetzt die Schläge je Waffe (`schwert_jab` usw.). Ki-Bomben und Pfeile: `SHOTS`, Zustand `shoot`, Liste `state.shots`. Fliegen: Sprung halten, Zustand `fly`, Flugkraft `fly`, Werte in `FLY`.
 Figuren-Baukasten: `assets/figuren/<m|f|w>/<teil>.bin`, gebaut mit `python3 tools/figuren/modelle.py [m|f|w] [teil ...]` (braucht numpy, scikit-image, fast-simplification). `tools/schau.html` zeigt Figuren und Haltungen zum Prüfen (`?s=jab:8&looks=[...]`).
