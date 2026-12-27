@@ -84,6 +84,10 @@ export class Sound {
       case 'fly': this.noise(.3, .5, 'bandpass', 300, 1500); this.tone(.12, .4, 'sine', 180, 460); break;
       case 'level': [523, 659, 784, 1047].forEach((f, i) => this.tone(.16, .3, 'triangle', f, f, i * .09)); break;
       case 'fence': [523, 731, 988].forEach((f, i) => this.tone(.12, .3, 'triangle', f * r, f * .96, i * .03)); this.noise(.25, .25, 'bandpass', 2400, 1300); break;
+      case 'count': this.tone(.05, .03, 'square', 880, 880); break;
+      case 'arm': this.tone(.12, .25, 'triangle', 1400, 500); break;
+      case 'armed': [660, 1320].forEach((f, i) => this.tone(.14, .16, 'sawtooth', f, f * .9, i * .05)); break;
+      case 'wbreak': [900, 500, 260].forEach((f, i) => this.tone(.16, .1, 'square', f, f * .5, i * .03)); break;
       case 'ui': this.tone(.12, .06, 'square', 520, 640); break;
       case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240);
         ({ bolt: () => [.3, .6, .85, 1.1, 1.8].forEach(d => { this.noise(.6, .12, 'highpass', 2500, 900, d); this.tone(.3, .12, 'square', 1500, 120, d); }), ghost: () => [0, .5, 1].forEach(d => this.tone(.2, .6, 'sine', 320, 720, d)), dark: () => this.tone(.5, 1.4, 'triangle', 150, 32), earth: () => [.35, 1, 1.25].forEach(d => this.noise(.9, .3, 'lowpass', 500, 60, d)), water: () => this.noise(.6, 1.9, 'lowpass', 1400, 400, .3), air: () => this.noise(.5, 1.8, 'bandpass', 500, 1800, .1) })[e.id]?.(); break;

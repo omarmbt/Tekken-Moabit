@@ -19,7 +19,7 @@ function cleanSlot(o) {
 }
 // Gemeinsam für alle drei Kämpfer: Taler, Freigeschaltetes, Arcade-Fortschritt, Tagesaufgaben
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(v) || 0));
-const cleanWallet = o => ({ coins: int(o?.coins, 1e6), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone });
+const cleanWallet = o => ({ coins: int(o?.coins, 1e6), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone, learned: Array.isArray(o?.learned) ? [...new Set(o.learned.filter(k => /^[a-z0-9]{2,8}$/.test(k)))].slice(0, 60) : [] });
 export let wallet = cleanWallet(null);
 const KEY = 'profil';
 export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); wallet = cleanWallet(o?.wallet); }
@@ -30,6 +30,7 @@ export function unlock(key) { if (owns(key)) return false; wallet.owned.push(key
 export function daily(day = today()) { if (wallet.day !== day) { wallet.day = day; wallet.done = Object.fromEntries(TASKS.map(t => [t.id, 0])); wallet.allDone = false; } return tasksFor(day).map(t => ({ ...t, have: wallet.done[t.id] })); }
 // Ergebnis eines Kampfs auf die Tagesaufgaben anrechnen, liefert neu geschaffte
 export function progress(m, day = today()) { const list = daily(day), fresh = []; for (const t of list) { if (t.have >= t.goal) continue; wallet.done[t.id] = Math.min(t.goal, t.have + t.count(m)); if (wallet.done[t.id] >= t.goal) { fresh.push(t.text); wallet.coins += TASK_REWARD; } } if (!wallet.allDone && list.every(t => wallet.done[t.id] >= t.goal)) { wallet.allDone = true; wallet.coins += ALL_REWARD; fresh.push('Alle Aufgaben des Tages'); } return fresh; }
+export function learn(id) { if (wallet.learned.includes(id)) return false; wallet.learned.push(id); store(); return true; }
 export const points = f => f.level - 1 - Object.values(f.stats).reduce((a, b) => a + b, 0);
 export function gainXp(f, xp) { let up = 0; f.xp += Math.round(xp); while (f.level < LEVEL_MAX && f.xp >= need(f.level)) { f.xp -= need(f.level); f.level++; up++; } if (f.level >= LEVEL_MAX) f.xp = 0; return up; }
 

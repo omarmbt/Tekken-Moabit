@@ -34,6 +34,7 @@ export class Hud {
   // Zeiger zum Item am Bildrand
   mark(m) {
     if (this.last.mark !== m.on) { this.last.mark = m.on; $('mark').hidden = !m.on; }
+    if (m.on && this.last.mtext !== !!m.arm) { this.last.mtext = !!m.arm; $('mark').querySelector('span').textContent = m.arm ? 'Waffe' : 'Item'; }
     if (m.on) { $('mark').style.transform = `translate(${((m.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - m.y) / 2 * innerHeight).toFixed(0)}px)`; $('markarrow').style.transform = `rotate(${m.a.toFixed(2)}rad) translateX(30px)`; }
   }
   update(s, dt) {

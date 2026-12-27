@@ -75,7 +75,7 @@ const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1 }, x, fx) 
 export function createState({ p1, p2, refill = true, items = false, seed = 1, match = false, rules = null, show = false, both = false }) {
   const R = rules ? cleanRules(rules) : { need: MATCH.need, time: MATCH.time / 60, hp: 100, arms: 2 }, big = q => { const p = R.arms === 2 ? q : { ...q, weapon: 'faust' }; return match ? { ...p, bulk: (p.bulk || 1) * R.hp / 100 } : p; };
   const combo = () => ({ hits: 0, dmg: 0, last: 0, t: 0 });
-  const stat = () => ({ dmg: 0, best: 0, parry: 0, grab: 0, special: 0, ki: 0 });
+  const stat = () => ({ dmg: 0, hits: 0, best: 0, parry: 0, grab: 0, special: 0, ki: 0 });
   return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: [stat(), stat()], duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show, both, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: [newFighter(big(p1), -1.1, 1), newFighter(big(p2), 1.1, -1)], combo: [combo(), combo()], events: [] };
 }
 
@@ -138,7 +138,7 @@ function shotHit(s, p, k) {
   }
   const c = s.combo[p.who]; if (!HURT.has(d.state)) { c.hits = 0; c.dmg = 0; }
   const eff = p.kind === 'ki' ? effect(p.el, d.el) : 0, dmg = Math.round(k.dmg * p.boost * (eff ? effectMult(p.el, d.el) : 1) * Math.max(.4, 1 - .1 * c.hits)); c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0;
-  s.st[p.who].dmg += dmg; s.st[p.who].best = Math.max(s.st[p.who].best, c.hits); if (p.kind === 'ki') s.st[p.who].ki++;
+  s.st[p.who].dmg += dmg; s.st[p.who].hits++; s.st[p.who].best = Math.max(s.st[p.who].best, c.hits); if (p.kind === 'ki') s.st[p.who].ki++;
   d.hp = Math.max(0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null; d.flying = false; s.stop = 2; d.fx = -ux; d.fz = -uz; d.hitLevel = 'high'; if (p.kind === 'arrow') a.energy = Math.min(MAX_ENERGY, a.energy + 6);
   const ko = d.hp <= 0, air = d.y > 0 || d.state === 'airhit'; if (ko) koScore(s, 1 - p.who);
   if (air || ko || c.hits >= COMBO_MAX) { d.juggle = air ? d.juggle + 1 : 1; d.vy = ko ? .088 : Math.max(.03, .07 - .012 * d.juggle); d.vx = ux * .03; d.vz = uz * .03; d.y = Math.max(d.y, .001); set(d, 'airhit'); } else { d.stun = stunFor(k.stun, c.hits); d.vx = ux * k.push; d.vz = uz * k.push; set(d, 'hit'); }
@@ -340,7 +340,7 @@ function armStep(s) {
 }
 function throwOut(s, i) {
   const a = s.f[i], d = s.f[1 - i], c = s.combo[i], dmg = Math.round(MOVES.throw.dmg * mult(a)); if (d.state !== 'held') return;
-  c.hits = 1; c.dmg = c.last = dmg; c.t = 0; d.hp = Math.max(0, d.hp - dmg); d.safeT = 0; s.st[i].grab++; s.st[i].dmg += dmg; a.energy = Math.min(MAX_ENERGY, a.energy + 15);
+  c.hits = 1; c.dmg = c.last = dmg; c.t = 0; d.hp = Math.max(0, d.hp - dmg); d.safeT = 0; s.st[i].grab++; s.st[i].hits++; s.st[i].dmg += dmg; a.energy = Math.min(MAX_ENERGY, a.energy + 15);
   const ko = d.hp <= 0; if (ko) koScore(s, 1 - i); d.juggle = 3; d.fx = -a.fx; d.fz = -a.fz; d.y = .5; d.vy = .1; d.vx = a.fx * .085; d.vz = a.fz * .085; set(d, 'airhit'); s.stop = 6;
   disarm(s, 1 - i);
   s.events.push({ type: 'hit', who: i, x: d.x, y: 1.1, z: d.z, move: 'throw', power: 12, limb: 'handR', dmg, combo: 1, ko });
@@ -402,7 +402,7 @@ function attack(s, i) {
   if (!m.energy) a.energy = Math.min(MAX_ENERGY, a.energy + (6 + 4 * Math.min(c.hits, 5)) * (a.power > 0 ? POWER.energy : 1) * a.mEnergy);
   d.energy = Math.min(MAX_ENERGY, d.energy + 3);
   d.fx = -a.fx; d.fz = -a.fz; d.hitLevel = m.y[1] < 1.4 ? 'low' : 'high';
-  s.st[i].dmg += dmg; s.st[i].best = Math.max(s.st[i].best, c.hits);
+  s.st[i].dmg += dmg; s.st[i].hits++; s.st[i].best = Math.max(s.st[i].best, c.hits);
   s.stop = m.stop;
   if (m.cine) {
     // Koordinaten der Szene: "vor" = Richtung des Angriffs, "seitlich" = quer dazu
@@ -452,7 +452,7 @@ function cineStep(s) {
   if (gap > .45) { a.fx = ax / gap; a.fz = az / gap; }
   const hurt = (dmg, power, slam) => {
     const n = Math.round(dmg * c.scale), alive = d.hp > 0;
-    m.hits++; m.dmg += n; m.last = n; s.st[c.who].dmg += n; s.st[c.who].best = Math.max(s.st[c.who].best, m.hits); d.hp = Math.max(slam ? 0 : 1, d.hp - n); s.stop = slam ? 10 : 4;
+    m.hits++; m.dmg += n; m.last = n; s.st[c.who].dmg += n; s.st[c.who].hits++; s.st[c.who].best = Math.max(s.st[c.who].best, m.hits); d.hp = Math.max(slam ? 0 : 1, d.hp - n); s.stop = slam ? 10 : 4;
     const ko = alive && d.hp <= 0; if (ko) koScore(s, 1 - c.who);
     s.events.push({ type: 'hit', who: c.who, x: d.x - c.fx * .16, y: d.y + (slam ? .2 : 1), z: d.z - c.fz * .16, move: 'special', power, dmg: n, combo: m.hits, ko, quiet: true, eff: slam ? effect(c.id, d.el) : 0 });
   };
@@ -528,7 +528,7 @@ export function step(s, in1, in2) {
   for (let i = 0; i < 2; i++) { s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
   for (let i = 0; i < 2; i++) move(s, i);
   separate(s);
-  itemStep(s); armStep(s); shotStep(s);
+  if (live) { itemStep(s); armStep(s); } shotStep(s);
   attack(s, 0); if (!s.cine && !s.duel) attack(s, 1);
   for (let i = 0; i < 2; i++) {
     const f = s.f[i];

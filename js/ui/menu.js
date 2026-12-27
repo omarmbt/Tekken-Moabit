@@ -1,6 +1,6 @@
 // Menü: Titel, Kämpfer wählen, Editor, Gegner einstellen, Profil, Move-Liste. Die Auswahl bleibt auf dem Gerät gespeichert.
 import { FIGHTERS, FIXED, SLOTS } from '../data/fighters.js';
-import { WEAPONS } from '../data/looks.js';
+import { WEAPONS, OPTIONS } from '../data/looks.js';
 import { ELEMENTS, BEATS, weakTo, effect } from '../data/elements.js';
 import { RULES, cleanRules } from '../sim/fight.js';
 import { ARENAS } from '../render/arena.js';
@@ -9,18 +9,19 @@ import { OPT, SIZES, opt, setOpt } from './settings.js';
 import { wallet, daily, store, points, toCode, fromCode, apply } from '../data/profile.js';
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
-const $ = id => document.getElementById(id);
+import { LESSONS, DRILLS, keyChips } from './coach.js';
+const ARTS = Object.fromEntries(OPTIONS.art), $ = id => document.getElementById(id);
 const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true, rules: cleanRules(null) };
 const list = ids => ids.map(k => ELEMENTS[k].name).join(' und ');
 const PRESETS = { Blitz: { need: 1, time: 30, hp: 50 }, Normal: { need: 2, time: 60, hp: 100 }, Marathon: { need: 3, time: 99, hp: 200 } };
 export const rulesText = r => `${r.need === 1 ? '1 Sieg' : r.need + ' Siege'}, ${r.time ? r.time + ' s' : 'ohne Uhr'}, ${r.hp} % Leben`;
+const ARMS = [[0, 'Nur Fäuste', 'Beide kämpfen mit ihrem Kampfstil.'], [1, 'Waffen in der Arena', 'Ihr startet mit Fäusten. Ab und zu fällt eine Waffe in die Arena, sie macht mehr Schaden und zerbricht irgendwann.'], [2, 'Eigene Waffe', 'Jeder startet mit der Waffe aus dem Editor und behält sie.']];
 const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
-  const mode = ['match', 'training'].includes(o.mode) ? o.mode : 'match'; // ältere Stände kannten nur das Training
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && (o.mode || o.level !== 'still') ? o.level : DEFAULT.level, mode, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] ? o.sparring : 'still', arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -40,33 +41,35 @@ export class Menu {
       chips($(p + 'el'), Object.entries(ELEMENTS).map(([k, e]) => [k, e.name, e.color]), () => this.s[p].el, v => { this.s[p].el = v; });
       this.marks.push(() => { $(p + 'move').textContent = ELEMENTS[this.s[p].el].moves.map((m, i) => `${i + 1} ${m}`).join(' · '); });
     }
-    chips($('level'), Object.entries(LEVELS).map(([k, l]) => [k, l.name]), () => this.s.level, v => { this.s.level = v; });
+    chips($('level'), Object.entries(LEVELS).filter(([k]) => k !== 'still').map(([k, l]) => [k, l.name]), () => this.s.level, v => { this.s.level = v; });
+    chips($('arenas'), Object.entries(ARENAS), () => this.s.arena, v => { this.s.arena = v; }); chips($('arms'), ARMS.map(([k, t]) => [k, t]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
+      $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules); this.markPresets(this.s.rules);
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own;
-      $('p1info').textContent = WEAPONS[f.look.weapon].name + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ', fester Kämpfer. Eigene Kämpfer steigen im Level auf.');
-      $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('mode').textContent = this.s.mode === 'match' ? 'Regeln' : 'Training'; $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`; $('kindmatch').setAttribute('aria-pressed', this.s.mode === 'match'); $('kindtraining').setAttribute('aria-pressed', this.s.mode !== 'match'); $('arena').textContent = 'Ort: ' + ARENAS[this.s.arena];
+      $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ', fester Kämpfer. Eigene Kämpfer steigen im Level auf.');
+      $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
-    const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
-    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'npc'); for (const k of ['match', 'training']) $('kind' + k).onclick = () => { this.s.mode = k; this.mark(); this.drawRules(); this.changed(); };
-    const setR = o => { const r = cleanRules({ ...this.rule(), ...o }); if (this.ruleSet) this.ruleSet(r); else { this.s.rules = r; this.changed(); } this.drawRules(r); };
-    for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.preset = n; b.onclick = () => setR(p); $('rpreset').append(b); }
+    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'place');
+    const setR = o => { const r = cleanRules({ ...this.rule(), ...o }); if (this.ruleSet) this.ruleSet(r); else { this.s.rules = r; this.mark(); this.changed(); } this.drawRules(r); };
+    for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.preset = n; b.onclick = () => { this.ruleGet = this.ruleSet = null; setR(p); }; $('rpreset').append(b); }
     for (const [k, name] of [['need', v => v === 1 ? '1 Sieg' : v + ' Siege'], ['time', v => v ? v + ' s' : 'Ohne Uhr'], ['hp', v => v + ' %']]) for (const v of RULES[k]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name(v); b.dataset.v = v; b.onclick = () => setR({ [k]: v }); $('r' + k).append(b); }
-    $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start(); $('arena').onclick = () => { this.s.arena = next(Object.keys(ARENAS), this.s.arena); this.mark(); this.changed(); };
+    for (const [v, t] of ARMS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.v = v; b.onclick = () => setR({ arms: v }); $('rarmsel').append(b); }
+    $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start();
     // Einstellungen
     const O = $('opts'); for (const [k, [name]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
-    this.editor = new Editor({ change: part => { this.dirty = true; this.entry = null; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
+    this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
     $('edit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
     document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
     $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
-    // Zurück führt zum pausierten Kampf, solange dort nichts geändert wurde. Sonst einen Schritt zurück.
-    document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.entry === this.screen ? 'pause' : this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
-    $('start').onclick = () => this.on.start(); this.cards(); this.mark();
+    document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
+    $('start').onclick = () => this.on.start(); $('free').onclick = () => this.on.free(); this.cards(); this.mark();
   }
   mark() { this.marks.forEach(m => m()); }
-  changed() { this.entry = null; save(this.s); this.on.change(this.s); }
+  keep() { save(this.s); }
+  changed() { save(this.s); this.on.change(this.s); }
   edit(slot) { if (!FIGHTERS[slot]) { FIGHTERS[slot] = newSlot(); store(); } this.s.p1.id = slot; this.changed(); this.editor.open(slot); this.show('edit'); }
   // Karten: feste Kämpfer, eigene Plätze, freie Plätze (nur bei dir selbst)
   cards() {
@@ -83,8 +86,16 @@ export class Menu {
   }
   // Regeln: für den eigenen Kampf (host = null) oder für den Online-Raum
   rule() { return this.ruleGet ? this.ruleGet() : this.s.rules; }
-  rules(host, back) { this.ruleGet = host?.get; this.ruleSet = host?.set; this.ruleBack = back; $('rkind').hidden = !!host; this.drawRules(); this.show('rules'); }
-  drawRules(r = this.rule()) { for (const k of ['need', 'time', 'hp']) $('r' + k).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === r[k]); }); $('rpreset').querySelectorAll('button').forEach(b => { const p = PRESETS[b.dataset.preset]; b.setAttribute('aria-pressed', p.need === r.need && p.time === r.time && p.hp === r.hp); }); $('rdetail').hidden = !this.ruleSet && this.s.mode !== 'match'; $('rhint').textContent = !this.ruleSet && this.s.mode !== 'match' ? 'Training ohne Ende: Leben füllt sich von selbst auf. Halbe Erfahrung, keine Taler.' : 'Leben gilt für beide Kämpfer gleich.'; }
+  rules(host, back) { this.ruleGet = host?.get; this.ruleSet = host?.set; this.ruleBack = back; $('ritems').hidden = !!host; $('rarms').hidden = !host; this.drawRules(); this.show('rules'); }
+  markPresets(r) { $('rpreset').querySelectorAll('button').forEach(b => { const p = PRESETS[b.dataset.preset]; b.setAttribute('aria-pressed', p.need === r.need && p.time === r.time && p.hp === r.hp); }); }
+  drawRules(r = this.rule()) { for (const [k, id] of [['need', 'rneed'], ['time', 'rtime'], ['hp', 'rhp'], ['arms', 'rarmsel']]) $(id).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === r[k]); }); $('rhint').textContent = 'Leben gilt für beide Kämpfer gleich.'; }
+  // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
+  home() {
+    const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? 'Hier anfangen: 9 kurze Übungen' : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
+    $('arcinfo').textContent = wallet.arcade >= ARCADE.length ? 'Durchgespielt' : wallet.arcade ? `${wallet.arcade} von ${ARCADE.length} besiegt` : 'Acht Gegner bis zum Endboss'; document.querySelector('.t1').classList.toggle('first', t === 0);
+  }
+  drills(box, list, go, keys) { $(box).replaceChildren(...list.map((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('div'); b.type = 'button'; n.textContent = (keys ? '' : i + 1 + '. ') + q.name; if (wallet.learned.includes(q.id)) b.className = 'ok'; b.append(n); if (keys) { k.append(...keyChips(q.keys)); b.append(k); } b.onclick = () => go(i); return b; })); }
+  tutorial() { const n = LESSONS.findIndex(q => !wallet.learned.includes(q.id)), all = n < 0; $('tutlead').textContent = all ? 'Alles gelernt! Du kannst jede Übung wiederholen. Mehr Folgen gibt es im Training.' : 'Neun kurze Übungen, zusammen etwa fünf Minuten. Am Ende gibt es 60 Taler.'; $('tutgo').textContent = all ? 'Von vorn' : n ? 'Weitermachen' : 'Los geht es'; $('tutgo').onclick = () => this.on.lesson(all ? 0 : n); this.drills('tutlist', LESSONS, i => this.on.lesson(i)); }
   // Arcade: acht Gegner in einer Reihe, geschafft sind die ersten wallet.arcade
   arcade() {
     $('acards').replaceChildren(...ARCADE.map((a, i) => {
@@ -105,11 +116,9 @@ export class Menu {
     if (mine && this.pending !== code) { this.pending = code; $('pcode').value = code; $('pinfo').textContent = `Gefunden: ${names}. Das ersetzt deine jetzigen Kämpfer auf diesem Gerät. Tippe noch einmal auf Laden, um zu bestätigen.`; return; }
     this.pending = null; apply(slots); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
   }
-  // entry = Bildschirm, der direkt aus der Pause geöffnet wurde (null, sobald der alte Kampf weg ist)
   show(screen) {
-    if (this.screen === 'pause' && ['fighter', 'npc'].includes(screen)) this.entry = screen; else if (['title', 'pause'].includes(screen)) this.entry = null;
-    if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter zum Gegner' : 'Fertig'; }
-    if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks();
+    if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
+    if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); this.on.show(screen);
   }
 }

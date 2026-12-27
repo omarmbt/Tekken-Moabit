@@ -17,6 +17,12 @@ Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`).
 Waffen: `ARMED` in moves.js ersetzt die Schläge je Waffe (`schwert_jab` usw.). Ki-Bomben und Pfeile: `SHOTS`, Zustand `shoot`, Liste `state.shots`. Fliegen: Sprung halten, Zustand `fly`, Flugkraft `fly`, Werte in `FLY`.
 Figuren-Baukasten: `assets/figuren/<m|f|w>/<teil>.bin`, gebaut mit `python3 tools/figuren/modelle.py [m|f|w] [teil ...]` (braucht numpy, scikit-image, fast-simplification). `tools/schau.html` zeigt Figuren und Haltungen zum Prüfen (`?s=jab:8&looks=[...]`).
 Profil: Riko und Amal sind fest, dazu drei eigene Plätze mit Level (höchstens 10 Punkte je Wert, Wirkung bewusst klein). Liegt in localStorage, Umzug über einen Link mit `#profil=`. Eingelesene Daten immer über `cleanSlot`/`cleanLook` prüfen. Eine Online-Speicherung gibt es noch nicht, sie soll in `profile.js` andocken.
+Kombos: Folgen über `chain` in MOVES (auch `jump`), Richtung + Knopf über `MOVE_FOR` (fwd/up/back, runter = wie Ducken), Eingabe-Bits `IN.UP`/`IN.DOWN` (Bild hoch/runter). Übungslisten `COMBOS` und `TURNS`; ein Test prüft, dass jede Folge mit jeder Waffe lückenlos trifft. Spezial am Ende einer Folge = `flow`, 15 % mehr.
+Waffen: Regel `arms` (0 Fäuste, 1 fallen in die Arena, 2 eigene). `state.arm` = Waffe am Boden, `uses` = Treffer bis sie zerbricht (-1 = unbegrenzt), `disarm` bei Griff und Spezial. Waffen kauft man nicht.
+Kampfstile: `ARTS` in poses.js, nur Optik (Haltung, Schläge, Auftritt `SIGN`), Feld `art` im Aussehen.
+Einlauf: `SHOW` in fight.js (überspringbar, online nur gemeinsam), Kamera `introCam` in view.js. Revanche ohne Einlauf.
+Tutorial und Training: `ui/coach.js` (erkennt, macht vor, zählt), Fortschritt in `wallet.learned`.
+Menü: Start, Hauptmenü mit fünf Kacheln, dann Schritt 1 Kämpfer, 2 Gegner, 3 Arena. Regel des Besitzers: übersichtlich, pro Bildschirm eine Entscheidung, Seltenes hinter „Mehr“ oder „Feinheiten“. Ergebnis zählt hoch und vergibt Punkte direkt (`tally`, `spend` in main.js).
 Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/over/done. Perfekter Block `PARRY`, Griff `throw` (Block + Waffe), Wut `RAGE`, Strahlenduell `DUEL`. Computergegner fliegen Fliegenden nach (Test vorhanden, nicht kaputt machen).
 Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `link.js` (Transport: mehrere freie MQTT-Vermittler gleichzeitig, mit dem Raumcode verschlüsselt, dazu WebRTC als schnelle Abkürzung), `room.js` (Raum, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener MQTT-Vermittler über WebSocket und `?vermittler=localhost:9001` (`&umweg=1` = ohne Abkürzung). Echtes Internet: `tools/netz.html` auf zwei Geräten.
 Bewegung: `motion.js` (weiche Übergänge, Füße stehen fest auf dem Boden, Federn, Blick), Schläge in `poses.js` holen aus und schwingen nach. Gesicht, Metall, Leder, Stoff, Haarsträhnen und Kampfschaden malt der Grafikchip (`model.js`, Punktart in `aHead.w`). Farbstimmung: `moody` in build.js.
@@ -45,9 +51,7 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 4.2 (dazu neuer Look, Bewegungen, Kampfschaden, Online ohne PeerJS), davor: dazu Mimik, Muskeln, neue Spezialeffekte, größere Arenen, Weglaufen, Zuschauer mit Flaggen, Birkenstraße, Element-Wirkung, einstellbare Regeln, Drehen und Zoomen im Editor
-2. Tutorial im Training und höchstens fünf besondere Tastenfolgen, einfache Steuerung mit weniger Knöpfen
-3. Kampfstile je Figur (Taekwondo, Boxen, Judo/Ringen, Capoeira, Karate/Kung-Fu): gleiche Knöpfe und Werte, andere Tritte und Würfe
-4. Online: Warteraum im Box-Gym mit Bereit-Knopf und Countdown
-5. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
-6. Online-Speicherung der Profile
+1. Fertig bis 5.0: neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+2. Online: Warteraum im Box-Gym mit Bereit-Knopf und Countdown
+3. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
+4. Online-Speicherung der Profile

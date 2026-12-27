@@ -5,7 +5,7 @@ import { EXTRAS } from '../data/extras.js';
 import { owns, buy, wallet, STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
-const TABS = { koerper: 'Körper', gesicht: 'Gesicht', haare: 'Haare', outfit: 'Outfit', waffe: 'Waffe', sieg: 'Sieg', werte: 'Werte' };
+const TABS = { koerper: 'Körper', gesicht: 'Gesicht', haare: 'Haare', outfit: 'Outfit', waffe: 'Kampf', sieg: 'Sieg', werte: 'Werte' };
 
 export const newSlot = () => ({ name: 'NEU', look: cleanLook({ ...DEFAULT_LOOK }), level: 1, xp: 0, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])), wins: 0 });
 
@@ -40,7 +40,7 @@ export class Editor {
     else if (this.tab === 'haare') B.append(this.chips('Frisur', OPTIONS.style, 'style'), this.swatch('Haarfarbe', 'hair'), this.chips('Kopfbedeckung', OPTIONS.hat, 'hat'));
     else if (this.tab === 'outfit') B.append(this.chips('Kampfkleidung', OPTIONS.outfit, 'outfit'), this.swatch('Hauptfarbe', 'main'), this.swatch('Zweitfarbe', 'second'));
     else if (this.tab === 'sieg') B.append(this.chips('Siegerpose', OPTIONS.pose, 'pose'), this.chips('Farbe der Item-Aura', OPTIONS.aura, 'aura'), el('p', 'hint', `Du hast ${wallet.coins} Taler. Freigeschaltet wird nur Aussehen, nichts davon macht stärker.`));
-    else if (this.tab === 'waffe') { B.append(this.chips('', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '.')); }
+    else if (this.tab === 'waffe') { B.append(this.chips('Kampfstil', OPTIONS.art, 'art'), el('p', 'hint', 'Der Stil ändert Haltung, Schläge, Kicks und deinen Auftritt. Alle Stile sind gleich stark.'), this.chips('Eigene Waffe', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '. Sie zählt nur bei der Regel „Eigene Waffe“.')); }
     else {
       const free = points(this.f), full = this.f.level >= LEVEL_MAX, bar = el('div', 'xp'), i = el('i'); i.style.transform = `scaleX(${full ? 1 : this.f.xp / need(this.f.level)})`; bar.append(i);
       B.append(el('h3', '', `Level ${this.f.level}` + (full ? ' (Maximum)' : `, noch ${need(this.f.level) - this.f.xp} Erfahrung bis Level ${this.f.level + 1}`)), bar, el('p', 'hint', free ? `${free} ${free === 1 ? 'Punkt' : 'Punkte'} zu vergeben` : 'Erfahrung gibt es für Kämpfe gegen angreifende Gegner. Jedes Level bringt einen Punkt.'));
