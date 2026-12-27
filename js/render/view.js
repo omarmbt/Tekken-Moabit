@@ -57,7 +57,7 @@ export class View {
   cast(s) {
     while (this.views.length > s.f.length) { this.views.pop()?.dispose(); this.ids.pop(); this.looks.pop(); } // von vier zurück auf zwei
     s.f.forEach((f, i) => {
-      const look = (FIGHTERS[f.id] || FIGHTERS.riko).look, id = [f.id, f.el, f.w0, look.sex, look.figur].join(), old = this.views[i];
+      const look = !i && this.menu?.look || (FIGHTERS[f.id] || FIGHTERS.riko).look, /* menu.look: Anprobe im Shop */ id = [f.id, f.el, f.w0, look.sex, look.figur].join(), old = this.views[i];
       if (this.ids[i] !== id) { // neue Figur: die alte bleibt sichtbar, bis alle Teile geladen sind
         this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0);
         this.loading = Promise.all([this.loading, v.ready.then(() => { old?.dispose(); this.prime(); })]);
@@ -109,7 +109,7 @@ export class View {
     if (e.type === 'duel') { this.shake = .16; this.fx.glow(f.x, 1.2, f.z, 5, '#ffffff', .3); return; }
     if (e.type === 'round') { this.arena.reset(); return; }
     if (e.kind === 'ki' && ['hit', 'block', 'break'].includes(e.type)) shotBurst(this.fx, f.el, el, e.x, e.y, e.z, 1);
-    if (e.type === 'hit') { if (f.power > 0 && !e.kind && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); if (s.gym) { if (e.bag) this.swing(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, 1); this.fx.glow(e.x, e.y, e.z, 1.2, '#ffd9a0', .1); this.shake = Math.max(this.shake, e.power * .004); return; } this.fx.hit(e, f, el); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.move === 'special' || e.ko) this.zoom = 1; }
+    if (e.type === 'hit') { if (f.power > 0 && !e.kind && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); if (s.gym) { if (e.bag) this.swing(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, 1); this.fx.glow(e.x, e.y, e.z, 1.2, '#ffd9a0', .1); this.shake = Math.max(this.shake, e.power * .004); return; } this.fx.hit(e, f, el, this.views[e.who].look.spark); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.move === 'special' || e.ko) this.zoom = 1; }
     else if (e.type === 'slam') {
       this.fx.glow(e.x, .6, e.z, 5, el.light, .4); this.fx.ring(e.x, e.z, el.light, .5, 9, .5); this.fx.ring(e.x, e.z, el.color, .2, 6, .6);
       this.shake = [0, .16, .3, .3][e.level]; this.fx.scar(e.x, e.z, e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level).slam(this.context({ id: e.id, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[to], 0, -1), e.x, e.z);

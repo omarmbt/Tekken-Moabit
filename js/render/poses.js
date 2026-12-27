@@ -240,6 +240,8 @@ const WIN = {
   jubel: [[0, P.hero], [14, P.jubel, 'out'], [40, P.jubel2], [66, P.jubel], [92, P.jubel2], [120, P.jubel]],
   muskeln: [[0, P.hero], [16, P.muskel1, 'out'], [58, P.muskel1], [72, P.muskel2, 'out'], [116, P.muskel2], [130, P.muskel1]],
   verbeugen: [[0, P.hero], [22, P.bow], [64, P.bow], [90, P.hero], [130, P.hero]],
+  boxen: [[0, P.hero], [12, P.jab1, 'out'], [20, P.cross1, 'out'], [30, P.jab1, 'out'], [38, P.cross1, 'out'], [52, P.hook1, 'out'], [70, P.upper1, 'out'], [90, P.jubel, 'out'], [130, P.jubel2]],
+  kicks: [[0, P.hero], [14, P.kick0, 'out'], [26, P.high1, 'out'], [44, P.high1], [56, P.kick0, 'out'], [68, spinY(P.spin0, 200), 'lin'], [78, spinY(P.spin1, 360), 'out'], [96, spinY(P.spin1, 360)], [116, spinY(P.muskel1, 360), 'out'], [146, spinY(P.muskel1, 360)]],
   tanz: [[0, P.hero], [12, P.tanz1, 'out'], [26, P.tanz2, 'out'], [40, P.tanz1, 'out'], [54, P.tanz2, 'out'], [70, spinY(P.jubel, 360), 'lin'], [84, spinY(P.tanz1, 360), 'out'], [98, spinY(P.tanz2, 360), 'out'], [120, spinY(P.jubel, 360), 'out']],
 };
 const QUICK = { a: [[0, P.spec1], [8, P.spec1], [20, P.pull, 'out'], [30, P.pull], [34, P.push, 'out'], [66, P.push], [98, P.guard]],

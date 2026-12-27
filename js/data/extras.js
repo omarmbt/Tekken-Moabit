@@ -1,16 +1,25 @@
-// Freischalten: Taler gibt es für Siege, Arcade und Tagesaufgaben. Alles nur Aussehen, nichts davon macht stärker.
+// Shop: Taler gibt es für jeden Kampf, Arcade, Tagesaufgaben und in Level-Geschenken. icon/bg = Bild auf der Karte, sonst ein Porträt. Alles nur Aussehen, nichts davon macht stärker.
 export const EXTRAS = {
   'hat:brille':   { name: 'Sonnenbrille', price: 60 },
   'hat:maske':    { name: 'Kampfmaske', price: 90 },
   'hat:krone':    { name: 'Krone', gate: 'arcade', info: 'Arcade durchspielen' },
   'outfit:schatten': { name: 'Schattenanzug', price: 200 },
   'outfit:champion': { name: 'Champion', price: 400 },
-  'aura:gold':    { name: 'Goldaura', price: 120 },
-  'aura:sterne':  { name: 'Sternenaura', price: 150 },
-  'aura:regenbogen': { name: 'Regenbogenaura', price: 250 },
-  'pose:muskeln': { name: 'Muskeln', price: 50 },
-  'pose:verbeugen': { name: 'Verbeugung', price: 50 },
-  'pose:tanz':    { name: 'Siegertanz', price: 140 },
+  'aura:eis':     { name: 'Eisaura', price: 80, bg: 'linear-gradient(#e8fbff, #4fc3ff)' },
+  'aura:gift':    { name: 'Giftaura', price: 80, bg: 'linear-gradient(#e4ff9a, #3fae2a)' },
+  'aura:gold':    { name: 'Goldaura', price: 120, bg: 'linear-gradient(#fff3b0, #ffb81f)' },
+  'aura:sterne':  { name: 'Sternenaura', price: 150, bg: 'linear-gradient(#ffffff, #5a6cff)' },
+  'aura:regenbogen': { name: 'Regenbogenaura', price: 250, bg: 'linear-gradient(90deg, #ff4a4a, #ffd21f, #3fcf6a, #3d9bff, #b04aff)' },
+  'pose:muskeln': { name: 'Muskeln', price: 50, icon: '💪' },
+  'pose:verbeugen': { name: 'Verbeugung', price: 50, icon: '🙇' },
+  'pose:boxen':   { name: 'Schattenboxen', price: 110, icon: '🥊' },
+  'pose:tanz':    { name: 'Siegertanz', price: 140, icon: '🕺' },
+  'pose:kicks':   { name: 'Kick-Show', price: 180, icon: '🦵' },
+  'spark:gold':   { name: 'Goldfunken', price: 70, bg: 'radial-gradient(#fff, #ffd21f 35%, #7a4a00)' },
+  'spark:neon':   { name: 'Neonfunken', price: 110, bg: 'radial-gradient(#fff, #ff3df0 35%, #1d2bff)' },
+  'spark:sterne': { name: 'Sternenregen', price: 140, icon: '⭐' },
+  'spark:konfetti': { name: 'Konfetti', price: 160, icon: '🎉' },
+  'spark:blitz':  { name: 'Blitzschlag', price: 200, icon: '⚡' },
 };
 // Tagesaufgaben: count sagt, wie viel ein Kampf dazu beiträgt. m = Ergebnis (siehe main.js)
 export const TASKS = [
@@ -24,6 +33,8 @@ export const TASKS = [
   { id: 'arcade', text: 'Schaffe 3 Arcade-Kämpfe', goal: 3, count: m => +(m.won && m.mode === 'arcade') },
   { id: 'strong', text: 'Besiege „Stark“ oder „Sehr stark“', goal: 1, count: m => +(m.won && ['strong', 'boss'].includes(m.level)) },
 ];
+// Geschenk bei jedem Level: Taler oder ein Teil bis zu diesem Preis, das man noch nicht hat
+export const GIFT = { min: 40, max: 90, item: .35, upTo: 160 };
 export const TASK_REWARD = 40, ALL_REWARD = 60;
 export function tasksFor(day) { // drei Aufgaben, für alle am selben Tag gleich
   let h = 0; for (const c of day) h = (h * 31 + c.charCodeAt(0)) % 100003; const pool = [...TASKS], out = []; for (let i = 0; i < 3; i++) { h = (h * 48271 + 11) % 2147483647; out.push(pool.splice(h % pool.length, 1)[0]); } return out;

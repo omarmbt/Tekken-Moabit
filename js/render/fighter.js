@@ -59,7 +59,7 @@ export class FighterView {
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
   aura(on, left, time, rage) {
     if (this.auraOn !== on) { this.auraOn = on; if (this.meshes[1]) this.meshes[1].visible = on; } if (!on) return; const c = this.auraMat.color, a = this.look.aura;
-    if (rage) c.set('#ff2f1f'); else if (a === 'gold') c.set('#ffb81f'); else if (a === 'regenbogen') c.setHSL(time * .5 % 1, 1, .5); else if (a === 'sterne') c.setHSL(.6 + Math.sin(time * 3) * .08, .9, .6 + Math.sin(time * 17) * .15); else c.copy(this.elColor);
+    if (rage) c.set('#ff2f1f'); else if (a === 'gold') c.set('#ffb81f'); else if (a === 'eis') c.set('#8fe6ff'); else if (a === 'gift') c.set('#7dff3a'); else if (a === 'regenbogen') c.setHSL(time * .5 % 1, 1, .5); else if (a === 'sterne') c.setHSL(.6 + Math.sin(time * 3) * .08, .9, .6 + Math.sin(time * 17) * .15); else c.copy(this.elColor);
     this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : .55 + Math.sin(time * 11) * .2;
   }
   // Kampfschaden: 0 = heil, 1 = zerfetzt. Im Match bleibt der schlimmste Stand, im Training heilt er mit

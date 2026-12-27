@@ -17,6 +17,14 @@ const T = (d, s = 128) => canvasTexture(s, s, d);
 const drop = (c, k, dy) => { c.beginPath(); c.moveTo(64, 8 + dy); c.bezierCurveTo(64 + 14 * k, 40, 64 + 46 * k, 58, 64 + 40 * k, 90); c.bezierCurveTo(64 + 30 * k, 124, 64 - 30 * k, 124, 64 - 40 * k, 90); c.bezierCurveTo(64 - 44 * k, 66, 64 - 16 * k, 54, 64, 8 + dy); c.fill(); };
 const layers = (c, list) => list.forEach(([k, col, dy]) => { c.fillStyle = col; drop(c, k, dy); });
 
+// Trefferfunken aus dem Shop: tint = Farben der Funken, glow = Lichtschein, tex = zusätzliche Teilchen
+const SPARKS = {
+  gold: { tint: ['#ffd21f', '#fff0a0', '#ffae1f'], glow: '#ffd21f' },
+  neon: { tint: ['#ff3df0', '#3df0ff', '#8a5aff'], glow: '#ff3df0' },
+  sterne: { tint: ['#fff0a0'], glow: '#ffe27a', tex: 'dizzy', n: 3, g: 6, size: .17, life: .55 },
+  konfetti: { tex: 'papier', n: 7, g: 5, size: .07, aspect: .6, life: .8, col: ['#ff4a4a', '#ffd21f', '#3fcf6a', '#3d9bff', '#ff6ad5'] },
+  blitz: { tint: ['#ffe21f', '#ffffff'], glow: '#ffe21f', tex: 'bolt', n: 2, g: 2, size: .26, life: .3 },
+};
 export class Effects {
   constructor(scene) {
     this.scene = scene; this.k = 1; this.live = []; this.free = { true: [], false: [] }; this.rx = 1; this.rz = 0; this.v = new THREE.Vector3();
@@ -29,6 +37,8 @@ export class Effects {
       shock: T((c, W) => { const m = W / 2, g = c.createRadialGradient(m, m, m * .55, m, m, m); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.55, 'rgba(255,225,180,.28)'); g.addColorStop(.84, 'rgba(255,250,240,1)'); g.addColorStop(.92, 'rgba(255,190,120,.35)'); g.addColorStop(1, 'rgba(255,140,60,0)'); c.fillStyle = g; c.fillRect(0, 0, W, W); }, 256),
       ray: T((c, W) => { const m = W / 2; for (const [w, l, a] of [[.12, 1, .5], [.045, .92, 1]]) for (const q of [-1, 1]) { const g = c.createLinearGradient(m, 0, m + q * m * l, 0); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(m, m - W * w); c.lineTo(m + q * m * l, m); c.lineTo(m, m + W * w); c.fill(); } }, 256),
       shard: T((c, W) => { const g = c.createLinearGradient(0, 0, 0, W); g.addColorStop(0, 'rgba(255,120,30,0)'); g.addColorStop(.6, '#ff9a3a'); g.addColorStop(1, '#fff4d0'); c.fillStyle = g; c.beginPath(); c.moveTo(32, 0); c.lineTo(37, 54); c.arc(32, 56, 5, 0, 3.14); c.closePath(); c.fill(); }, 64),
+      spark: T(c => { const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, '#fff'); c.fillStyle = g; c.beginPath(); c.moveTo(32, 0); c.lineTo(38, 54); c.arc(32, 56, 6, 0, 3.14); c.closePath(); c.fill(); }, 64),
+      papier: T(c => { c.fillStyle = '#fff'; c.fillRect(14, 4, 36, 56); }, 64),
       puff: T((c) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, d = i ? 20 : 0, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, r = 26 + (i * 7 % 5) * 3, v = y > 66 ? 205 : 250, g = c.createRadialGradient(x, y - 5, 1, x, y, r); g.addColorStop(0, `rgba(${v},${v},${v},.75)`); g.addColorStop(.6, `rgba(${v},${v},${v},.34)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } }),
       glow: T((c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }),
       fire: T(c => layers(c, [[1.12, '#8f1a2c', 0], [.94, '#ff5a1f', 8], [.62, '#ffb21f', 34], [.34, '#fff6c4', 60]])),
@@ -78,16 +88,22 @@ export class Effects {
   ring(x, z, color, size = .5, grow = 9, life = .5) { const r = this.rings[this.nextRing = (this.nextRing + 1) % this.rings.length]; r.m.position.set(x, .03, z); r.m.material.color.set(color); Object.assign(r, { t: 0, life, size, grow }); }
   rock(x, y, z, vx, vy, vz, size = 1, life = .9) { const r = this.rocks[this.nextRock = (this.nextRock + 1) % this.rocks.length]; r.g.position.set(x, y, z); r.g.rotation.set(R() * 6, R() * 6, R() * 6); r.v.set(vx, vy, vz); Object.assign(r, { t: 0, life, s: size }); return r; }
 
-  hit(e, f, el) {
+  hit(e, f, el, spark) {
+    if (SPARKS[spark] && !e.quiet) { this.sparks(SPARKS[spark], e, f); spark = SPARKS[spark]; } else spark = null; const tint = i => spark?.tint?.[i % spark.tint.length];
     const k = .36 + e.power * .034, dir = Math.sign(f.fx * this.rx + f.fz * this.rz) || 1;
     if (this.blood && !e.quiet && !e.kind) this.bleed(e, f);
     const hard = e.power >= 9 || e.ko, P = { x: e.x, y: e.y, z: e.z }; // leicht: kurzer Funke. hart: Druckwelle, Lichtstrahl quer zum Schlag, mehr Funken
-    this.spawn('hit', { ...P, size: k * (hard ? .8 : .62), grow: hard ? 1.6 : 1.1, life: hard ? .15 : .11, rot: R() * 6, color: e.quiet ? el.light : undefined, add: true }); this.glow(e.x, e.y, e.z, hard ? .85 : .5, e.quiet ? el.light : '#ffb070', hard ? .18 : .11);
+    this.spawn('hit', { ...P, size: k * (hard ? .8 : .62), grow: hard ? 1.6 : 1.1, life: hard ? .15 : .11, rot: R() * 6, color: e.quiet ? el.light : undefined, add: true }); this.glow(e.x, e.y, e.z, hard ? .85 : .5, e.quiet ? el.light : spark?.glow || '#ffb070', hard ? .18 : .11);
     if (hard) { this.spawn('shock', { ...P, size: .22, grow: e.ko ? 9 : 6 + e.power * .1, life: .2, alpha: .85, add: true }); for (let i = 0; i < (e.ko ? 3 : 2); i++) this.spawn('ray', { ...P, size: .1, grow: .25, aspect: (e.ko ? 26 : 13 + e.power * .5) / (1 + i * .7), life: .13 + i * .04, rot: i ? R() * 3.1 : Math.PI / 2 + (R() - .5) * .7, color: e.quiet ? el.light : '#ffe2b8', add: true }); }
     const n = Math.round((3 + e.power * .75) * this.k);
-    for (let i = 0; i < n; i++) { const a = (R() - .5) * (hard ? 2.6 : 1.9), v = (hard ? 3.4 : 2.4) + R() * R() * (hard ? 7 : 4); this.spawn('shard', { ...P, vr: Math.cos(a) * v * dir, vy: Math.sin(a) * v + .8, g: 9, size: .12 + R() * .16, aspect: .42, life: .18 + R() * .26, align: true, add: true }); }
+    for (let i = 0; i < n; i++) { const a = (R() - .5) * (hard ? 2.6 : 1.9), v = (hard ? 3.4 : 2.4) + R() * R() * (hard ? 7 : 4); this.spawn(spark?.tint ? 'spark' : 'shard', { ...P, color: tint(i), vr: Math.cos(a) * v * dir, vy: Math.sin(a) * v + .8, g: 9, size: .12 + R() * .16, aspect: .42, life: .18 + R() * .26, align: true, add: true }); }
     const w = e.quiet ? null : e.ko ? 'ko' : null;
     if (w) this.spawn(w, { x: e.x + this.rx * dir * .25, y: Math.min(e.y + .6, 1.95), z: e.z + this.rz * dir * .25, size: .56, aspect: 2, grow: .35, life: .62, vy: .5, order: 7, pop: true });
+  }
+  // Gekaufte Trefferfunken: ein paar besondere Teilchen zusätzlich
+  sparks(S, e, f) {
+    const hard = e.power >= 9 || e.ko, dir = Math.sign(f.fx * this.rx + f.fz * this.rz) || 1, n = S.tex ? Math.ceil((hard ? S.n * 2 : S.n) * this.k) : 0;
+    for (let i = 0; i < n; i++) { const a = (R() - .5) * 2.4, v = 1.6 + R() * (hard ? 4 : 2.4); this.spawn(S.tex, { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v * dir, vy: Math.sin(a) * v + 1.4, g: S.g, size: S.size * (.7 + R() * .6), aspect: S.aspect || 1, life: S.life * (.7 + R() * .6), rot: R() * 6, spin: (R() - .5) * 14, color: S.col?.[i % S.col.length], order: 6 }); }
   }
   // Blut (abschaltbar): Tropfen in Schlagrichtung und ein Fleck am Boden
   bleed(e, f) {

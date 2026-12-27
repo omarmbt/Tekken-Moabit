@@ -394,3 +394,20 @@ test('Raum: der Kampf startet nur, wenn der Gastgeber drückt', async () => {
   r.setOpts({ arena: 'gym' }); r.start(); assert.equal(seen.length, 1); assert.equal(seen[0].opts.arena, 'gym'); assert.equal(r.canStart, false);
   const g = new Room({ update() {}, match: i => seen.push(i) }, 'x'); g.host = false; g.players = [{ id: 0 }, { id: 1 }]; assert.equal(g.canStart, false); g.start(); assert.equal(seen.length, 1);
 });
+
+// ---- Shop und Geschenke ----
+import { EXTRAS, GIFT } from '../js/data/extras.js';
+import { OPTIONS } from '../js/data/looks.js';
+test('Shop: jedes Teil gibt es wirklich, fremdes Aussehen wird geprüft', () => {
+  for (const [key, x] of Object.entries(EXTRAS)) { const [k, v] = key.split(':'); assert.ok(OPTIONS[k].some(([q]) => q === v), key); assert.ok(x.price > 0 || x.gate, key); assert.equal(cleanLook({ [k]: v })[k], v); }
+  assert.equal(cleanLook({ spark: 'gibtsnicht' }).spark, 'normal'); assert.equal(cleanLook({}).spark, 'normal');
+});
+test('Level-Geschenk: je Level eins, Taler oder ein neues Teil, nie doppelt', () => {
+  P.wallet.gifts = 0; P.wallet.coins = 0; P.wallet.owned = []; const f = { level: 1, xp: 0 }, up = P.gainXp(f, 300); assert.ok(up >= 2); assert.equal(P.wallet.gifts, up); assert.equal(P.gainXp({ level: 1, xp: 0 }, 5), 0); assert.equal(P.wallet.gifts, up);
+  const g = P.openGift(() => .9); assert.ok(g.coins >= GIFT.min && g.coins <= GIFT.max); assert.equal(P.wallet.coins, g.coins); assert.equal(P.wallet.gifts, up - 1);
+  P.wallet.gifts = 60; const seen = new Set(); for (let i = 0; i < 60; i++) { const q = P.openGift(() => 0); if (q.key) { assert.ok(!seen.has(q.key)); assert.ok(EXTRAS[q.key].price <= GIFT.upTo); seen.add(q.key); } else assert.ok(q.coins > 0); } assert.ok(seen.size > 5); assert.equal(P.openGift(), null); P.wallet.owned = [];
+});
+test('Taler, Teile und Geschenke überstehen den Sicherungslink', () => {
+  const old = FIGHTERS.p1, look = cleanLook({ spark: 'gold' }); FIGHTERS.p1 = { name: 'A', look, level: 3, xp: 0, stats: { kraft: 0, leben: 0, tempo: 0, energie: 0 }, wins: 0 }; P.wallet.coins = 77; P.wallet.gifts = 2; P.wallet.owned = ['spark:gold'];
+  const s = P.fromCode(P.toCode()); FIGHTERS.p1 = old; assert.equal(s.wallet.coins, 77); assert.equal(s.wallet.gifts, 2); assert.deepEqual(s.wallet.owned, ['spark:gold']); assert.equal(s[0].look.spark, 'gold'); P.wallet.owned = []; P.wallet.gifts = 0;
+});

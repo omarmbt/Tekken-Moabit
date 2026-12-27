@@ -115,7 +115,7 @@ export class Menu {
   }
   tasks() {
     $('tlist').replaceChildren(...daily().map(t => { const li = document.createElement('li'), b = document.createElement('span'), u = document.createElement('u'), i = document.createElement('i'), n = document.createElement('b'); b.textContent = t.text; i.style.transform = `scaleX(${t.have / t.goal})`; u.append(i); n.textContent = t.have >= t.goal ? 'Geschafft' : `${Math.floor(t.have)} / ${t.goal}`; li.append(b, u, n); return li; }));
-    $('tcoins').textContent = wallet.coins + ' Taler'; $('tinfo').textContent = `Jede Aufgabe bringt ${TASK_REWARD} Taler, alle drei zusammen noch einmal ${ALL_REWARD}. Morgen gibt es neue. Mit Talern schaltest du im Editor Outfits, Auren und Siegerposen frei: Kämpfen, eigenen Kämpfer wählen, Anpassen.`;
+    $('tcoins').textContent = wallet.coins + ' Taler'; $('tinfo').textContent = `Jede Aufgabe bringt ${TASK_REWARD} Taler, alle drei zusammen noch einmal ${ALL_REWARD}. Morgen gibt es neue. Ausgeben kannst du sie im Shop.`;
   }
   restore(code) {
     const slots = fromCode(code); if (!slots) { $('pinfo').textContent = 'Das ist kein gültiger Sicherungslink.'; return; }
