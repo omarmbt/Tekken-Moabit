@@ -90,7 +90,7 @@ export function createState({ p1, p2, p3 = null, p4 = null, refill = true, items
   const R = rules ? cleanRules(rules) : { need: MATCH.need, time: MATCH.time / 60, hp: 100, arms: 2 }, big = q => { const p = R.arms === 2 ? q : { ...q, weapon: 'faust' }; return match ? { ...p, bulk: (p.bulk || 1) * R.hp / 100 } : p; };
   const who = p3 && p4 ? [p1, p2, p3, p4] : [p1, p2], n = who.length, combo = () => ({ hits: 0, dmg: 0, last: 0, t: 0 });
   const stat = () => ({ dmg: 0, hits: 0, best: 0, parry: 0, grab: 0, special: 0, ki: 0 });
-  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: who.map(stat), duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show && n === 2, both, soft, gym, limit, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: who.map((p, i) => newFighter(big(p), i, n)), combo: who.map(combo), events: [] };
+  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: who.map(stat), duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, cines: [], duels: [], shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show && n === 2, both, soft, gym, limit, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: who.map((p, i) => newFighter(big(p), i, n)), combo: who.map(combo), events: [] };
 }
 
 export const distance = (a, b) => Math.sqrt(sq(a.x - b.x) + sq(a.z - b.z));
@@ -101,11 +101,18 @@ function face(f, o) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.sqrt(dx * d
 const FREE = new Set(['idle', 'walk', 'run', 'crouch', 'block', 'cblock', 'jump', 'fly', 'dash', 'getup']);
 function aim(s, i, input) {
   const f = s.f[i]; if (s.f.length < 3 || !FREE.has(f.state)) return; const dir = dirOf(input); let best = -1, score = 1e9;
-  for (const k of foes(s, i)) { const o = s.f[k]; if (o.hp <= 0) continue; const d = distance(f, o) || 1, q = d - (k === f.tg ? .9 : 0) + (o.state === 'down' ? 1.2 : 0) - (dir ? 1.6 * ((o.x - f.x) * dir[0] + (o.z - f.z) * dir[1]) / d : 0); if (q < score) { score = q; best = k; } }
+  for (const k of foes(s, i)) { const o = s.f[k]; if (o.hp <= 0) continue; const d = distance(f, o) || 1, q = d - (k === f.tg ? .9 : 0) + (o.state === 'down' ? 1.2 : bound(s, o) ? 4 : 0) - (dir ? 1.6 * ((o.x - f.x) * dir[0] + (o.z - f.z) * dir[1]) / d : 0); if (q < score) { score = q; best = k; } }
   if (best >= 0) f.tg = best;
 }
+// Szenen und Duelle: zu zweit gibt es höchstens eins (s.cine, s.duel) und alles andere wartet.
+// Zu viert laufen sie neben dem Kampf her (s.cines, s.duels): nur die Beteiligten sind gebunden, alle anderen kämpfen weiter.
+const crowd = s => s.f.length > 2, BOUND = new Set(['cineA', 'cineD', 'duel']), bound = (s, f) => crowd(s) && BOUND.has(f.state);
+export const sceneOf = (s, i) => s.cine || (i >= 0 && s.cines.find(c => c.who === i || c.to === i || c.mate === i)) || null;
+export const duelOf = (s, i) => s.duel || s.duels.find(q => q.who.includes(i)) || null;
+// Durch wessen Augen sieht man? Durch die eigenen, nach dem K.o. durch die des Partners. -1 = Zuschauer
+export const eyeOf = (s, me) => { const m = me >= 0 ? mateOf(s, me) : -1; return m >= 0 && s.f[me].hp <= 0 && s.f[m].hp > 0 ? m : me; };
 // Unberührbar: am Boden, gerade geschützt, oder in der Luft nach zu vielen Treffern (dann fällt er in Ruhe zu Boden)
-const spared = (s, d) => ['down', 'getup', 'ko'].includes(d.state) || d.hp <= 0 || d.safe > 0 || s.limit && d.state === 'airhit' && (d.taken >= COMBO_MAX || d.lock >= LOCK.time);
+const spared = (s, d) => ['down', 'getup', 'ko'].includes(d.state) || d.hp <= 0 || d.safe > 0 || bound(s, d) || s.limit && d.state === 'airhit' && (d.taken >= COMBO_MAX || d.lock >= LOCK.time);
 const used = f => { f.safe = Math.min(f.safe, LOCK.own); };
 const calm = f => { f.taken = f.lock = f.loose = 0; f.crack = false; }, crack = d => { d.crack = true; d.taken = Math.max(d.taken, 2); };
 const locked = (s, d) => s.limit && (d.taken >= LOCK.hits || d.lock >= LOCK.time);
@@ -113,7 +120,7 @@ const locked = (s, d) => s.limit && (d.taken >= LOCK.hits || d.lock >= LOCK.time
 function burst(s, j) {
   const d = s.f[j]; calm(d); d.safe = LOCK.safe; d.guard = Math.max(d.guard, MAX_GUARD * .6); d.move = null; d.buf = null; d.vx = d.vz = 0; set(d, 'idle');
   if (!s.gym) for (const k of foes(s, j)) { // im Gym rechnet jeder nur sich selbst
-    const o = s.f[k], dx = o.x - d.x, dz = o.z - d.z, q = Math.sqrt(dx * dx + dz * dz); if (o.hp <= 0 || q > LOCK.near || HURT.has(o.state) || ['getup', 'broken', 'throwA'].includes(o.state)) continue;
+    const o = s.f[k], dx = o.x - d.x, dz = o.z - d.z, q = Math.sqrt(dx * dx + dz * dz); if (o.hp <= 0 || q > LOCK.near || HURT.has(o.state) || bound(s, o) || ['getup', 'broken', 'throwA'].includes(o.state)) continue;
     const ux = q > .05 ? dx / q : d.fx, uz = q > .05 ? dz / q : d.fz; o.move = null; o.buf = null; o.flying = false; o.armor = 0; o.fx = -ux; o.fz = -uz;
     if (o.y > 0) { o.jumps = 2; o.vx = ux * .07; o.vz = uz * .07; set(o, 'jump'); } else { o.vx = ux * LOCK.push; o.vz = uz * LOCK.push; o.stun = LOCK.stun; set(o, 'bstun'); }
   }
@@ -218,7 +225,7 @@ function itemStep(s) {
     return;
   }
   s.item.t++;
-  const take = s.f.findIndex(f => f.y < 1.2 && f.hp > 0 && !HURT.has(f.state) && f.state !== 'getup' && f.state !== 'broken' && distance(f, s.item) < ITEM.near);
+  const take = s.f.findIndex(f => f.y < 1.2 && f.hp > 0 && !HURT.has(f.state) && !bound(s, f) && f.state !== 'getup' && f.state !== 'broken' && distance(f, s.item) < ITEM.near);
   if (take >= 0) { const f = s.f[take]; f.power = POWER.time; f.guard = MAX_GUARD; s.events.push({ type: 'power', who: take, x: s.item.x, z: s.item.z }); }
   if (take >= 0 || s.item.t > ITEM.stay) { s.item = null; s.itemT = ITEM.wait[0] + Math.floor(random(s) * (ITEM.wait[1] - ITEM.wait[0])); }
 }
@@ -380,7 +387,7 @@ function armStep(s) {
     if (s.f.every(f => f.uses > 0) || --s.armT > 0) return; const p = fairSpot(s), kind = DROPS[Math.floor(random(s) * DROPS.length)];
     s.arm = { kind, uses: ARM.uses[kind], ...p, t: 0 }; s.events.push({ type: 'arm', kind, ...p }); return;
   }
-  A.t++; const take = A.t > 24 ? s.f.findIndex(f => f.uses < 0 && f.y < .9 && f.hp > 0 && !HURT.has(f.state) && !['getup', 'broken', 'attack', 'shoot', 'throwA', 'duel'].includes(f.state) && distance(f, A) < ARM.near) : -1;
+  A.t++; const take = A.t > 24 ? s.f.findIndex(f => f.uses < 0 && f.y < .9 && f.hp > 0 && !HURT.has(f.state) && !bound(s, f) && !['getup', 'broken', 'attack', 'shoot', 'throwA', 'duel'].includes(f.state) && distance(f, A) < ARM.near) : -1;
   if (take >= 0) { const f = s.f[take]; f.weapon = A.kind; f.uses = A.uses; s.events.push({ type: 'armed', who: take, kind: A.kind, x: A.x, z: A.z }); }
   if (take >= 0 || A.t > ARM.stay) { s.arm = null; s.armT = ARM.wait[0] + Math.floor(random(s) * (ARM.wait[1] - ARM.wait[0])); }
 }
@@ -449,14 +456,14 @@ function strike(s, i, j) {
   d.energy = Math.min(MAX_ENERGY, d.energy + 3);
   d.fx = -a.fx; d.fz = -a.fz; d.hitLevel = m.y[1] < 1.4 ? 'low' : 'high';
   s.st[i].dmg += dmg; s.st[i].hits++; s.st[i].best = Math.max(s.st[i].best, c.hits);
-  s.stop = m.stop;
+  const was = s.stop; s.stop = m.stop;
   if (m.cine) {
     // Koordinaten der Szene: "vor" = Richtung des Angriffs, "seitlich" = quer dazu
-    s.cine = { id: a.el, level: a.level, who: i, to: j, mate: -1, ally: -1, wait: 0, t: 0, ox: d.x, oz: d.z, fx: a.fx, fz: a.fz, sa: -ahead, ss: -(dx * -a.fz + dz * a.fx), ay: a.y, dy: d.y, flow: a.flow, scale: boost * (a.flow ? 1.15 : 1) * effectMult(a.el, d.el) * Math.max(.5, 1 - .1 * (c.hits - 1)) };
-    s.shots = []; a.flying = false; s.st[i].special++;
+    const q = { id: a.el, level: a.level, who: i, to: j, mate: -1, ally: -1, wait: 0, t: 0, ox: d.x, oz: d.z, fx: a.fx, fz: a.fz, sa: -ahead, ss: -(dx * -a.fz + dz * a.fx), ay: a.y, dy: d.y, flow: a.flow, scale: boost * (a.flow ? 1.15 : 1) * effectMult(a.el, d.el) * Math.max(.5, 1 - .1 * (c.hits - 1)) };
+    if (crowd(s)) { q.stop = m.stop; s.stop = was; s.cines.push(q); } else { s.cine = q; s.shots = []; } a.flying = false; s.st[i].special++;
     a.move = null; a.vx = a.vy = a.vz = d.vx = d.vy = d.vz = 0; set(a, 'cineA'); set(d, 'cineD');
     s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko: false }, { type: 'cine', who: i, to: j, id: a.el, level: a.level, flow: a.flow });
-    const k = mateOf(s, i), M = s.f[k]; if (M && M.state === 'attack' && MOVES[M.move].cine && !M.connected) { M.energy = Math.min(MAX_ENERGY, M.energy + M.level * LEVEL_ENERGY); s.cine.ally = k; join(s); } else if (canJoin(s, k)) { s.cine.ally = k; s.cine.wait = TEAM.wait; M.buf = null; s.events.push({ type: 'offer', who: k }); }
+    const k = mateOf(s, i), M = s.f[k]; if (M && M.state === 'attack' && MOVES[M.move].cine && !M.connected) { M.energy = Math.min(MAX_ENERGY, M.energy + M.level * LEVEL_ENERGY); q.ally = k; join(s, q); } else if (canJoin(s, k)) { q.ally = k; q.wait = TEAM.wait; M.buf = null; s.events.push({ type: 'offer', who: k }); }
     return;
   }
   const ko = d.hp <= 0, air = d.y > 0 || d.state === 'airhit';
@@ -491,16 +498,17 @@ function path(keys, t, start) {
   return p;
 }
 // ---- Teamangriff: der Partner steigt in die Szene ein, beide Elemente mischen sich ----
-const canJoin = (s, k) => k >= 0 && s.f[k].hp > 0 && levelOf(s.f[k]) > 0 && !HURT.has(s.f[k].state) && !['getup', 'broken'].includes(s.f[k].state);
-function join(s) {
-  const c = s.cine, M = s.f[c.ally], a = s.f[c.who], d = s.f[c.to], lv = levelOf(M), own = effectMult(c.id, d.el); M.energy -= lv * LEVEL_ENERGY;
+const canJoin = (s, k) => k >= 0 && s.f[k].hp > 0 && !bound(s, s.f[k]) && levelOf(s.f[k]) > 0 && !HURT.has(s.f[k].state) && !['getup', 'broken'].includes(s.f[k].state);
+function join(s, c) {
+  const M = s.f[c.ally], a = s.f[c.who], d = s.f[c.to], lv = levelOf(M), own = effectMult(c.id, d.el); M.energy -= lv * LEVEL_ENERGY;
   c.scale *= (own + effectMult(M.el, d.el)) / 2 / own * Math.min(TEAM.max, TEAM.bonus * (LEVEL_DMG[c.level] + LEVEL_DMG[lv])) / LEVEL_DMG[3];
   const dx = M.x - c.ox, dz = M.z - c.oz; Object.assign(c, { mate: c.ally, id2: M.el, level: 3, wait: 0, mx: M.x, my: M.y, mz: M.z, ms: (dx * -c.fz + dz * c.fx) - c.ss >= 0 ? 1 : -1 });
   M.move = null; M.buf = null; M.flying = false; M.vx = M.vy = M.vz = 0; M.fx = a.fx; M.fz = a.fz; set(M, 'cineA'); s.st[c.ally].special++; s.events.push({ type: 'team', who: c.who, mate: c.ally, to: c.to, id: c.id, id2: M.el });
 }
-function cineStep(s) {
-  if (s.cine.wait > 0) { s.cine.wait--; if (s.f[s.cine.ally].buf === 'special') join(s); return; }
-  const c = s.cine, k = sceneFor(c.id, c.level), C = CINE[c.level], a = s.f[c.who], d = s.f[c.to], M = s.f[c.mate], t = ++c.t, m = s.combo[c.who];
+function cineStep(s, c) {
+  if (c.wait > 0) { const M = s.f[c.ally]; if (M.hp <= 0) c.wait = 0; else if (M.buf === 'special' && canJoin(s, c.ally)) { join(s, c); return; } } // der Partner kämpft so lange weiter
+  if (c.stop > 0) { c.stop--; return; } if (c.wait > 0) { c.wait--; return; }
+  const k = sceneFor(c.id, c.level), C = CINE[c.level], a = s.f[c.who], d = s.f[c.to], M = s.f[c.mate], t = ++c.t, m = s.combo[c.who];
   a.sf = d.sf = t; a.buf = d.buf = null; d.safeT = 0; m.t = 0;
   const place = (f, [u, y, v]) => { f.x = clamp(c.ox + c.fx * u - c.fz * v, FIELD.x); f.z = clamp(c.oz + c.fz * u + c.fx * v, FIELD.z); f.y = y; };
   place(d, path(k.d, t, [0, c.dy, 0])); place(a, path(k.a, t, [c.sa, c.ay, c.ss]));
@@ -512,35 +520,38 @@ function cineStep(s) {
   if (gap > .45) { a.fx = ax / gap; a.fz = az / gap; }
   const hurt = (dmg, power, slam) => {
     const n = Math.round(dmg * c.scale), alive = d.hp > 0;
-    m.hits++; m.dmg += n; m.last = n; s.st[c.who].dmg += n; s.st[c.who].hits++; s.st[c.who].best = Math.max(s.st[c.who].best, m.hits); d.hp = Math.max(slam ? 0 : 1, d.hp - n); s.stop = slam ? 10 : 4;
+    m.hits++; m.dmg += n; m.last = n; s.st[c.who].dmg += n; s.st[c.who].hits++; s.st[c.who].best = Math.max(s.st[c.who].best, m.hits); d.hp = Math.max(slam ? 0 : 1, d.hp - n); (crowd(s) ? c : s).stop = slam ? 10 : 4;
     const ko = alive && d.hp <= 0; if (ko) koScore(s, c.to);
     s.events.push({ type: 'hit', who: c.who, to: c.to, x: d.x - c.fx * .16, y: d.y + (slam ? .2 : 1), z: d.z - c.fz * .16, move: 'special', power, dmg: n, combo: m.hits, ko, quiet: true, eff: slam ? effect(c.id, d.el) : 0 });
   };
   if (k.hits.includes(t)) hurt(C.hitDmg, 7);
   if (t === C.slam) { d.y = 0; disarm(s, c.to); hurt(C.slamDmg, 16, true); s.events.push({ type: 'slam', who: c.who, to: c.to, mate: c.mate, x: d.x, z: d.z, id: c.id, id2: c.id2, level: c.level }); if (d.hp <= 0) s.events.push({ type: 'kodown', who: c.to }); }
-  if (t >= C.end) { s.cine = null; for (const f of s.f) f.buf = null; a.y = d.y = 0; set(a, 'idle'); if (M) { M.y = 0; set(M, 'idle'); } set(d, d.hp <= 0 ? 'ko' : 'down'); }
+  if (t >= C.end) { if (crowd(s)) { s.cines = s.cines.filter(q => q !== c); a.buf = d.buf = null; for (const f of [a, M]) if (f) { f.buf = null; f.safe = Math.max(f.safe, LOCK.own); } } else { s.cine = null; for (const f of s.f) f.buf = null; } a.y = d.y = 0; set(a, 'idle'); if (M) { M.y = 0; set(M, 'idle'); } set(d, d.hp <= 0 ? 'ko' : 'down'); }
 }
 
 // ---- Strahlenduell: wer schneller tippt, gewinnt. Der Sieger bekommt seine Szene. ----
 function startDuel(s, i, j) { // who: erst Team 0, dann Team 1
-  s.duel = { t: 0, n: [0, 0], first: i, who: teamOf(i) ? [j, i] : [i, j] }; s.shots = []; s.stop = 8;
-  s.duel.who.forEach((n, k) => { const f = s.f[n]; f.tg = s.duel.who[1 - k]; face(f, s.f[f.tg]); f.move = null; f.buf = null; f.vx = f.vy = f.vz = 0; f.mash = 0; f.flying = false; set(f, 'duel'); });
-  s.events.push({ type: 'duel', who: i });
+  const q = { t: 0, n: [0, 0], first: i, who: teamOf(i) ? [j, i] : [i, j] }; if (crowd(s)) { q.stop = 8; s.duels.push(q); } else { s.duel = q; s.shots = []; s.stop = 8; }
+  q.who.forEach((n, k) => { const f = s.f[n]; f.tg = q.who[1 - k]; face(f, s.f[f.tg]); f.move = null; f.buf = null; f.vx = f.vy = f.vz = 0; f.mash = 0; f.flying = false; set(f, 'duel'); });
+  s.events.push({ type: 'duel', who: i, to: j });
 }
-function duelStep(s) {
-  const q = s.duel, P = q.who.map(n => s.f[n]), [a, b] = P; q.t++; a.sf = b.sf = q.t; a.buf = b.buf = null; a.safeT = b.safeT = 0;
+function duelStep(s, q) {
+  if (q.stop > 0) { q.stop--; return; }
+  const P = q.who.map(n => s.f[n]), [a, b] = P, end = () => { if (crowd(s)) s.duels = s.duels.filter(d => d !== q); else s.duel = null; };
+  if (crowd(s) && s.phase !== 'fight') { end(); for (const f of P) set(f, 'idle'); return; } // Runde ist schon vorbei
+  q.t++; a.sf = b.sf = q.t; a.buf = b.buf = null; a.safeT = b.safeT = 0;
   const d = distance(a, b), gap = 3.1 - d; if (gap > .02) { const v = Math.min(.05, gap / 2); a.x -= a.fx * v; a.z -= a.fz * v; b.x -= b.fx * v; b.z -= b.fz * v; for (const f of P) { f.x = clamp(f.x, FIELD.x); f.z = clamp(f.z, FIELD.z); } }
   if (q.t <= DUEL.start) { a.mash = b.mash = 0; return; }
   q.n[0] = a.mash; q.n[1] = b.mash; const lead = q.n[0] - q.n[1];
   if (Math.abs(lead) < DUEL.lead && q.t < DUEL.end) return;
-  const n = lead > 0 ? 0 : lead < 0 ? 1 : random(s) < .5 ? 0 : 1, w = q.who[n], j = q.who[1 - n], f = s.f[w], o = s.f[j], c = s.combo[w]; o.by = w; s.duel = null; c.hits = 0; c.dmg = 0; f.level = Math.max(1, a.level, b.level); s.st[w].special++; set(o, 'cineD'); set(f, 'cineA');
-  s.cine = { id: f.el, level: f.level, who: w, to: j, mate: -1, ally: -1, wait: 0, t: 0, ox: o.x, oz: o.z, fx: f.fx, fz: f.fz, sa: -distance(a, b), ss: 0, ay: 0, dy: 0, scale: mult(f) * effectMult(f.el, o.el) };
+  const n = lead > 0 ? 0 : lead < 0 ? 1 : random(s) < .5 ? 0 : 1, w = q.who[n], j = q.who[1 - n], f = s.f[w], o = s.f[j], c = s.combo[w]; o.by = w; end(); c.hits = 0; c.dmg = 0; f.level = Math.max(1, a.level, b.level); s.st[w].special++; set(o, 'cineD'); set(f, 'cineA');
+  const C = { id: f.el, level: f.level, who: w, to: j, mate: -1, ally: -1, wait: 0, t: 0, ox: o.x, oz: o.z, fx: f.fx, fz: f.fz, sa: -distance(a, b), ss: 0, ay: 0, dy: 0, scale: mult(f) * effectMult(f.el, o.el) }; if (crowd(s)) s.cines.push(C); else s.cine = C;
   s.events.push({ type: 'duelend', who: w }, { type: 'cine', who: w, to: j, id: f.el, level: f.level });
 }
 
 // ---- Runden ----
 function newRound(s) {
-  s.round++; s.clock = s.time; s.phase = 'intro'; s.pt = 0; s.shots = []; s.arm = null; s.armT = ARM.first; s.item = null; s.itemT = ITEM.first; s.cine = s.duel = null; s.combo.forEach(c => { c.hits = c.dmg = c.last = c.t = 0; });
+  s.round++; s.clock = s.time; s.phase = 'intro'; s.pt = 0; s.shots = []; s.arm = null; s.armT = ARM.first; s.item = null; s.itemT = ITEM.first; s.cine = s.duel = null; s.cines = []; s.duels = []; s.combo.forEach(c => { c.hits = c.dmg = c.last = c.t = 0; });
   s.f.forEach((f, i) => { const { id, el, w0: weapon, maxHp, mDmg, mSpeed, mEnergy, energy, wins, raged } = f; Object.assign(f, newFighter({ id, el, weapon }, i, s.f.length), { maxHp, hp: maxHp, mDmg, mSpeed, mEnergy, energy, wins, raged }); });
 }
 function phaseStep(s) {
@@ -551,7 +562,7 @@ function phaseStep(s) {
   else if (s.phase === 'fight') {
     if (!s.time || s.cine || s.duel || --s.clock > 0) return;
     const q = s.f.reduce((v, f, i) => v + (teamOf(i) ? -1 : 1) * f.hp / f.maxHp, 0); s.phase = 'over'; s.pt = 0; s.winner = Math.abs(q) < .005 ? -1 : q > 0 ? 0 : 1; if (s.winner >= 0) score(s, s.winner); s.events.push({ type: 'time', who: s.winner });
-  } else if (s.phase === 'over' && s.pt >= MATCH.over && !s.cine) { if (s.f.some(f => f.wins >= s.need)) { s.phase = 'done'; s.events.push({ type: 'match', winner: s.f[0].wins >= s.need ? 0 : 1 }); } else newRound(s); }
+  } else if (s.phase === 'over' && s.pt >= MATCH.over && !s.cine && !s.cines.length) { if (s.f.some(f => f.wins >= s.need)) { s.phase = 'done'; s.events.push({ type: 'match', winner: s.f[0].wins >= s.need ? 0 : 1 }); } else newRound(s); }
 }
 
 // ---- Gym: f[0] ist man selbst, f[1] nur eine Hülle für den, der gerade am nächsten steht (Mitspieler oder Sandsack) ----
@@ -566,7 +577,7 @@ export function shove(s, h) { // Treffer eines Mitspielers einstecken, ohne Scha
 }
 
 function separate(s) {
-  const lying = f => f.state === 'down' || f.state === 'ko' || f.state === 'held' && s.f.length > 2, pairs = []; s.f.forEach((a, i) => { for (let k = i + 1; k < s.f.length; k++) { const b = s.f[k]; if (Math.abs(a.y - b.y) < 1.1 && !lying(a) && !lying(b)) pairs.push([a, b]); } });
+  const lying = f => bound(s, f) || f.state === 'down' || f.state === 'ko' || f.state === 'held' && s.f.length > 2, pairs = []; s.f.forEach((a, i) => { for (let k = i + 1; k < s.f.length; k++) { const b = s.f[k]; if (Math.abs(a.y - b.y) < 1.1 && !lying(a) && !lying(b)) pairs.push([a, b]); } });
   const apart = (a, b, wa, wb) => {
     let dx = b.x - a.x, dz = b.z - a.z, d = Math.sqrt(dx * dx + dz * dz); if (d >= MIN_DIST) return;
     if (d < .001) { dx = a.fx; dz = a.fz; d = 1; if (dx * dx + dz * dz < .5) dx = 1; }
@@ -580,7 +591,7 @@ function separate(s) {
     return hit;
   };
   for (const [a, b] of pairs) apart(a, b, .5, .5);
-  s.f.forEach((_, i) => wall(i));
+  s.f.forEach((f, i) => bound(s, f) || wall(i));
   // Wer am Zaun steht, wird nicht hineingeschoben: der andere weicht zurück.
   const edge = f => Math.abs(f.x) >= FIELD.x || Math.abs(f.z) >= FIELD.z; for (const [a, b] of pairs) if (edge(b)) apart(a, b, 1, 0); else if (edge(a)) apart(a, b, 0, 1);
   for (const f of s.f) { f.x = clamp(f.x, FIELD.x); f.z = clamp(f.z, FIELD.z); }
@@ -590,18 +601,19 @@ export function step(s, ...ins) {
   s.events = [];
   if (s.show && s.phase === 'intro' && s.round === 1 && s.pt < SHOW.end) { ins.forEach((v, i) => { if (v & ~s.sk[i] & (MASH) && s.pt > 25) s.skip[i] = true; s.sk[i] = v; }); if (s.both ? s.skip[0] && s.skip[1] : s.skip[0] || s.skip[1]) s.pt = SHOW.end; }
   const live = s.phase === 'fight', inputs = s.f.map((_, i) => live ? ins[i] | 0 : 0), taps = s.f.map((f, i) => readInput(f, inputs[i]));
-  if (s.stop > 0) { s.stop = Math.max(0, s.stop - (s.f.length > 2 && !s.cine ? 2 : 1)); return s; } // zu viert kürzer, sonst stockt der Kampf der anderen
+  if (s.stop > 0) { s.stop = Math.max(0, s.stop - (crowd(s) ? 2 : 1)); return s; } // zu viert kürzer, sonst stockt der Kampf der anderen
   s.frame++;
   if (s.match) phaseStep(s);
-  if (s.duel) { duelStep(s); return s; }
-  if (s.cine) { cineStep(s); return s; }
-  for (let i = 0; i < s.f.length; i++) { s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
-  for (let i = 0; i < s.f.length; i++) move(s, i);
+  if (s.duel) { duelStep(s, s.duel); return s; }
+  if (s.cine) { cineStep(s, s.cine); return s; }
+  for (const q of [...s.duels]) duelStep(s, q); for (const c of [...s.cines]) cineStep(s, c); // zu viert: der Rest kämpft weiter
+  for (let i = 0; i < s.f.length; i++) { if (bound(s, s.f[i])) continue; s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
+  for (let i = 0; i < s.f.length; i++) if (!bound(s, s.f[i])) move(s, i);
   separate(s);
   if (live) { itemStep(s); armStep(s); } shotStep(s);
   for (let i = 0; i < s.f.length && !s.cine && !s.duel; i++) attack(s, i);
   for (let i = 0; i < s.f.length; i++) {
-    const f = s.f[i];
+    const f = s.f[i]; if (bound(s, f)) continue;
     if (f.bufT > 0 && --f.bufT === 0) f.buf = null;
     if (f.y <= 0) f.fly = Math.min(FLY.max, f.fly + 2.5);
     f.stam = Math.min(STAM.max, f.stam + STAM.refill); if (f.tired && f.stam > STAM.max * .4) f.tired = false;
