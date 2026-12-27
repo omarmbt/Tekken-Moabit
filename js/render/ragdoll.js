@@ -2,6 +2,7 @@
 // 16 Punkte an den Gelenken hängen mit festen Abständen zusammen, Knie und Ellbogen knicken nur in die richtige Richtung.
 // Die Hüfte folgt der Kampflogik, damit Treffer online bei beiden gleich sitzen. Alles andere schwingt frei. Nur Optik.
 import * as THREE from 'three';
+import { GROUND } from './crater.js';
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), M4 = () => new THREE.Matrix4();
 const PTS = { pel: ['pel', 0, .13], ch: ['ch', 0, .12], neck: ['hd', 0, .11], head: ['hd', .14, .115], sl: ['sl', 0, .09], el: ['el', 0, .05], hL: ['handL', -.06, .055], sr: ['sr', 0, .09], er: ['er', 0, .05], hR: ['handR', -.06, .055], hl: ['hl', 0, .1], kl: ['kl', 0, .065], al: ['al', 0, .085], hr: ['hr', 0, .1], kr: ['kr', 0, .065], ar: ['ar', 0, .085] };
 const NAMES = Object.keys(PTS), IX = Object.fromEntries(NAMES.map((n, i) => [n, i])), N = NAMES.length;
@@ -27,7 +28,7 @@ export class Ragdoll {
   near(i, j, d, only) { const A = this.p[i], B = this.p[j]; a.copy(B).sub(A); const l = a.length() || 1e-5; if (only && l >= d) return; a.multiplyScalar((l - d) / l * .5); if (i === 0) B.addScaledVector(a, -2); else if (j === 0) A.addScaledVector(a, 2); else { A.add(a); B.sub(a); } }
   sim(hip) {
     const { p, o } = this;
-    for (let i = 1; i < N; i++) { const P = p[i], O = o[i], r = PTS[NAMES[i]][2], down = P.y < r + .012, k = down ? .80 : .994; a.copy(P).sub(O).clampLength(0, .1); O.copy(P); P.x += a.x * k; P.z += a.z * k; P.y += a.y * .994 - this.g * STEP * STEP; }
+    for (let i = 1; i < N; i++) { const P = p[i], O = o[i], r = PTS[NAMES[i]][2], down = P.y < r + .012 - GROUND.at(P.x, P.z), k = down ? .80 : .994; a.copy(P).sub(O).clampLength(0, .1); O.copy(P); P.x += a.x * k; P.z += a.z * k; P.y += a.y * .994 - this.g * STEP * STEP; }
     o[0].copy(p[0]); p[0].lerp(hip, .35);
     for (let n = 0; n < 7; n++) {
       BONES.forEach(([x, y], i) => this.near(x, y, this.len[i])); for (const [x, y, k, mid] of FAR) this.near(x, y, k * (p[x].distanceTo(p[mid]) + p[y].distanceTo(p[mid])), true); for (const [x, y, d] of CLEAR) this.near(x, y, d, true);
@@ -36,7 +37,7 @@ export class Ragdoll {
       for (const [h, k, e] of [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']]) { a.copy(p[IX[h]]).add(p[IX[e]]).multiplyScalar(.5); const s = c.copy(p[IX[k]]).sub(a).dot(front); if (s < .015) { p[IX[k]].addScaledVector(front, (.015 - s) * .6); p[IX[e]].addScaledVector(front, (s - .015) * .4); } }
       up.copy(p[2]).sub(p[1]).normalize(); side.copy(p[IX.sr]).sub(p[IX.sl]).normalize(); front.crossVectors(up, side).multiplyScalar(this.hand).normalize();
       for (const [h, k, e] of [['sl', 'el', 'hL'], ['sr', 'er', 'hR']]) { a.copy(p[IX[h]]).add(p[IX[e]]).multiplyScalar(.5); const s = c.copy(p[IX[k]]).sub(a).dot(front); if (s > -.01) { p[IX[k]].addScaledVector(front, -(s + .01) * .5); p[IX[e]].addScaledVector(front, (s + .01) * .4); } }
-      for (let i = 1; i < N; i++) { const r = PTS[NAMES[i]][2]; if (p[i].y < r) p[i].y = r; }
+      for (let i = 1; i < N; i++) { const r = PTS[NAMES[i]][2] - GROUND.at(p[i].x, p[i].z); if (p[i].y < r) p[i].y = r; }
     }
   }
   // f = Kampfzustand, pos = Ort der Figur. Wird nach der normalen Haltung aufgerufen und legt sich darüber.

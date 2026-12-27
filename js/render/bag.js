@@ -23,7 +23,7 @@ export class BagView {
     const S = this.s, C = this.chain, R = this.root, t = f.sf + sub; for (const [k, v] of [['x', 'vx'], ['z', 'vz']]) { S[v] += (-S[k] * 13 - S[v] * 1.3) * dt; S[k] = Math.max(-1.1, Math.min(1.1, S[k] + S[v] * dt)); }
     C.rotation.set(-S.z, 0, S.x);
     if (f.state === 'cineD') { this.spin += dt * 7; R.position.set(p.x, Math.max(.35, p.y + 1), p.z); R.rotation.set(Math.sin(this.spin * .7) * .5, this.spin * .4, Math.min(1, t / 20) * (this.spin % 6.283)); return; }
-    if (f.state === 'down' && t < BAG_DOWN[0]) { const u = Math.min(1, t / 14); R.position.set(p.x, .32 + Math.sin(u * Math.PI) * .45, p.z); R.rotation.set(0, this.spin * .4, Math.PI / 2 + (1 - u) * 2); return; }
+    if (f.state === 'down' && t < BAG_DOWN[0]) { const u = Math.min(1, t / 14); R.position.set(p.x, .32 + p.y + Math.sin(u * Math.PI) * .45, p.z); R.rotation.set(0, this.spin * .4, Math.PI / 2 + (1 - u) * 2); return; }
     const u = f.state === 'down' ? Math.min(1, (t - BAG_DOWN[0]) / (BAG_DOWN[1] - BAG_DOWN[0] - 6)) : 1, up = (1 - u) * (1 - u) * 5; // der neue Sack kommt von der Decke
     C.position.y = TOP + up; R.position.set(0, -HANG, 0).applyEuler(C.rotation).add(C.position); R.rotation.copy(C.rotation); this.spin = 0;
   }

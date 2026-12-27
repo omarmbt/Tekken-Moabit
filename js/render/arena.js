@@ -85,6 +85,7 @@ const glowTex = () => canvasTexture(128, 128, (c) => { const g = c.createRadialG
 import { Crowd } from './crowd.js';
 import { RIM } from './model.js';
 import { dress, surface, finish } from './decor.js';
+import { FLOOR, GROUND } from './crater.js';
 export const CAGE = { x: 10.1, z: 7.5 };       // Zaun
 const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
@@ -130,7 +131,7 @@ export function buildArena(world, id, lights) {
     c.strokeStyle = '#ffd21f'; c.lineWidth = 5; for (const q of [-1, 1]) line(() => c.ellipse(X(q * 9.5), H / 2, X(4.4) - W / 2, Z(4.4) - H / 2, 0, q > 0 ? Math.PI / 2 : -Math.PI / 2, q > 0 ? Math.PI * 1.5 : Math.PI / 2));
     c.save(); c.translate(W / 2, H / 2); c.scale(1, .97); c.globalAlpha = .9; c.fillStyle = '#f7f2e6'; c.font = `italic 900 92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('21', 0, 6); c.restore();
   }
-  const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m); return m; };
+  const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = FLOOR; scene.add(m); return m; }; // Böden zuerst, damit Krater sie überschreiben können
   if (city) floor(cobble, STREET.x + 1, STREET.z + 1, -.13);
   const ring = paving.clone(); ring.repeat.set(12.4, 9.8); if (city) floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
   { const f = floor(court, CAGE.x, CAGE.z, 0), t = surface(id, CAGE.x, CAGE.z); f.receiveShadow = true; Object.assign(f.material, { roughnessMap: t, roughness: 1, bumpMap: t, bumpScale: 1.6, envMapIntensity: 1 }); }
@@ -165,7 +166,7 @@ export function buildArena(world, id, lights) {
     add(box(half * 2 + 20, .13, 3), '#a48b9d', [0, -.075, -deep + 1.5]);
     // Zaun mit Pfosten und unterer Bande
     const t = mesh.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(half * 2 / 1.1, 3.4);
-    const fence = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 3.7), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .75, depthWrite: false, fog: false })); fence.position.set(0, 1.85, 0); near.add(fence);
+    const fence = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 3.7, Math.round(half * 4), 8), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: .75, depthWrite: false, fog: false })); fence.position.set(0, 1.85, 0); near.add(fence);
     for (let k = 0; k <= 6; k++) addN(cyl(.045, .045, 3.8, 8), steel, [-half + k * half / 3, 1.9, 0]);
     for (const y of [.35, 1.95, 3.76]) addN(cyl(.03, .03, half * 2, 8), steel, [0, y, 0], [0, 0, 90]);
     addN(box(half * 2, .3, .05), '#16356f', [0, .16, -.02]);
@@ -214,8 +215,9 @@ export function buildArena(world, id, lights) {
   const bv = new THREE.Vector3(), axis = new THREE.Vector3();
 
   // Zerstörbares am Rand: geht kaputt, wenn jemand dagegen fliegt oder in der Nähe etwas einschlägt
+  const tin = id === 'ubahn' || id === 'gym', wreck = merge(tin ? [[cyl(.2, .24, .7, 12), '#c4921a', [0, .13, 0], [90, 0, 30], [1, 1, .55]], [cyl(.25, .25, .05, 14), '#2b2f3a', [.42, .03, .2], [8, 0, 0]], ...[0, 1, 2, 3, 4, 5].map(i => [box(.12, .02, .09), i % 2 ? '#e8e2d4' : '#6a7a5a', [Math.cos(i) * .4, .02, Math.sin(i * 1.7) * .4], [0, i * 50, 0]])] : Array.from({ length: 11 }, (_, i) => [box(.2 + (i % 4) * .09, .035, .11), ['#a8743c', '#7a4f26', '#b57f45'][i % 3], [Math.cos(i * 2.4) * (.08 + i * .035), .03 + (i % 3) * .035, Math.sin(i * 2.4) * (.08 + i * .035)], [(i % 3) * 9 - 9, i * 67, (i % 4) * 8 - 12]]));
   const props = [], P_ = (x, z, big) => { const L = [], w = big ? .62 : .5; if (id === 'dach' || id === 'platz' || id === 'spree') { const hue = ['#a8743c', '#b57f45', '#99683a', '#ad7a40']; L.push([box(w - .03, w - .03, w - .03), '#4a2f1a', [0, w / 2, 0]]); for (let k = 0; k < 4; k++) { const y = (k + .5) * w / 4, h = w / 4 - .014; L.push([box(w, h, w - .02), hue[(k + (big ? 1 : 0)) % 4], [0, y, 0]], [box(w - .02, h, w), hue[(k + 2) % 4], [0, y, 0]], [box(h, .012, w), hue[(k + 1) % 4], [(k - 1.5) * w / 4, w, 0]]); } for (const y of [.05, w - .05]) for (const q of [-1, 1]) { L.push([box(w + .03, .09, .05), '#7a4f26', [0, y, q * w / 2]], [box(.05, .09, w + .03), '#7a4f26', [q * w / 2, y, 0]]); } L.push([box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, w / 2 + .005], [0, 0, 45]], [box(.07, w * 1.15, .04), '#7a4f26', [0, w / 2, -w / 2 - .005], [0, 0, 45]]); } else L.push([cyl(.23, .2, .78, 16), '#d8a21c', [0, .39, 0]], [cyl(.25, .25, .06, 16), '#2b2f3a', [0, .8, 0]], [cyl(.236, .23, .12, 16), '#2b2f3a', [0, .52, 0]]);
-    const m = new THREE.Mesh(merge(L), toon()); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = rnd() * 1.2 - .6; scene.add(m); props.push({ m, x, z, ok: true, color: id === 'ubahn' ? '#d8a21c' : '#a8743c' }); };
+    const m = new THREE.Mesh(merge(L), toon()); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = rnd() * 1.2 - .6; scene.add(m); const wr = new THREE.Mesh(wreck, m.material); wr.position.set(x, 0, z); wr.rotation.y = rnd() * 6; wr.receiveShadow = true; wr.visible = false; scene.add(wr); props.push({ m, w: wr, x, z, ok: true, color: id === 'ubahn' ? '#d8a21c' : '#a8743c' }); };
   for (const [x, z, k] of [[-9.55, -6.95, 1], [-8.95, -7.05, 0], [9.6, 6.9, 1], [9.0, 7.1, 0], [9.55, -6.9, 0], [-9.55, 6.95, 1], [-3.4, -7.1, 0], [3.7, 7.1, 0], [3.2, -7.1, 1], [-9.6, 2.9, 0], [9.6, -2.9, 0]]) P_(x, z, k);
 
   const decor = dress(id, { scene, sides, anim, glow, glows, CAGE, wing, put, label });
@@ -223,10 +225,11 @@ export function buildArena(world, id, lights) {
   return {
     root: scene, props, crowd, eco: decor.eco,
     audience(on) { for (const g of people) g.visible = on; }, // im Warteraum ist das Gym leer, beim Kampf voll
-    reset() { for (const p of props) { p.ok = true; p.m.visible = true; } },
+    reset() { for (const p of props) { p.ok = true; p.m.visible = true; p.w.visible = false; } for (const q of sides) if (q.bent) { q.bent = false; const P = q.fence.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, 0); P.needsUpdate = true; } },
     // liefert alles, was im Umkreis kaputtgeht
-    smash(x, z, r) { const out = props.filter(p => p.ok && Math.hypot(p.x - x, p.z - z) < r); for (const p of out) { p.ok = false; p.m.visible = false; } return out; },
-    rattle(x, z) { for (const q of sides) if (-(q.nx * x + q.nz * z) > q.dist - 1.4) q.shake = 1; },
+    smash(x, z, r) { const out = props.filter(p => p.ok && Math.hypot(p.x - x, p.z - z) < r); for (const p of out) { p.ok = false; p.m.visible = false; p.w.visible = true; } return out; },
+    // Zaun: wackelt und bleibt verbeult, je härter der Aufprall, desto tiefer
+    rattle(x, z, power = 8) { for (const q of sides) if (-(q.nx * x + q.nz * z) > q.dist - 1.4) { q.shake = 1; if (!q.fence) continue; const u = x * q.nz - z * q.nx, P = q.fence.geometry.attributes.position, k = Math.min(.3, .05 + power * .014); for (let i = 0; i < P.count; i++) { const g = Math.exp(-((P.getX(i) - u) ** 2) / .7 - ((P.getY(i) + .85) ** 2) / .8); P.setZ(i, Math.max(-.5, P.getZ(i) - k * g)); } P.needsUpdate = true; q.bent = true; } },
     // yaw = Kamerarichtung: das Licht dreht mit, damit die Kämpfer immer gut ausgeleuchtet sind
     update(time, dt, cx, cz, yaw, cam, feet) {
       const s = Math.sin(yaw), c = Math.cos(yaw);
@@ -240,7 +243,7 @@ export function buildArena(world, id, lights) {
       }
       if (city) for (const f of feet) { axis.set(ball.position.x - f.x, 0, ball.position.z - f.z); const d = axis.length(); if (d < .42 && f.y < .4 && d > .01) { axis.multiplyScalar(1 / d); const v = 1.2 + Math.min(9, f.speed * 90); if (bv.dot(axis) < v) { bv.copy(axis).multiplyScalar(v); bv.y = v * .28; } } }
       bv.y -= 11 * dt; ball.position.addScaledVector(bv, dt); const flat = Math.exp(-dt * .9); bv.x *= flat; bv.z *= flat;
-      if (ball.position.y < .12) { ball.position.y = .12; bv.y = bv.y < -.6 ? -bv.y * .55 : 0; }
+      const low = .12 - GROUND.at(ball.position.x, ball.position.z); if (ball.position.y < low) { ball.position.y = low; bv.y = bv.y < -.6 ? -bv.y * .55 : 0; }
       for (const [p, lim] of [['x', CAGE.x - .75], ['z', CAGE.z - .15]]) if (Math.abs(ball.position[p]) > lim) { ball.position[p] = Math.sign(ball.position[p]) * lim; bv[p] *= -.6; }
       const v = Math.hypot(bv.x, bv.z); if (v > .02) ball.rotateOnWorldAxis(axis.set(bv.z / v, 0, -bv.x / v), v * dt / .12);
     },
@@ -278,7 +281,7 @@ const SETS = {
     // Bahnsteig, Gleise, Wände mit Kacheln, Decke
     const edge = CAGE.z + 2.1, rail = edge + 1.75, all = []; all.push([box(60, .5, edge * 2), '#a59c8a', [0, -.26, 0]], [box(60, .1, 40), '#2b2a2e', [0, -1.15, 0]], [box(60, .4, 40), '#d9d4c6', [0, 6.6, 0]]);
     for (const q of [-1, 1]) { all.push([box(60, .06, .34), '#f4f1e6', [0, .0, q * (edge - .2)]]); for (const k of [-.72, .72]) all.push([box(60, .13, .09), '#9aa0aa', [0, -1.02, q * (rail + k)]]); for (let x = -26; x <= 26; x += 1.3) all.push([box(.26, .1, 2.3), '#4a3a2c', [x, -1.09, q * rail]]); for (let x = -21; x <= 21; x += 7) all.push([box(.24, .3, 38), '#b8b2a2', [x, 6.32, 0]]); }
-    put(o.scene, all); const wallZ = 15.6;
+    put(o.scene, all).renderOrder = FLOOR; const wallZ = 15.6;
     for (const q of [-1, 1]) {
       const t = tile.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(15, 2); const w = new THREE.Mesh(new THREE.PlaneGeometry(60, 7.8), new THREE.MeshStandardMaterial({ map: t, roughness: .35, envMapIntensity: .8 })); w.position.set(0, 2.6, q * -wallZ); w.rotation.y = q > 0 ? 0 : Math.PI; o.scene.add(w);
       const { g, near } = wing(o, q > 0 ? 0 : Math.PI, CAGE.z), back = -(wallZ - CAGE.z) + .06; for (const x of [-14, -4.7, 4.7, 14]) label(g, 'BIRKENSTRASSE', 5.2, .95, '#0b3f8f', '#ffffff', x, 2.5, back); label(g, 'U9 ZUM FINALE', 4.2, .8, '#ff7a2f', '#fff3dc', 9.4, 3.8, back); label(g, 'MOABIT IST MEHR', 4.4, .8, '#ffd21f', '#17121f', 0, 3.8, back); label(g, 'SPÄTI IM ZWISCHENGESCHOSS', 4.6, .8, '#e5383b', '#fff3dc', -9.4, 3.8, back);
@@ -295,7 +298,7 @@ const SETS = {
   // Box-Gym: Arena und zugleich Warteraum für Online-Kämpfe. Backstein, Ringseile, Säcke, Spinde.
   gym(o) {
     const { CAGE } = o, brick = canvasTexture(512, 512, (c, W, H) => { c.fillStyle = '#2a1c18'; c.fillRect(0, 0, W, H); for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 34; c.fillStyle = `rgb(${92 + v},${48 + v * .6},${38 + v * .5})`; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(10,6,6,${rnd() * .25})`; c.fillRect(rnd() * W, rnd() * H, 20 + rnd() * 90, 6 + rnd() * 60); } });
-    put(o.scene, [[box(26, .3, 21), '#1d1a1c', [0, 6.7, 0]], [box(26, .4, 21), '#241a16', [0, -.22, 0]], ...[-8, -3, 3, 8].map(x => [box(.3, .4, 21), '#3a3036', [x, 6.4, 0]])]);
+    put(o.scene, [[box(26, .3, 21), '#1d1a1c', [0, 6.7, 0]], [box(26, .4, 21), '#241a16', [0, -.22, 0]], ...[-8, -3, 3, 8].map(x => [box(.3, .4, 21), '#3a3036', [x, 6.4, 0]])]).renderOrder = FLOOR;
     const bag = (N, x, z) => N.push([cyl(.02, .02, 3.6, 6), '#8f97a8', [x, 4.6, z]], [cyl(.24, .24, 1.25, 16), '#4a1c1e', [x, 2.2, z]], [cyl(.245, .245, .1, 16), '#17121f', [x, 2.7, z]], [cyl(.245, .245, .1, 16), '#17121f', [x, 1.75, z]]);
     for (const [rot, half, dist] of [[0, 12.5, CAGE.z], [Math.PI, 12.5, CAGE.z], [Math.PI / 2, 10.2, CAGE.x], [-Math.PI / 2, 10.2, CAGE.x]]) {
       const { g, near } = wing(o, rot, dist), t = brick.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(half / 2, 1.7); const w = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 7), new THREE.MeshStandardMaterial({ map: t, roughness: .95 })); w.position.set(0, 3.3, -2.3); g.add(w); const N = [], L = [];
@@ -312,7 +315,7 @@ const SETS = {
     for (let k = 0; k < 46; k++) { const a = k / 46 * 6.283 + rnd() * .1, R = 27 + rnd() * 26, h = 12 + rnd() * 20, w = 5 + rnd() * 6, t = win.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(Math.round(w / 4), Math.round(h / 9)); const m = new THREE.Mesh(box(w, h, w * .9), new THREE.MeshBasicMaterial({ map: t, color: '#9a94c8' })); m.position.set(Math.cos(a) * R, h / 2 - 15 + (R - 27) * .14, Math.sin(a) * R); m.rotation.y = -a; o.scene.add(m); }
     // Fernsehturm-artige Silhouette ist bewusst ein Fantasieturm
     put(o.scene, [[cyl(.5, 1.4, 34, 14), '#8e8ab8', [-34, 4, -38]], [blob(5.4, 3.4, 5.4, .8, 18), '#c9c4e8', [-34, 21, -38]], [cyl(.1, .3, 12, 8), '#e5383b', [-34, 28, -38]]]);
-    put(o.scene, [[box(CAGE.x * 2 + 4.8, 14, CAGE.z * 2 + 4.8), '#5b4458', [0, -7.03, 0]]]);
+    put(o.scene, [[box(CAGE.x * 2 + 4.8, 14, CAGE.z * 2 + 4.8), '#5b4458', [0, -7.03, 0]]]).renderOrder = FLOOR;
     for (const [rot, half, dist] of [[0, CAGE.x, CAGE.z], [Math.PI, CAGE.x, CAGE.z], [Math.PI / 2, CAGE.z, CAGE.x], [-Math.PI / 2, CAGE.z, CAGE.x]]) {
       const { near } = wing(o, rot, dist); o.fans(near, half - .3, -.65, dist === CAGE.z ? 9 : 7, x => dist === CAGE.z ? Math.abs(x + 4.6) < 1.1 || Math.abs(x - 4.2) < 1.1 || Math.abs(x) < .4 : Math.abs(x) > 1.0 && Math.abs(x) < 3.9 + 0); const N = [[box(half * 2 + 4.8, .95, .3), '#7a4a4a', [0, .46, -2.25]], [box(half * 2 + 5, .1, .46), '#b89a94', [0, .98, -2.25]]];
       if (dist === CAGE.z) { for (const x of [-4.6, 4.2]) N.push([box(1.5, 2.1, .9), '#8c4f48', [x, 1.05, -1.6]], [box(1.66, .16, 1.06), '#b89a94', [x, 2.16, -1.6]], ...[-.45, 0, .45].map(k => [cyl(.13, .15, .5, 10), '#b5603c', [x + k, 2.45, -1.6]])); N.push([cyl(.03, .04, 3.6, 8), '#c9ced8', [0, 1.8, -.8]], ...[2.4, 2.8, 3.2, 3.5].map((y, i) => [cyl(.014, .014, 1.3 - i * .22, 6), '#c9ced8', [0, y, -.8], [0, 0, 90]])); }
@@ -325,7 +328,7 @@ const SETS = {
   spree(o) {
     const { CAGE } = o, wt = canvasTexture(512, 512, (c, W, H) => { const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#2f7f9a'); g.addColorStop(1, '#246a88'); c.fillStyle = g; c.fillRect(0, 0, W, H); for (let i = 0; i < 240; i++) { c.strokeStyle = i % 3 ? 'rgba(190,235,240,.35)' : 'rgba(10,50,80,.35)'; c.lineWidth = 2 + rnd() * 2; const x = rnd() * W, y = rnd() * H, w = 20 + rnd() * 50; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - 7, x + w, y); c.stroke(); } }); wt.wrapS = wt.wrapT = THREE.RepeatWrapping; wt.repeat.set(14, 9);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(150, 90), new THREE.MeshStandardMaterial({ map: wt, roughness: .18, metalness: .25, envMapIntensity: 1.1 })); water.rotation.x = -Math.PI / 2; water.position.set(0, -.8, -30); o.scene.add(water); o.anim.push((t, dt) => { wt.offset.x += dt * .02; wt.offset.y = Math.sin(t * .4) * .01; });
-    put(o.scene, [[box(CAGE.x * 2 + 4, .3, CAGE.z * 2 + .4), '#7a5a38', [0, -.16, 0]], ...[-8, -4, 0, 4, 8].map(x => [cyl(.2, .2, 1.6, 10), '#5a3f26', [x, -.8, -CAGE.z - .1]]), [box(90, .7, 24), '#7f9a55', [0, -.38, 12.4 + CAGE.z]], [box(90, .72, 3), '#d8c9a0', [0, -.37, CAGE.z + 2.8]]]);
+    put(o.scene, [[box(CAGE.x * 2 + 4, .3, CAGE.z * 2 + .4), '#7a5a38', [0, -.16, 0]], ...[-8, -4, 0, 4, 8].map(x => [cyl(.2, .2, 1.6, 10), '#5a3f26', [x, -.8, -CAGE.z - .1]]), [box(90, .7, 24), '#7f9a55', [0, -.38, 12.4 + CAGE.z]], [box(90, .72, 3), '#d8c9a0', [0, -.37, CAGE.z + 2.8]]]).renderOrder = FLOOR;
     const tree = (N, x, z, k = 1) => { N.push([limb(.1, .17, 3.4), '#5a4030', [x, 3.3, z]]); for (let i = 0; i < 8; i++) N.push([blob(1.9 * k, 1.5 * k, 1.8 * k, .9, 9), pick(['#5f9a3f', '#74ad4a', '#4c8338']), [x + (rnd() - .5) * 2.2, 3.9 + rnd() * 1.7, z + (rnd() - .5) * 1.8]]); };
     // Wasserseite: Geländer, Ausflugsboot, Brücke, anderes Ufer
     { const { g, near } = wing(o, 0, CAGE.z), N = []; for (let x = -10.5; x <= 10.5; x += 1.5) N.push([cyl(.045, .045, 1.1, 8), '#2f4a58', [x, .55, 0]]); for (const y of [.45, .8, 1.1]) N.push([cyl(.03, .03, 21, 8), '#2f4a58', [0, y, 0], [0, 0, 90]]); for (const x of [-7.5, 0, 7.5]) { N.push([cyl(.05, .07, 3.6, 10), '#2f4a58', [x, 1.8, -.2]], [blob(.42, .42, .42, 1, 12), '#fff3c8', [x, 3.7, -.2]]); } put(near, N); label(near, 'BADEN VERBOTEN', 2.4, .6, '#fff3dc', '#e5383b', 3.7, .95, .05);
