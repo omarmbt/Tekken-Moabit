@@ -1,6 +1,6 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
-import { IN, dirBits, distance, levelOf, teamOf } from './fight.js';
+import { IN, dirBits, distance, levelOf, teamOf, sceneOf, duelOf } from './fight.js';
 import { MOVES, SHOTS } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
@@ -28,9 +28,9 @@ export function npcController(level, seed = 7) {
   return {
     read(s, i) {
       const f = s.f[i], o = s.f[f.tg], dist = distance(f, o);
-      if (s.cine?.wait > 0 && s.cine.ally === i && rnd() < L.special * .03) return IN.SPECIAL; // Teamangriff: beim Partner einsteigen
-      if (s.cine || s.phase !== 'fight') return 0;
-      if (s.duel) { if (mashed) { mashed = false; return 0; } if (rnd() < L.mash * 1.15) { mashed = true; return IN.PUNCH; } return 0; }
+      if (s.cines.some(c => c.wait > 0 && c.ally === i) && rnd() < L.special * .03) return IN.SPECIAL; // Teamangriff: beim Partner einsteigen
+      if (sceneOf(s, i) || s.phase !== 'fight') return 0;
+      if (duelOf(s, i)) { if (mashed) { mashed = false; return 0; } if (rnd() < L.mash * 1.15) { mashed = true; return IN.PUNCH; } return 0; }
       if (f.state === 'held') { const id = s.frame - f.sf; if (heldAt !== id && f.sf > 5) { heldAt = id; if (rnd() < L.block * .6) return IN.PUNCH; } return 0; }
       const wall = () => IN.BLOCK | (sharp ? 0 : IN.SOFT);
       if (grab > 0) { grab--; if (dist > 1.2) grab = 0; else return grab ? IN.BLOCK | IN.SOFT : press0(IN.BLOCK | IN.SOFT | IN.PUNCH); }
@@ -43,7 +43,7 @@ export function npcController(level, seed = 7) {
       const press = b => { tapped = true; return b; };
 
       if (['hit', 'airhit', 'down', 'ko'].includes(f.state)) { string = null; rest = Math.min(rest, between(L.rest) * .5); return L.smart > rnd() && f.state === 'hit' ? IN.BLOCK | IN.SOFT : 0; }
-      if (['ko', 'getup', 'down'].includes(o.state) || o.hp <= 0 || o.safe > 10 && o.state !== 'attack') { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
+      if (['ko', 'getup', 'down', 'cineA', 'cineD', 'duel'].includes(o.state) || o.hp <= 0 || o.safe > 10 && o.state !== 'attack') { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen

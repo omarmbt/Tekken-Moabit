@@ -12,7 +12,7 @@ import { ELEMENTS } from './data/elements.js';
 import { OPTIONS } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
-import { IN, SHOW, createGym, shell, shove, teamOf } from './sim/fight.js';
+import { IN, SHOW, createGym, shell, shove, sceneOf, teamOf } from './sim/fight.js';
 import { MOVES } from './data/moves.js';
 import { GYM_STATES, moveNo, moveOf } from './net/room.js';
 import { ARCADE } from './data/extras.js';
@@ -110,7 +110,7 @@ async function start() {
     // Welcher Mitspieler steht am nächsten? Für ihn steht die Hülle, die Säcke kennt die Kampflogik selbst
     let best = null, d = 1e9; for (const [id, o] of gym.others) { const q = Math.hypot(o.x - f.x, o.z - f.z) - (gym.near?.id === id ? .3 : 0); if (q < d && !LYING.includes(o.state)) { d = q; best = { id, x: o.x, y: o.y, z: o.z, fx: o.fx, fz: o.fz, block: ['block', 'cblock', 'bstun'].includes(o.state) }; } }
     gym.near = best; shell(s, best);
-    if (++gym.n % 5 === 0) { const r = v => Math.round(v * 1000) / 1000; room.gymSend([r(f.x), r(f.y), r(f.z), r(f.fx), r(f.fz), Math.max(0, GYM_STATES.indexOf(f.state)), f.sf, f.move ? moveNo(f.move) : 0, f.state === 'cineA' ? s.cine?.level || 2 : f.stun | 0]); }
+    if (++gym.n % 5 === 0) { const r = v => Math.round(v * 1000) / 1000; room.gymSend([r(f.x), r(f.y), r(f.z), r(f.fx), r(f.fz), Math.max(0, GYM_STATES.indexOf(f.state)), f.sf, f.move ? moveNo(f.move) : 0, f.state === 'cineA' ? sceneOf(s, 0)?.level || 2 : f.stun | 0]); }
     if (gym.done && gym.rest > 0) { gym.rest--; return; } if (hit && (!gym.t || gym.done)) { gym.t = 1; gym.dmg = 0; gym.done = false; } if (!gym.t || gym.done) return; gym.dmg += hit; gym.t++;
     if (gym.t >= 1800) { gym.done = true; gym.rest = 90; gym.fresh = gym.dmg > wallet.bag; if (gym.fresh) { wallet.bag = gym.dmg; store(); sound.play({ type: 'level' }); } room.bagScore(gym.dmg); } if (hit || gym.t % 30 === 0 || gym.done) gymText();
   }
@@ -120,7 +120,7 @@ async function start() {
     L.forEach((g, i) => { const v = view.v.set(g.x, g.y + 2.05, g.z).project(view.cam), e = T.children[i]; if (e.textContent !== g.text) e.textContent = g.text; if (e.className !== g.cls) e.className = g.cls; e.hidden = v.z > 1 || Math.abs(v.x) > 1.1; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${Math.max(g.top || 0, (1 - v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; });
   }
   function gymDraw(dt) { // Mitspieler und ihre Namen
-    if (gym.solo) { tags(s.f.flatMap((f, i) => !i || f.bag || f.hp <= 0 || s.cine ? [] : [{ ...view.views[i].root.position, y: f.y - .1, text: FIGHTERS[f.id].name, cls: '', top: 124 }])); return; }
+    if (gym.solo) { tags(s.f.flatMap((f, i) => !i || f.bag || f.hp <= 0 || sceneOf(s, 0) || sceneOf(s, i) ? [] : [{ ...view.views[i].root.position, y: f.y - .1, text: FIGHTERS[f.id].name, cls: '', top: 124 }])); return; }
     view.guests(gymPlayers().filter(p => gym.others.has(p.id)).map(p => ({ id: p.id, key: JSON.stringify(p.look) + p.el, look: p.look, el: p.el, f: gym.others.get(p.id) })), dt);
     tags([...view.mates].map(([id, g]) => ({ x: g.x, y: g.y, z: g.z, text: lobby.room.players.find(p => p.id === id)?.name || '', cls: '' })));
   }
