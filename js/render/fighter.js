@@ -1,8 +1,9 @@
 // Zeigt eine Figur und bewegt ihre Gelenke. Liest den Kampfzustand nur, verändert ihn nie.
 import * as THREE from 'three';
 import { outlineMaterial } from './build.js';
-import { poseFor, blendTime, gripFor, SIZE, J, OX, RY } from './poses.js';
-import { loadModel, assemble, fighterMaterial } from './model.js';
+import { poseFor, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
+import { Motion } from './motion.js';
+import { loadModel, assemble, fighterMaterial, inkMaterial } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
 const NODES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
@@ -16,10 +17,10 @@ const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THR
 export class FighterView {
   constructor(scene, look, el, weapon = look.weapon) {
     this.scene = scene; this.weapon = weapon; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
-    this.mat = fighterMaterial(el.color); this.auraMat = outlineMaterial(.03, el.color, { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    this.mat = fighterMaterial(el.color); this.inkMat = inkMaterial(this.mat); this.auraMat = outlineMaterial(.03, el.color, { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.nodes = {}; for (const n of NODES) { this.nodes[n] = new THREE.Bone(); this.nodes[n].matrixAutoUpdate = true; } this.tall = 1; this.meshes = [];
-    this.cur = new Float32Array(SIZE); this.snap = new Float32Array(SIZE);
-    this.key = ''; this.blend = 1; this.walk = 0; this.yaw = null; this.flip = 1; this.flash = 0; this.first = true; this.v = new THREE.Vector3(); this.loc = { f: 0, l: 0, el: 'fire' }; this.ik = 0; this.draw = 0;
+    this.cur = new Float32Array(SIZE); this.motion = new Motion();
+    this.key = ''; this.blend = 1; this.walk = 0; this.yaw = null; this.flip = 1; this.flash = 0; this.first = true; this.v = new THREE.Vector3(); this.loc = { f: 0, l: 0, el: 'fire' }; this.ik = 0; this.draw = 0; this.wear = 0;
     // Schlagspur der Waffe
     this.trail = { n: 34, pts: [], on: 0 }; const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.trail.n * 6), 3)); tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.trail.n * 6), 3)); const ti = []; for (let i = 0; i < this.trail.n - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ti);
     this.trailMesh = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false })); this.trailMesh.frustumCulled = false; this.trailMesh.renderOrder = 3; this.trailMesh.visible = false; scene.add(this.trailMesh); this.trailCol = new THREE.Color(el.color).lerp(new THREE.Color('#fff'), .35);
@@ -35,11 +36,13 @@ export class FighterView {
     const turn = this.turn = (this.turn || 0) + 1; this.look = look; const model = await loadModel(look, this.weapon); if (turn !== this.turn || this.gone) return;
     const a = assemble(model), first = !this.meshes.length; this.tall = a.tall;
     for (const n of a.names) { const [par, pos] = a.joints[n], b = this.nodes[n]; b.position.set(...pos); (par ? this.nodes[par] : this.body).add(b); } this.nodes.pel.position.set(0, 0, 0);
+    this.nodes.hd.scale.setScalar(look.sex === 'f' ? 1.14 : 1.1); // Kopf etwas größer als in echt, wie im Anime
+    const U = this.mat.userData, f = look.sex === 'f', z = .82 + look.eyes * .36; U.eye.value.set((f ? .0262 : .0252) * (.93 + look.eyes * .14), (f ? .0262 : .0192) * z, f ? .10 : .07, f ? 1 : 0); U.tear.value = f ? 0 : 1; U.iris.value.set(look.eye); U.hair.value.set(look.hair);
     const skeleton = new THREE.Skeleton(a.names.map(n => this.nodes[n]), a.inverses); const old = this.meshes; this.meshes = [];
-    for (const [mat, main] of [[this.mat, true], [this.auraMat, false]]) { const m = new THREE.SkinnedMesh(a.geometry, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = main; if (!main) { m.visible = !!this.auraOn; m.renderOrder = 2; } this.root.add(m); this.meshes.push(m); }
-    for (const m of old) { this.root.remove(m); } if (old[0]) { old[0].geometry.dispose(); old[0].skeleton.dispose(); } if (first) { this.first = this.fresh = true; this.meshes[0].visible = false; }
+    for (const [mat, main] of [[this.mat, true], [this.auraMat, false], [this.inkMat, false]]) { const m = new THREE.SkinnedMesh(a.geometry, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = main; if (mat === this.auraMat) { m.visible = !!this.auraOn; m.renderOrder = 2; } if (mat === this.inkMat) m.visible = this.ink !== false; this.root.add(m); this.meshes.push(m); }
+    for (const m of old) { this.root.remove(m); } if (old[0]) { old[0].geometry.dispose(); old[0].skeleton.dispose(); } if (first) { this.first = this.fresh = true; this.meshes[0].visible = this.meshes[2].visible = false; }
   }
-  dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { this.meshes[0].geometry.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.auraMat.dispose(); }
+  dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { this.meshes[0].geometry.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
   aura(on, left, time, rage) {
@@ -47,7 +50,9 @@ export class FighterView {
     if (rage) c.set('#ff2f1f'); else if (a === 'gold') c.set('#ffb81f'); else if (a === 'regenbogen') c.setHSL(time * .5 % 1, 1, .5); else if (a === 'sterne') c.setHSL(.6 + Math.sin(time * 3) * .08, .9, .6 + Math.sin(time * 17) * .15); else c.copy(this.elColor);
     this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : .55 + Math.sin(time * 11) * .2;
   }
-  hitFlash(power) { this.flash = Math.min(.5, .2 + power * .02); }
+  // Kampfschaden: 0 = heil, 1 = zerfetzt. Im Match bleibt der schlimmste Stand, im Training heilt er mit
+  hurt(loss, keep) { this.wear = keep ? Math.max(this.wear, loss) : loss; }
+  hitFlash(power) { this.flash = Math.min(.24, .08 + power * .01); }
 
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
@@ -57,13 +62,8 @@ export class FighterView {
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;
     const target = poseFor(f, f.sf + sub, time, this.walk, L), c = this.cur;
-    if (key !== this.key || f.sf + sub < this.lastT) {
-      this.snap.set(c); this.blend = 0; this.key = key; this.len = blendTime(f.state);
-      for (const i of [RY, J.pel + 2]) this.snap[i] -= 360 * Math.round((this.snap[i] - target[i]) / 360); // ganze Umdrehungen nicht zurückspulen
-    }
-    this.lastT = f.sf + sub; this.blend = Math.min(1, this.blend + dt * 60 / this.len);
-    const e = this.first ? 1 : this.blend * this.blend * (3 - 2 * this.blend); this.first = false;
-    for (let i = 0; i < SIZE; i++) c[i] = this.snap[i] + (target[i] - this.snap[i]) * e;
+    const Mo = this.motion, fresh = key !== this.key || f.sf + sub < this.lastT - 2; if (fresh) { if (['hit', 'airhit', 'bstun'].includes(f.state) && dt < .2) Mo.jolt(f.state === 'bstun' ? 3 : 4 + (f.stun || 20) * .28, f.hitLevel !== 'low'); this.key = key; }
+    this.lastT = f.sf + sub; Mo.blend(this.pose ||= new Float32Array(SIZE), target, fresh, blendTime(f.state), this.first ? 9 : dt); c.set(this.pose); Mo.sway(c, f, L, this.first ? 9 : dt);
 
     const yaw = Math.atan2(-f.fz, f.fx); if (this.yaw === null) this.yaw = yaw;
     this.yaw += wrap(yaw - this.yaw) * (1 - Math.exp(-dt * (f.state === 'attack' ? 30 : 15)));
@@ -78,24 +78,25 @@ export class FighterView {
 
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(...off).applyMatrix4(this.nodes[n].matrixWorld).y - r);
-    this.body.position.y = (p.y - min) / this.tall; this.root.updateMatrixWorld(true);
-    if (this.fresh) { this.fresh = false; this.meshes[0].visible = true; } // erst zeigen, wenn die Haltung einmal berechnet ist
+    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift, 0); this.root.updateMatrixWorld(true);
+    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step);
+    if (this.fresh) { this.fresh = false; this.meshes[0].visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt);
 
-    this.mimic(f, sub, time, dt);
+    this.mat.userData.dmg.value += (this.wear - this.mat.userData.dmg.value) * (dt > .5 ? 1 : 1 - Math.exp(-dt * 8)); this.mimic(f, sub, time, dt);
     this.flash = Math.max(0, this.flash - dt * 5); this.mat.emissive.setRGB(this.flash, this.flash * .7, this.flash * .5); this.mat.userData.pulse.value = .85 + Math.sin(time * 3.4) * .2 + (f.energy >= 100 ? .5 : 0) + (f.power > 0 ? .8 : 0);
   }
   // Mimik: böser Blick im Kampf, Schreien beim Schlag, verzerrtes Gesicht bei Treffern
   mimic(f, sub, time, dt) {
     const S = f.state, t = f.sf + sub, u = this.mat.userData, F = u.face.value, M = u.mouth.value, L = this.look, seedT = time + (this.nodes.pel.id % 7) * .6, blink = seedT % 3.4 < .13 ? 1 : 0; let a = .8, p = 0, c = blink, o = 0, cl = 1, k = 14;
-    if (S === 'hero' || S === 'idle0') a = L.smile ? 0 : .3; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
+    if (S === 'hero' || S === 'idle0') a = [.75, .45, .2][L.smile] ?? .5; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
     else if (S === 'attack' || S === 'throwA' || S === 'shoot') { a = 1; const big = S === 'throwA' || f.move && /hook|spin|high|air|upper|throw/.test(f.move); o = t > 3 && t < 22 ? big ? .8 : .42 : .2; cl = big ? 0 : 1; k = 24; }
     else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
     else if (['hit', 'airhit', 'cineD', 'held'].includes(S)) { a = .2; p = 1; c = S === 'cineD' && t % 40 > 26 ? .25 : .92; o = f.hitLevel === 'low' || S === 'held' ? .45 : .8; cl = o < .6 ? 1 : 0; k = 40; }
     else if (S === 'block' || S === 'cblock' || S === 'bstun') { a = 1; o = S === 'bstun' ? .5 : .2; c = Math.max(c, S === 'bstun' ? .5 : .2); }
     else if (S === 'broken') { a = 0; p = .7; c = .45 + Math.sin(time * 6) * .2; o = .5; cl = 0; } else if (S === 'ko' || S === 'down') { a = 0; p = .55; c = 1; o = .35; cl = 0; }
     if (f.rage > 0 && !p) { a = 1.15; o = Math.max(o, .35); }
-    if (dt > .5) k = 99; const e = 1 - Math.exp(-dt * k), set = (i, v) => F.setComponent(i, F.getComponent(i) + (v - F.getComponent(i)) * e); set(0, a); set(1, p); F.z += (c - F.z) * (1 - Math.exp(-dt * Math.max(k, 34))); set(3, o); const sm = [0, .55, 1][L.smile] ?? 0; M.x = .0095 * sm; M.y = .0215 + .007 * sm; M.z += (cl - M.z) * e; M.w = 1 + (L.eyes - .5) * .62;
+    if (dt > .5) k = 99; const e = 1 - Math.exp(-dt * k), set = (i, v) => F.setComponent(i, F.getComponent(i) + (v - F.getComponent(i)) * e); set(0, a); set(1, p); F.z += (c - F.z) * (1 - Math.exp(-dt * Math.max(k, 34))); set(3, o); const sm = [0, .55, 1][L.smile] ?? 0; M.x = .0095 * sm; M.y = .0215 + .007 * sm; M.z += (cl - M.z) * e; u.gaze.value.set(Math.sin(seedT * .7) > .92 ? .12 : 0, 0);
   }
   // Zweite Hand an die Waffe legen (zwei Gelenke, Lösung über den Kosinussatz), beim Bogen die Sehne ziehen
   secondHand(f, dt) {

@@ -93,22 +93,25 @@ const P = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, make(v)]));
 
 const spinY = (pose, deg) => { const a = pose.slice(); a[RY] = deg; return a; };
-const ease = { out: t => 1 - (1 - t) ** 3, inout: t => t * t * (3 - 2 * t), lin: t => t };
+// Vorlauf je Gelenk in Schritten: die Kraft kommt aus Beinen und Hüfte und läuft bis in die Waffe
+const LEAD = new Float32Array(SIZE); for (const [n, v] of Object.entries({ pel: 1.7, hl: 1.2, kl: 1.2, al: 1, hr: 1.2, kr: 1.2, ar: 1, sp: 1.1, ch: .6, hd: .9, el: -.5, er: -.5, wp: -.8 })) LEAD.fill(v, J[n], J[n] + 3); LEAD[OX] = 1; LEAD[RY] = .8;
+const mix = (a, b, t) => { const o = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) o[i] = a[i] + (b[i] - a[i]) * t; return o; };
+const ease = { out: t => 1 - (1 - t) ** 3, hit: t => t * t * (2.6 - 1.6 * t), inout: t => t * t * (3 - 2 * t), lin: t => t };
 const tmp = new Float32Array(SIZE);
 function lerp(out, a, b, t) { for (let i = 0; i < SIZE; i++) out[i] = a[i] + (b[i] - a[i]) * t; return out; }
 // keys: [zeit, haltung, übergang]
-function track(keys, t) {
-  if (t <= keys[0][0]) return tmp.set(keys[0][1]), tmp;
-  for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) {
-    const [t0, a] = keys[i - 1], [t1, b, e = 'inout'] = keys[i];
-    return lerp(tmp, a, b, ease[e]((t - t0) / (t1 - t0)));
+function track(keys, t, lead = 1) {
+  const last = keys.length - 1;
+  for (let i = 0; i < SIZE; i++) {
+    const u = t + LEAD[i] * lead; if (u <= keys[0][0]) { tmp[i] = keys[0][1][i]; continue; } if (u >= keys[last][0]) { tmp[i] = keys[last][1][i]; continue; }
+    let k = 1; while (u >= keys[k][0]) k++; const [t0, a] = keys[k - 1], [t1, b, e = 'inout'] = keys[k]; tmp[i] = a[i] + (b[i] - a[i]) * ease[e]((u - t0) / (t1 - t0));
   }
-  tmp.set(keys[keys.length - 1][1]); return tmp;
+  return tmp;
 }
 
 const strike = (wind, hit, { base = P.guard, end = base, hold = 3 } = {}) => m => {
   const s = m.start, a = m.active;
-  return [[0, base], [s * .55, wind, 'out'], [s, hit, 'out'], [s + a + hold, hit], [s + a + m.rec, end]];
+  const end_ = s + a + m.rec, rest = Math.max(4, m.rec - hold); return [[0, base], [s * .52, wind, 'out'], [s * .70, mix(base, wind, 1.07)], [s, hit, 'hit'], [s + 2.5, mix(wind, hit, 1.06), 'out'], [s + a + hold, mix(hit, end, .05)], [s + a + hold + rest * .5, mix(hit, end, .64)], [end_ + 3, end]];
 };
 // ---- Waffen. wp dreht die Waffe in der Hand: 0 = quer zum Unterarm, -90 = in Verlängerung des Arms ----
 const ARMS = {
@@ -224,6 +227,12 @@ export function poseFor(f, t, time, walk, loc) {
 // Greift die zweite Hand an die Waffe? (0 bis 1)
 export const gripFor = f => HOLDS.has(f.state) || f.state === 'shoot' && f.shot === 'arrow' ? 1 : f.state === 'attack' && MOVES[f.move].weapon ? 1 : 0;
 
+// Laufzyklus eines Beins: [Oberschenkel, Knie, Fuß] vom Aufsetzen über Abdruck und Anfersen bis zum hohen Knie
+const RUN_LEG = [[36, -16, 6], [22, -36, 12], [2, -34, 24], [-20, -18, 8], [-32, -26, -30], [-20, -78, -34], [10, -112, -22], [44, -102, -8], [58, -62, 0], [50, -24, 6]];
+const legOut = [0, 0, 0]; let legAlt = [0, 0, 0];
+function cyc(K, u) { const n = K.length, x = ((u % 1) + 1) % 1 * n, i = Math.floor(x), t = x - i, p = j => K[(i + j + n) % n], out = legAlt; legAlt = out === legOut ? [0, 0, 0] : legOut; for (let c = 0; c < 3; c++) { const a = p(-1)[c], b = p(0)[c], d = p(1)[c], e = p(2)[c]; out[c] = .5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); } return out; }
+export const runLift = walk => Math.max(0, Math.sin((walk * .60 * 2 - .52) * Math.PI * 2)) * .055; // kurze Flugphase zwischen zwei Schritten
+
 // Liefert die Zielhaltung für den Zustand eines Kämpfers. t = Schritte im Zustand, time = Sekunden, dist = gelaufener Weg
 function poseBase(f, t, time, walk, loc) {
   const s = Math.sin;
@@ -231,24 +240,15 @@ function poseBase(f, t, time, walk, loc) {
     case 'attack': return track(KEYS[f.move], t);
     case 'cineA': return track(scenePose(loc).a, t);
     case 'cineD': return track(scenePose(loc).d, t);
-    case 'walk': {
-      // loc.f = Tempo vor/zurück, loc.l = Tempo seitlich (jeweils -1 bis 1)
-      tmp.set(P.guard);
-      const ph = walk * 6.2, w = 24 * loc.f, l = 17 * loc.l, c = Math.cos(ph), lift = 34;
-      tmp[J.hl + 2] = 14 + s(ph) * w; tmp[J.hr + 2] = -4 - s(ph) * w;
-      tmp[J.hl] = 8 - s(ph) * l; tmp[J.hr] = -8 + s(ph) * l;
-      tmp[J.kl + 2] = -22 - Math.max(0, c) * lift; tmp[J.kr + 2] = -22 - Math.max(0, -c) * lift;
-      tmp[J.al + 2] = clamp(-(tmp[J.hl + 2] + tmp[J.kl + 2]), -20, 40); tmp[J.ar + 2] = clamp(-(tmp[J.hr + 2] + tmp[J.kr + 2]), -20, 40);
-      tmp[J.sl + 2] += s(ph) * 5; tmp[J.sr + 2] -= s(ph) * 5; tmp[J.sp + 1] += s(ph) * 5;
-      return tmp;
+    case 'walk': { // Die Schritte selbst macht motion.js, hier nur Rumpf und Arme
+      tmp.set(P.guard); const ph = walk * 6.2; tmp[J.kl + 2] -= 8; tmp[J.kr + 2] -= 8; tmp[J.hl + 2] += 4; tmp[J.hr + 2] += 4;
+      tmp[J.sl + 2] += s(ph) * 4; tmp[J.sr + 2] -= s(ph) * 4; tmp[J.sp + 1] += s(ph) * 6; tmp[J.ch + 1] -= s(ph) * 3; tmp[J.pel] += s(ph) * 2.5; tmp[J.el + 2] += s(ph * 2) * 3; tmp[J.er + 2] -= s(ph * 2) * 3; return tmp;
     }
     case 'run': {
-      tmp.set(P.run1); const ph = walk * 3.7, c = Math.cos(ph);
-      tmp[J.hl + 2] = 16 + s(ph) * 48; tmp[J.hr + 2] = 16 - s(ph) * 48;
-      tmp[J.kl + 2] = -26 - Math.max(0, c) * 74; tmp[J.kr + 2] = -26 - Math.max(0, -c) * 74;
-      tmp[J.al + 2] = clamp(-(tmp[J.hl + 2] + tmp[J.kl + 2]), -34, 20); tmp[J.ar + 2] = clamp(-(tmp[J.hr + 2] + tmp[J.kr + 2]), -34, 20);
-      tmp[J.sl + 2] -= s(ph) * 46; tmp[J.sr + 2] += s(ph) * 46; tmp[J.ch + 1] += s(ph) * 12;
-      return tmp;
+      tmp.set(P.run1); const u = walk * .60, L = cyc(RUN_LEG, u), R = cyc(RUN_LEG, u + .5), q = Math.PI * 2 * u; // u = Umlauf, das linke Bein setzt bei 0 auf
+      tmp[J.hl + 2] = L[0]; tmp[J.kl + 2] = L[1]; tmp[J.al + 2] = L[2]; tmp[J.hr + 2] = R[0]; tmp[J.kr + 2] = R[1]; tmp[J.ar + 2] = R[2]; tmp[J.pel] = Math.cos(q * 1) * -3;
+      const w = Math.cos(q - .5); tmp[J.pel + 1] = -6 + w * 9; tmp[J.sp + 1] = -w * 8; tmp[J.ch + 1] = -w * 15; tmp[J.hd + 1] = -8 + w * 13; tmp[J.pel + 2] = -9 + Math.cos(q * 2) * 2; tmp[J.sp + 2] = -9; tmp[J.ch + 2] = -6 - Math.cos(q * 2) * 2; tmp[J.hd + 2] = 20;
+      const arm = f.weapon === 'box' ? 1 : .38; tmp[J.sl + 2] = 6 - w * 50; tmp[J.sr + 2] = 6 + w * 50 * arm; tmp[J.sl] = 12; tmp[J.sr] = -12; tmp[J.el + 2] = 88 - w * 24; tmp[J.er + 2] = 88 + w * 24 * arm; return tmp;
     }
     case 'jump': tmp.set(P.air); if (f.jumps === 2) { const u = Math.min(1, t / 24); tmp[J.pel + 2] -= 360 * u * u * (3 - 2 * u); if (u < 1) { tmp[J.hr + 2] = 84; tmp[J.kr + 2] = -112; tmp[J.hl + 2] = 92; tmp[J.kl + 2] = -116; } } return tmp;
     case 'broken': { const w = s(t * .16); lerp(tmp, P.hitHigh, P.float, .45); tmp[J.sp] += w * 14; tmp[J.sp + 2] += Math.cos(t * .16) * 9; tmp[J.hd] += w * 20; tmp[J.sl + 2] = 14; tmp[J.sr + 2] = 6; return tmp; }
@@ -268,19 +268,20 @@ function poseBase(f, t, time, walk, loc) {
     case 'duel': { tmp.set(BEAM); const w = s(time * 60) * 1.6; tmp[J.sl + 2] += w; tmp[J.sr + 2] -= w; tmp[J.ch + 2] += w; return tmp; }
     case 'win': { const k = WIN[loc.pose] || WIN.jubel, len = k[k.length - 1][0]; track(k, t < len ? t : 12 + (t - 12) % (len - 12)); tmp[J.wp + 2] = f.weapon === 'bogen' ? 50 : -60; return tmp; }
     case 'hero': tmp.set(P.hero); tmp[J.wp + 2] = { schwert: -96, hammer: -98, stab: 50, bogen: 50 }[f.weapon] ?? 0; tmp[J.ch + 2] += s(time * 2.4) * 1.6; tmp[J.sl + 2] += s(time * 2.4) * 2; tmp[J.sr + 2] += s(time * 2.4) * 2; return tmp;
-    case 'hit': { const h = f.hitLevel === 'high' ? P.hitHigh : P.hitLow; return track([[0, h], [f.stun * .35, h], [f.stun, P.guard]], t); }
+    case 'hit': { const h = f.hitLevel === 'high' ? P.hitHigh : P.hitLow, n = Math.max(8, f.stun); return track([[0, mix(P.guard, h, .55)], [3, mix(P.guard, h, 1.12), 'out'], [n * .42, mix(P.guard, h, .8)], [n * .75, mix(P.guard, h, .22)], [n, P.guard]], t, 0); }
     case 'airhit': return track([[0, P.hitHigh], [7, P.fly, 'out'], [34, P.lying]], t);
     case 'down': case 'ko': tmp.set(P.lying); return tmp;
-    case 'getup': return track([[0, P.lying], [13, P.getup1], [26, P.guard]], t);
+    case 'getup': return track([[0, P.lying], [5, mix(P.lying, P.getup1, .2)], [15, P.getup1], [21, mix(P.getup1, P.guard, .5)], [28, P.guard]], t);
     default: {
       tmp.set(P.guard);
-      const b = s(time * 5.2), k = s(time * 2.6);
-      tmp[J.hl + 2] += b * 2.5; tmp[J.kl + 2] -= b * 5; tmp[J.hr + 2] += b * 2; tmp[J.kr + 2] -= b * 5;
-      tmp[J.al + 2] += b * 2.5; tmp[J.ar + 2] += b * 3;
-      tmp[J.sl + 2] += b * 3; tmp[J.sr + 2] += k * 4; tmp[J.ch + 2] += b * 1.6; tmp[J.sp + 1] += k * 3;
+      // Federnder Stand: Gewicht wandert zwischen den Beinen, Schultern und Fäuste arbeiten mit, dazu die Atmung
+      const b = s(time * 5.4), k = s(time * 2.7), br = s(time * 1.9), dip = (1 - Math.cos(time * 5.4 * 2)) * .5;
+      tmp[J.hl + 2] += 3 + dip * 4 + k * 2; tmp[J.kl + 2] -= 5 + dip * 9 + k * 3; tmp[J.hr + 2] += 2 + dip * 4 - k * 2; tmp[J.kr + 2] -= 5 + dip * 9 - k * 3; tmp[J.al + 2] += 2 + dip * 5; tmp[J.ar + 2] += 3 + dip * 5;
+      tmp[J.pel] += k * 2.2; tmp[J.sp] -= k * 1.8; tmp[J.pel + 1] += k * 3; tmp[J.sp + 1] -= k * 2; tmp[J.ch + 1] += b * 1.5; tmp[J.ch + 2] += br * 2.2; tmp[J.hd + 2] -= br * 1.4;
+      tmp[J.sl + 2] += b * 3.5 + br * 2; tmp[J.sr + 2] += k * 4 - br * 2; tmp[J.sl] += br * 2; tmp[J.sr] -= br * 2; tmp[J.el + 2] -= b * 4; tmp[J.er + 2] += k * 5;
       return tmp;
     }
   }
 }
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
-export const blendTime = state => ({ cineA: 2, cineD: 2, attack: 3, hit: 2, airhit: 2, bstun: 2, shoot: 2, fly: 9, jump: 6, down: 5, ko: 5, getup: 4, dash: 4, run: 6, broken: 4 }[state] ?? 8);
+export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airhit: 3, bstun: 3, shoot: 4, fly: 12, jump: 8, down: 7, ko: 7, getup: 6, dash: 6, run: 9, broken: 6 }[state] ?? 12);

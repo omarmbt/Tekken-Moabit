@@ -88,13 +88,13 @@ const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
 export const ARENAS = { platz: 'Bolzplatz', ubahn: 'Birkenstraße', dach: 'Dach', spree: 'Spreeufer' };
 const SKY = {
-  platz: [[0, '#1d1a4a'], [.35, '#43317a'], [.55, '#a0487f'], [.7, '#f0716a'], [.84, '#ffb066'], [1, '#ffd27a']],
-  dach: [[0, '#070a24'], [.4, '#121a4a'], [.66, '#2b2f78'], [.8, '#6a4a94'], [.9, '#c96a86'], [1, '#ff9f6a']],
-  spree: [[0, '#2a6fc9'], [.4, '#6fb0ea'], [.62, '#bfe0f2'], [.78, '#ffe9c4'], [1, '#ffd9a0']],
+  platz: [[0, '#07080f'], [.35, '#141627'], [.58, '#2a2234'], [.74, '#5a2f34'], [.86, '#8a4a34'], [1, '#a8643c']],
+  dach: [[0, '#04050c'], [.4, '#0a0f20'], [.66, '#161c38'], [.8, '#2e2a48'], [.9, '#5a3a48'], [1, '#8a5040']],
+  spree: [[0, '#1a222c'], [.4, '#36424e'], [.62, '#5a656c'], [.78, '#8a8a80'], [1, '#a89878']],
 };
-const FOG = { platz: ['#a2627f', 18, 60], ubahn: ['#2a2f3f', 16, 46], dach: ['#2b2f66', 24, 80], spree: ['#cfe3ea', 26, 90] };
+const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dach: ['#171a30', 17, 70], spree: ['#6c767a', 17, 74] };
 // Licht: [Hauptlicht, Stärke, Himmel, Boden, Stärke, Gegenlicht, Stärke]
-const LIGHT = { platz: ['#ffdcae', 2.9, '#b9b4ff', '#4a4a86', 1.15, '#ff7fa8', 2.2], ubahn: ['#f3f7ff', 2.7, '#cfe0ff', '#57524a', 1.25, '#ffd27a', 1.7], dach: ['#cfd8ff', 2.4, '#8f9bff', '#3a2f55', 1.0, '#ff8a5a', 2.6], spree: ['#fff1d0', 3.3, '#cfe6ff', '#6a7a58', 1.5, '#ffe0a8', 1.6] };
+const LIGHT = { platz: ['#ffd9a8', 3.1, '#7d86b8', '#2c2a3a', .72, '#ff6a4a', 2.6], ubahn: ['#e6f2ea', 2.9, '#93a6a8', '#38342c', .75, '#ffb04a', 1.9], dach: ['#b8ccff', 2.7, '#5c6ca8', '#241f30', .66, '#ff7038', 3.0], spree: ['#e8ecec', 2.9, '#8fa2ae', '#4a4c40', .95, '#c8b890', 1.5] };
 
 export function buildLights(scene) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(); sun.castShadow = true;
@@ -115,7 +115,8 @@ export function buildArena(world, id, lights) {
   // Böden: Straße, Gehweg um den Platz, Gehweg vor den Häusern, blauer Kunststoffboden mit Linien
   const cobble = canvasTexture(256, 256, (c) => { c.fillStyle = '#2b2440'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 26; c.fillStyle = `rgb(${82 + v},${72 + v},${102 + v})`; c.beginPath(); c.roundRect(x * 32 + (y % 2) * 16 + 2, y * 32 + 2, 28, 28, 8); c.fill(); } }, { repeat: [22, 20] });
   const paving = canvasTexture(256, 256, (c) => { c.fillStyle = '#4d4562'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 2; y++) for (let x = -1; x < 2; x++) { const v = rnd() * 14; c.fillStyle = `rgb(${142 + v},${122 + v},${138 + v})`; c.fillRect(x * 128 + y * 64 + 3, y * 128 + 3, 122, 122); } }, { repeat: [1, 1] });
-  const court = canvasTexture(1024, 768, (c, W, H) => {
+  const court = canvasTexture(1024, 768, (c, W, H) => { paintCourt(c, W, H); grime(c, W, H, id); });
+  function paintCourt(c, W, H) {
     const X = v => (v / CAGE.x + 1) * W / 2, Z = v => (v / CAGE.z + 1) * H / 2, line = f => { c.beginPath(); f(); c.stroke(); };
     if (!city) { ground(id, c, W, H, X, Z); return; }
     c.fillStyle = '#2474d8'; c.fillRect(0, 0, W, H); c.fillStyle = '#1c60bd'; c.fillRect(X(-3.4), Z(-6.7), X(3.4) - X(-3.4), Z(6.7) - Z(-6.7));
@@ -125,7 +126,7 @@ export function buildArena(world, id, lights) {
     for (const q of [-1, 1]) line(() => { c.moveTo(X(q * 9.5), Z(-2.6)); c.lineTo(X(q * 7), Z(-2.6)); c.lineTo(X(q * 7), Z(2.6)); c.lineTo(X(q * 9.5), Z(2.6)); });
     c.strokeStyle = '#ffd21f'; c.lineWidth = 5; for (const q of [-1, 1]) line(() => c.ellipse(X(q * 9.5), H / 2, X(4.4) - W / 2, Z(4.4) - H / 2, 0, q > 0 ? Math.PI / 2 : -Math.PI / 2, q > 0 ? Math.PI * 1.5 : Math.PI / 2));
     c.save(); c.translate(W / 2, H / 2); c.scale(1, .97); c.globalAlpha = .9; c.fillStyle = '#f7f2e6'; c.font = `italic 900 92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('21', 0, 6); c.restore();
-  });
+  }
   const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; scene.add(m); return m; };
   if (city) floor(cobble, STREET.x + 1, STREET.z + 1, -.13);
   const ring = paving.clone(); ring.repeat.set(12.4, 9.8); if (city) floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
@@ -313,3 +314,13 @@ const SETS = {
     for (const q of [1, -1]) { const { near } = wing(o, q * Math.PI / 2, CAGE.x), N = []; o.fans(near, 2.6, -.9, 4); for (let x = -7.5; x <= 7.5; x += 1.25) N.push([cyl(.045, .045, 1.1, 8), '#2f4a58', [x, .55, 0]]); for (const y of [.45, .8, 1.1]) N.push([cyl(.03, .03, 15, 8), '#2f4a58', [0, y, 0], [0, 0, 90]]); const back = q > 0 ? -1 : 1; tree(N, 6.5 * back, -5); tree(N, 9 * back, -8); N.push([blob(2.6, .5, 1.2, .7, 14), '#e07a1f', [-3 * back, -.55, -4]], [box(1.6, .1, .3), '#7a5a38', [-3 * back, -.3, -4]]); put(near, N); }
   },
 };
+
+// Gebrauchsspuren über jedem Boden: Dreck, Schlieren, feine Risse, zum Rand hin dunkler
+function grime(c, W, H, id) {
+  c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = { platz: '#8f8a92', ubahn: '#8a867c', dach: '#9a96a2', spree: '#8d8782' }[id]; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 150, g = c.createRadialGradient(x, y, 0, x, y, r), a = .08 + rnd() * .24; g.addColorStop(0, `rgba(38,30,26,${a})`); g.addColorStop(.6, `rgba(48,38,32,${a * .5})`); g.addColorStop(1, 'rgba(60,50,40,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 46; i++) { c.strokeStyle = `rgba(20,16,18,${.12 + rnd() * .25})`; c.lineWidth = 1 + rnd() * 5; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (rnd() - .5) * .5; x += Math.cos(a) * 26; y += Math.sin(a) * 26; c.lineTo(x, y); } c.stroke(); }
+  for (let i = 0; i < 16; i++) { c.strokeStyle = 'rgba(12,9,12,.7)'; c.lineWidth = 1.6; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (rnd() - .5) * 1.3; x += Math.cos(a) * 13; y += Math.sin(a) * 13; c.lineTo(x, y); } c.stroke(); }
+  for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(20,16,18,${rnd() * .28})`; c.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 3, 1 + rnd() * 2); }
+  const g = c.createRadialGradient(W / 2, H / 2, H * .22, W / 2, H / 2, W * .62); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, '#4a4450'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.restore();
+}

@@ -7,8 +7,8 @@ GOLD, STEEL, DSTEEL, LEATHER, DARK = '#d9a441', '#b9c0cc', '#5b6270', '#4a2f22',
 def hairline(q, t0=.128): return t0 - q[:, 1] + np.clip(q[:, 0], 0, .1) * .82 - np.clip(-q[:, 0], 0, .1) * .85  # < 0: Haar
 def weapon(s, f, col, h, rough, metal, tris, glow=0): s.add(s.r.on('wp', f), col, h, rough, metal, glow, tris, ['wp'], cover=False, var=.03)
 
-M = dict(sh=.196, hip=.09, chest=1.06, waist=1.02, arm=1.1, leg=1.04, neck=1.06, hips=1, fem=False, head=dict(jaw=1.08, brow=1.15, nose=1.08))
-F = dict(sh=.17, hip=.088, chest=.9, waist=.84, arm=.94, leg=1.0, neck=.88, hips=1, fem=True, head=dict(jaw=.88, brow=.66, nose=.88))
+M = dict(sh=.208, hip=.092, chest=1.07, waist=.95, arm=1.14, leg=1.08, neck=1.12, hips=1, fem=False, head=dict(jaw=1.04, brow=1.15, nose=1.05))
+F = dict(sh=.17, hip=.088, chest=.9, waist=.84, arm=.9, leg=1.03, neck=.86, hips=1.03, fem=True, head=dict(jaw=.86, brow=.66, nose=.74))
 
 def faces(s, name, B):
     fem = B['fem']
@@ -20,12 +20,30 @@ def body(s):
 def hairs(s):
     L, H = s.local, s.headf; yes = lambda p: np.full(len(p), -1.); hd = lambda *f, k=.02: s.r.on('hd', union(list(f), k)); col = '@hair'
     def base(group, t, amp, freq, t0=.128, tris=1700): s.cur = group; s.add(s.cloth(H, t, L('hd', lambda q: smax(hairline(q, t0), -9 + 0 * q[:, 0], .01)), amp, freq, 3, .004), col, .0036, .85, tris=tris, bones=['hd'])
-    base('fade', .005, .0012, 260); s.cur = 'fade_oben'; s.add(s.cloth(hd(ell((-.012, .212, 0), (.088, .032, .064)), ell((.05, .215, 0), (.042, .028, .055), (0, 0, -14)), ell((-.06, .19, 0), (.05, .04, .06))), 0, yes, .0055, 150, 8), col, .004, .8, tris=1700, bones=['hd'])
-    # Wild: große, schräg nach hinten stehende Strähnen
-    base('wild', .009, .002, 180); s.cur = 'wild_oben'; rs = np.random.RandomState(11); T = []
-    for i in range(30):
-        u, v = rs.rand() * 1.0, rs.uniform(-1, 1); c = np.array([.075 - u * .16, .2 + .02 * np.sin(u * 3) - abs(v) * .055 - max(0, u - .6) * .1, v * .066]); d = np.array([-.55 + .3 * (1 - u), .75 - .35 * u, v * .65]) + rs.normal(size=3) * .16; d /= np.linalg.norm(d); T.append(cone(c, c + d * rs.uniform(.07, .125), .021, .002))
-    s.add(hd(*T, k=.012), col, .0042, .7, tris=3200, bones=['hd'], cover=False)
+    # Strähnen: dicke, spitz zulaufende Büschel, die der Kopfform folgen. th = Winkel vom Wirbel nach unten, ph = Richtung (0 = Stirn, 90 = rechts)
+    def at(th, ph, o): a, b = np.radians(th), np.radians(ph); return np.array([-.014, .150, 0]) + np.array([.102, .099, .084]) * (1 + o) * np.array([np.sin(a) * np.cos(b), np.cos(a), np.sin(a) * np.sin(b)])
+    def lock(th0, th1, ph0, ph1, r, o=.05, lift=.1, n=5, tip=.0015, bend=0):
+        P = [at(th0 + (th1 - th0) * t, ph0 + (ph1 - ph0) * t ** 1.4 + bend * np.sin(t * np.pi), o + lift * t ** 2) for t in np.linspace(0, 1, n + 1)]; R_ = [r * (.62 + .38 * np.sin(min(1, t * 2.2) * np.pi / 2)) * (1 - t ** 2.4) + tip for t in np.linspace(0, 1, n + 1)]
+        return union([cone(P[k], P[k + 1], R_[k], R_[k + 1]) for k in range(n)], .003)
+    def spike(th, ph, L_, r, up=0, back=.25, bend=.3):  # freistehende Zacke
+        c = at(th, ph, -.06); d = at(th, ph, 1) - at(th, ph, 0); d /= np.linalg.norm(d); d = d * (1 - .45 * back) + np.array([-back * 1.25, up + .25 * back, 0]); d /= np.linalg.norm(d); m = c + d * L_ * .5; e = c + d * L_ + np.array([-back * .8, bend * .5, 0]) * L_ * bend
+        return union([cone(c, m, r, r * .72), cone(m, e, r * .72, .0012)], .004)
+    gloss = lambda p, c: c * (.72 + .55 * np.clip((s.r.loc('hd', p)[:, 1] - .10) / .14, 0, 1))[:, None]
+    def tufts(group, T, tris, k=.0035): s.cur = group; s.add(hd(*T, k=k), col, .0036, .5, tris=tris, bones=['hd'], cover=False, tint=gloss)
+    # Fade: kurze Seiten, oben gewellte Büschel nach vorn und zur Seite
+    base('fade', .0045, .0012, 260); rs = np.random.RandomState(4); T = [ell((-.02, .216, 0), (.084, .028, .062)), ell((-.075, .185, 0), (.04, .045, .055))]
+    for k in range(34):
+        x, z = rs.uniform(-.09, .062), rs.uniform(-.056, .056); c = np.array([x, .232 - z * z * 7 - max(0, -x - .03) * .5, z]); d = np.array([.6 + rs.uniform(-.2, .3), .34 + rs.uniform(0, .3), z * 7 + rs.uniform(-.4, .4)]); d /= np.linalg.norm(d); L_ = rs.uniform(.034, .058); m = c + d * L_ * .55; T.append(union([cone(c - d * .01, m, .0135, .011), cone(m, m + d * L_ * .5 + np.array([.012, -.012, 0]), .011, .0012)], .003))
+    tufts('fade_oben', T, 5200)
+    # Wild: zerzaust, viele Strähnen in Schichten, Fransen in die Stirn
+    base('wild', .009, .0025, 200); rs = np.random.RandomState(9); T = []
+    for th, n, L_, r in ((6, 3, .085, .021), (24, 8, .09, .021), (44, 11, .092, .02), (64, 11, .088, .019), (84, 9, .08, .018), (102, 7, .072, .016)):
+        for k in range(n):
+            ph = (k + rs.uniform(-.25, .25)) / n * 360 + th * 2
+            if th > 40 and abs((ph + 180) % 360 - 180) < 52 + (th - 40) * .6: continue
+            T.append(spike(th + rs.uniform(-5, 5), ph, L_ * rs.uniform(.75, 1.25), r, .15 - th * .004, .55, .55))
+    for ph0, ph1, th1, r in ((-56, -66, 98, .0145), (-42, -54, 88, .0155), (-28, -42, 80, .016), (-13, -26, 75, .0165), (2, -12, 78, .0165), (17, 6, 73, .0165), (31, 26, 82, .016), (45, 44, 87, .0155), (58, 62, 98, .0145)): T.append(lock(12, th1, ph0, ph1, r, .07, .13))
+    tufts('wild_oben', T, 8200)
     # Zöpfe
     s.cur = 'zopf'
     def braid(p): q = s.r.loc('hd', p); return .0042 * np.cos(q[:, 2] * 235) - .0016 * np.abs(np.sin(q[:, 0] * 120 + q[:, 1] * 60))
@@ -33,16 +51,23 @@ def hairs(s):
     s.cur = 'zopf_hinten'; s.add(s.r.on('hd', torus((-.09, .165, 0), .022, .009, 0)), GOLD, .003, .3, .95, tris=350, bones=['hd'], cover=False); T = []
     for j, (z, x) in enumerate(((-.022, 0), (0, -.012), (.022, 0))): T += [ell((x - .012 - i * .004, -.005 - i * .036, z * (1 + i * .1) + .005 * np.sin(i * 2 + j)), (.0155 - i * .0004, .024, .0155 - i * .0004)) for i in range(10)]
     s.add(s.r.on('tail', union(T, .004)), '@hair', .0045, .7, tris=2600, bones=['tail'], cover=False); s.add(s.r.on('tail', union([torus((x - .053, -.355, z * 2), .0125, .005) for z, x in ((-.022, 0), (0, -.012), (.022, 0))], .001)), GOLD, .003, .3, .95, tris=500, bones=['tail'], cover=False)
-    # Pferdeschwanz: glatt nach hinten gebunden
-    strands = lambda p, a=.0022: a * np.sin(s.r.loc('hd', p)[:, 1] * 260 + s.r.loc('hd', p)[:, 0] * 90 + np.abs(s.r.loc('hd', p)[:, 2]) * 60)
-    sleek = lambda p: smax(H(p) - .0105 - strands(p), L('hd', lambda q: hairline(q, .13))(p), .004); sleek.b = (H.b[0] - .02, H.b[1] + .02); s.cur = 'pferd'; s.add(sleek, col, .0036, .55, tris=2400, bones=['hd'])
-    s.cur = 'pferd_hinten'; s.add(s.r.on('hd', torus((-.1, .17, 0), .02, .009, 0)), GOLD, .003, .3, .95, tris=350, bones=['hd'], cover=False); tl = union([ell((-.03, -.02, 0), (.042, .045, .036)), cone((-.045, -.04, 0), (-.05, -.2, 0), .04, .036), cone((-.05, -.2, 0), (-.03, -.36, 0), .036, .006)], .03)
-    tf = lambda p: tl(p) - .004 * np.sin(p[:, 2] * 210 + p[:, 1] * 14) - .003 * np.sin(p[:, 0] * 170); tf.b = tl.b; s.add(s.r.on('tail', tf), col, .0048, .55, tris=1500, bones=['tail'], cover=False)
-    s.cur = 'dutt'; s.add(sleek, col, .0036, .55, tris=2400, bones=['hd']); s.cur = 'dutt_oben'; bn = lambda p: ell((-.055, .262, 0), (.046, .04, .046))(p) - .0035 * np.sin(np.arctan2(p[:, 2], p[:, 0] + .055) * 3 + p[:, 1] * 190); bn.b = (np.array([-.11, .21, -.06]), np.array([0, .31, .06])); s.add(s.r.on('hd', bn), col, .0042, .55, tris=900, bones=['hd'], cover=False); s.add(s.r.on('hd', torus((-.045, .232, 0), .032, .007)), GOLD, .003, .3, .95, tris=350, bones=['hd'], cover=False)
-    # Lang und offen
-    s.cur = 'lang'; lg = union(s.on('hd', ell((-.018, .15, 0), (.108, .104, .092)), ell((-.05, .06, 0), (.07, .12, .096)), cone((-.055, .0, -.035), (-.075, -.16, -.05), .06, .035), cone((-.055, .0, .035), (-.075, -.16, .05), .06, .035), cone((-.005, .1, -.09), (.01, -.07, -.088), .024, .012), cone((-.005, .1, .09), (.01, -.07, .088), .024, .012)), .03); fh = s.r.on('hd', ell((.12, .09, 0), (.092, .086, .068)))
-    def lf(p): q = s.r.loc('hd', p); return smax(lg(p) - .0045 * np.sin(np.arctan2(q[:, 2], q[:, 0] + .03) * 30 + q[:, 1] * 12) - .0025 * np.sin(np.abs(q[:, 2]) * 230 + q[:, 1] * 20), -fh(p), .012)
-    lf.b = lg.b; s.add(lf, col, .005, .55, tris=4200, bones=['hd'])
+    # Pferdeschwanz und Dutt: nach hinten gekämmt, Pony und zwei lange Strähnen vorn
+    strands = lambda p, a=.0030: a * np.sin(np.arctan2(s.r.loc('hd', p)[:, 2], s.r.loc('hd', p)[:, 1] - .12) * 26)
+    sleek = lambda p: smax(H(p) - .0105 - strands(p), L('hd', lambda q: hairline(q, .13))(p), .004); sleek.b = (H.b[0] - .02, H.b[1] + .02)
+    pony = [lock(8, th1, ph0, ph1, r, .08, .10) for ph0, ph1, th1, r in ((64, 70, 108, .0125), (52, 60, 98, .0135), (40, 50, 90, .0145), (28, 40, 84, .015), (17, 28, 79, .015), (8, 14, 74, .0145), (-2, -16, 76, .0145), (-13, -32, 83, .015), (-26, -45, 91, .0145), (-40, -56, 99, .0135), (-54, -68, 108, .0125))]
+    side = [union([lock(40, 112, q * 66, q * 72, .017, .10, .05), cone(at(108, q * 72, .13), at(150, q * 62, .30), .0115, .0012)], .006) for q in (-1, 1)]
+    s.cur = 'pferd'; s.add(sleek, col, .0036, .45, tris=2600, bones=['hd'], tint=gloss); tufts('pferd_oben', pony + side, 6500)
+    s.cur = 'pferd_hinten'; s.add(s.r.on('hd', torus((-.1, .185, 0), .022, .010, 0)), GOLD, .003, .3, .95, tris=350, bones=['hd'], cover=False); T = [ell((-.03, .0, 0), (.044, .045, .038))]
+    for z, x, L_ in ((0, 0, .44), (-.026, .006, .36), (.026, .006, .38), (0, -.032, .36), (-.016, .03, .32), (.016, .03, .29), (-.016, -.02, .41), (.018, -.02, .4), (-.03, -.012, .3), (.03, -.012, .33)): T.append(union([cone((-.035, .0, z * .6), (-.062 + x, -.10, z * 1.3), .018, .02), cone((-.062 + x, -.10, z * 1.3), (-.058 + x, -L_ * .62, z * 1.7), .02, .016), cone((-.058 + x, -L_ * .62, z * 1.7), (-.02 + x * 1.5, -L_, z * 1.2), .016, .0012)], .008))
+    s.add(s.r.on('tail', union(T, .004)), col, .004, .5, tris=4600, bones=['tail'], cover=False)
+    s.cur = 'dutt'; s.add(sleek, col, .0036, .45, tris=2600, bones=['hd'], tint=gloss); bun = lambda p: ell((-.066, .258, 0), (.052, .046, .052))(p) - .0045 * np.sin(np.arctan2(p[:, 2], p[:, 0] + .066) * 5 + p[:, 1] * 120); bun.b = (np.array([-.13, .2, -.07]), np.array([0, .315, .07])); tufts('dutt_oben', pony + side, 6500)
+    s.add(s.r.on('hd', bun), col, .0042, .5, tris=1200, bones=['hd'], cover=False); s.add(s.r.on('hd', torus((-.055, .226, 0), .034, .008)), GOLD, .003, .3, .95, tris=350, bones=['hd'], cover=False)
+    # Lang und offen: Kappe, lange Strähnen über Schultern und Rücken, Pony
+    s.cur = 'lang'; s.add(sleek, col, .0036, .45, tris=2600, bones=['hd'], tint=gloss); T = [ell((-.035, .14, 0), (.09, .1, .09))]
+    rs = np.random.RandomState(2)
+    for ph, L_, r in [(q * a_, .2 + (a_ - 74) * .0014 + rs.uniform(-.025, .03), .0165 + (a_ - 74) * .00004) for a_ in (74, 84, 95, 106, 118, 130, 143, 156, 169) for q in (-1, 1)] + [(180, .34, .019)]:
+        a, m = at(38, ph, .06), at(98, ph, .13); b = m + np.array([-.012, -L_ * .5, np.sign(np.sin(np.radians(ph))) * .008]); e = b + np.array([.012, -L_ * .5, 0]); T.append(union([cone(a, m, r * .8, r), cone(m, b, r, r * .85), cone(b, e, r * .85, .0015)], .01))
+    s.add(hd(*T, k=.004), col, .0044, .5, tris=8000, bones=['hd'], tint=gloss); tufts('lang_oben', pony, 5600)
     # Locken: viele kleine Kugeln
     s.cur = 'locken'; rs = np.random.RandomState(5); P = []
     while len(P) < 150:
@@ -53,10 +78,15 @@ def hairs(s):
 def beards(s):
     L, H = s.local, s.headf; s.cur = 'bart_kurz'
     s.add(s.cloth(H, .005, L('hd', lambda q: np.maximum.reduce([q[:, 1] - .078 + np.clip(.035 - q[:, 0], 0, .05) * -1.4, -.02 - q[:, 0], -(np.hypot((q[:, 1] - .058) * 1.35, q[:, 2]) - .0245) - 9 * (q[:, 0] < .06)])), .0012, 300, 2, .003), '@hair', .0032, .95, tris=1700, bones=['hd'])
-    s.cur = 'bart_voll'
-    bd = union([s.r.on('hd', ell((.052, .022, 0), (.062, .058, .062))), s.r.on('hd', ell((.066, -.05, 0), (.04, .075, .042))), s.r.on('hd', cone((.0, .085, -.074), (.04, .02, -.06), .014, .022)), s.r.on('hd', cone((.0, .085, .074), (.04, .02, .06), .014, .022)), s.r.on('hd', cone((.108, .0755, -.004), (.094, .058, -.036), .0085, .008)), s.r.on('hd', cone((.108, .0755, .004), (.094, .058, .036), .0085, .008))], .012)
-    mouth = s.r.on('hd', ell((.115, .058, 0), (.03, .0095, .024))); f = lambda p: smax(bd(p) - .0035 * noise(p * np.array([1, .3, 1]), 330, 4), -mouth(p), .005); f.b = bd.b; s.add(f, '@hair', .0036, .95, tris=2600, bones=['hd']); s.add(s.r.on('hd', torus((.068, -.085, 0), .03, .009)), GOLD, .003, .3, .95, tris=350, bones=['hd'], cover=False)
-    s.cur = 'schnurrbart'; s.add(s.r.on('hd', union([cone((.111, .0745, q * .003), (.1, .068, q * .026), .0078, .0066) for q in (-1, 1)] + [cone((.1, .068, q * .026), (.092, .077, q * .04), .0066, .0015) for q in (-1, 1)], .003)), '@hair', .0022, .9, tris=500, bones=['hd'], cover=False)
+    s.cur = 'bart_voll'; rs = np.random.RandomState(3); T = [s.r.on('hd', f) for f in (ell((.05, .034, 0), (.056, .036, .056)), cone((.002, .088, -.079), (.04, .03, -.058), .009, .019), cone((.002, .088, .079), (.04, .03, .058), .009, .019), cone((.1, .0735, -.003), (.088, .056, -.034), .0055, .0085), cone((.1, .0735, .003), (.088, .056, .034), .0055, .0085))]
+    for row, (y0_, n, L_, r_) in enumerate(((.07, 11, .034, .0105), (.05, 13, .046, .0115), (.03, 13, .06, .012), (.012, 9, .07, .012))):
+        for k in range(n):
+            u = (k + .5) / n * 2 - 1 + rs.uniform(-.05, .05); a_ = u * (1.75 - row * .14)
+            if row < 2 and abs(a_) < .42: continue
+            c = np.array([.022 + np.cos(a_) * (.066 - row * .006), y0_, np.sin(a_) * (.070 - row * .006)]); e = c + np.array([np.cos(a_) * .012 - .006 * row, -L_ * rs.uniform(.8, 1.15) * (.55 + .45 * np.cos(a_ * .8)), -np.sin(a_) * .02]); m = (c + e) / 2 + np.array([np.cos(a_), 0, np.sin(a_)]) * .005; T.append(s.r.on('hd', union([cone(c, m, r_ * .8, r_), cone(m, e, r_, .0012)], .003)))
+    T += [s.r.on('hd', union([cone((.1035, .0755, z), (.098, .066, z * 2.1), .0052, .0058), cone((.098, .066, z * 2.1), (.09, .05, z * 2.9), .0058, .001)], .002)) for z in (-.0145, -.010, -.005, .005, .010, .0145)]
+    bd = union(T, .0045); mouth = s.r.on('hd', ell((.112, .0575, 0), (.03, .0075, .021))); f = lambda p: smax(bd(p) - .0016 * noise(p * np.array([1, .3, 1]), 420, 4), -mouth(p), .004); f.b = bd.b; s.add(f, '@hair', .0032, .75, tris=8200, bones=['hd'], tint=lambda p, c: c * (.8 + .5 * np.clip((.07 - s.r.loc('hd', p)[:, 1]) / .1, 0, 1))[:, None])
+    s.cur = 'schnurrbart'; s.add(s.r.on('hd', union([cone((.1055, .0735, q * .003), (.096, .0665, q * .023), .0058, .0052) for q in (-1, 1)] + [cone((.096, .0665, q * .023), (.086, .058, q * .034), .0052, .0010) for q in (-1, 1)], .003)), '@hair', .0022, .9, tris=500, bones=['hd'], cover=False)
 
 def hats(s):
     L, H = s.local, s.headf; hd = lambda f: s.r.on('hd', f); s.cur = 'hijab'

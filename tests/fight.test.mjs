@@ -254,3 +254,12 @@ test('Weglaufen: man kommt vom Gegner los, aber nur solange die Ausdauer reicht'
   const s = fresh(1); s.f[0].x = 5; s.f[1].x = 6; const L = dirBits(-1, 0); for (let k = 0; k < 60; k++) step(s, L, 0); assert.equal(s.f[0].state, 'run'); assert.ok(s.f[1].x - s.f[0].x > 4, 'zu langsam: ' + (s.f[1].x - s.f[0].x));
   const q = fresh(1); q.f[0].x = -1; q.f[1].x = 1; let tired = 0; for (let k = 0; k < 900; k++) { const f = q.f[0], o = q.f[1], d = Math.hypot(f.x - o.x, f.z - o.z) || 1, a = (f.x - o.x) / d, b = (f.z - o.z) / d; step(q, dirBits(a, b), dirBits(-(o.x - f.x), -(o.z - f.z))); tired += f.tired; assert.ok(Math.abs(f.x) <= FIELD.x + 1e-9); } assert.ok(tired > 0 && q.f[0].stam <= STAM.max);
 });
+
+import { Link } from '../js/net/link.js';
+test('Verbindung: Nachrichten kommen trotz Verlust vollständig, einmalig und in Reihenfolge an, auch nach Neuladen', async () => {
+  const bus = new Map(); let n = 7; const rnd = () => (n = n * 48271 % 2147483647) / 2147483647; const make = (url, topic, data, state) => { const b = { ready: true, send: (t, d) => { if (rnd() < .4) return; const f = bus.get(t); if (f) setTimeout(() => f(d), rnd() * 30); }, close() {} }; bus.set(topic, data); setTimeout(state, 1); return b; };
+  const got = { a: [], b: [] }, mk = (id, k) => new Link({ code: 'ABC234', id, brokers: ['x'], make, rtc: null, on: { msg: (from, m) => got[k].push(m) } }); const A = mk('gast0', 'a'); let B = mk('b1', 'b'); await A.start(); await B.start(); A.timer && (clearInterval(A.timer), A.timer = setInterval(() => A.beat(), 25)); const quick = L => { clearInterval(L.timer); L.timer = setInterval(() => L.beat(), 25); }; quick(B);
+  const wait = async f => { for (let k = 0; k < 400 && !f(); k++) await new Promise(r => setTimeout(r, 15)); assert.ok(f()); };
+  for (let k = 0; k < 40; k++) { A.send('b1', { k }); B.send('gast0', { k }); } await wait(() => got.a.length >= 40 && got.b.length >= 40); assert.deepEqual(got.a.map(m => m.k), [...Array(40).keys()]); assert.deepEqual(got.b.map(m => m.k), [...Array(40).keys()]);
+  B.close(); await new Promise(r => setTimeout(r, 40)); got.a = []; got.b = []; B = mk('b1', 'b'); await B.start(); quick(B); B.send('gast0', { neu: 1 }); await wait(() => got.a.length); A.send('b1', { hallo: 1 }); await wait(() => got.b.length); assert.deepEqual([got.a, got.b], [[{ neu: 1 }], [{ hallo: 1 }]]); A.close(); B.close();
+});

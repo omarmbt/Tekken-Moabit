@@ -25,7 +25,7 @@ async function start() {
   const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name);
   const pitch = L => (L.sex === 'f' ? 215 : 128) * (1.12 - L.tall * .12 - L.broad * .1);
   function begin(state, me) { // gemeinsamer Anfang für alle Kampfarten
-    s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'replay', 'waiting'); sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.reset(s);
+    s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'replay', 'waiting'); sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.reset(s);
   }
   const rnd = () => 1 + Math.floor(Math.random() * 1e9);
   function newFight() { // gegen den Computer. stage >= 0: Arcade
@@ -148,7 +148,7 @@ async function start() {
     start() { stage = -1; go(); },
   });
   function go() { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); restart(); view.menu = null; setPlaying(true); document.activeElement?.blur(); }
-  const applyOpts = () => { view.shakeOn = opt.shake; view.setEco(opt.eco); document.documentElement.style.setProperty('--k', opt.size); }; applyOpts();
+  const applyOpts = () => { view.shakeOn = opt.shake; view.setBlood(opt.blood); view.setEco(opt.eco); document.documentElement.style.setProperty('--k', opt.size); }; applyOpts();
   const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, level: f.level || 1 }; };
   // Figur im Menü: wischen dreht, zwei Finger oder Mausrad zoomen, Knöpfe springen zu Gesicht, Körper, Beinen
   const fingers = new Map(); let span = 0; const M = $('menu');

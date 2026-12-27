@@ -6,7 +6,7 @@ import { WEAPONS } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
 import { rulesText } from './menu.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
-const WHY = { 'peer-unavailable': 'Diesen Raum gibt es nicht (mehr). Prüfe den Code.', network: 'Keine Verbindung zum Vermittlungsdienst. Bist du online?', 'server-error': 'Der Vermittlungsdienst antwortet nicht. Versuch es gleich noch einmal.', 'browser-incompatible': 'Dieser Browser kann keine direkten Verbindungen.', webrtc: 'Die direkte Verbindung klappt in diesem Netz nicht. Probier es mit WLAN oder mobilen Daten.' };
+const WHY = { 'peer-unavailable': 'Der Gastgeber antwortet nicht. Stimmt der Code, und hat er das Spiel offen?', network: 'Keine Verbindung ins Internet gefunden. Prüfe WLAN oder mobile Daten und versuch es noch einmal.', };
 
 export class Lobby {
   // o: version, me() -> {name, look, el, stats, level}, show(screen), toast(t), match(info), input, feed, forfeit(w), result(w), closed()
@@ -21,7 +21,7 @@ export class Lobby {
   async go(code) {
     if (this.busy) return; if (code !== null && cleanCode(code).length !== 6) { $('oinfo').textContent = 'Der Code hat 6 Zeichen.'; return; }
     this.busy = true; $('oinfo').textContent = code === null ? 'Raum wird geöffnet …' : 'Verbinde …'; const o = this.o;
-    const r = new Room({ update: () => this.draw(), match: i => o.match(i), input: (p, m) => o.input(p, m), feed: (f, a, b) => o.feed(f, a, b), emote: (n, t) => o.toast(`${n}: ${t}`), result: w => o.result(w), forfeit: w => o.forfeit(w), closed: t => { this.room = null; o.closed(); $('oinfo').textContent = t; o.show('online'); } }, o.version);
+    const r = new Room({ status: t => { $('oinfo').textContent = t; }, update: () => this.draw(), match: i => o.match(i), input: (p, m) => o.input(p, m), feed: (f, a, b) => o.feed(f, a, b), emote: (n, t) => o.toast(`${n}: ${t}`), result: w => o.result(w), forfeit: w => o.forfeit(w), closed: t => { this.room = null; o.closed(); $('oinfo').textContent = t; o.show('online'); } }, o.version);
     this.room = r;
     try { if (code === null) await r.open(o.me()); else await r.join(code, o.me()); $('oinfo').textContent = ''; if (!r.live) o.show('lobby'); }
     catch (e) { r.leave(); this.room = null; $('oinfo').textContent = e.why || WHY[e.type] || 'Das hat nicht geklappt. Versuch es noch einmal.'; o.show('online'); }
@@ -34,10 +34,10 @@ export class Lobby {
   }
   draw() {
     const r = this.room; if (!r || !r.players.length) return; const n = r.players.length, b = r.bracket, name = id => r.players.find(p => p.id === id)?.name ?? (id === null ? 'frei' : 'weg'), nx = b && nextMatch(b);
-    $('lcode').textContent = r.code; $('lplayers').replaceChildren(...r.players.map(p => { const li = el('li', p.id === r.me ? 'me' : ''), c = el('b', '', p.name); c.style.color = ELEMENTS[p.el].light; li.append(c, el('small', '', `${WEAPONS[p.look.weapon].name}, Level ${p.level}` + (p.id === 0 ? ', Gastgeber' : ''))); return li; }));
+    $('lcode').textContent = r.code; $('lplayers').replaceChildren(...r.players.map(p => { const li = el('li', p.id === r.me ? 'me' : ''), c = el('b', '', p.name); c.style.color = ELEMENTS[p.el].light; li.append(c, el('small', '', `${WEAPONS[p.look.weapon].name}, Level ${p.level}` + (p.id === 0 ? ', Gastgeber' : '') + (r.away(p.id) ? ', kurz weg' : ''))); return li; }));
     $('ltree').hidden = !b; if (b) $('ltree').replaceChildren(...b.rounds.map((R, i) => { const d = el('div'); d.append(el('span', '', roundName(b, i))); R.forEach(m => { if (m.b === null && m.w !== null && i === 0) { d.append(el('p', 'done', name(m.a) + ' ist weiter')); return; } const now = nx && nx.a === m.a && nx.b === m.b && m.w === null, p = el('p', now ? 'now' : m.w !== null ? 'done' : ''); for (const [q, id] of [m.a, m.b].entries()) { if (q) p.append(' gegen '); p.append(el(m.w === id && id !== null ? 'b' : 'span', '', name(id))); } d.append(p); }); return d; }));
     const host = r.isHost; for (const [k, t] of [['larena', 'Ort: ' + (ARENAS[r.opts.arena] || ARENAS.platz)], ['litems', 'Items: ' + (r.opts.items ? 'an' : 'aus')], ['lrules', rulesText(r.opts.rules)], ['lfair', 'Werte: ' + (r.opts.fair ? 'gleich' : 'Level zählt')]]) { $(k).textContent = t; $(k).disabled = !host; }
     $('lstart').hidden = !host; $('lstart').disabled = n < 2; $('lstart').textContent = b && b.champion === null ? 'Nächster Kampf' : n > 2 ? 'Turnier starten' : 'Kampf starten';
-    $('linfo').textContent = b?.champion !== null && b ? `${name(b.champion)} gewinnt das Turnier!` : n < 2 ? 'Schick den Link an deine Freunde. Lass das Spiel dabei offen.' : host ? (n > 2 ? `${n} Spieler: Turnier, wer gerade nicht kämpft, schaut zu.` : 'Ihr seid bereit.') : 'Der Gastgeber startet den Kampf.';
+    $('linfo').textContent = b?.champion !== null && b ? `${name(b.champion)} gewinnt das Turnier!` : n < 2 ? 'Schick den Link an deine Freunde und komm danach hierher zurück.' : host ? (n > 2 ? `${n} Spieler: Turnier, wer gerade nicht kämpft, schaut zu.` : 'Ihr seid bereit.') : 'Der Gastgeber startet den Kampf.';
   }
 }

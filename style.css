@@ -187,3 +187,5 @@ h1 { line-height: 0; margin: 0; text-shadow: none; } h1 img { height: min(47vh, 
 #menu { touch-action: none; } #zoom { position: absolute; z-index: 2; left: var(--l); bottom: max(12px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } #zoom button { min-height: 42px; padding: 0 10px; background: rgb(23 18 31 / .78); border: 2px solid rgb(255 243 220 / .6); } #zoom [aria-pressed=true] { background: var(--sign); color: var(--ink); border-color: var(--ink); }
 @media (max-width: 760px) { #zoom button { font-size: 15px; padding: 0 7px; } }
 @media (max-height: 420px) { #m-npc .cards.small button { max-height: 15vh; } }
+/* ---- 4.2: düsterer Rand ---- */
+#hud::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 52%, rgb(4 3 8 / .62) 100%); }

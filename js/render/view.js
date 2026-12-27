@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { MOVES } from '../data/moves.js';
-import { merge, toon, cyl, blob, canvasTexture } from './build.js';
+import { moody, merge, toon, cyl, blob, canvasTexture } from './build.js';
 import { FighterView } from './fighter.js';
+import { BLOOD } from './model.js';
 import { buildArena, buildLights } from './arena.js';
 import { Effects } from './fx.js';
 import { sceneFx, shotFx, shotBurst, flyFx, auraFx, strikeFx } from './scenes.js';
@@ -15,7 +16,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class View {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
+    moody(this.r); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, 2, .1, 120);
     // Umgebungslicht für Metall und Leder: Abendhimmel, warme Laternen, blauer Boden
     const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.r); env.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#3a3470'], [.38, '#8a5a96'], [.5, '#ffb98a'], [.54, '#54486e'], [1, '#1d4a9a']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })));
@@ -50,6 +51,8 @@ export class View {
       } else { const l = JSON.stringify(look); if (l !== this.looks[i]) { this.looks[i] = l; old.reshape(look).catch(() => {}); } }
     });
   }
+  setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
+  mend() { for (const v of this.views || []) if (v) v.wear = 0; }
   // Sparsame Grafik: einfache Auflösung, keine Schatten
   setEco(on) { this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.lights.sun.castShadow = this.r.shadowMap.enabled = !on; this.resize(); }
   resize() {
@@ -167,6 +170,7 @@ this.ctx = this.context(q, w, a, d, t, last);
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
     s.f.forEach((f, i) => {
       const hurt = s.stop > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
+      if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match); else this.views[i].wear = 0;
       const won = s.match && s.winner === i && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : f, pos[i], s.stop > 0 ? 0 : alpha, this.time + i, animDt, hurt ? Math.sin(this.time * 150) * .028 : 0, this.yaw, s.cine ? s.cine.id : f.el, s.cine?.level);
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);

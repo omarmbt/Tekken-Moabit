@@ -9,15 +9,17 @@ function decode(buf) {
   return { n: h.n, lo: h.lo, sc: h.sc, pos: take(Uint16Array, h.n * 4), nor: take(Int8Array, h.n * 4), col: take(Uint8Array, h.n * 4), mat: take(Uint8Array, h.n * 4), idx: take(Uint8Array, h.n * 4), w: take(Uint8Array, h.n * 4), tri: take(h.n < 65536 ? Uint16Array : Uint32Array, h.t * 3) };
 }
 
+const HAIR = /^(fade|wild|locken|zopf|pferd|dutt|lang)/;
 const HIDES_TOP = ['cap', 'muetze', 'strohhut', 'hijab'];
 // Welche Teile braucht dieses Aussehen? weapon kann vom Kampf vorgegeben sein
 export function partsOf(L, weapon = L.weapon) {
   const p = ['kopf' + L.smile, 'hals', weapon === 'box' ? 'boxhandschuhe' : 'haende', L.outfit];
-  if (['klinge', 'berserker', 'kampfanzug', 'champion'].includes(L.outfit)) p.push('arme'); if (L.outfit === 'berserker' || (L.outfit === 'kampfanzug' && L.sex === 'm')) p.push('torso');
+  if (['klinge', 'berserker', 'kampfanzug', 'champion'].includes(L.outfit)) p.push('arme');
+  if (L.sex === 'm') { p.push('torso'); if (!p.includes('arme')) p.push('arme'); } // Männer: Haut unter der Kleidung, falls sie oben aufreißt
   if (L.hat !== 'hijab' && L.style !== 'glatze') {
     const top = !HIDES_TOP.includes(L.hat);
     if (L.style === 'locken') { if (top) p.push('locken'); else p.push('fade'); } else p.push(L.style);
-    if (top && ['fade', 'wild', 'dutt'].includes(L.style)) p.push(L.style + '_oben'); if (['zopf', 'pferd'].includes(L.style)) p.push(L.style + '_hinten');
+    if (top && ['fade', 'wild', 'dutt', 'pferd', 'lang'].includes(L.style)) p.push(L.style + '_oben'); if (['zopf', 'pferd'].includes(L.style)) p.push(L.style + '_hinten');
   }
   if (L.hat) p.push(L.hat); if (L.sex === 'm') { if (L.beard === 'kurz') p.push('bart_kurz'); if (L.beard === 'voll') p.push('bart_voll'); if (L.beard === 'schnurrbart') p.push('schnurrbart'); }
   if (weapon === 'bogen') p.push('koecher');
@@ -25,15 +27,12 @@ export function partsOf(L, weapon = L.weapon) {
 }
 
 // ---- Gesicht: Regler aus dem Editor. p = Punkt am Kopf in Ruhe, t = Art (siehe aHead), Ergebnis = Verschiebung ----
-const G2 = (v, w) => Math.exp(-(v / w) * (v / w)), SS = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, EYE = [.0765, .1255, .0325];
-function shapeHead(p, t, L, out) {
-  const s = Math.sign(p.z) || 1, a = Math.abs(p.z), e = (L.eyes - .5) * .62, n = (L.nose - .5) * 2, c = (L.chin - .5) * 2, li = (L.lips - .5) * 2; out.set(0, 0, 0);
-  const ex = p.x - EYE[0], ey = p.y - EYE[1], ez = a - EYE[2], w = t >= 3 ? 1 : p.x > .02 ? Math.exp(-(ex * ex * .5 + ey * ey + ez * ez) / .00075) : 0; out.x += ex * e * w * .7; out.y += ey * e * w; out.z += ez * e * w * s;
-  if (t < 3) {
-    const nw = G2(a, .017) * G2(p.y - .106, .024) * SS(.078, .096, p.x); out.x += .013 * n * nw; out.z += p.z * .75 * n * nw; out.y -= .004 * n * nw;
-    const cw = SS(.064, .02, p.y) * SS(-.02, .05, p.x); out.y -= .015 * c * cw; out.x += .009 * c * cw; out.z += p.z * .3 * c * cw;
-    const lw = G2(p.y - .0588, .0095) * SS(.036, .022, a) * SS(.07, .09, p.x); out.x += .0065 * li * lw; out.y += (p.y - .0588) * .95 * li * lw;
-  }
+const G2 = (v, w) => Math.exp(-(v / w) * (v / w)), SS = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function shapeHead(p, L, out) {
+  const a = Math.abs(p.z), n = (L.nose - .5) * 2, c = (L.chin - .5) * 2, li = (L.lips - .5) * 2; out.set(0, 0, 0);
+  const nw = G2(a, .016) * G2(p.y - .1, .024) * SS(.082, .098, p.x); out.x += .012 * n * nw; out.z += p.z * .7 * n * nw; out.y -= .004 * n * nw;
+  const cw = SS(.06, .02, p.y) * SS(-.02, .05, p.x); out.y -= .013 * c * cw; out.x += .008 * c * cw; out.z += p.z * .34 * c * cw;
+  const lw = G2(p.y - .0588, .0095) * SS(.03, .016, a) * SS(.075, .092, p.x); out.x += .0045 * li * lw; out.y += (p.y - .0588) * .7 * li * lw;
 }
 
 const RAD = Math.PI / 180, eul = a => new THREE.Euler(...(a || [0, 0, 0]).map(v => v * RAD));
@@ -58,20 +57,21 @@ export function assemble({ L, weapon, rig, wrig, parts, paths }) {
   const pal = [null, lin(L.skin), lin(L.hair), lin(L.main), lin(L.second), lin(L.eye)], v = new THREE.Vector3(), l = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3().setFromMatrix4(toWp);
   let o = 0, t = 0; const side = { sl: -1, el: -1, handL: -1, sr: 1, er: 1, handR: 1, wp: weapon === 'bogen' ? -1 : 1 }, dirs = new Map(names.map(n => [n, new THREE.Matrix3().setFromMatrix4(B0[n])]));
   parts.forEach((p, k) => {
-    const arms = paths[k].startsWith('w/'), head = paths[k].includes('/kopf'), beard = paths[k].includes('bart'), ids = arms ? wrig.names : names;
+    const arms = paths[k].startsWith('w/'), head = paths[k].includes('/kopf'), beard = paths[k].includes('bart'), name = paths[k].split('/')[1].slice(0, -4), code = arms ? 14 : ['arme', 'torso', 'hals', 'haende'].includes(name) ? 12 : HAIR.test(name) ? 13 : 10, ids = arms ? wrig.names : names;
     for (let i = 0; i < p.n; i++) {
       const a = i * 4, b = (o + i) * 3; v.set(p.lo[0] + p.pos[a] * p.sc[0], p.lo[1] + p.pos[a + 1] * p.sc[1], p.lo[2] + p.pos[a + 2] * p.sc[2]); q.set(p.nor[a], p.nor[a + 1], p.nor[a + 2]);
       let shade = 0, blush = 0, kind = 0;
-      if (head || beard) { // Art des Punkts: 1 Haut, 2 Braue, 3 Auge, 4 Lid
-        l.copy(v).applyMatrix4(inv.hd); const z = p.mat[a + 3], near = Math.hypot(l.x - EYE[0], l.y - EYE[1], Math.abs(l.z) - EYE[2]) < .0235; kind = beard ? 1 : p.mat[a + 2] > 4 ? 5 : p.mat[a + 2] > 0 ? 4 : z === 5 || z === 0 && near ? 3 : z === 2 ? 2 : 1; const h = (o + i) * 4; headA[h] = l.x; headA[h + 1] = l.y; headA[h + 2] = l.z; headA[h + 3] = kind; shapeHead(l, kind, L, hv);
+      if (head || beard) { // Art des Punkts: 1 Haut, 2 Bart, 5 Mundhöhle
+        l.copy(v).applyMatrix4(inv.hd); kind = !beard && p.mat[a + 2] > 4 ? 5 : 1; const h = (o + i) * 4; headA[h] = l.x; headA[h + 1] = l.y; headA[h + 2] = l.z; headA[h + 3] = beard ? 2 : kind; shapeHead(l, L, hv);
       }
+      if (!kind) { const h = (o + i) * 4; headA[h] = v.x; headA[h + 1] = v.y; headA[h + 2] = v.z; headA[h + 3] = code; }
       if (arms) { v.applyMatrix4(toWp); q.applyMatrix3(nm); }
       else {
         d.set(0, 0, 0);
         for (let j = 0; j < 4; j++) {
           const w = p.w[a + j] / 255; if (!w) continue; const n = ids[p.idx[a + j]], g = G[n]; l.copy(v).applyMatrix4(inv[n]);
           if (head && n === 'hd') { // Wangen, Nase und Bartschatten
-            const f = l.x; blush = Math.exp(-(((f - .085) / .03) ** 2 + ((Math.abs(l.z) - .042) / .02) ** 2 + ((l.y - .088) / .02) ** 2)) * .5 + Math.exp(-(((f - .115) / .015) ** 2 + (l.z / .016) ** 2 + ((l.y - .098) / .014) ** 2)) * .5;
+            const f = l.x; blush = Math.exp(-(((f - .085) / .03) ** 2 + ((Math.abs(l.z) - .046) / .017) ** 2 + ((l.y - .086) / .012) ** 2)) * (fem ? .75 : .4) + Math.exp(-(((f - .112) / .012) ** 2 + (l.z / .012) ** 2 + ((l.y - .097) / .01) ** 2)) * .4;
             if (L.beard && L.beard !== 'schnurrbart') shade = Math.max(0, Math.min(1, (.079 - l.y + Math.max(0, .03 - f) * 1.3) / .014)) * (l.y > -.02 ? .5 : 0) * (f > -.03 ? 1 : 0);
           }
           let bx = l.x * (g[0] - 1), bz = l.z * (g[1] - 1); if ((n === 'sp' || n === 'pel' || n === 'ch') && fat > 0) { const u = (v.y - 1.08) / .15; bx += Math.max(0, l.x) * fat * 1.05 * Math.exp(-u * u); }
@@ -92,53 +92,116 @@ export function assemble({ L, weapon, rig, wrig, parts, paths }) {
   return { geometry: g, joints: J, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
 }
 
-// Ein Material für alles: Rauheit, Metall und Leuchten stehen in jedem Punkt der Figur.
-export function fighterMaterial(glow) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }); m.userData.glow = { value: new THREE.Color(glow) }; m.userData.pulse = { value: 1 };
-  m.userData.face = { value: new THREE.Vector4() }; m.userData.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen, Augengröße
-  m.onBeforeCompile = s => {
-    s.uniforms.uGlow = m.userData.glow; s.uniforms.uPulse = m.userData.pulse; s.uniforms.uFace = m.userData.face; s.uniforms.uMouth = m.userData.mouth;
-    s.vertexShader = 'attribute vec3 aMat; attribute vec4 aHead; varying vec3 vMat; varying vec4 vHead; uniform vec4 uFace, uMouth;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-vMat = aMat; vHead = aHead;
-if (aHead.w > .5) { // Mimik: Brauen, Lider, Kiefer
-  vec3 p = aHead.xyz, o = vec3(0.); float s = p.z < 0. ? -1. : 1., a = abs(p.z), ang = uFace.x, pain = uFace.y, cl = uFace.z, op = uFace.w;
-  if (aHead.w < 2.5) {
-    float br = aHead.w > 1.5 ? 1. : .75 * exp(-pow((p.y - .149) / .013, 2.)) * smoothstep(.0, .05, p.x), inn = 1. - smoothstep(.010, .048, a);
-    o.y += br * (ang * (-.0105 * inn + .0045 * (1. - inn)) + pain * (-.0085 + .007 * inn)); o.z -= s * br * .0032 * inn * max(ang, pain); o.x += br * .0022 * inn * ang;
-  }
-  if (aHead.w < 1.5) {
-    float mz = uMouth.y, mid = .0588 + uMouth.x * pow(min(a / mz, 1.2), 2.), out_ = smoothstep(mz * .72, mz * 1.5, a), band = .003 + .03 * out_, jw = (1. - smoothstep(mid - band, mid, p.y)) * smoothstep(-.035, .03, p.x) * (1. - .35 * out_) * smoothstep(-.03, .012, p.y);
-    o.y -= jw * op * .03 * clamp((p.x + .02) / .12, 0., 1.); o.x -= jw * op * .010; float up = exp(-pow((p.y - mid - .006) / .007, 2.)) * step(mid, p.y) * (1. - out_) * smoothstep(.06, .09, p.x); o.y += up * op * .0045;
-    float co = exp(-pow((a - mz) / .009, 2.) - pow((p.y - mid) / .01, 2.)) * smoothstep(.05, .08, p.x); o.y -= co * (ang * .0042 + pain * .003); o.z += s * co * .004 * uMouth.z * op; o.y += .0045 * pain * exp(-pow((p.y - .092) / .014, 2.) - pow((a - .042) / .016, 2.)); o.x += .003 * pain * exp(-pow((p.y - .092) / .014, 2.) - pow((a - .042) / .016, 2.));
-  }
-  if (aHead.w > 3.5 && aHead.w < 4.5) { // Lider drehen sich um den Augapfel, innen bei Wut stärker
-    vec2 q = p.xy - vec2(.0765, .1255); float in_ = clamp(.5 - (a - .0325) / .028, 0., 1.), t = q.y > 0. ? -(cl * .80 + ang * (1. - cl) * (.10 + .30 * in_)) : cl * .24 + ang * .05; float c = cos(t), n = sin(t); o.xy += (vec2(q.x * c - q.y * n, q.x * n + q.y * c) - q) * uMouth.w;
-  }
+// ---- Material für die ganze Figur: Rauheit, Metall und Leuchten stehen in jedem Punkt ----
+// Licht in zwei klaren Stufen wie im Anime. Augen, Brauen und Mund werden direkt im Grafikchip aufs Gesicht gezeichnet:
+// gestochen scharf bei jedem Zoom und frei beweglich für die Mimik.
+const MORPH = `
+if (aHead.w > .5 && aHead.w < 2.5) { // Kiefer und Wangen
+  vec3 p = aHead.xyz, o = vec3(0.); float s = p.z < 0. ? -1. : 1., a = abs(p.z), ang = uFace.x, pain = uFace.y, op = uFace.w;
+  float mz = uMouth.y, mid = .0588 + uMouth.x * pow(min(a / mz, 1.2), 2.), out_ = smoothstep(mz * .72, mz * 1.5, a), band = .003 + .03 * out_, jw = (1. - smoothstep(mid - band, mid, p.y)) * smoothstep(-.035, .03, p.x) * (1. - .35 * out_) * smoothstep(-.03, .012, p.y);
+  o.y -= jw * op * .028 * clamp((p.x + .02) / .12, 0., 1.); o.x -= jw * op * .008; o.y += exp(-pow((p.y - mid - .006) / .007, 2.)) * step(mid, p.y) * (1. - out_) * smoothstep(.06, .09, p.x) * op * .004;
+  float wa = exp(-pow((p.y - .092) / .014, 2.) - pow((a - .042) / .016, 2.)); o.y += .004 * pain * wa; o.x += .003 * pain * wa;
   transformed += o;
-}`);
-    s.fragmentShader = 'uniform vec3 uGlow; uniform float uPulse; uniform vec4 uFace, uMouth; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-float shine = 0., hr = 1.;
+}`;
+// Oberfläche: Kratzer, Dellen, Leder, Stoff, Haarsträhnen. Und Kampfschaden: uDmg 0 bis 1.
+// Unter Rissen liegt dunkle Unterkleidung. Nur bei Männern und nur über dem Nabel (y > 1.13) sieht man durch Risse im Stoff Haut.
+const NOISE = `float h31(vec3 p) { p = fract(p * vec3(.1031, .1130, .1370)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float vn(vec3 p) { p += 50.; vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y), mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z); }
+`;
+const SURFACE = `
+float bump = 0., dr = 0., mm = 1., glo = 1., hairS = 0.;
+{ vec3 p = vHead.xyz, col = diffuseColor.rgb; float w = vHead.w, D = uDmg, near = smoothstep(11., 3., vViewPosition.z); vec3 blood = mix(col * vec3(.45, .30, .30), vec3(.20, .006, .008), uBlood);
+if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
+  bool metal = vMat.y > .5, cloth = vMat.x > .84; float big = vn(p * 9.), mid = vn(p * 34.), fine = vn(p * 130.);
+  float g = dot(col, vec3(.3, .6, .1)); col = mix(vec3(g), col, .80);
+  if (metal) { float grime = smoothstep(.62, .25, vn(p * 19. + 7.)), sc = smoothstep(.965, 1., sin(dot(p, vec3(290., 190., 90.)) + mid * 7.)) * smoothstep(.5, .7, vn(p * 13. + 3.)); bump = (mid * .0016 + fine * .0004) * near; col *= .62 + .55 * big; col = mix(col, vec3(.055, .042, .032), grime * .55); col += sc * .22 * near; dr = grime * .30 + .10; }
+  else if (cloth) { bump = (vn(p * vec3(26., 9., 26.)) * .0045 + fine * .0005) * near; col *= (.46 + .40 * mid + .16 * fine) * (.8 + .3 * big); }
+  else { float cr = smoothstep(.045, .0, abs(vn(p * 30.) - .5)) * smoothstep(.45, .7, big); bump = (fine * .0009 + mid * .0012 - cr * .0016) * near; col *= (.62 + .5 * big) * (1. - .5 * cr); dr = .12 - .1 * fine; }
+  if (w < 11. && D > .02) {
+    float cut = abs(fract(dot(p, vec3(1.9, 3.1, 2.3)) * 1.35) - .5), t = vn(p * 10. + 21.) * .60 + vn(p * 27.) * .28 + vn(p * 78.) * .12 - .30 * D * smoothstep(.055, .0, cut) * smoothstep(.42, .62, vn(p * 5. + 9.)), thr = metal ? mix(.06, .37, D) : mix(.10, .455, D), e = t - thr;
+    col *= 1. - D * .55 * smoothstep(.35, .75, vn(p * 6. + 2.)); // Ruß und Staub
+    if (e < 0.) { if (uTear > .5 && p.y > 1.13 && !metal) discard; col = vec3(.021, .020, .026) * (.7 + .6 * mid); bump = (fine * .0006 - .003) * near; dr = .9; mm = 0.; glo = 0.; }
+    else if (e < .045) { float k = 1. - e / .045; if (metal) { col = mix(col, vec3(.55, .53, .50), k * .7); dr = .05; bump -= k * .002 * near; } else col *= 1. - .65 * k * (.5 + .5 * fine); }
+  }
+} else if (w > 11.5 && w < 12.5 || w > .5 && w < 1.5) { // Haut: Schrammen, blaue Flecken, Schmutz
+  bump = vn(p * 210.) * .00025 * near; dr = -.06;
+  if (w > 11.) { col *= .86 + .2 * vn(p * 16.); if (D > .05) { float b = smoothstep(.60, .78, vn(p * 8. + 5.)), c1 = abs(fract(dot(p, vec3(2.3, 3.7, -2.9)) * 2.1) - .5), c2 = smoothstep(.016, .004, c1 + (vn(p * 70.) - .5) * .02) * smoothstep(.60, .70, vn(p * 12. + 13.)); col = mix(col, col * vec3(.60, .36, .42), b * D * .85); col = mix(col, blood, c2 * smoothstep(.12, .4, D)); col *= 1. - .35 * D * smoothstep(.5, .8, vn(p * 5. + 31.)); } }
+  else { float a = abs(p.z), fr = smoothstep(.03, .05, p.x); vec2 q = vec2(p.z, p.y); col *= 1. - (.16 - .10 * uEye.w) * exp(-pow((a - .052) / .012, 2.) - pow((p.y - .070) / .016, 2.)) * fr; float n = (vn(p * 260.) - .5) * .0016; float skinOnly = 1. - clamp(length(lit) * 6. + shine, 0., 1.);
+    vec3 br = col * vec3(.58, .34, .44); col = mix(col, br, smoothstep(.55, .72, D) * smoothstep(.034, .020, length((q - vec2(-.040, .1165)) * vec2(1., 1.15))) * fr * .75 * skinOnly); col = mix(col, br, smoothstep(.35, .5, D) * smoothstep(.018, .006, length(q - vec2(.052, .080))) * fr * .7);
+    float c = 9.; if (D > .25) c = min(c, seg(q, vec2(.054, .170), vec2(.038, .143)) - .0011); if (D > .45) { c = min(c, seg(q, vec2(-.030, .098), vec2(-.056, .084)) - .0009); c = min(c, seg(q, vec2(-.032, .090), vec2(-.058, .075)) - .0010); } if (D > .55) c = min(c, max(seg(q, vec2(.0205, .0575), vec2(.0235, mix(.055, .022, smoothstep(.55, .85, D)))) - .0018, 0.)); if (D > .7) c = min(c, seg(q, vec2(-.0055, .089), vec2(-.0065, .068)) - .0014); if (D > .8) c = min(c, seg(q, vec2(.050, .160), vec2(.060, .100)) - .0014);
+    col = mix(col, blood, smoothstep(.0007, -.0003, c + n) * fr * skinOnly); if (uTear > .5) col *= 1. - .10 * smoothstep(.09, .05, p.y) * (.6 + .4 * vn(p * 300.)); }
+} else if (w > 12.5 && w < 13.5 || w > 1.5 && w < 2.5) { // Haar und Bart: feine Strähnen, seidiger Glanzstreifen
+  float st = vn(vec3(p.x * 16., p.y * 9., p.z * 230.)) * .5 + vn(vec3(p.x * 210., p.y * 8., p.z * 18.)) * .5, s2 = vn(vec3(p.x * 40., p.y * 20., p.z * 90.)); col *= .50 + .85 * st * (.6 + .6 * s2); bump = st * .0035 * near; dr = .12;
+  vec3 V = normalize(vViewPosition), T = normalize((viewMatrix * vec4(.0, 1., 0., 0.)).xyz + normalize(vNormal) * (.10 + .35 * (st - .5))); float k = sqrt(max(0., 1. - pow(dot(T, normalize(V + normalize((viewMatrix * vec4(-.3, .8, .5, 0.)).xyz))), 2.))); hairS = pow(k, 46.) * .24 * (.4 + st) * (w > 12. ? 1. : .4);
+}
+diffuseColor.rgb = col; }`;
+const BUMP = `
+if (bump != 0.) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), R1 = cross(sy, normal), R2 = cross(normal, sx); float dt = dot(sx, R1); vec3 gr = sign(dt) * (dFdx(bump) * R1 + dFdy(bump) * R2); normal = normalize(abs(dt) * normal - gr); }`;
+const HEADV = 'attribute vec3 aMat; attribute vec4 aHead; varying vec3 vMat; varying vec4 vHead; uniform vec4 uFace, uMouth;\n';
+const FACE = `
+float shine = 0., hr = 1.; vec3 lit = vec3(0.);
 if (vHead.w > .5) {
-  vec3 p = vHead.xyz; float a = abs(p.z), ang = uFace.x, pain = uFace.y, op = uFace.w; vec3 col = diffuseColor.rgb;
+  vec3 p = vHead.xyz; float a = abs(p.z), ang = uFace.x, pain = uFace.y, cl = uFace.z, op = uFace.w, fem = uEye.w; vec3 col = diffuseColor.rgb; float front = smoothstep(.03, .05, p.x);
+  float mz = uMouth.y, mid = .0588 + uMouth.x * pow(min(a / mz, 1.2), 2.);
+  if (vHead.w < 2.5) { float u = (mid - p.y) / .003; if (op > .05 && u > 0. && u < 1. && a < mz * .98 && p.x > .05) discard; }
   if (vHead.w < 1.5) {
-    float mz = uMouth.y, mid = .0588 + uMouth.x * pow(min(a / mz, 1.2), 2.), front = smoothstep(.02, .05, p.x);
-    float fr = smoothstep(.0014, .0004, abs(a - .0052 - (p.y - .146) * .14)) * smoothstep(.130, .138, p.y) * smoothstep(.166, .154, p.y); col *= 1. - .62 * fr * front * max(ang, pain * .8);
-    float wr = smoothstep(.0011, .0003, abs(fract((p.y - .118) * 150.) - .5) / 150.) * step(.119, p.y) * step(p.y, .136) * step(a, .010); col *= 1. - .4 * wr * front * pain;
-    float na = smoothstep(.0016, .0004, seg(vec2(a, p.y), vec2(.0185, .094), vec2(.0335, .064))); col *= 1. - na * front * (.10 + .42 * max(op, pain) + .16 * ang);
-    float cr = smoothstep(.0013, .0004, abs(length(vec2(a - .0325, p.y - .1275) * vec2(.82, 1.)) - .0205)) * step(p.y, .1215); col *= 1. - .34 * cr * front * (.25 + .75 * pain);
-    float cr2 = min(seg(vec2(a, p.y), vec2(.051, .128), vec2(.060, .133)), seg(vec2(a, p.y), vec2(.051, .125), vec2(.061, .1235))); col *= 1. - .5 * smoothstep(.0012, .0003, cr2) * pain;
-    float u = (mid - p.y) / .003; if (op > .03 && u > 0. && u < 1. && a < mz * .98 && p.x > .05) discard; // offener Mund: Blick auf die Mundhöhle
-  } else if (vHead.w > 4.5) { // Mundhöhle mit Zähnen und Zunge
-    float mz = uMouth.y, mid = .0588 + uMouth.x * pow(min(a / mz, 1.2), 2.), lo = mid - op * .026, cl = uMouth.z, gap = smoothstep(.0006, .0002, abs(fract(a * 165. + .5) - .5) / 165.);
-    float top = mix(mid - .0062, (mid + lo) * .5 + .0004, cl), bot = mix(lo + .0042, (mid + lo) * .5 - .0004, cl); float th = max(smoothstep(top - .0004, top + .0002, p.y), smoothstep(bot + .0004, bot - .0002, p.y));
-    col = mix(mix(vec3(.10, .008, .014), vec3(.50, .09, .10), smoothstep(lo + .013, lo + .009, p.y + a * .25)), vec3(.95, .92, .86) * (1. - .22 * gap) * (1. - .45 * smoothstep(mz * .55, mz, a)), th);
-  } else if (vHead.w > 2.5 && vHead.w < 3.5) { // Auge: Schatten vom Lid, Glanzpunkte, Ring um die Iris
-    vec2 e = vec2(a - .0325, p.y - .1255); float r = length(e); col *= 1. - .5 * smoothstep(.0005, .0085, e.y); if (r < .0118 && p.x > .085) { col *= .78 + .5 * smoothstep(.002, -.007, e.y); col = mix(col, vec3(.01), smoothstep(.0080, .0093, r) * smoothstep(.0118, .0108, r) * .85); }
-    vec2 g = vec2(p.z - (p.z < 0. ? -.0325 : .0325), e.y); shine = max(smoothstep(.0031, .0023, length(g - vec2(-.0032, .0036))), .8 * smoothstep(.0016, .0011, length(g - vec2(.0034, -.0030)))) * step(.085, p.x);
+    vec3 ink = vec3(.022, .012, .016), dk = col * vec3(.50, .36, .36);
+    // Lippen und Mundlinie
+    float lz = 1. - pow(min(a / (mz * .92), 1.), 2.), li = smoothstep(.0012, -.0004, max(p.y - mid - .0052 * lz, mid - .0068 * lz - p.y)) * step(a, mz) * front; col = mix(col, col * vec3(.86, .50, .50) + vec3(.03, 0., .005), li * mix(.30, .72, fem));
+    float ln = smoothstep(.00115, .0004, abs(p.y - mid)) * smoothstep(mz * 1.06, mz * .8, a) * front * (1. - smoothstep(.03, .12, op)); col = mix(col, vec3(.13, .03, .035), ln * .9);
+    col *= 1. - .20 * smoothstep(.004, .001, abs(p.y - .0475)) * smoothstep(.013, .004, a) * front; // Schatten unter der Unterlippe
+    col *= 1. - .30 * smoothstep(.0016, .0004, length(vec2((a - .0058) * .7, p.y - .0905))) * front; // Nasenlöcher
+    // Falten: zwischen den Brauen und neben dem Mund, nur bei starker Mimik
+    float fr = smoothstep(.0013, .0004, abs(a - .0050 - (p.y - .146) * .16)) * smoothstep(.134, .141, p.y) * smoothstep(.160, .151, p.y); col = mix(col, dk, fr * front * max(smoothstep(.6, 1., ang) * .7, pain * .7));
+    float na = smoothstep(.0014, .0004, seg(vec2(a, p.y), vec2(.0175, .088), vec2(.0315, .062))); col = mix(col, dk, na * front * .75 * max(op * .8, pain));
+    // ---- Auge: e = Lage im Auge, außen positiv ----
+    float W = uEye.x, H = uEye.y; vec2 e = vec2((a - .0385) / W, (p.y - .1205) / H); e.y -= uEye.z * e.x; float u = e.x, au = abs(u), aa = max(fwidth(e.y), .012) * 1.2;
+    float T = mix(.84, 1., fem) * pow(max(0., 1. - pow(au, mix(3.2, 2.5, fem))), .60) + .05 * u, B = -.80 * pow(max(0., 1. - pow(au, 2.4)), .72); T -= ang * .46 * smoothstep(.55, -1., u) * (1. - cl); T = max(T, B * .4);
+    float sh = B * .62 - .02; T = mix(T, sh, cl); B = mix(B, sh, cl * .96); B += pain * .1 * (1. - cl);
+    float in_ = smoothstep(-aa, aa, e.y - B) * smoothstep(-aa, aa, T - e.y) * step(au, 1.) * front;
+    vec3 eye = mix(vec3(.80, .77, .78), vec3(.50, .45, .60), smoothstep(.34, .10, T - e.y)); // Augenweiß mit Schatten vom Lid
+    vec2 q = (e - vec2(-.07 + uGaze.x * (p.z < 0. ? -1. : 1.), .02 + uGaze.y)) / vec2(mix(.47, .54, fem) * (H / W) * mix(1.12, 1.04, fem), mix(.80, .84, fem)); float d = length(q), ia = max(fwidth(d), .01);
+    vec3 ir = uIris * mix(1.55, .30, smoothstep(-.75, .55, q.y)) + vec3(.05) * smoothstep(0., -.8, q.y); ir = mix(ir, uIris * 2.1 + .10, smoothstep(.22, .0, abs(length(q - vec2(0., .1)) - .74)) * smoothstep(-.15, -.55, q.y) * .75); // helle Sichel unten
+    ir = mix(ir, vec3(.008, .006, .012), smoothstep(.40 + ia, .40 - ia, length(q * vec2(1., .9)))); ir = mix(ir, uIris * .10, smoothstep(.80 - ia, .88, d)); ir *= mix(1., .55, smoothstep(.32, .06, T - e.y));
+    float im = smoothstep(1. + ia, 1. - ia, d); eye = mix(eye, ir, im);
+    vec2 g = vec2(q.x * (p.z < 0. ? -1. : 1.), q.y); float hl = max(smoothstep(1. + ia * 4., 1. - ia * 4., length((g - vec2(-.30, .40)) / vec2(.27, .24))), .85 * smoothstep(1. + ia * 8., 1. - ia * 8., length((g - vec2(.34, -.42)) / vec2(.13, .12)))) * im; eye = mix(eye, vec3(1.), hl);
+    col = mix(col, eye, in_); lit = eye * in_ * mix(.10, .24, im); shine = hl * in_ * .7; hr = mix(1., .8, in_);
+    // Wimpernkranz oben, feine Linie unten, Lidfalte
+    float th = (.15 + .17 * smoothstep(-.7, .9, u)) * mix(.92, 1.15, fem) * smoothstep(1.16, .78, au), up_ = smoothstep(T - .035 - aa, T - .035 + aa, e.y) * smoothstep(T + th + aa, T + th - aa, e.y) * step(au, 1.16);
+    float wing = seg(vec2(u, e.y), vec2(.86, T + .10), vec2(1.24, mix(.12, .40, fem) * (1. - cl) + T * .4 - .25 * cl)); up_ = max(up_, smoothstep(.075 + aa, .075 - aa, wing + max(0., u - .9) * .13) * step(.8, u));
+    float lo = smoothstep(.055 + aa, .055 - aa, abs(e.y - B + .02)) * smoothstep(-.35, .55, u) * step(au, .98) * (1. - cl); float cr = smoothstep(.045 + aa, .045 - aa, abs(e.y - T - th - .20 + .06 * u * u)) * smoothstep(.95, .5, au) * (1. - cl * .7);
+    float under = smoothstep(.05 + aa, .05 - aa, abs(e.y - B + .34 - .1 * u * u)) * smoothstep(.8, .3, au) * max(pain, ang * .35);
+    col = mix(col, dk, max(cr * .62, under * .6) * front * (1. - in_)); col = mix(col, ink, max(up_, lo * .75) * front); lit *= 1. - up_; shine *= 1. - up_;
+    if (pain > .3) { float k = min(seg(vec2(u, e.y), vec2(1.08, .02), vec2(1.42, .30)), seg(vec2(u, e.y), vec2(1.1, -.12), vec2(1.45, -.18))); col = mix(col, dk, smoothstep(.06 + aa, .05 - aa, k) * pain * front * .8); }
+    // Augenbraue: geschwungener Strich in Haarfarbe
+    float t = (a - .0125) / .0500, yb = mix(.1505, .1540, fem) + .0135 * t - .0125 * t * t + ang * (-.0095 * (1. - t) + .0030 * t) * mix(1., .85, fem) + pain * (.0005 - .0055 * t), bt = mix(.0040, .0023, fem) * smoothstep(-.04, .10, t) * (1. - .80 * t * t) * step(t, 1.); float ba = max(fwidth(p.y), .0003);
+    col = mix(col, uHair * .42 + ink * .5, smoothstep(bt + ba, bt - ba, abs(p.y - yb)) * step(-.04, t) * front);
+  } else if (vHead.w > 4.5 && vHead.w < 5.5) { // Mundhöhle mit Zähnen und Zunge
+    float lo = mid - op * .025, cl = uMouth.z, gap = smoothstep(.0006, .0002, abs(fract(a * 150. + .5) - .5) / 150.);
+    float top = mix(mid - .0056, (mid + lo) * .5 + .0004, cl), bot = mix(lo + .0024, (mid + lo) * .5 - .0004, cl); float th = max(smoothstep(top - .0004, top + .0002, p.y), smoothstep(bot + .0004, bot - .0002, p.y));
+    col = mix(mix(vec3(.10, .008, .014), vec3(.55, .11, .12), smoothstep(lo + .013, lo + .010, p.y + a * .25)), vec3(.95, .93, .89) * (1. - .13 * gap) * (1. - .4 * smoothstep(mz * .55, mz, a)), th); lit = col * .12;
   }
   diffuseColor.rgb = col;
-}`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMat.x * hr;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * vMat.z * uPulse * 1.5 * step(.1, vMat.z) + vec3(shine * .95); diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * .4, vMat.z * step(.1, vMat.z));');
+}`;
+// Kante zwischen Licht und Schatten, dazu ein heller Rand gegen das Licht
+const TOON = THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotNL = saturate( dot( geometryNormal, directLight.direction ) );', 'float dotRaw = saturate( dot( geometryNormal, directLight.direction ) ); float dotNL = mix( smoothstep( .06, .34, dotRaw ) * .82, dotRaw, .45 );');
+export const BLOOD = { value: 1 }; // Schalter in den Einstellungen, gilt für alle Figuren
+export function fighterMaterial(glow) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 };
+  U.face = { value: new THREE.Vector4() }; U.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen
+  U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uBlood: U.blood });
+    s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH);
+    s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair; uniform float uPulse, uDmg, uTear, uBlood; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x * hr + dr, .08, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y * mm;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * vMat.z * uPulse * 1.5 * step(.1, vMat.z) * glo + lit + vec3(shine) + (diffuseColor.rgb * 2. + .10) * hairS; diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * .4, vMat.z * step(.1, vMat.z));');
   };
+  return m;
+}
+// Dunkle Umrisslinie in der Farbe des Teils. Bleibt auf dem Bildschirm etwa gleich dick.
+export function inkMaterial(main) {
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#241b26', side: THREE.BackSide });
+  m.onBeforeCompile = s => { s.uniforms.uDmg = main.userData.dmg; s.uniforms.uTear = main.userData.tear; s.uniforms.uFace = main.userData.face; s.uniforms.uMouth = main.userData.mouth; s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH + '\nfloat far_ = -(modelViewMatrix * vec4(0., 1., 0., 1.)).z; transformed += normalize(normal) * clamp(far_ * .00066, .0009, .0050) * (aHead.w > 4.5 ? 0. : 1.);'); s.fragmentShader = 'varying vec4 vHead; uniform float uDmg, uTear;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vHead.w > 4.5 && vHead.w < 5.5) discard; if (uTear > .5 && uDmg > .05 && vHead.y > 1.13 && vHead.w > 9.5 && vHead.w < 10.5) discard;'); };
   return m;
 }
