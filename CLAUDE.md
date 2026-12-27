@@ -12,6 +12,7 @@ Live: https://omarmbt.github.io/Tekken-Moabit/ (GitHub Pages, Branch `main`, Ord
 - `vendor/three/` Three.js 0.188, verkleinert
 
 Spezialangriffe: Energie gibt es nur über Treffer (lange Kombos geben mehr). Bei vollem Balken löst ein Treffer die Szene des Elements aus: Wege in `CINES` (moves.js), Haltungen in `SCENES` (poses.js), Effekte in `SCENE_FX` (scenes.js), Name und Farbe in `elements.js`. Alle Elemente machen gleich viel Schaden.
+Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`). Doppelsprung: `jumps`. Item (Dose): `item`, `power` und Werte in `POWER` (fight.js), abschaltbar im Menü.
 Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitzers).
 
 ## Regeln

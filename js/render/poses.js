@@ -157,7 +157,8 @@ export function poseFor(f, t, time, walk, loc) {
       tmp[J.sl + 2] -= s(ph) * 46; tmp[J.sr + 2] += s(ph) * 46; tmp[J.ch + 1] += s(ph) * 12;
       return tmp;
     }
-    case 'jump': tmp.set(P.air); return tmp;
+    case 'jump': tmp.set(P.air); if (f.jumps === 2) { const u = Math.min(1, t / 24); tmp[J.pel + 2] -= 360 * u * u * (3 - 2 * u); if (u < 1) { tmp[J.hr + 2] = 84; tmp[J.kr + 2] = -112; tmp[J.hl + 2] = 92; tmp[J.kl + 2] = -116; } } return tmp;
+    case 'broken': { const w = s(t * .16); lerp(tmp, P.hitHigh, P.float, .45); tmp[J.sp] += w * 14; tmp[J.sp + 2] += Math.cos(t * .16) * 9; tmp[J.hd] += w * 20; tmp[J.sl + 2] = 14; tmp[J.sr + 2] = 6; return tmp; }
     case 'crouch': tmp.set(P.crouch); tmp[J.ch + 2] += s(time * 4) * 1.5; return tmp;
     case 'block': tmp.set(P.block); return tmp;
     case 'cblock': tmp.set(P.cblock); return tmp;
@@ -179,4 +180,4 @@ export function poseFor(f, t, time, walk, loc) {
   }
 }
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
-export const blendTime = state => ({ cineA: 2, cineD: 2, attack: 3, hit: 2, airhit: 2, bstun: 2, jump: 6, down: 5, ko: 5, getup: 4, dash: 4, run: 6 }[state] ?? 8);
+export const blendTime = state => ({ cineA: 2, cineD: 2, attack: 3, hit: 2, airhit: 2, bstun: 2, jump: 6, down: 5, ko: 5, getup: 4, dash: 4, run: 6, broken: 4 }[state] ?? 8);

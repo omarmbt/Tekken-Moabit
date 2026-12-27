@@ -21,6 +21,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .energy { position: relative; height: 9px; width: 55%; margin: 3px 0 0 auto; background: var(--ink); border: 2px solid var(--ink); transform: skewX(-18deg); overflow: hidden; }
 .p2 .energy { margin: 3px auto 0 0; }
 .energy i { background: #4fc3ff; }
+.guard { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 3px; font-size: 14px; line-height: 1; opacity: 0; transition: opacity .3s; text-shadow: 0 1px 0 var(--ink); }
+.p2 .guard { flex-direction: row-reverse; }
+.guard.show { opacity: 1; }
+.guard u { position: relative; width: 34%; height: 8px; border: 2px solid var(--ink); background: var(--ink); transform: skewX(-18deg); overflow: hidden; }
+.p2 .guard u { transform: skewX(18deg); }
+.guard i { position: absolute; inset: 0; background: var(--paper); transform-origin: right; }
+.p2 .guard i { transform-origin: left; }
+.guard.low i, .btn.block.low { background: var(--red); }
+.cine .guard { opacity: 0; }
 .mid { display: flex; gap: 6px; pointer-events: auto; align-self: start; padding-top: 8px; position: relative; z-index: 3; }
 .mid button { min-width: 58px; min-height: 44px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
 #wins { align-self: center; min-width: 52px; text-align: center; font: italic 900 24px/1 "Barlow Condensed", sans-serif; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
@@ -107,9 +116,17 @@ kbd:first-child, kbd + kbd { margin-left: 0; }
 .phone { width: 62px; height: 112px; border: 6px solid var(--sign); border-radius: 13px; animation: turn 2.2s ease-in-out infinite; }
 @keyframes turn { 0%, 25% { transform: none; } 65%, 100% { transform: rotate(90deg); } }
 @media (orientation: portrait) { #rotate { display: grid; } }
-@media (max-height: 420px) { dl { font-size: 16px; } .screen { gap: 8px; } .bar { height: 17px; } #combo { top: 66px; } }
+@media (max-height: 420px) { dl { font-size: 15px; gap: 0 18px; } .screen { gap: 8px; } .bar { height: 17px; } #combo { top: 66px; } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(90deg); } }
 @media (pointer: coarse) { .kb { display: none; } }
 #last { opacity: 0; } #last.show { opacity: 1; }
 .cine #last { opacity: 0; }
 @media (max-width: 760px) { .life span { display: none; } .chips button { font-size: 16px; padding: 0 5px; } .pick { left: 32%; } .big { font-size: 22px; padding: 4px 16px 6px; } .cards span { font-size: 14px; } }
+.side b em { font-size: 17px; color: var(--sign); }
+.head { display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 620px; }
+.head button { min-height: 44px; padding: 0 14px; background: rgb(23 18 31 / .6); border: 2px solid rgb(255 243 220 / .6); }
+#mark { position: absolute; left: 0; top: 0; }
+#mark span { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); padding: 1px 8px 2px; background: var(--sign); color: var(--ink); }
+#mark i { position: absolute; left: -9px; top: -11px; border: 11px solid transparent; border-left: 16px solid var(--sign); border-right: 0; }
+.cine #mark { opacity: 0; }
+@media (max-height: 420px) { #m-moves { gap: 5px; } #m-moves h2 { font-size: 26px; } #m-moves .big { min-height: 44px; } }

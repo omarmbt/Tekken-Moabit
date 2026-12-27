@@ -23,6 +23,10 @@ export class Sound {
       case 'whoosh': this.noise(.22, .13, 'bandpass', 700 * r, 2200 * r); break;
       case 'special': this.tone(.22, .32, 'sawtooth', 90, 520); this.noise(.3, .36, 'bandpass', 400, 3200); break;
       case 'hit': { const k = Math.min(1, e.power / 14); this.noise(.5 + k * .4, .07 + k * .07, 'lowpass', 3600 * r, 500); this.tone(.6 + k * .4, .1 + k * .2, 'sine', (210 - k * 70) * r, 42); if (k > .6) this.noise(.45, .32, 'lowpass', 900, 90, .02); break; }
+      case 'item': [784, 1047, 1319].forEach((f, i) => this.tone(.12, .18, 'triangle', f, f, i * .08)); break;
+      case 'power': [262, 392, 523, 784].forEach((f, i) => this.tone(.2, .35, 'sawtooth', f, f * 1.5, i * .06)); this.noise(.5, .7, 'bandpass', 400, 3000); break;
+      case 'break': [2100, 1500, 2700].forEach((f, i) => this.tone(.22, .28, 'triangle', f * r, f * .5, i * .035)); this.noise(.8, .35, 'highpass', 1600, 700); this.tone(.7, .3, 'sine', 170, 40); break;
+      case 'jump2': this.noise(.2, .16, 'bandpass', 700, 1900); this.tone(.1, .12, 'sine', 380, 720); break;
       case 'fence': [523, 731, 988].forEach((f, i) => this.tone(.12, .3, 'triangle', f * r, f * .96, i * .03)); this.noise(.25, .25, 'bandpass', 2400, 1300); break;
       case 'ui': this.tone(.12, .06, 'square', 520, 640); break;
       case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240);

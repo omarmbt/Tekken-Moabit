@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { MOVES } from '../data/moves.js';
+import { merge, toon, outlineMaterial, cyl, blob } from './build.js';
 import { FighterView } from './fighter.js';
 import { buildArena } from './arena.js';
 import { Effects } from './fx.js';
@@ -19,6 +20,11 @@ export class View {
     // Verdunkelt bei Spezialangriffen alles hinter den Kämpfern, dazu Licht in der Farbe des Elements
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshBasicMaterial({ color: '#0d0820', transparent: true, opacity: 0, depthWrite: false, fog: false })); this.dim.renderOrder = 1; this.dim.visible = false; this.scene.add(this.dim);
     this.lamp = new THREE.PointLight('#ff7a2f', 0, 9, 1.4); this.scene.add(this.lamp);
+    // Item: leuchtende Energie-Dose mit Lichtsäule
+    const can = merge([[cyl(.13, .13, .36, 20), '#ffd21f'], [cyl(.132, .132, .1, 20), '#17121f', [0, .02, 0]], [cyl(.1, .13, .05, 20), '#d6dbe8', [0, .205, 0]], [cyl(.13, .1, .05, 20), '#d6dbe8', [0, -.205, 0]], [blob(.09, .02, .05, .7, 8), '#8f97ab', [.02, .235, 0]], ...[-1, 1].flatMap(q => [[blob(.09, .13, .03, .4, 8), '#e5383b', [-.012, .045, q * .125], [0, 0, 24]], [blob(.09, .13, .03, .4, 8), '#e5383b', [.02, -.035, q * .125], [0, 0, 24]]])]);
+    this.item = new THREE.Group(); this.can = new THREE.Group(); this.can.add(new THREE.Mesh(can, toon({ emissive: '#6a4a00' })), new THREE.Mesh(can, outlineMaterial(.014))); this.can.scale.setScalar(1.35);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, 5, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: .2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.beam.position.y = 2.5;
+    this.item.add(this.can, this.beam); this.item.visible = false; this.scene.add(this.item); this.itemFx = 0; this.mark = { on: false, x: 0, y: 0, a: 0 };
     this.views = [null, null]; this.ids = ['', '']; this.time = 0; this.quality = Math.min(devicePixelRatio || 1, 2); this.slow = this.samples = 0; this.v = new THREE.Vector3(); this.menu = null;
     this.home(); this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -62,18 +68,40 @@ export class View {
       this.fx.spawn('word_' + e.id, { x: e.x, y: 1.75, z: e.z, size: 1, aspect: 2, grow: .3, life: 1, vy: .25, order: 8, pop: true });
     }
     else if (e.type === 'block') this.fx.block(e);
+    else if (e.type === 'item') { this.fx.ring(e.x, e.z, '#ffd76a', .3, 4, .7); this.fx.glow(e.x, .8, e.z, 2.5, '#ffd76a', .4); }
+    else if (e.type === 'power') {
+      this.fx.glow(f.x, 1, f.z, 4, el.light, .4); this.fx.ring(f.x, f.z, el.light, .3, 8, .5); this.fx.ring(f.x, f.z, el.color, .2, 5, .7); this.shake = Math.max(this.shake, .07); this.zoom = 1;
+      for (let k = 0; k < 14; k++) this.power(e.who, f, 1.6);
+    }
+    else if (e.type === 'break') { this.fx.guardBreak(e); this.views[1 - e.who].hitFlash(8); this.shake = Math.max(this.shake, .09); this.zoom = 1; }
+    else if (e.type === 'jump2') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; this.fx.spawn('puff', { x: f.x + Math.cos(a) * .15, y: f.y + .05, z: f.z + Math.sin(a) * .15, vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, vy: -.6, size: .16, grow: .3, life: .28, color: el.light, depth: true, order: 4 }); } }
     else if (e.type === 'fence') { this.arena.rattle(e.x, e.z); this.shake = Math.max(this.shake, .05); }
     else if (e.type === 'land') { this.fx.dust(f.x, f.z, e.hard ? 9 : 4); if (e.hard) this.shake = Math.max(this.shake, .05); }
     else if (e.type === 'jump' || e.type === 'dash') this.fx.dust(f.x, f.z, 3);
   }
   aura(i, f, amount = 1) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'puff', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el]; this.fx.spawn(tex, { x: p.x, y: p.y + .04, z: p.z, vy: .8, size: .22 * amount, grow: -.3, life: .3, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, order: 5 }); }
 
+  // Aura-Teilchen rund um den Körper, passend zum Element
+  power(i, f, k = 1) {
+    const p = this.views[i].root.position, y = Math.max(0, f.y), a = Math.random() * 6.3, r = .3 + Math.random() * .18, el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'ghost', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el], big = tex === 'ghost' || tex === 'swirl';
+    this.fx.spawn(tex, { x: p.x + Math.cos(a) * r, y: y + .1 + Math.random() * 1.3, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * k * .7, vz: Math.sin(a) * k * .7, vy: 1.3 * k, size: (big ? .34 : .24) * k, grow: -.3, life: .34, alpha: big ? .6 : 1, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, depth: true, order: 3 });
+  }
+  showItem(s, dt) {
+    const it = s.item; this.item.visible = !!it && !this.menu; this.mark.on = false; if (!this.item.visible) return;
+    const t = this.time, end = it.t > 500 && Math.floor(it.t / 9) % 2; this.item.position.set(it.x, 0, it.z); this.can.visible = !end; const drop = Math.max(0, 1 - it.t / 24);
+    this.can.position.y = .72 + Math.sin(t * 3) * .08 + drop * drop * 4; this.can.rotation.set(.25, t * 2.6, 0); this.beam.material.opacity = (.17 + Math.sin(t * 5) * .05) * (end ? .5 : 1);
+    if ((this.itemFx -= dt) < 0) { this.itemFx = .09; const a = Math.random() * 6.3; this.fx.spawn('dizzy', { x: it.x + Math.cos(a) * .32, y: .2 + Math.random() * .8, z: it.z + Math.sin(a) * .32, vy: .9, size: .11, grow: -.1, life: .5, depth: true, order: 3 }); this.fx.glow(it.x, this.can.position.y, it.z, .95, '#8a6414', .2, 2); }
+    // Zeiger am Bildrand, wenn das Item gerade nicht zu sehen ist
+    const v = this.v.set(it.x, .8, it.z).project(this.cam), back = v.z > 1, x = back ? -v.x : v.x, y = back ? -Math.abs(v.y) - 1 : v.y;
+    if (back || Math.abs(x) > .95 || Math.abs(y) > .9) this.mark = { on: true, x: Math.max(-.9, Math.min(.9, x)), y: Math.max(.14, Math.min(.5, y)), a: Math.atan2(-y, x) };
+  }
+
   cinema(s, pos, dt, alpha) {
     const on = !!s.cine, c = this.cam2;
     this.cine = on ? Math.min(1, this.cine + dt * 5) : Math.max(0, this.cine - dt * 2);
     this.dim.visible = this.cine > 0; this.lamp.intensity *= Math.exp(-dt * 6);
     this.auraT -= dt;
-    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { if (f.energy >= MOVES.special.energy && !on && f.state !== 'ko') this.aura(i, f); }); }
+    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { if (f.power > 0 && !on) { this.power(i, f); this.power(i, f); } if (f.energy >= MOVES.special.energy && !on && f.state !== 'ko') this.aura(i, f); }); }
     if (!on) { this.lastT = 0; this.fx.hole.visible = false; if (this.wasOn) { this.wasOn = false; this.views.forEach(v => { v.root.visible = true; }); } return; }
     this.wasOn = true;
     const q = s.cine, w = q.who, a = pos[w], d = pos[1 - w], t = q.t + (s.stop ? 0 : alpha), el = ELEMENTS[q.id], S = SCENE_FX[q.id];
@@ -106,6 +134,8 @@ export class View {
     s.f.forEach((f, i) => {
       const hurt = s.stop > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: 'hero' } : f, pos[i], s.stop > 0 ? 0 : alpha, this.time + i, animDt, hurt ? Math.sin(this.time * 150) * .028 : 0, this.yaw, s.cine ? s.cine.id : f.el);
+      this.views[i].aura(f.power > 0, f.power, this.time);
+      if (f.state === 'broken') this.fx.dizzy(this.views[i].nodes.hd.getWorldPosition(this.v), this.time);
       if (f.state === 'attack' && MOVES[f.move].fx && f.sf < MOVES[f.move].start + 8) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el]; this.fx.glow(p.x, p.y, p.z, f.sf > 12 ? .8 : .5, el.color); this.aura(i, f, 1.8); }
     });
     this.cinema(s, pos, dt, alpha); this.fx.update(dt);
@@ -132,6 +162,7 @@ export class View {
     P.x = Math.max(-16.6, Math.min(16.6, P.x)); P.z = Math.max(-15.2, Math.min(15.2, P.z)); this.cam.lookAt(T);
     if (this.dim.visible) { this.dim.material.opacity = this.cine * (s.cine?.id === 'dark' ? .82 : .62); this.dim.rotation.y = dimYaw; this.dim.position.set(T.x - Math.sin(dimYaw) * 2.6, 12, T.z - Math.cos(dimYaw) * 2.6); }
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
+    this.cam.updateMatrixWorld(); this.showItem(s, dt);
     this.r.render(this.scene, this.cam);
   }
 }

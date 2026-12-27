@@ -6,8 +6,8 @@ grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
 
 export const toon = (opts = {}) => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad, ...opts });
 
-export function outlineMaterial(width = .013, color = '#14101c') {
-  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+export function outlineMaterial(width = .013, color = '#14101c', extra = {}) {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, ...extra });
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${width.toFixed(4)};`); };
   m.customProgramCacheKey = () => 'outline' + width;
   return m;

@@ -16,7 +16,7 @@ async function start() {
   let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0;
   const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z }));
   function newFight() {
-    s = createState({ p1: { ...cfg.p1 }, p2: { ...cfg.p2 }, refill: cfg.refill }); prev = pos(); acc = 0; slowmo = 0;
+    s = createState({ p1: { ...cfg.p1 }, p2: { ...cfg.p2 }, refill: cfg.refill, items: cfg.items, seed: 1 + Math.floor(Math.random() * 1e9) }); prev = pos(); acc = 0; slowmo = 0;
     controllers = [humanController(input), npcController(cfg.level, 1 + Math.floor(Math.random() * 1e6))];
     view.home(); input.clear(); document.body.classList.remove('cine');
   }
@@ -31,6 +31,7 @@ async function start() {
     let speed = 1; if (playing && slowmo > 0) { slowmo -= dt; speed = .3; }
     if (playing) { input.yaw = view.yaw; acc += Math.min(dt, .1) * speed; while (acc >= STEP) { acc -= STEP; tick(); } hud.update(s, dt); }
     if (playing || view.menu) view.render(s, prev, acc / STEP, dt, dt * speed);
+    if (playing) hud.mark(view.mark);
   }
   const portrait = matchMedia('(orientation: portrait)');
   const loop = now => { const dt = Math.min(.25, (now - last) / 1000 || 0); last = now; if (!portrait.matches && !document.hidden) { frame(Math.min(dt, .1)); if (playing) view.watch(dt); } requestAnimationFrame(loop); };

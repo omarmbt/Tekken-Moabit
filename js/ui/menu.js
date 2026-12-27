@@ -3,12 +3,12 @@ import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { LEVELS } from '../sim/controllers.js';
 const $ = id => document.getElementById(id);
-const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'kalle', el: 'water' }, level: 'still', refill: true };
+const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'kalle', el: 'water' }, level: 'still', refill: true, items: true };
 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: FIGHTERS[a?.id] ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] ? o.level : DEFAULT.level, refill: o.refill !== false };
+  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] ? o.level : DEFAULT.level, refill: o.refill !== false, items: o.items !== false };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 
@@ -33,6 +33,8 @@ export class Menu {
     }
     const hint = () => { $('levelhint').textContent = HINT[this.s.level]; };
     group($('level'), Object.entries(LEVELS).map(([k, l]) => [k, l.name]), () => this.s.level, v => { this.s.level = v; hint(); }); hint();
+    const items = () => { $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('items').setAttribute('aria-pressed', this.s.items); }; items();
+    $('items').onclick = () => { this.s.items = !this.s.items; items(); save(this.s); this.on.change(this.s); };
     const life = () => { $('refill').textContent = 'Leben auffüllen: ' + (this.s.refill ? 'an' : 'aus'); $('refill').setAttribute('aria-pressed', this.s.refill); }; life();
     $('refill').onclick = () => { this.s.refill = !this.s.refill; life(); save(this.s); this.on.change(this.s); };
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });

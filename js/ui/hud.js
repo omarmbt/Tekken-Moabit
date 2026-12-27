@@ -2,7 +2,7 @@
 import { ELEMENTS } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { MOVES } from '../data/moves.js';
-import { MAX_ENERGY } from '../sim/fight.js';
+import { MAX_ENERGY, MAX_GUARD } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
 
 export class Hud {
@@ -11,7 +11,7 @@ export class Hud {
   }
   set(id, prop, v) { const k = id + prop; if (this.last[k] === v) return false; this.last[k] = v; if (prop === 'text') $(id).textContent = v; else $(id).style[prop] = v; return true; }
   event(e) {
-    if (e.type === 'cine') { const b = $('banner'), el = ELEMENTS[e.id]; b.textContent = el.move; b.style.color = el.light; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
+    if (e.type === 'cine' || (e.type === 'power' && e.who === 0)) { const b = $('banner'), el = ELEMENTS[e.id || this.el]; b.textContent = e.id ? el.move : el.name + '-Aura!'; b.style.color = el.light; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
     if (e.type === 'hit' && e.who === 0) {
       $('move').textContent = e.move === 'special' ? this.special : MOVES[e.move].name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
@@ -21,10 +21,15 @@ export class Hud {
     }
   }
   reset(s) {
-    this.ghost = s.f.map(f => f.hp); this.last = {}; this.special = ELEMENTS[s.f[0].el].move;
+    this.ghost = s.f.map(f => f.hp); this.last = {}; this.el = s.f[0].el; this.special = ELEMENTS[this.el].move; $('mark').hidden = true;
     s.f.forEach((f, i) => { const el = ELEMENTS[f.el]; $('name' + i).textContent = FIGHTERS[f.id].name; $('el' + i).textContent = el.name; $('el' + i).style.color = el.light; });
     $('btnSpecial').style.setProperty('--el', ELEMENTS[s.f[0].el].color);
     $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
+  // Zeiger zum Item am Bildrand
+  mark(m) {
+    if (this.last.mark !== m.on) { this.last.mark = m.on; $('mark').hidden = !m.on; }
+    if (m.on) { $('mark').style.transform = `translate(${((m.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - m.y) / 2 * innerHeight).toFixed(0)}px)`; $('markarrow').style.transform = `rotate(${m.a.toFixed(2)}rad) translateX(30px)`; }
+  }
   update(s, dt) {
     s.f.forEach((f, i) => {
       const max = FIGHTERS[f.id].hp;
@@ -33,6 +38,13 @@ export class Hud {
       this.set('en' + i, 'transform', `scaleX(${(f.energy / MAX_ENERGY).toFixed(2)})`);
     });
     this.set('wins', 'text', `${s.f[0].wins} : ${s.f[1].wins}`);
+    s.f.forEach((f, i) => { this.set('pw' + i, 'text', f.power > 0 ? 'Aura ' + Math.ceil(f.power / 60) : ''); });
+    s.f.forEach((f, i) => {
+      const g = f.guard / MAX_GUARD, on = g < 1;
+      this.set('gd' + i, 'transform', `scaleX(${g.toFixed(2)})`);
+      if (this.last['gs' + i] !== on) { this.last['gs' + i] = on; $('gd' + i).closest('.guard').classList.toggle('show', on); }
+      const low = g < .35; if (this.last['gl' + i] !== low) { this.last['gl' + i] = low; $('gd' + i).closest('.guard').classList.toggle('low', low); if (!i) $('btnBlock').classList.toggle('low', low); }
+    });
     const c = s.combo[0], show = c.hits > 0 && c.t < 75;
     if (show) { this.set('hits', 'text', String(c.hits)); this.set('hitw', 'text', c.hits === 1 ? 'Treffer' : 'Treffer!'); this.set('cdmg', 'text', c.dmg + ' Schaden'); }
     if (this.last.show !== show) { this.last.show = show; $('combo').classList.toggle('show', show); }

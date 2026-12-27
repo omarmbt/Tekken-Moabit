@@ -90,20 +90,23 @@ const CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'ci
 export class FighterView {
   constructor(scene, data, el) {
     this.scene = scene; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); scene.add(this.root);
-    this.mat = toon(); this.nodes = { body: this.body }; this.geos = [];
+    this.mat = toon(); this.nodes = { body: this.body }; this.geos = []; this.auraParts = [];
+    this.auraMat = outlineMaterial(.05, el.color, { transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     const B = BUILD[data.build], geo = geometries(data.look, B, el); this.root.scale.setScalar(this.tall = B.tall);
     for (const [name, [parent, pos]] of Object.entries(rig(B))) {
       const n = new THREE.Group(); n.position.set(...pos); this.nodes[parent].add(n); this.nodes[name] = n;
       if (!geo[name].length) continue;
       const g = merge(geo[name]), mesh = new THREE.Mesh(g, this.mat), lg = merge(geo[name].filter(p => !p[5])), line = new THREE.Mesh(lg, OUT);
       mesh.castShadow = true; mesh.frustumCulled = line.frustumCulled = false; this.geos.push(g, lg);
-      n.add(mesh, line);
+      const halo = new THREE.Mesh(lg, this.auraMat); halo.frustumCulled = halo.visible = false; halo.renderOrder = 2; this.auraParts.push(halo);
+      n.add(mesh, line, halo);
     }
     this.limbs = { handL: this.nodes.handL, handR: this.nodes.handR, footR: this.nodes.ar, footL: this.nodes.al };
     this.cur = new Float32Array(SIZE); this.snap = new Float32Array(SIZE);
     this.key = ''; this.blend = 1; this.walk = 0; this.yaw = null; this.flip = 1; this.flash = 0; this.first = true; this.v = new THREE.Vector3(); this.loc = { f: 0, l: 0, el: 'fire' };
   }
-  dispose() { this.scene.remove(this.root); this.geos.forEach(g => g.dispose()); this.mat.dispose(); }
+  dispose() { this.scene.remove(this.root); this.geos.forEach(g => g.dispose()); this.mat.dispose(); this.auraMat.dispose(); }
+  aura(on, left, time) { if (this.auraOn !== on) { this.auraOn = on; for (const h of this.auraParts) h.visible = on; } if (on) this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : .55 + Math.sin(time * 11) * .2; }
   hitFlash(power) { this.flash = Math.min(.7, .3 + power * .03); }
 
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp

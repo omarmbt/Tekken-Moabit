@@ -18,6 +18,13 @@ const dirOf = input => { const i = input >> DIR_SHIFT; return i ? DIRS[i - 1] : 
 
 export const FIELD = { x: 6.6, z: 4.7 };
 export const MAX_ENERGY = 100;
+// Block: jeder geblockte Treffer kostet Schild, je stärker desto mehr. Bei 0 bricht er und man taumelt.
+export const MAX_GUARD = 100;
+const GUARD_COST = m => m.energy ? 60 : 12 + m.dmg * .15, GUARD_WAIT = 70, GUARD_REFILL = .8, BROKEN_TIME = 80;
+
+// Item: Wer die Dose einsammelt, hat für kurze Zeit die Aura seines Elements und ist in allem besser.
+export const POWER = { time: 480, speed: 1.3, dmg: 1.25, energy: 1.6, guard: .5, jump: 1.1 };
+const ITEM = { first: 480, wait: [780, 1260], stay: 660, near: .62 };
 
 const G = .0078, JUMP_V = .15, MIN_DIST = .66;
 const WALK = .042, BACK = .034, SIDE = .036, RUN = .072, JUMP_MOVE = .05, RUN_DIST = 2.7;
@@ -29,13 +36,13 @@ const HURT = new Set(['hit', 'airhit', 'down', 'ko', 'cineD']);
 const newFighter = ({ id, el }, x, fx) => ({
   id, el, x, y: 0, z: 0, vx: 0, vy: 0, vz: 0, fx, fz: 0, hp: FIGHTERS[id].hp, energy: 0,
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
-  prev: 0, buf: null, bufT: 0, bufDir: 0, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, wins: 0,
+  prev: 0, buf: null, bufT: 0, bufDir: 0, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, guard: MAX_GUARD, guardT: 0, power: 0, wins: 0,
 });
 
 // p1/p2: { id: Figur, el: Element }. refill: Leben füllt sich nach einer Pause von selbst auf.
-export function createState({ p1, p2, refill = true }) {
+export function createState({ p1, p2, refill = true, items = false, seed = 1 }) {
   const combo = () => ({ hits: 0, dmg: 0, last: 0, t: 0 });
-  return { frame: 0, stop: 0, refill, cine: null, f: [newFighter(p1, -1.1, 1), newFighter(p2, 1.1, -1)], combo: [combo(), combo()], events: [] };
+  return { frame: 0, stop: 0, refill, cine: null, items, item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: [newFighter(p1, -1.1, 1), newFighter(p2, 1.1, -1)], combo: [combo(), combo()], events: [] };
 }
 
 export const distance = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2);
@@ -56,13 +63,34 @@ function chooseMove(f, stance) {
 }
 function readInput(f, input) {
   const pressed = input & ~f.prev, tap = !(f.prev >> DIR_SHIFT) && input >> DIR_SHIFT;
-  f.prev = input;
+  f.prev = input; f.jumpHit = !!(pressed & IN.JUMP) || (f.jumpHit && f.state !== 'jump');
   for (const [name, bit] of BUTTONS) if (pressed & bit) { f.buf = name; f.bufT = BUFFER; f.bufDir = input >> DIR_SHIFT; break; }
   return tap;
 }
 
+function random(s) { s.rng = s.rng * 48271 % 2147483647; return s.rng / 2147483647; }
+function itemStep(s) {
+  if (!s.items) return;
+  const [a, b] = s.f;
+  if (!s.item) {
+    if (--s.itemT > 0) return;
+    // Faire Stelle in der Nähe: möglichst gleich weit von beiden entfernt
+    let best = null, score = 1e9;
+    for (let k = 0; k < 14; k++) {
+      const p = { x: clamp((a.x + b.x) / 2 + (random(s) - .5) * 7, FIELD.x - .6), z: clamp((a.z + b.z) / 2 + (random(s) - .5) * 7, FIELD.z - .6) };
+      const da = distance(p, a), db = distance(p, b), q = Math.abs(da - db) + (Math.min(da, db) < 1.5 ? 5 : 0); if (q < score) { score = q; best = p; }
+    }
+    s.item = { ...best, t: 0 }; s.events.push({ type: 'item', ...best });
+    return;
+  }
+  s.item.t++;
+  const take = s.f.findIndex(f => f.y < 1.2 && f.hp > 0 && !HURT.has(f.state) && f.state !== 'getup' && f.state !== 'broken' && distance(f, s.item) < ITEM.near);
+  if (take >= 0) { const f = s.f[take]; f.power = POWER.time; f.guard = MAX_GUARD; s.events.push({ type: 'power', who: take, x: s.item.x, z: s.item.z }); }
+  if (take >= 0 || s.item.t > ITEM.stay) { s.item = null; s.itemT = ITEM.wait[0] + Math.floor(random(s) * (ITEM.wait[1] - ITEM.wait[0])); }
+}
+
 function control(s, i, input, tap) {
-  const f = s.f[i], o = s.f[1 - i], dir = dirOf(input), dist = distance(f, o);
+  const f = s.f[i], fast = s.f[i].power > 0 ? POWER.speed : 1, o = s.f[1 - i], dir = dirOf(input), dist = distance(f, o);
 
   if (NEUTRAL.has(f.state)) {
     const duck = input & IN.DUCK;
@@ -76,14 +104,14 @@ function control(s, i, input, tap) {
     if (tap) {
       const diff = Math.abs(tap - f.tapDir), near = Math.min(diff, NDIR - diff) <= 4;
       if (f.tapDir && near && f.tapT > 0 && !duck) {
-        f.tapT = 0; f.vx = dir[0] * .115; f.vz = dir[1] * .115; face(f, o);
+        f.tapT = 0; f.vx = dir[0] * .115 * fast; f.vz = dir[1] * .115 * fast; face(f, o);
         s.events.push({ type: 'dash', who: i });
         return set(f, 'dash');
       }
       f.tapDir = tap; f.tapT = DASH_WINDOW;
     }
     if (input & IN.JUMP && !duck && !(input & IN.BLOCK)) {
-      f.vy = JUMP_V; f.y = .001; f.vx = dir ? dir[0] * JUMP_MOVE : 0; f.vz = dir ? dir[1] * JUMP_MOVE : 0;
+      f.vy = JUMP_V * (fast > 1 ? POWER.jump : 1); f.y = .001; f.jumps = 1; f.jumpHit = false; f.vx = dir ? dir[0] * JUMP_MOVE : 0; f.vz = dir ? dir[1] * JUMP_MOVE : 0;
       if (f.state === 'run') { f.vx *= 1.5; f.vz *= 1.5; }
       s.events.push({ type: 'jump', who: i });
       return set(f, 'jump');
@@ -94,9 +122,9 @@ function control(s, i, input, tap) {
     else if (dir) {
       // Weit weg vom Gegner: frei rennen. Nah dran: Blick auf den Gegner und in jede Richtung umkreisen.
       const free = dist > RUN_DIST || (f.state === 'run' && dist > RUN_DIST - .5);
-      if (free) { next = 'run'; f.vx = dir[0] * RUN; f.vz = dir[1] * RUN; f.fx = dir[0]; f.fz = dir[1]; }
+      if (free) { next = 'run'; f.vx = dir[0] * RUN * fast; f.vz = dir[1] * RUN * fast; f.fx = dir[0]; f.fz = dir[1]; }
       else {
-        next = 'walk'; face(f, o); const u = dir[0] * f.fx + dir[1] * f.fz, v = u > .5 ? WALK : u < -.5 ? BACK : SIDE;
+        next = 'walk'; face(f, o); const u = dir[0] * f.fx + dir[1] * f.fz, v = (u > .5 ? WALK : u < -.5 ? BACK : SIDE) * fast;
         f.vx = dir[0] * v; f.vz = dir[1] * v;
       }
     }
@@ -109,7 +137,15 @@ function control(s, i, input, tap) {
     if (f.sf >= DASH_LEN) set(f, 'idle');
   } else if (f.state === 'jump' && f.y > 0) {
     const id = chooseMove(f, 'air');
-    if (id) startMove(s, i, id);
+    if (id) return startMove(s, i, id);
+    if (f.jumpHit && f.jumps < 2) { // Doppelsprung: einmal in der Luft, die Richtung lässt sich dabei ändern
+      f.jumps = 2; f.vy = JUMP_V * .92; if (dir) { f.vx = dir[0] * JUMP_MOVE * 1.15; f.vz = dir[1] * JUMP_MOVE * 1.15; }
+      s.events.push({ type: 'jump2', who: i }); set(f, 'jump');
+    }
+    f.jumpHit = false;
+  } else if (f.state === 'broken') {
+    f.vx *= .86; f.vz *= .86;
+    if (f.sf >= BROKEN_TIME) { f.guard = MAX_GUARD; set(f, 'idle'); }
   } else if (f.state === 'attack') {
     const m = MOVES[f.move], end = m.start + m.active + m.rec;
     if (!m.air) {
@@ -183,27 +219,30 @@ function attack(s, i) {
   const push = v => { d.vx = a.fx * v; d.vz = a.fz * v; };
 
   if (blocked) {
-    s.stop = 4; d.stun = m.bstun; push(m.push * 1.2); a.vx -= a.fx * .03; a.vz -= a.fz * .03;
-    set(d, 'bstun');
+    d.guard = Math.max(0, d.guard - GUARD_COST(m) * (d.power > 0 ? POWER.guard : 1) * (a.power > 0 ? POWER.dmg : 1)); d.guardT = 0;
+    const broken = d.guard <= 0;
+    s.stop = broken ? 14 : 4; d.stun = m.bstun; push(m.push * 1.2); a.vx -= a.fx * .03; a.vz -= a.fz * .03;
+    set(d, broken ? 'broken' : 'bstun'); if (broken) d.buf = null;
     a.energy = Math.min(MAX_ENERGY, a.energy + 3);
-    s.events.push({ type: 'block', ...at });
+    s.events.push({ type: broken ? 'break' : 'block', ...at });
     return;
   }
 
+  if (d.state === 'broken') d.guard = MAX_GUARD;
   const c = s.combo[i];
   if (!HURT.has(d.state)) { c.hits = 0; c.dmg = 0; }
   // Lange Kombos: jeder weitere Treffer macht etwas weniger Schaden.
-  const dmg = Math.round(m.dmg * Math.max(.4, 1 - .1 * c.hits));
+  const boost = a.power > 0 ? POWER.dmg : 1, dmg = Math.round(m.dmg * boost * Math.max(.4, 1 - .1 * c.hits));
   c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0;
   d.hp = Math.max(0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null;
   // Energie gibt es nur für Treffer, und je länger die Kombo, desto mehr.
-  if (!m.energy) a.energy = Math.min(MAX_ENERGY, a.energy + 6 + 4 * Math.min(c.hits, 5));
+  if (!m.energy) a.energy = Math.min(MAX_ENERGY, a.energy + (6 + 4 * Math.min(c.hits, 5)) * (boost > 1 ? POWER.energy : 1));
   d.energy = Math.min(MAX_ENERGY, d.energy + 3);
   d.fx = -a.fx; d.fz = -a.fz; d.hitLevel = m.y[1] < 1.4 ? 'low' : 'high';
   s.stop = m.stop;
   if (m.cine) {
     // Koordinaten der Szene: "vor" = Richtung des Angriffs, "seitlich" = quer dazu
-    s.cine = { id: a.el, who: i, t: 0, ox: d.x, oz: d.z, fx: a.fx, fz: a.fz, sa: -ahead, ss: -(dx * -a.fz + dz * a.fx), ay: a.y, dy: d.y, scale: Math.max(.5, 1 - .1 * (c.hits - 1)) };
+    s.cine = { id: a.el, who: i, t: 0, ox: d.x, oz: d.z, fx: a.fx, fz: a.fz, sa: -ahead, ss: -(dx * -a.fz + dz * a.fx), ay: a.y, dy: d.y, scale: boost * Math.max(.5, 1 - .1 * (c.hits - 1)) };
     a.move = null; a.vx = a.vy = a.vz = d.vx = d.vy = d.vz = 0; set(a, 'cineA'); set(d, 'cineD');
     s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko: false }, { type: 'cine', who: i, id: a.el });
     return;
@@ -283,14 +322,16 @@ export function step(s, in1, in2) {
   if (s.stop > 0) { s.stop--; return s; }
   s.frame++;
   if (s.cine) { cineStep(s); return s; }
-  for (let i = 0; i < 2; i++) { s.f[i].sf++; control(s, i, inputs[i], taps[i]); }
+  for (let i = 0; i < 2; i++) { s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
   for (let i = 0; i < 2; i++) move(s, i);
   separate(s);
+  itemStep(s);
   attack(s, 0); if (!s.cine) attack(s, 1);
   for (let i = 0; i < 2; i++) {
     const f = s.f[i];
     if (f.bufT > 0 && --f.bufT === 0) f.buf = null;
     if (f.tapT > 0) f.tapT--;
+    if (f.state !== 'broken' && ++f.guardT > GUARD_WAIT) f.guard = Math.min(MAX_GUARD, f.guard + GUARD_REFILL);
     if (HURT.has(s.f[1 - i].state)) s.combo[i].t = 0; else s.combo[i].t++;
     if (s.refill) {
       if (HURT.has(f.state) || f.hp <= 0) f.safeT = 0;

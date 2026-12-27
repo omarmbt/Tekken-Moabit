@@ -90,3 +90,25 @@ test('Gegner: stärkere Stufen gewinnen gegen schwächere', () => {
     console.log(hi, w, ':', l, lo); assert.ok(w > l * 1.3, `${hi} ${w}:${l} ${lo}`);
   }
 });
+
+test('Doppelsprung geht genau einmal und höher', () => {
+  const top = (sc) => { const s = fresh(3); let m = 0, j = 0; for (let t = 0; t < 140; t++) { step(s, sc.some(f => t >= f && t < f + 3) ? IN.JUMP : 0, 0); m = Math.max(m, s.f[0].y); j += s.events.filter(e => e.type === 'jump2').length; } assert.equal(s.f[0].y, 0); return [m, j]; };
+  const one = top([2]), two = top([2, 18]), three = top([2, 18, 34]); assert.equal(one[1], 0); assert.equal(two[1], 1); assert.equal(three[1], 1); assert.ok(two[0] > one[0] + .8);
+});
+test('Block bricht nach mehreren Treffern und erholt sich in Pausen', () => {
+  const s = fresh(.8); let n = 0, broke = false, held = 0;
+  for (let t = 0; t < 900 && !broke; t++) { step(s, t % 26 < 3 ? IN.PUNCH : 0, IN.BLOCK); for (const e of s.events) { if (e.type === 'block') n++; if (e.type === 'break') { n++; broke = true; } } if (s.f[1].x - s.f[0].x > 1) s.f[0].x = s.f[1].x - .8; }
+  assert.ok(broke && n >= 4 && n <= 7, 'gebrochen nach ' + n); assert.equal(s.f[1].hp, 1000);
+  s.f[0].x = s.f[1].x - .8; const ev = run(s, 40, [[16, IN.PUNCH]], [[0, IN.BLOCK, 99]]); assert.ok(ev.some(e => e.type === 'hit'), 'im Taumeln verwundbar');
+  const r = fresh(.8); run(r, 30, [[2, IN.KICK]], [[0, IN.BLOCK, 99]]); assert.ok(r.f[1].guard < 100); run(r, 200); assert.equal(r.f[1].guard, 100);
+});
+
+test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', () => {
+  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'kalle', el: 'water' }, items: true, seed: 5 }); let spawned = 0;
+  for (let t = 0; t < 600 && !s.item; t++) { step(s, 0, 0); } assert.ok(s.item); assert.ok(Math.abs(s.item.x) <= FIELD.x && Math.abs(s.item.z) <= FIELD.z);
+  s.f[0].x = s.item.x; s.f[0].z = s.item.z; step(s, 0, 0); assert.ok(s.f[0].power > 400); assert.equal(s.item, null);
+  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 50);
+  const way = p => { const q = fresh(6); q.f[0].power = p; const x = q.f[0].x; run(q, 30, [[0, RIGHT, 30]]); return q.f[0].x - x; }; assert.ok(way(400) > way(0) * 1.2);
+  run(s, 520); assert.equal(s.f[0].power, 0);
+});
+test('Alle Angriffe laufen auch mit Aura sauber', () => { for (const [k, sc] of [['jab', [[2, IN.PUNCH]]], ['kick', [[2, IN.KICK]]], ['upper', [[0, IN.DUCK, 9], [4, IN.PUNCH]]], ['sweep', [[0, IN.DUCK, 9], [4, IN.KICK]]]]) for (let o = 0; o < 4; o++) { const s = fresh(.9); run(s, o); s.f[0].power = 400; assert.equal(hits(run(s, 60, sc))[0], k); } });

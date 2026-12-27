@@ -34,7 +34,8 @@ export class Effects {
       swirl: T(c => { c.lineCap = 'round'; for (const [w, col] of [[20, '#1c5a5c'], [12, '#dffcf4']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.ellipse(64, 64, 50, 20, 0, .4, 4.6); c.stroke(); c.beginPath(); c.ellipse(70, 62, 28, 9, 0, 3.4, 6.9); c.stroke(); } }),
       bolt: T(c => { const p = [[70, 0], [38, 58], [62, 56], [44, 128], [94, 44], [68, 48], [92, 0]]; const d = () => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); }; c.lineJoin = 'round'; d(); c.strokeStyle = '#7a4a00'; c.lineWidth = 9; c.stroke(); c.fillStyle = '#ffe21f'; c.fill(); c.translate(66, 60); c.scale(.55, .8); c.translate(-66, -60); d(); c.fillStyle = '#fff'; c.fill(); }),
       slash: T(c => { for (const [k, col] of [[1, '#1a0833'], [.72, '#8a3ff0'], [.34, '#f4e0ff']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 64 - 22 * k, 128, 64); c.quadraticCurveTo(64, 64 + 22 * k, 0, 64); c.fill(); } }),
-      hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), ko: word('PATSCH!', '#e5383b'),
+      hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), ko: word('PATSCH!', '#e5383b'), break: word('KNACK!', '#4fc3ff'),
+      dizzy: T((c, W) => { star(c, W, 5, .46, .2, '#ffd21f', INK); }),
       ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, e]) => ['word_' + k, word(e.word, e.color)])),
     };
     const ringTex = T((c) => { c.lineWidth = 26; c.strokeStyle = '#999'; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); c.lineWidth = 11; c.strokeStyle = '#fff'; c.beginPath(); c.arc(128, 128, 108, 0, 7); c.stroke(); }, 256);
@@ -66,6 +67,13 @@ export class Effects {
     if (w) this.spawn(w, { x: e.x + this.rx * dir * .25, y: Math.min(e.y + .6, 1.95), z: e.z + this.rz * dir * .25, size: .56, aspect: 2, grow: .35, life: .62, vy: .5, order: 7, pop: true });
   }
   block(e) { this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .46, grow: 1.3, life: .15, rot: R() * 6 }); }
+  guardBreak(e) {
+    this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .9, grow: 3, life: .22, rot: R() * 6 }); this.ring(e.x, e.z, '#8fd8ff', .4, 7, .4);
+    for (let i = 0; i < 16; i++) { const a = R() * 6.3, v = 2 + R() * 5; this.spawn('block', { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v, vy: Math.sin(a) * v + 1.5, g: 11, size: .14 + R() * .16, life: .4 + R() * .25, rot: R() * 6, spin: 12 }); }
+    this.spawn('break', { x: e.x, y: Math.min(e.y + .35, 1.62), z: e.z, size: .62, aspect: 2, grow: .3, life: .85, vy: .35, order: 7, pop: true });
+  }
+  // Sterne kreisen um den Kopf, solange man taumelt
+  dizzy(p, time) { for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; this.spawn('dizzy', { x: p.x + Math.cos(a) * .3, y: p.y + .3 + Math.sin(a * 2) * .03, z: p.z + Math.sin(a) * .3, size: .17, life: .06, depth: true, order: 4 }); } }
   dust(x, z, n = 5, color = '#c9d6f2', spread = 3) { for (let i = 0; i < n; i++) { const a = R() * 6.3, v = spread * (.4 + R() * .6) * .6; this.spawn('puff', { x: x + Math.cos(a) * .2, y: .08, z: z + Math.sin(a) * .2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + R() * .5, size: .12 + R() * .12, grow: .5, life: .3 + R() * .15, color, depth: true, order: 4 }); } }
   glow(x, y, z, size, color, life = .16, order = 6) { this.spawn('glow', { x, y, z, size, grow: -size * 1.5, life, color, add: true, order, depth: order < 5 }); }
 

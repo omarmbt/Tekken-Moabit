@@ -8,29 +8,29 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kiezkampf Moabit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=2.0">
+<link rel="stylesheet" href="style.css?v=2.1">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/elements.js": "./js/data/elements.js?v=2.0",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=2.0",
-  "./js/data/moves.js": "./js/data/moves.js?v=2.0",
-  "./js/main.js": "./js/main.js?v=2.0",
-  "./js/render/arena.js": "./js/render/arena.js?v=2.0",
-  "./js/render/build.js": "./js/render/build.js?v=2.0",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=2.0",
-  "./js/render/fx.js": "./js/render/fx.js?v=2.0",
-  "./js/render/poses.js": "./js/render/poses.js?v=2.0",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=2.0",
-  "./js/render/view.js": "./js/render/view.js?v=2.0",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=2.0",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=2.0",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=2.0",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=2.0",
-  "./js/ui/input.js": "./js/ui/input.js?v=2.0",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=2.0"
+  "./js/data/elements.js": "./js/data/elements.js?v=2.1",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=2.1",
+  "./js/data/moves.js": "./js/data/moves.js?v=2.1",
+  "./js/main.js": "./js/main.js?v=2.1",
+  "./js/render/arena.js": "./js/render/arena.js?v=2.1",
+  "./js/render/build.js": "./js/render/build.js?v=2.1",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=2.1",
+  "./js/render/fx.js": "./js/render/fx.js?v=2.1",
+  "./js/render/poses.js": "./js/render/poses.js?v=2.1",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=2.1",
+  "./js/render/view.js": "./js/render/view.js?v=2.1",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=2.1",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=2.1",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=2.1",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=2.1",
+  "./js/ui/input.js": "./js/ui/input.js?v=2.1",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=2.1"
  }
 }
 </script>
@@ -40,11 +40,12 @@
 <canvas id="scene" aria-label="Kampfarena"></canvas>
 
 <div id="hud">
-  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="energy"><i id="en0"></i></div></div>
+  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="energy"><i id="en0"></i></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div></div>
   <div class="mid"><button id="reset" type="button">Reset</button><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
-  <div class="side p2"><b><i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="energy"><i id="en1"></i></div></div>
+  <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="energy"><i id="en1"></i></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
   <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
+  <div id="mark" hidden><i id="markarrow"></i><span>Item</span></div>
   <div id="banner"></div>
   <div id="ko">K.O.!</div>
 </div>
@@ -53,7 +54,7 @@
   <div class="stick"><s class="u"></s><s class="r"></s><s class="d"></s><s class="l"></s><div class="knob"></div></div>
   <div class="pad">
     <div class="btn special" id="btnSpecial" data-btn="special">Spezial</div>
-    <div class="btn block" data-btn="block">Block</div>
+    <div class="btn block" id="btnBlock" data-btn="block">Block</div>
     <div class="btn jump" data-btn="jump">Sprung</div>
     <div class="btn duck" data-btn="duck">Ducken</div>
     <div class="btn punch" data-btn="punch">Schlag</div>
@@ -66,7 +67,7 @@
     <h1><span>Kiezkampf</span> Moabit</h1>
     <button class="big" type="button" data-go="fighter">Kämpfen</button>
     <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
-    <p class="ver">Version <span id="ver">2.0</span></p>
+    <p class="ver">Version <span id="ver">2.1</span></p>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -78,7 +79,7 @@
   </section>
 
   <section class="screen pick" id="m-npc" hidden>
-    <h2>Dein Gegner</h2>
+    <div class="head"><h2>Dein Gegner</h2><button type="button" id="items"></button></div>
     <div class="chips seg" id="level"></div>
     <p class="hint" id="levelhint"></p>
     <div class="cards small" id="p2fig"></div>
@@ -105,6 +106,9 @@
       <dt>Sprung + Schlag oder Kick</dt><dd>Luftangriff</dd>
       <dt>Spezial</dt><dd>Element-Szene bei voller Energie. Treffer und lange Kombos laden sie auf</dd>
       <dt>Zweimal in eine Richtung</dt><dd>Schneller Schritt, seitlich weichst du Angriffen aus</dd>
+      <dt>Zweimal Sprung</dt><dd>Doppelsprung, in der Luft die Richtung ändern</dd>
+      <dt>Leuchtende Dose</dt><dd>8 Sekunden Element-Aura: schneller, stärker, höher, mehr Energie</dd>
+      <dt>Block halten</dt><dd>Bricht nach etwa 5 Treffern, dann taumelst du. Pause lädt ihn auf</dd>
       <dt>Block + Ducken</dt><dd>Blockt auch den Feger</dd>
     </dl>
     <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Leertaste</kbd> Sprung <kbd>C</kbd> Ducken <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
@@ -114,6 +118,6 @@
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=2.0"></script>
+<script type="module" src="js/main.js?v=2.1"></script>
 </body>
 </html>
