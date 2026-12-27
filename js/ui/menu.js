@@ -10,6 +10,8 @@ import { wallet, daily, store, points, toCode, fromCode, apply } from '../data/p
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
 import { LESSONS, DRILLS, keyChips } from './coach.js';
+import { panel, mini, versus } from './staerke.js';
+import { powerOf, compare } from '../data/power.js';
 const ARTS = Object.fromEntries(OPTIONS.art), $ = id => document.getElementById(id);
 const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true, rules: cleanRules(null) };
 const list = ids => ids.map(k => ELEMENTS[k].name).join(' und ');
@@ -52,7 +54,7 @@ export class Menu {
     const place = placeCards($('arenas'), v => { this.s.arena = v; this.mark(); this.changed(); }); this.marks.push(() => place(this.s.arena)); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
       $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules); this.markPresets(this.s.rules);
-      $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own;
+      $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '.' }));
       $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ', fester Kämpfer. Eigene Kämpfer steigen im Level auf.');
       $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
@@ -85,7 +87,7 @@ export class Menu {
       $(p + 'fig').replaceChildren(...[...FIXED, ...SLOTS].filter(id => FIGHTERS[id] || p === 'p1').map(id => {
         const f = FIGHTERS[id], b = document.createElement('button'); b.type = 'button';
         if (!f) { b.className = 'free'; b.textContent = '+'; b.setAttribute('aria-label', 'Neuen Kämpfer erstellen'); const s = document.createElement('span'); s.textContent = 'NEU'; b.append(s); b.onclick = () => this.edit(id); return b; }
-        const img = document.createElement('img'), n = document.createElement('span'); img.alt = ''; n.textContent = f.name; b.append(img, n); if (f.level) { const l = document.createElement('em'); l.textContent = f.level; b.append(l); }
+        const img = document.createElement('img'), n = document.createElement('span'); img.alt = ''; n.textContent = f.name; b.append(img, n); if (f.level) { const l = document.createElement('em'); l.textContent = f.level; b.append(l); } b.append(mini(f));
         if (this.pics[id]) img.src = this.pics[id]; else { img.style.visibility = 'hidden'; this.on.portrait(f.look).then(src => { if (FIGHTERS[id] === f) this.pics[id] = src; img.src = src; img.style.visibility = ''; }).catch(() => {}); }
         b.setAttribute('aria-pressed', this.s[p].id === id); b.onclick = () => { this.s[p].id = id; $(p + 'fig').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.mark(); this.changed(); }; return b;
       }));

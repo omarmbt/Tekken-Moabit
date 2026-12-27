@@ -8,6 +8,7 @@ import { cleanLook } from '../js/data/looks.js';
 import * as P from '../js/data/profile.js';
 import { MOVES, CINES } from '../js/data/moves.js';
 import { Room } from '../js/net/room.js';
+import * as K from '../js/data/power.js';
 
 const fresh = (gap = .9) => { const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
 // script: [[schritt, tasten, dauer], ...]
@@ -410,4 +411,14 @@ test('Level-Geschenk: je Level eins, Taler oder ein neues Teil, nie doppelt', ()
 test('Taler, Teile und Geschenke überstehen den Sicherungslink', () => {
   const old = FIGHTERS.p1, look = cleanLook({ spark: 'gold' }); FIGHTERS.p1 = { name: 'A', look, level: 3, xp: 0, stats: { kraft: 0, leben: 0, tempo: 0, energie: 0 }, wins: 0 }; P.wallet.coins = 77; P.wallet.gifts = 2; P.wallet.owned = ['spark:gold'];
   const s = P.fromCode(P.toCode()); FIGHTERS.p1 = old; assert.equal(s.wallet.coins, 77); assert.equal(s.wallet.gifts, 2); assert.deepEqual(s.wallet.owned, ['spark:gold']); assert.equal(s[0].look.spark, 'gold'); P.wallet.owned = []; P.wallet.gifts = 0;
+});
+test('Kampfkraft: passt zu den echten Werten im Kampf, Kronen steigen mit', () => {
+  const zero = { stats: { kraft: 0, leben: 0, tempo: 0, energie: 0 } }; assert.equal(K.powerOf(zero), 100); assert.equal(K.powerOf(FIGHTERS.riko), 100); assert.equal(K.powerOf(null), 100); assert.equal(K.crownsOf(100), 1);
+  const FIELD_OF = { kraft: 'mDmg', leben: 'maxHp', tempo: 'mSpeed', energie: 'mEnergy' };
+  for (const k in P.STATS) {
+    const one = n => createState({ p1: { id: 'riko', el: 'fire', stats: { ...zero.stats, [k]: n } }, p2: { id: 'amal', el: 'air' } }).f[0][FIELD_OF[k]];
+    assert.ok(Math.abs(one(10) / one(0) - 1 - K.GAIN[k] / 10) < 1e-9, k); assert.ok(P.STATS[k][1].includes(String(K.GAIN[k]).replace('.', ',') + ' %'), k); assert.equal(K.powerOf({ stats: { ...zero.stats, [k]: 1 } }), 100 + K.RATING[k]);
+  }
+  assert.equal(K.crownsOf(119), 1); assert.equal(K.crownsOf(120), 2); assert.equal(K.crownsOf(180), 5); assert.equal(K.crownsOf(999), 5); assert.deepEqual(K.nextCrown(110), { left: 10, part: .5 }); assert.equal(K.nextCrown(180), null);
+  assert.equal(K.crownsOf(K.powerOf({ stats: { kraft: 6, leben: 6, tempo: 6, energie: 6 } })), 5); // Level 25, gleichmäßig verteilt
 });

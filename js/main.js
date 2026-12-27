@@ -21,6 +21,8 @@ import { opt, buzz } from './ui/settings.js';
 import { Replay, canRecord, record, shareFile } from './ui/replay.js';
 import { Shop } from './ui/shop.js';
 import { Lobby } from './ui/lobby.js';
+import { icon } from './ui/staerke.js';
+import { RATING, powerOf, crownsOf } from './data/power.js';
 import { Session } from './net/rollback.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60;
@@ -155,7 +157,7 @@ async function start() {
   // Freie Punkte gleich hier vergeben: man sieht, was sich ändert
   function spend(f, up) {
     const free = points(f); $('rup').hidden = !free; if (!free) return; $('ruptitle').textContent = up ? `Level ${f.level}! Was soll steigen?` : `${free} ${free === 1 ? 'Punkt' : 'Punkte'} frei. Was soll steigen?`;
-    $('rups').replaceChildren(...Object.entries(STATS).map(([k, [n]]) => { const v = f.stats[k], b = document.createElement('button'), a = document.createElement('b'), c = document.createElement('span'); b.type = 'button'; a.textContent = n; c.textContent = v < STAT_MAX ? `${v} → ${v + 1}` : 'voll'; b.append(a, c); b.disabled = v >= STAT_MAX; b.onclick = () => { f.stats[k]++; store(); sound.play({ type: 'coin' }); buzz(20); b.classList.add('got'); c.textContent = String(f.stats[k]); $('rups').querySelectorAll('button').forEach(q => { q.disabled = true; }); setTimeout(() => { if (points(f)) spend(f); else { $('ruptitle').textContent = `${n} ist jetzt ${f.stats[k]}`; } }, 650); }; return b; }));
+    $('rups').replaceChildren(...Object.entries(STATS).map(([k, [n]]) => { const v = f.stats[k], b = document.createElement('button'), a = document.createElement('b'), c = document.createElement('span'); b.type = 'button'; a.textContent = n; c.textContent = v < STAT_MAX ? `${v} → ${v + 1}` : 'voll'; a.prepend(icon(k)); b.append(a, c); if (v < STAT_MAX) { const p = document.createElement('small'); p.textContent = `+${RATING[k]} Kampfkraft`; b.append(p); } b.disabled = v >= STAT_MAX; b.onclick = () => { const was = crownsOf(powerOf(f)); f.stats[k]++; store(); const p = powerOf(f), crown = crownsOf(p) > was; sound.play({ type: crown ? 'level' : 'coin' }); if (crown) toast(`Neue Krone für ${f.name}!`); buzz(20); b.classList.add('got'); c.textContent = String(f.stats[k]); $('rups').querySelectorAll('button').forEach(q => { q.disabled = true; }); setTimeout(() => { if (points(f)) spend(f); else { $('ruptitle').textContent = `${n} ist jetzt ${f.stats[k]}, Kampfkraft ${p}`; } }, 650); }; return b; }));
   }
   $('rdetails').onclick = () => { const o = $('rmore').hidden; $('rmore').hidden = !o; $('rdetails').textContent = o ? 'Weniger' : 'Mehr'; if (o) $('rmore').scrollIntoView({ block: 'nearest' }); };
   $('m-result').addEventListener('pointerdown', () => { if (count && count.t > .2) count.t = Math.max(count.t, count.g ? 2.6 : 1); });
