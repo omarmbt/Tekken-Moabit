@@ -19,7 +19,7 @@ function cleanSlot(o) {
 }
 // Gemeinsam für alle drei Kämpfer: Taler, Freigeschaltetes, Arcade-Fortschritt, Tagesaufgaben
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(v) || 0));
-const cleanWallet = o => ({ coins: int(o?.coins, 1e6), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone, learned: Array.isArray(o?.learned) ? [...new Set(o.learned.filter(k => /^[a-z0-9]{2,8}$/.test(k)))].slice(0, 60) : [] });
+const cleanWallet = o => ({ coins: int(o?.coins, 1e6), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), bag: int(o?.bag, 99999), day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone, learned: Array.isArray(o?.learned) ? [...new Set(o.learned.filter(k => /^[a-z0-9]{2,8}$/.test(k)))].slice(0, 60) : [] });
 export let wallet = cleanWallet(null);
 const KEY = 'profil';
 export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); wallet = cleanWallet(o?.wallet); }

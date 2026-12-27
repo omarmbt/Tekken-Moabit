@@ -72,11 +72,11 @@ const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1 }, x, fx) 
 });
 
 // p1/p2: { id: Figur, el: Element }. refill: Leben füllt sich nach einer Pause von selbst auf.
-export function createState({ p1, p2, refill = true, items = false, seed = 1, match = false, rules = null, show = false, both = false }) {
+export function createState({ p1, p2, refill = true, items = false, seed = 1, match = false, rules = null, show = false, both = false, soft = false, bag = false }) {
   const R = rules ? cleanRules(rules) : { need: MATCH.need, time: MATCH.time / 60, hp: 100, arms: 2 }, big = q => { const p = R.arms === 2 ? q : { ...q, weapon: 'faust' }; return match ? { ...p, bulk: (p.bulk || 1) * R.hp / 100 } : p; };
   const combo = () => ({ hits: 0, dmg: 0, last: 0, t: 0 });
   const stat = () => ({ dmg: 0, hits: 0, best: 0, parry: 0, grab: 0, special: 0, ki: 0 });
-  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: [stat(), stat()], duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show, both, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: [newFighter(big(p1), -1.1, 1), newFighter(big(p2), 1.1, -1)], combo: [combo(), combo()], events: [] };
+  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: [stat(), stat()], duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show, both, soft, bag, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: [newFighter(big(p1), -1.1, 1), newFighter(big(p2), 1.1, -1)], combo: [combo(), combo()], events: [] };
 }
 
 export const distance = (a, b) => Math.sqrt(sq(a.x - b.x) + sq(a.z - b.z));
@@ -527,6 +527,7 @@ export function step(s, in1, in2) {
   if (s.cine) { cineStep(s); return s; }
   for (let i = 0; i < 2; i++) { s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
   for (let i = 0; i < 2; i++) move(s, i);
+  if (s.bag) { const b = s.f[1]; b.x = 1.1; b.z = b.y = b.vx = b.vy = b.vz = 0; if (['airhit', 'down', 'getup', 'broken', 'held'].includes(b.state)) { b.state = 'hit'; b.stun = 26; b.sf = 0; } b.fx = -1; b.fz = 0; }
   separate(s);
   if (live) { itemStep(s); armStep(s); } shotStep(s);
   attack(s, 0); if (!s.cine && !s.duel) attack(s, 1);
@@ -539,6 +540,7 @@ export function step(s, in1, in2) {
     if (f.rage > 0) f.rage--;
     if (!f.raged && f.hp > 0 && f.hp <= f.maxHp * RAGE.at && live && !s.refill) { f.raged = true; f.rage = RAGE.time; f.energy = Math.min(MAX_ENERGY, f.energy + RAGE.energy); s.events.push({ type: 'rage', who: i }); }
     if (f.state !== 'broken' && ++f.guardT > GUARD_WAIT) f.guard = Math.min(MAX_GUARD, f.guard + GUARD_REFILL);
+    if (s.soft && f.hp < f.maxHp && f.hp > 0) f.hp = f.maxHp; // Sparring: tut nicht weh
     if (HURT.has(s.f[1 - i].state)) s.combo[i].t = 0; else s.combo[i].t++;
     if (s.refill) {
       if (HURT.has(f.state) || f.hp <= 0) f.safeT = 0;

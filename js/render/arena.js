@@ -96,6 +96,7 @@ const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dach: ['#1
 // Licht: [Hauptlicht, Stärke, Himmel, Boden, Stärke, Gegenlicht, Stärke]
 const LIGHT = { platz: ['#ffd9a8', 3.1, '#7d86b8', '#2c2a3a', .72, '#ff6a4a', 2.6], ubahn: ['#e6f2ea', 2.9, '#93a6a8', '#38342c', .75, '#ffb04a', 1.9], dach: ['#b8ccff', 2.7, '#5c6ca8', '#241f30', .66, '#ff7038', 3.0], spree: ['#e8ecec', 2.9, '#8fa2ae', '#4a4c40', .95, '#c8b890', 1.5] };
 
+FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe2b8', 2.9, '#a08a78', '#3a2c24', .8, '#ff9a4a', 2.0];
 export function buildLights(scene) {
   const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), rim = new THREE.DirectionalLight(); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 20 }); sun.shadow.bias = -.002; sun.shadow.normalBias = .03;
@@ -244,7 +245,11 @@ export function buildArena(world, id, lights) {
 // ---- Böden der anderen Arenen ----
 function ground(id, c, W, H, X, Z) {
   const speck = (n, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? a : b; c.fillRect(rnd() * W, rnd() * H, 2.6, 2.6); } };
-  if (id === 'ubahn') {
+  if (id === 'gym') {
+    c.fillStyle = '#5a3d28'; c.fillRect(0, 0, W, H); for (let y = 0; y < 30; y++) { let x = -rnd() * 160; while (x < W) { const w = 120 + rnd() * 120, v = rnd() * 22; c.fillStyle = `rgb(${128 + v},${88 + v},${56 + v})`; c.fillRect(x + 1, y * H / 30 + 1, w - 2, H / 30 - 2); x += w; } }
+    c.fillStyle = '#7d2226'; c.fillRect(X(-4.6), Z(-3.4), X(4.6) - X(-4.6), Z(3.4) - Z(-3.4)); c.strokeStyle = '#e8dfcc'; c.lineWidth = 8; c.strokeRect(X(-4.4), Z(-3.2), X(4.4) - X(-4.4), Z(3.2) - Z(-3.2)); for (const x of [-1.5, 1.5]) { c.strokeStyle = 'rgba(20,6,6,.5)'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(x), Z(-3.4)); c.lineTo(X(x), Z(3.4)); c.stroke(); }
+    c.fillStyle = '#e8dfcc'; c.font = `italic 900 84px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('U9 GYM', W / 2, H / 2 + 6);
+  } else if (id === 'ubahn') {
     c.fillStyle = '#6f6a62'; c.fillRect(0, 0, W, H); const n = 34; for (let x = 0; x < n; x++) for (let y = 0; y < n * .75; y++) { const v = rnd() * 16; c.fillStyle = `rgb(${188 + v},${180 + v},${166 + v})`; c.fillRect(x * W / n + 1.5, y * W / n + 1.5, W / n - 3, W / n - 3); }
     speck(5000, 'rgba(255,255,255,.13)', 'rgba(40,30,20,.13)'); for (const q of [-1, 1]) { c.fillStyle = '#f4f1e6'; c.fillRect(0, Z(q * 6.95) - 14, W, 28); c.fillStyle = '#c9c2b0'; for (let x = 0; x < W; x += 12) c.fillRect(x, Z(q * 6.95) - 11, 6, 22); }
     c.strokeStyle = '#0f6f8f'; c.lineWidth = 9; c.beginPath(); c.arc(W / 2, H / 2, 112, 0, 7); c.stroke(); c.fillStyle = '#0f6f8f'; c.font = `italic 900 96px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('U9', W / 2, H / 2 + 6);
@@ -282,6 +287,19 @@ const SETS = {
     o.anim.push((t, dt) => { at -= dt; if (at < 0) { train.position.x += dir * dt * 26; if (Math.abs(train.position.x) > 90) { dir *= -1; train.position.z = -Math.sign(train.position.z) * rail; train.position.x = -dir * 88; at = 9 + rnd() * 6; } } });
     for (const q of [-1, 1]) { const { near, g } = wing(o, q > 0 ? Math.PI / 2 : -Math.PI / 2, CAGE.x + 6.5); const N = []; for (let k = 0; k < 9; k++) N.push([box(6, .22, .5), '#b5ad9b', [0, .11 + k * .22, -.25 - k * .5]]); for (const x of [-3.1, 3.1]) N.push([cyl(.05, .05, 6, 8), '#c9ced8', [x, 1.9, -2.3], [66, 0, 0]], [box(.24, 7, .24), '#0f6f8f', [x, 3, .2]]); put(near, N); label(near, 'AUSGANG', 3, .7, '#2b2f3a', '#ffffff', 0, 4.4, .1); const e = new THREE.Group(); e.position.z = 5.4; near.add(e); o.fans(e, CAGE.z - .6, -.4, 8); void g; }
   },
+  // Box-Gym: der Warteraum für Online-Kämpfe. Backstein, Ringseile, Säcke, Spinde.
+  gym(o) {
+    const { CAGE } = o, brick = canvasTexture(512, 512, (c, W, H) => { c.fillStyle = '#2a1c18'; c.fillRect(0, 0, W, H); for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 34; c.fillStyle = `rgb(${92 + v},${48 + v * .6},${38 + v * .5})`; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(10,6,6,${rnd() * .25})`; c.fillRect(rnd() * W, rnd() * H, 20 + rnd() * 90, 6 + rnd() * 60); } });
+    put(o.scene, [[box(26, .3, 21), '#1d1a1c', [0, 6.7, 0]], [box(26, .4, 21), '#241a16', [0, -.22, 0]], ...[-8, -3, 3, 8].map(x => [box(.3, .4, 21), '#3a3036', [x, 6.4, 0]])]);
+    const bag = (N, x, z) => N.push([cyl(.02, .02, 3.6, 6), '#8f97a8', [x, 4.6, z]], [cyl(.24, .24, 1.25, 16), '#4a1c1e', [x, 2.2, z]], [cyl(.245, .245, .1, 16), '#17121f', [x, 2.7, z]], [cyl(.245, .245, .1, 16), '#17121f', [x, 1.75, z]]);
+    for (const [rot, half, dist] of [[0, 12.5, CAGE.z], [Math.PI, 12.5, CAGE.z], [Math.PI / 2, 10.2, CAGE.x], [-Math.PI / 2, 10.2, CAGE.x]]) {
+      const { g, near } = wing(o, rot, dist), t = brick.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(half / 2, 1.7); const w = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 7), new THREE.MeshStandardMaterial({ map: t, roughness: .95 })); w.position.set(0, 3.3, -2.3); g.add(w); const N = [], L = [];
+      for (const y of [.55, 1.0, 1.45]) N.push([cyl(.03, .03, half * 1.7, 8), y === 1 ? '#e8e2d4' : '#b0242c', [0, y, 0], [0, 0, 90]]); for (const x of [-half * .84, half * .84]) N.push([box(.24, 1.7, .24), '#2b2b34', [x, .85, 0]]);
+      if (dist === CAGE.z) { for (const x of [-7.5, -5.8, 6, 7.7]) bag(N, x, -1.3); for (let k = 0; k < 7; k++) N.push([box(.72, 2.1, .5), k % 3 ? '#3b5568' : '#5a3a3a', [-2.4 + k * .76, 1.05, -1.95]], [box(.05, .16, .04), '#c9ced8', [-2.15 + k * .76, 1.1, -1.68]]); N.push([box(3.4, .08, .5), '#7a5030', [0, .5, -1.2]], [box(.08, .5, .4), '#2b2b34', [-1.5, .25, -1.2]], [box(.08, .5, .4), '#2b2b34', [1.5, .25, -1.2]]); label(g, rot ? 'NUR GEMEINSAM STARK' : 'U9 BOXCLUB MOABIT', 5.6, .95, rot ? '#ffd21f' : '#7d1a1e', rot ? '#17121f' : '#fff3dc', 0, 3.7, -2.2); label(g, 'KEINE AUSREDEN', 3, .62, '#17121f', '#ffd21f', -6.6, 3.9, -2.2); label(g, 'RESPEKT', 2.4, .62, '#e8e2d4', '#17121f', 6.8, 3.9, -2.2); }
+      else { for (const z of [-3, 3]) { N.push([cyl(.05, .05, 2.2, 8), '#c9ced8', [z, .9, -1.4], [0, 0, 90]]); for (const q of [-.95, -.8, .8, .95]) N.push([cyl(.36, .36, .1, 18), '#22252e', [z + q, .9, -1.4], [0, 0, 90]]); N.push([box(1.5, .14, .45), '#b0242c', [z, .5, -1.4]], [box(.1, .5, .3), '#2b2b34', [z - .6, .25, -1.4]], [box(.1, .5, .3), '#2b2b34', [z + .6, .25, -1.4]]); } label(g, 'TRAIN HART, KÄMPF FAIR', 5, .8, '#17121f', '#ff9a4a', 0, 3.6, -2.2); }
+      for (const x of [-6, 0, 6]) if (Math.abs(x) < half - 2) { L.push([box(1.5, .08, .26), '#ffffff', [x, 6.2, 1.5]]); o.glows.push(o.glow(g, x, 6.05, 1.5, 3.4, .5)); } g.add(new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ color: '#fff0cf' }))); put(near, N);
+    }
+  },
   dach(o) {
     const { CAGE } = o, win = canvasTexture(256, 512, (c, W, H) => { c.fillStyle = '#1a1c3a'; c.fillRect(0, 0, W, H); for (let y = 0; y < 22; y++) for (let x = 0; x < 9; x++) { c.fillStyle = rnd() < .42 ? pick(['#ffd98a', '#ffc46b', '#fff0c4', '#a8d6ff']) : '#262a52'; c.fillRect(8 + x * 28, 8 + y * 23, 15, 13); } });
     // Stadt ringsum in der Tiefe
@@ -317,7 +335,7 @@ const SETS = {
 
 // Gebrauchsspuren über jedem Boden: Dreck, Schlieren, feine Risse, zum Rand hin dunkler
 function grime(c, W, H, id) {
-  c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = { platz: '#8f8a92', ubahn: '#8a867c', dach: '#9a96a2', spree: '#8d8782' }[id]; c.fillRect(0, 0, W, H);
+  c.save(); c.globalCompositeOperation = 'multiply'; c.fillStyle = { platz: '#8f8a92', ubahn: '#8a867c', dach: '#9a96a2', gym: '#c9c2ba', spree: '#8d8782' }[id]; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 150, g = c.createRadialGradient(x, y, 0, x, y, r), a = .08 + rnd() * .24; g.addColorStop(0, `rgba(38,30,26,${a})`); g.addColorStop(.6, `rgba(48,38,32,${a * .5})`); g.addColorStop(1, 'rgba(60,50,40,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
   for (let i = 0; i < 46; i++) { c.strokeStyle = `rgba(20,16,18,${.12 + rnd() * .25})`; c.lineWidth = 1 + rnd() * 5; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { a += (rnd() - .5) * .5; x += Math.cos(a) * 26; y += Math.sin(a) * 26; c.lineTo(x, y); } c.stroke(); }
   for (let i = 0; i < 16; i++) { c.strokeStyle = 'rgba(12,9,12,.7)'; c.lineWidth = 1.6; let x = rnd() * W, y = rnd() * H, a = rnd() * 6.3; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 12; k++) { a += (rnd() - .5) * 1.3; x += Math.cos(a) * 13; y += Math.sin(a) * 13; c.lineTo(x, y); } c.stroke(); }

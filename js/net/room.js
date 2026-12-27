@@ -20,7 +20,7 @@ const myId = () => { try { let i = sessionStorage.getItem('geraet'); if (!/^[a-f
 
 export class Room {
   // on: update(), match(info), input(p, paket), feed(from, a, b), emote(name, text), forfeit(winner), closed(text)
-  constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = { arena: 'platz', items: true, fair: true, rules: cleanRules(null) }; this.bracket = null; this.live = null; this.me = 0; this.conns = new Map(); this.matchNo = 0; }
+  constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = { arena: 'platz', items: true, fair: true, rules: cleanRules(null) }; this.bracket = null; this.live = this.spar = null; this.ready = new Set(); this.gym = new Set(); this.count = 0; this.me = 0; this.conns = new Map(); this.matchNo = 0; }
   get isHost() { return this.host === true; }
   get link() { return location.origin + location.pathname + location.search + '#raum=' + this.code; }
 
@@ -35,7 +35,7 @@ export class Room {
     await new Promise((ok, no) => { this.joined = ok; this.refused = why => no(Object.assign(new Error(why), { type: 'refused', why })); this.knock = () => { const s = (Date.now() - t0) / 1000; if (s > 5) this.on.status?.('Warte auf den Gastgeber. Er muss das Spiel geöffnet haben …'); if (s > 120) no(Object.assign(new Error('stumm'), { type: 'peer-unavailable' })); }; });
     this.joined = this.knock = null; l.shortcut('gast0');
   }
-  leave() { if (this.gone) return; this.gone = true; document.removeEventListener('visibilitychange', this.woke); removeEventListener('online', this.woke); const l = this.link_; if (!l) return; if (l.key) { if (this.isHost) this.all({ t: 'bye' }); else l.send('gast0', { t: 'bye' }); } setTimeout(() => l.close(), 900); }
+  leave() { if (this.gone) return; this.gone = true; clearInterval(this.counter); document.removeEventListener('visibilitychange', this.woke); removeEventListener('online', this.woke); const l = this.link_; if (!l) return; if (l.key) { if (this.isHost) this.all({ t: 'bye' }); else l.send('gast0', { t: 'bye' }); } setTimeout(() => l.close(), 900); }
   // Wer lange nichts von sich hören lässt, ist weg
   watch() { if (this.gone) return; if (this.isHost) { for (const [p] of [...this.conns]) if (this.link_.silent(p) > (this.live ? 25000 : 100000)) this.drop(p); } else if (this.knock) this.knock(); else if (this.players.length && this.link_.silent('gast0') > 100000) { this.leave(); this.on.closed('Der Gastgeber ist nicht mehr erreichbar.'); } }
   away(id) { const l = this.link_; if (this.isHost) for (const [p, q] of this.conns) if (q.id === id) return l.silent(p) > 9000; return !this.isHost && id === 0 && l?.silent('gast0') > 9000; }
@@ -50,12 +50,14 @@ export class Room {
     const n = { id: this.nextId++ }; this.conns.set(peer, n); this.players.push({ id: n.id, ...cleanWho(m.who) }); this.lobby();
   }
   drop(peer) {
-    const q = this.conns.get(peer); if (!q) return; this.conns.delete(peer); setTimeout(() => { if (!this.conns.has(peer)) this.link_.forget(peer); }, 3000); const id = q.id; this.players = this.players.filter(p => p.id !== id);
+    const q = this.conns.get(peer); if (!q) return; this.conns.delete(peer); setTimeout(() => { if (!this.conns.has(peer)) this.link_.forget(peer); }, 3000); const id = q.id; this.ready.delete(id); this.setGym(false, id); this.players = this.players.filter(p => p.id !== id);
     if (this.live && (this.live.a.id === id || this.live.b.id === id)) this.forfeit(this.live.a.id === id ? 1 : 0);
     this.lobby();
   }
   fromGuest(q, m) {
     if (!m || typeof m !== 'object') return; const L = this.live, p = L ? (L.a.id === q.id ? 0 : L.b.id === q.id ? 1 : -1) : -1;
+    if (m.t === 'in' && this.spar && this.spar.b.id === q.id && m.m === this.spar.no) { this.on.input(1, m); return; }
+    if (m.t === 'ready') { this.setReady(!!m.v, q.id); return; } if (m.t === 'gym') { this.setGym(!!m.v, q.id); return; } if (m.t === 'bag') { this.bagScore(m.n, q.id); return; }
     if (m.t === 'in' && p >= 0 && m.m === L.no) { const o = p ? L.a : L.b; this.on.input(p, m); if (o.id !== 0) this.toOne(o.id, m, true); }
     else if (m.t === 'me' && !L && !this.bracket) { const i = this.players.findIndex(x => x.id === q.id); if (i >= 0) { this.players[i] = { id: q.id, ...cleanWho(m.who) }; this.lobby(); } }
     else if (m.t === 'emote') this.emote(m.k, q.id);
@@ -64,13 +66,26 @@ export class Room {
   toOne(id, m, fast) { for (const [p, q] of this.conns) if (q.id === id) this.link_.send(p, m, fast); }
   all(m) { for (const [p, q] of this.conns) this.link_.send(p, { ...m, you: q.id }); }
   up(m, fast) { this.link_?.send('gast0', m, fast); }
-  lobby() { if (!this.isHost) return; this.all({ t: 'lobby', players: this.players, opts: this.opts, bracket: this.bracket, code: this.code }); this.on.update(); }
+  lobby() { if (!this.isHost) return; this.all({ t: 'lobby', players: this.players, ready: [...this.ready], opts: this.opts, bracket: this.bracket, code: this.code }); this.on.update(); this.checkReady(); }
+  // ---- Warteraum: alle tippen auf Bereit, dann zählt der Gastgeber herunter ----
+  setReady(v, id = this.me) { if (!this.isHost) { this.up({ t: 'ready', v }); return; } if (v) this.ready.add(id); else this.ready.delete(id); this.lobby(); }
+  checkReady() {
+    if (!this.isHost) return; const all = !this.live && this.players.length > 1 && this.players.every(p => this.ready.has(p.id)); if (all === !!this.count) return; clearInterval(this.counter); this.count = 0; const say = () => { this.all({ t: 'count', n: this.count }); this.on.count(this.count); };
+    if (!all) { say(); return; } this.count = 5; say(); this.counter = setInterval(() => { if (this.gone) { clearInterval(this.counter); return; } if (--this.count > 0) { say(); return; } clearInterval(this.counter); this.count = 0; say(); this.start(); }, 1000);
+  }
+  // Gym: sind Gastgeber und ein Gast da, wird live ohne Schaden gespart. Alle anderen haben den Boxsack.
+  setGym(v, id = this.me) { if (!this.isHost) { this.up({ t: 'gym', v }); return; } if (v) this.gym.add(id); else this.gym.delete(id); this.pair(); }
+  pair() {
+    const S = this.spar, g = this.players.find(p => p.id && this.gym.has(p.id)); if (S && (this.live || !this.gym.has(0) || !this.gym.has(S.b.id))) { this.toOne(S.b.id, { t: 'spar', info: null }); this.spar = null; this.on.spar(null); }
+    if (this.spar || this.live || !g || !this.gym.has(0)) return; this.spar = { no: 1000 + (this.sparNo = (this.sparNo || 0) + 1), a: this.players[0], b: g, seed: 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, opts: { ...this.opts } }; this.toOne(g.id, { t: 'spar', info: this.spar }); this.on.spar(this.spar);
+  }
+  bagScore(n, id = this.me) { n = Math.max(0, Math.min(99999, Math.floor(n) || 0)); if (!this.isHost) { this.up({ t: 'bag', n }); return; } const p = this.players.find(x => x.id === id), text = `${p?.name}: ${n} Schaden am Boxsack`; this.all({ t: 'note', text }); this.on.note(text); }
   setOpts(o) { Object.assign(this.opts, o); this.lobby(); }
   setMe(who) { if (this.isHost) { this.players[0] = { id: 0, ...cleanWho(who) }; this.lobby(); } else this.up({ t: 'me', who }); }
 
   // Zwei Spieler: ein Kampf. Ab drei: Turnier im K.o.-System, alle anderen schauen zu.
   start() {
-    if (!this.isHost || this.live || this.players.length < 2) return; if (this.bracket?.champion !== null && this.bracket) this.bracket = null;
+    if (!this.isHost || this.live || this.players.length < 2) return; clearInterval(this.counter); this.count = 0; this.ready.clear(); this.gym.clear(); this.pair(); if (this.bracket?.champion !== null && this.bracket) this.bracket = null;
     if (this.players.length > 2 && !this.bracket) this.bracket = createBracket(this.players.map(p => p.id));
     let a, b; if (this.bracket) { this.settle(); const m = nextMatch(this.bracket); if (!m) { this.lobby(); return; } a = m.a; b = m.b; } else [a, b] = this.players.map(p => p.id);
     const info = { no: ++this.matchNo, a: this.players.find(p => p.id === a), b: this.players.find(p => p.id === b), seed: 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, opts: { ...this.opts } };
@@ -85,7 +100,7 @@ export class Room {
   feed(from, a, b) { for (const [p, q] of this.conns) if (this.live && q.id !== this.live.a.id && q.id !== this.live.b.id) this.link_.send(p, { t: 'feed', no: this.live.no, f: from, a, b }); }
 
   // ---- alle ----
-  send(p) { const L = this.live; if (!L) return; const m = { t: 'in', m: L.no, ...p }; if (this.isHost) { const o = L.a.id === 0 ? L.b : L.a; this.toOne(o.id, m, true); } else this.up(m, true); }
+  send(p) { const L = this.live || this.spar; if (!L) return; const m = { t: 'in', m: L.no, ...p }; if (this.isHost) { const o = L.a.id === 0 ? L.b : L.a; this.toOne(o.id, m, true); } else this.up(m, true); }
   quit() { if (this.isHost) { const L = this.live; if (L) this.forfeit(L.a.id === 0 ? 1 : 0); } else this.up({ t: 'quit' }); }
   emote(k, from = 0) {
     k = Math.floor(k); if (!(k >= 0 && k < EMOTES.length)) return; if (!this.isHost) { this.up({ t: 'emote', k }); return; }
@@ -96,8 +111,11 @@ export class Room {
     if (m.t === 'no') { this.refused?.(String(m.why).slice(0, 140)); return; } if (m.t === 'bye') { this.leave(); this.on.closed('Der Gastgeber hat den Raum geschlossen.'); return; }
     const who = p => ({ id: Number(p?.id) || 0, ...cleanWho(p) }), L = this.live;
     if (m.bracket !== undefined) this.bracket = cleanBracket(m.bracket);
-    if (m.t === 'lobby' && Array.isArray(m.players)) { this.players = m.players.slice(0, MAX_PLAYERS).map(who); this.opts = { arena: String(m.opts?.arena), items: !!m.opts?.items, fair: !!m.opts?.fair, rules: cleanRules(m.opts?.rules) }; this.joined?.(); this.on.update(); }
-    else if (m.t === 'match' && m.info) { const i = m.info; this.live = { no: Number(i.no), a: who(i.a), b: who(i.b), seed: Math.floor(Number(i.seed)) || 1, opts: { arena: String(i.opts?.arena), items: !!i.opts?.items, fair: !!i.opts?.fair, rules: cleanRules(i.opts?.rules) } }; this.on.match(this.live); }
+    if (m.t === 'count') { this.count = Math.max(0, Math.min(9, Math.floor(m.n) || 0)); this.on.count(this.count); return; } if (m.t === 'note') { this.on.note(String(m.text).slice(0, 60)); return; }
+    if (m.t === 'spar') { const i = m.info; this.spar = i ? { no: Number(i.no), a: who(i.a), b: who(i.b), seed: Math.floor(Number(i.seed)) || 1, opts: { rules: cleanRules(i.opts?.rules), items: false } } : null; this.on.spar(this.spar); return; }
+    if (m.t === 'in' && this.spar && m.m === this.spar.no) { this.on.input(0, m); return; }
+    if (m.t === 'lobby' && Array.isArray(m.players)) { this.ready = new Set((Array.isArray(m.ready) ? m.ready : []).filter(Number.isInteger).slice(0, 8)); this.players = m.players.slice(0, MAX_PLAYERS).map(who); this.opts = { arena: String(m.opts?.arena), items: !!m.opts?.items, fair: !!m.opts?.fair, rules: cleanRules(m.opts?.rules) }; this.joined?.(); this.on.update(); }
+    else if (m.t === 'match' && m.info) { const i = m.info; this.spar = null; this.live = { no: Number(i.no), a: who(i.a), b: who(i.b), seed: Math.floor(Number(i.seed)) || 1, opts: { arena: String(i.opts?.arena), items: !!i.opts?.items, fair: !!i.opts?.fair, rules: cleanRules(i.opts?.rules) } }; this.on.match(this.live); }
     else if (m.t === 'in' && L && m.m === L.no) this.on.input(L.a.id === this.me ? 1 : 0, m);
     else if (m.t === 'feed' && L && m.no === L.no) this.on.feed(m.f, m.a, m.b);
     else if (m.t === 'result') { this.live = null; this.on.update(); this.on.result(m.winner ? 1 : 0); }

@@ -22,6 +22,7 @@ Waffen: Regel `arms` (0 Fäuste, 1 fallen in die Arena, 2 eigene). `state.arm` =
 Kampfstile: `ARTS` in poses.js, nur Optik (Haltung, Schläge, Auftritt `SIGN`), Feld `art` im Aussehen.
 Einlauf: `SHOW` in fight.js (überspringbar, online nur gemeinsam), Kamera `introCam` in view.js. Revanche ohne Einlauf.
 Tutorial und Training: `ui/coach.js` (erkennt, macht vor, zählt), Fortschritt in `wallet.learned`.
+Gym (Warteraum): Bereit und Countdown (`setReady`, `checkReady` in room.js), Sparring ohne Schaden (`soft`) zwischen Gastgeber und erstem Gast (`spar`), sonst Boxsack (`bag`) mit 30-Sekunden-Rekord.
 Menü: Start, Hauptmenü mit fünf Kacheln, dann Schritt 1 Kämpfer, 2 Gegner, 3 Arena. Regel des Besitzers: übersichtlich, pro Bildschirm eine Entscheidung, Seltenes hinter „Mehr“ oder „Feinheiten“. Ergebnis zählt hoch und vergibt Punkte direkt (`tally`, `spend` in main.js).
 Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/over/done. Perfekter Block `PARRY`, Griff `throw` (Block + Waffe), Wut `RAGE`, Strahlenduell `DUEL`. Computergegner fliegen Fliegenden nach (Test vorhanden, nicht kaputt machen).
 Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `link.js` (Transport: mehrere freie MQTT-Vermittler gleichzeitig, mit dem Raumcode verschlüsselt, dazu WebRTC als schnelle Abkürzung), `room.js` (Raum, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener MQTT-Vermittler über WebSocket und `?vermittler=localhost:9001` (`&umweg=1` = ohne Abkürzung). Echtes Internet: `tools/netz.html` auf zwei Geräten.
@@ -51,7 +52,6 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 5.0: neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
-2. Online: Warteraum im Box-Gym mit Bereit-Knopf und Countdown
-3. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
-4. Online-Speicherung der Profile
+1. Fertig bis 5.1 (Gym mit Bereit-Knopf, Sparring, Boxsack), davor: neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+2. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
+3. Online-Speicherung der Profile
