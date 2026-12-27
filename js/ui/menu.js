@@ -15,7 +15,14 @@ const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' 
 const list = ids => ids.map(k => ELEMENTS[k].name).join(' und ');
 const PRESETS = { Blitz: { need: 1, time: 30, hp: 50 }, Normal: { need: 2, time: 60, hp: 100 }, Marathon: { need: 3, time: 99, hp: 200 } };
 export const rulesText = r => `${r.need === 1 ? '1 Sieg' : r.need + ' Siege'}, ${r.time ? r.time + ' s' : 'ohne Uhr'}, ${r.hp} % Leben`;
-const ARMS = [[0, 'Nur Fäuste', 'Beide kämpfen mit ihrem Kampfstil.'], [1, 'Waffen in der Arena', 'Ihr startet mit Fäusten. Ab und zu fällt eine Waffe in die Arena, sie macht mehr Schaden und zerbricht irgendwann.'], [2, 'Eigene Waffe', 'Jeder startet mit der Waffe aus dem Editor und behält sie.']];
+export const ARMS = [[0, 'Nur Fäuste', 'Beide kämpfen mit ihrem Kampfstil.', '👊'], [1, 'Waffen in der Arena', 'Ihr startet mit Fäusten. Ab und zu fällt eine Waffe in die Arena, sie macht mehr Schaden und zerbricht irgendwann.', '🎁'], [2, 'Eigene Waffe', 'Jeder startet mit der Waffe aus dem Editor und behält sie.', '⚔️']];
+const PRESET_ICON = { Blitz: '⚡', Normal: '⏱️', Marathon: '🏃' };
+export const FACE = { still: '🧍', weak: '🙂', medium: '😐', strong: '😠', boss: '😈' }; // Gesicht je Stärke
+// Arenen als Bilder zum Antippen. Liefert eine Funktion, die die gewählte markiert
+export function placeCards(box, pick) {
+  const L = Object.entries(ARENAS).map(([k, t]) => { const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('span'); b.type = 'button'; b.dataset.k = k; i.src = `assets/arenen/${k}.webp`; i.alt = ''; i.draggable = false; n.textContent = t; b.append(i, n); b.onclick = () => pick(k); return b; }); box.replaceChildren(...L);
+  return (id, on = true) => L.forEach(b => { b.setAttribute('aria-pressed', b.dataset.k === id); b.disabled = !on; });
+}
 const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 export function loadSettings() {
@@ -34,15 +41,15 @@ export class Menu {
   constructor(settings, on) {
     this.s = settings; this.on = on; this.ctx = 'npc'; this.pics = {}; this.marks = [];
     const chips = (box, items, get, set) => {
-      const list = items.map(([key, text, color]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (color) b.style.setProperty('--c', color); b.onclick = () => { set(key); this.mark(); this.changed(); }; box.append(b); return [key, b]; });
+      const list = items.map(([key, text, color, icon]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (icon) b.dataset.i = icon; if (color) b.style.setProperty('--c', color); b.onclick = () => { set(key); this.mark(); this.changed(); }; box.append(b); return [key, b]; });
       this.marks.push(() => list.forEach(([k, b]) => b.setAttribute('aria-pressed', k === get())));
     };
     for (const p of ['p1', 'p2']) {
-      chips($(p + 'el'), Object.entries(ELEMENTS).map(([k, e]) => [k, e.name, e.color]), () => this.s[p].el, v => { this.s[p].el = v; });
+      chips($(p + 'el'), Object.entries(ELEMENTS).map(([k, e]) => [k, e.name, e.color, e.icon]), () => this.s[p].el, v => { this.s[p].el = v; });
       this.marks.push(() => { $(p + 'move').textContent = ELEMENTS[this.s[p].el].moves.map((m, i) => `${i + 1} ${m}`).join(' · '); });
     }
-    chips($('level'), Object.entries(LEVELS).filter(([k]) => k !== 'still').map(([k, l]) => [k, l.name]), () => this.s.level, v => { this.s.level = v; });
-    chips($('arenas'), Object.entries(ARENAS), () => this.s.arena, v => { this.s.arena = v; }); chips($('arms'), ARMS.map(([k, t]) => [k, t]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
+    chips($('level'), Object.entries(LEVELS).filter(([k]) => k !== 'still').map(([k, l]) => [k, l.name, '', FACE[k]]), () => this.s.level, v => { this.s.level = v; });
+    const place = placeCards($('arenas'), v => { this.s.arena = v; this.mark(); this.changed(); }); this.marks.push(() => place(this.s.arena)); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
       $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules); this.markPresets(this.s.rules);
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own;
@@ -51,12 +58,12 @@ export class Menu {
     });
     $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'place');
     const setR = o => { const r = cleanRules({ ...this.rule(), ...o }); if (this.ruleSet) this.ruleSet(r); else { this.s.rules = r; this.mark(); this.changed(); } this.drawRules(r); };
-    for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.preset = n; b.onclick = () => { this.ruleGet = this.ruleSet = null; setR(p); }; $('rpreset').append(b); }
+    for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.i = PRESET_ICON[n]; b.dataset.preset = n; b.onclick = () => { this.ruleGet = this.ruleSet = null; setR(p); }; $('rpreset').append(b); }
     for (const [k, name] of [['need', v => v === 1 ? '1 Sieg' : v + ' Siege'], ['time', v => v ? v + ' s' : 'Ohne Uhr'], ['hp', v => v + ' %']]) for (const v of RULES[k]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name(v); b.dataset.v = v; b.onclick = () => setR({ [k]: v }); $('r' + k).append(b); }
-    for (const [v, t] of ARMS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.v = v; b.onclick = () => setR({ arms: v }); $('rarmsel').append(b); }
+    for (const [v, t, , i] of ARMS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.i = i; b.dataset.v = v; b.onclick = () => setR({ arms: v }); $('rarmsel').append(b); }
     $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start();
     // Einstellungen
-    const O = $('opts'); for (const [k, [name]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
+    const O = $('opts'); for (const [k, [name, , icon]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
     $('edit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);

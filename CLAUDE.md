@@ -24,7 +24,8 @@ Waffen: Regel `arms` (0 Fäuste, 1 fallen in die Arena, 2 eigene). `state.arm` =
 Kampfstile: `ARTS` in poses.js, nur Optik (Haltung, Schläge, Auftritt `SIGN`), Feld `art` im Aussehen.
 Einlauf: `SHOW` in fight.js (überspringbar, online nur gemeinsam), Kamera `introCam` in view.js. Revanche ohne Einlauf.
 Tutorial und Training: `ui/coach.js` (erkennt, macht vor, zählt), Fortschritt in `wallet.learned`.
-Online-Ablauf (Wunsch des Besitzers): Raum öffnen, Code schicken, Beitretende kommen direkt zur Kämpferwahl, „Bereit“ führt automatisch ins Box-Gym, dort sind alle Bereiten zusammen. Sind alle bereit: 10 Sekunden Countdown, Kampf startet von selbst.
+Online-Ablauf (Wunsch des Besitzers): Raum öffnen, Code schicken, Beitretende kommen direkt zur Kämpferwahl, „Bereit“ führt automatisch ins Box-Gym, dort sind alle Bereiten zusammen. Kein Countdown: Nur der Gastgeber startet, mit dem Start-Knopf im Gym oder im Raum (`canStart` in room.js), auch wenn noch jemand fehlt.
+Symbole: Emojis stehen als `data-i` am Knopf und kommen per CSS davor (dezent, höchstens eins je Knopf). Arenen wählt man über Bilder (`placeCards` in menu.js, `assets/arenen/<id>.webp`, 320x200). Das Box-Gym (`gym`) ist Warteraum und Arena, Zuschauer nur beim Kampf (`audience`).
 Gym: jeder rechnet nur seine Figur (`gym` in createState), `f[1]` ist eine Hülle (`shell`) für das nächste Ziel (Mitspieler oder Sandsack `BAG`). Orte gehen als kurze Listen (`gymSend`, `cleanPlace`), Treffer als `gymHit`/`shove`, ohne Schaden. Mitspieler zeichnet `guests` in view.js.
 Kamera: folgt der eigenen Figur (`view.me`), der Gegner bleibt im Bild, Zuschauer sehen die Mitte.
 Skelett-Physik: `ragdoll.js` übernimmt bei airhit/down/ko alle Gelenke (Verlet-Punkte), die Hüfte folgt der Kampflogik. Nur Optik, gilt für jede Figur.
@@ -61,5 +62,5 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 5.5 (Boxer Rito), davor: 5.4 (Treffergefühl, neue Trefferreaktionen, ausgestattete Arenen), davor: 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+1. Fertig bis 5.7 (Raum mit Symbolen und Arena-Bildern, Box-Gym als Arena, Start-Knopf statt Countdown), davor: 5.6 (kein Festhalten durch Schläge), davor: 5.5 (Boxer Rito), davor: 5.4 (Treffergefühl, neue Trefferreaktionen, ausgestattete Arenen), davor: 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
 2. Online-Speicherung der Profile

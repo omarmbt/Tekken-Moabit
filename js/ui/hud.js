@@ -38,7 +38,7 @@ export class Hud {
   reset(s) {
     this.ghost = s.f.map(f => f.hp); this.last = {}; this.n = s.f.length; this.assist = 0; this.el = s.f[this.me].el; const B = document.body.classList; B.toggle('match', s.match); B.toggle('team', this.n > 2); B.remove('offer'); $('banner').classList.remove('show'); $('duel').hidden = true; this.special = ELEMENTS[this.el].moves[0]; $('mark').hidden = true;
     this.slot = this.slots(s); this.label(s);
-    for (const b of ['btnSpecial', 'btnKi']) $(b).style.setProperty('--el', ELEMENTS[this.el].color);
+    for (const b of ['btnSpecial', 'btnKi']) { $(b).style.setProperty('--el', ELEMENTS[this.el].color); $(b).firstElementChild.dataset.i = ELEMENTS[this.el].icon; }
     $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
   // Zeiger zum Item am Bildrand
   mark(m) {

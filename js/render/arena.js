@@ -88,7 +88,7 @@ import { dress, surface, finish } from './decor.js';
 export const CAGE = { x: 10.1, z: 7.5 };       // Zaun
 const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
-export const ARENAS = { platz: 'Bolzplatz', ubahn: 'Birkenstraße', dach: 'Dach', spree: 'Spreeufer' };
+export const ARENAS = { platz: 'Bolzplatz', ubahn: 'Birkenstraße', dach: 'Dach', spree: 'Spreeufer', gym: 'Box-Gym' };
 const SKY = {
   platz: [[0, '#07080f'], [.35, '#141627'], [.58, '#2a2234'], [.74, '#5a2f34'], [.86, '#8a4a34'], [1, '#a8643c']],
   dach: [[0, '#04050c'], [.4, '#0a0f20'], [.66, '#161c38'], [.8, '#2e2a48'], [.9, '#5a3a48'], [1, '#8a5040']],
@@ -196,7 +196,7 @@ export function buildArena(world, id, lights) {
   };
   const hoop = add => { add(cyl(.06, .07, 3.4, 10), dark, [0, 1.7, -.25]); add(box(1.5, .95, .06), '#fff3dc', [0, 3.15, .55]); add(box(.55, .4, .02), '#e5383b', [0, 3.0, .59]); add(box(.4, .28, .025), '#fff3dc', [0, 3.0, .592]); add(box(.08, .08, .8), dark, [0, 3.2, .15]); add(torus(.23, .02, 18), '#ff7a2f', [0, 2.75, .85], [90, 0, 0]); };
 
-  const anim = [], crowd = new Crowd();
+  const anim = [], people = [], crowd = new Crowd();
   // Zuschauer in zwei Reihen, mit Lücken
   const fans = (g, half, z, n, skip = () => false) => { const L = []; for (const row of [0, 1]) for (let i = 0; i < n; i++) { const x = -half + (i + .5 + row * .5) * half * 2 / n + (rnd() - .5) * .3; if (x < half && !skip(x) && rnd() < .9) L.push([x, z - row * .75 - rnd() * .15]); } crowd.row(g, L, rnd); };
   if (city) {
@@ -206,7 +206,7 @@ export function buildArena(world, id, lights) {
   side({ rot: -Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [2, 0, 1, 3, 5, 4], props(add, near) { goal(add); hoop(add); tree(add, 4.2, -3); tree(add, -3.4, -3.4, 1.1); add(cyl(.62, .62, 2.7, 20), '#e8d8c0', [0, 1.35, -4]); add(cyl(.72, .72, .16, 20), '#2f5d50', [0, 2.75, -4]); add(blob(1.2, .6, 1.2, .9, 12), '#2f5d50', [0, 2.85, -4]); add(box(.6, .85, .04), '#e5383b', [0, 1.75, -3.38]); add(blob(.32, .32, .05, 1, 10), '#ffd21f', [0, 1.7, -3.36]); } });
 
   sides.forEach((q, i) => fans(q.near, i < 2 ? CAGE.x - .5 : CAGE.z - .5, -1.3, i < 2 ? 12 : 8, x => i > 1 && Math.abs(x) < 1.7));
-  } else SETS[id]({ scene, sides, glow, glows, anim, facades, CAGE, fans });
+  } else SETS[id]({ scene, sides, glow, glows, anim, facades, CAGE, fans, people });
 
   // Ein Fußball zum Wegkicken (nur Deko, ohne Einfluss auf den Kampf)
   const ballGeo = merge([[blob(.24, .24, .24, 1, 16), '#fdf8ee'], ...[[0, 1, 0], [0, -1, 0], [.9, .4, 0], [-.9, .4, 0], [.3, .4, .87], [.3, -.4, -.87], [-.5, -.4, .75], [-.4, .4, -.8], [.8, -.4, .45]].map(([x, y, z]) => { const l = Math.hypot(x, y, z) / .113; return [blob(.07, .07, .07, 1, 8), '#1b1726', [x / l, y / l, z / l]]; })]);
@@ -222,6 +222,7 @@ export function buildArena(world, id, lights) {
 
   return {
     root: scene, props, crowd, eco: decor.eco,
+    audience(on) { for (const g of people) g.visible = on; }, // im Warteraum ist das Gym leer, beim Kampf voll
     reset() { for (const p of props) { p.ok = true; p.m.visible = true; } },
     // liefert alles, was im Umkreis kaputtgeht
     smash(x, z, r) { const out = props.filter(p => p.ok && Math.hypot(p.x - x, p.z - z) < r); for (const p of out) { p.ok = false; p.m.visible = false; } return out; },
@@ -291,7 +292,7 @@ const SETS = {
     o.anim.push((t, dt) => { at -= dt; if (at < 0) { train.position.x += dir * dt * 26; if (Math.abs(train.position.x) > 90) { dir *= -1; train.position.z = -Math.sign(train.position.z) * rail; train.position.x = -dir * 88; at = 9 + rnd() * 6; } } });
     for (const q of [-1, 1]) { const { near, g } = wing(o, q > 0 ? Math.PI / 2 : -Math.PI / 2, CAGE.x + 6.5); const N = []; for (let k = 0; k < 9; k++) N.push([box(6, .22, .5), '#b5ad9b', [0, .11 + k * .22, -.25 - k * .5]]); for (const x of [-3.1, 3.1]) N.push([cyl(.05, .05, 6, 8), '#c9ced8', [x, 1.9, -2.3], [66, 0, 0]], [box(.24, 7, .24), '#0f6f8f', [x, 3, .2]]); put(near, N); label(near, 'AUSGANG', 3, .7, '#2b2f3a', '#ffffff', 0, 4.4, .1); const e = new THREE.Group(); e.position.z = 5.4; near.add(e); o.fans(e, CAGE.z - .6, -.4, 8); void g; }
   },
-  // Box-Gym: der Warteraum für Online-Kämpfe. Backstein, Ringseile, Säcke, Spinde.
+  // Box-Gym: Arena und zugleich Warteraum für Online-Kämpfe. Backstein, Ringseile, Säcke, Spinde.
   gym(o) {
     const { CAGE } = o, brick = canvasTexture(512, 512, (c, W, H) => { c.fillStyle = '#2a1c18'; c.fillRect(0, 0, W, H); for (let y = 0; y < 16; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 34; c.fillStyle = `rgb(${92 + v},${48 + v * .6},${38 + v * .5})`; c.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(10,6,6,${rnd() * .25})`; c.fillRect(rnd() * W, rnd() * H, 20 + rnd() * 90, 6 + rnd() * 60); } });
     put(o.scene, [[box(26, .3, 21), '#1d1a1c', [0, 6.7, 0]], [box(26, .4, 21), '#241a16', [0, -.22, 0]], ...[-8, -3, 3, 8].map(x => [box(.3, .4, 21), '#3a3036', [x, 6.4, 0]])]);
@@ -302,6 +303,7 @@ const SETS = {
       if (dist === CAGE.z) { for (const x of [-7.5, -5.8, 6, 7.7]) bag(N, x, -1.3); for (let k = 0; k < 7; k++) N.push([box(.72, 2.1, .5), k % 3 ? '#3b5568' : '#5a3a3a', [-2.4 + k * .76, 1.05, -1.95]], [box(.05, .16, .04), '#c9ced8', [-2.15 + k * .76, 1.1, -1.68]]); N.push([box(3.4, .08, .5), '#7a5030', [0, .5, -1.2]], [box(.08, .5, .4), '#2b2b34', [-1.5, .25, -1.2]], [box(.08, .5, .4), '#2b2b34', [1.5, .25, -1.2]]); label(g, rot ? 'NUR GEMEINSAM STARK' : 'U9 BOXCLUB MOABIT', 5.6, .95, rot ? '#ffd21f' : '#7d1a1e', rot ? '#17121f' : '#fff3dc', 0, 3.7, -2.2); label(g, 'KEINE AUSREDEN', 3, .62, '#17121f', '#ffd21f', -6.6, 3.9, -2.2); label(g, 'RESPEKT', 2.4, .62, '#e8e2d4', '#17121f', 6.8, 3.9, -2.2); }
       else { for (const z of [-3, 3]) { N.push([cyl(.05, .05, 2.2, 8), '#c9ced8', [z, .9, -1.4], [0, 0, 90]]); for (const q of [-.95, -.8, .8, .95]) N.push([cyl(.36, .36, .1, 18), '#22252e', [z + q, .9, -1.4], [0, 0, 90]]); N.push([box(1.5, .14, .45), '#b0242c', [z, .5, -1.4]], [box(.1, .5, .3), '#2b2b34', [z - .6, .25, -1.4]], [box(.1, .5, .3), '#2b2b34', [z + .6, .25, -1.4]]); } label(g, 'TRAIN HART, KÄMPF FAIR', 5, .8, '#17121f', '#ff9a4a', 0, 3.6, -2.2); }
       for (const x of [-6, 0, 6]) if (Math.abs(x) < half - 2) { L.push([box(1.5, .08, .26), '#ffffff', [x, 6.2, 1.5]]); o.glows.push(o.glow(g, x, 6.05, 1.5, 3.4, .5)); } g.add(new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ color: '#fff0cf' }))); put(near, N);
+      const e = new THREE.Group(); near.add(e); o.people.push(e); if (dist === CAGE.z) o.fans(e, 9.4, -.6, 12, x => Math.abs(x) < 1.9 || [-7.5, -5.8, 6, 7.7].some(p => Math.abs(x - p) < .45)); else o.fans(e, 6.8, -.6, 9, x => Math.abs(x) > 1.6 && Math.abs(x) < 4.4);
     }
   },
   dach(o) {

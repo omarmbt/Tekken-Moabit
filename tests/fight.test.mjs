@@ -7,6 +7,7 @@ import { FIGHTERS } from '../js/data/fighters.js';
 import { cleanLook } from '../js/data/looks.js';
 import * as P from '../js/data/profile.js';
 import { MOVES, CINES } from '../js/data/moves.js';
+import { Room } from '../js/net/room.js';
 
 const fresh = (gap = .9) => { const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
 // script: [[schritt, tasten, dauer], ...]
@@ -386,4 +387,10 @@ test('Gym: auch mehrere Mitspieler können niemanden festhalten', () => {
     const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, gym: true }); let run = 0, ok = 0, best = 0;
     for (let t = 0; t < 1500; t++) { if (t % 8 === 0) shove(s, { move, fx: 1, fz: 0 }); step(s, block, 0); run++; if (STUCK.has(s.f[0].state)) ok = 0; else if (++ok >= 15) run = 0; best = Math.max(best, run); } assert.ok(best < 300, `${move} ${block}: ${best}`);
   }
+});
+test('Raum: der Kampf startet nur, wenn der Gastgeber drückt', async () => {
+  const seen = [], r = new Room({ update() {}, match: i => seen.push(i) }, 'x'); r.host = true; r.players = [{ id: 0, name: 'A' }]; r.lobby(); assert.equal(r.canStart, false); r.start(); assert.equal(seen.length, 0);
+  r.players.push({ id: 1, name: 'B' }); r.setReady(true, 0); r.setReady(true, 1); assert.deepEqual(r.missing, []); await new Promise(ok => setTimeout(ok, 1500)); assert.equal(seen.length, 0, 'startet von selbst'); assert.equal(r.canStart, true);
+  r.setOpts({ arena: 'gym' }); r.start(); assert.equal(seen.length, 1); assert.equal(seen[0].opts.arena, 'gym'); assert.equal(r.canStart, false);
+  const g = new Room({ update() {}, match: i => seen.push(i) }, 'x'); g.host = false; g.players = [{ id: 0 }, { id: 1 }]; assert.equal(g.canStart, false); g.start(); assert.equal(seen.length, 1);
 });

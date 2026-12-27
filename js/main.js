@@ -79,17 +79,17 @@ async function start() {
   }
   // ---- Gym: Warteraum für alle, die bereit sind. Jeder läuft frei herum, Schläge tun nicht weh. ----
   function gymStart() {
-    if (gym || !lobby.room) return; net = null; coach = null; train = false; stage = -1; gym = { t: 0, dmg: 0, done: false, n: 0, others: new Map(), near: null }; view.low = true; body.remove('coached', 'watching', 'waiting'); body.add('gymming'); $('coach').hidden = true; view.setArena('gym');
+    if (gym || !lobby.room) return; net = null; coach = null; train = false; stage = -1; gym = { t: 0, dmg: 0, done: false, n: 0, others: new Map(), near: null }; view.low = true; body.remove('coached', 'watching', 'waiting'); body.add('gymming'); $('coach').hidden = true; view.setArena('gym'); view.arena.audience(false); $('pause').textContent = 'Raum';
     controllers = [humanController(input), { read: () => 0 }]; begin(createState({ p1: { id: cfg.p1.id, el: cfg.p1.el }, p2: { id: 'riko', el: 'earth' }, rules: { arms: 0 }, soft: true, gym: true, seed: rnd() }), 0);
     const i = lobby.room.me; s.f[0].x = [-1.4, 1.4, -3, 3, -1.4, 1.4, -3, 3][i % 8]; s.f[0].z = [0, 0, 1.6, 1.6, -2.6, -2.6, -1, -1][i % 8]; prev = pos(); gymText(); view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
-  function gymLeave() { gym = null; view.low = false; view.guests([], 0); $('tags').replaceChildren(); body.remove('gymming'); } // nur aufräumen
+  function gymLeave() { gym = null; view.low = false; view.arena.audience(true); $('pause').textContent = 'Menü'; view.guests([], 0); $('tags').replaceChildren(); body.remove('gymming'); } // nur aufräumen
   function gymOut() { gymLeave(); lobby.room?.setReady(false); restart(); setPlaying(false); menu.show('lobby'); lobby.draw(); }
   const gymPlayers = () => { const r = lobby.room; return r ? r.players.filter(p => p.id !== r.me && r.ready.has(p.id)) : []; };
   function gymText() {
     if (!gym || !lobby.room) return; const r = lobby.room, left = Math.ceil(30 - gym.t / 60), wait = r.players.filter(p => !r.ready.has(p.id)).map(p => p.name); let a, b;
-    if (r.count) { a = `Noch ${r.count} ${r.count === 1 ? 'Sekunde' : 'Sekunden'}`; b = 'Alle da! Gleich geht es los.'; } else if (gym.t && !gym.done) { a = `${gym.dmg} · noch ${left} s`; b = `Sandsack. Dein Rekord: ${wallet.bag}`; } else if (gym.done) { a = `${gym.dmg} Schaden am Sandsack`; b = gym.fresh ? 'Neuer Rekord!' : `Dein Rekord: ${wallet.bag}`; } else if (r.players.length < 2) { a = 'Raum ' + r.code; b = 'Schick deinen Freunden den Code. Du kannst schon trainieren.'; } else { a = wait.length ? 'Warte auf ' + wait.join(', ') : 'Alle da!'; b = 'Sparring ohne Schaden. Rechts hängt der Sandsack.'; }
-    $('gtitle').textContent = a; $('ginfo').textContent = b; $('gshare').hidden = !!r.count;
+    if (gym.t && !gym.done) { a = `${gym.dmg} · noch ${left} s`; b = `Sandsack. Dein Rekord: ${wallet.bag}`; } else if (gym.done) { a = `${gym.dmg} Schaden am Sandsack`; b = gym.fresh ? 'Neuer Rekord!' : `Dein Rekord: ${wallet.bag}`; } else { const place = 'Arena: ' + (ARENAS[r.opts.arena] || ARENAS.platz) + '. '; a = r.players.length < 2 ? 'Raum ' + r.code : wait.length ? 'Noch nicht da: ' + wait.join(', ') : 'Alle da!'; b = place + (r.canStart ? 'Du startest, wann du willst.' : r.isHost ? 'Schick deinen Freunden den Link.' : 'Der Gastgeber startet den Kampf.'); }
+    $('gtitle').textContent = a; $('ginfo').textContent = b; $('gstart').hidden = !r.isHost; $('gstart').disabled = !r.canStart; $('gstart').classList.toggle('all', r.canStart && !wait.length); $('gshare').hidden = r.players.length >= 8;
   }
   function gymPlaces(list) { if (!gym) return; for (const [id, x, y, z, fx, fz, st, sf, mv, stun] of list) { if (id === lobby.room.me) continue; const o = gym.others.get(id) || {}, state = GYM_STATES[st], move = state === 'attack' ? moveOf(mv) : null, same = o.state === state && o.move === move && sf >= o.sf0; gym.others.set(id, { ...o, x, y, z, fx, fz, vx: o.x === undefined ? 0 : (x - o.x) / 5, vz: o.x === undefined ? 0 : (z - o.z) / 5, vy: 0, state, move, stun, sf0: sf, sf: same ? Math.max(o.sf, sf) : sf, weapon: 'faust', hitLevel: 'high', energy: 0, power: 0, rage: 0, jumps: 1, hp: 1000 }); } }
   function gymHit(h) { if (!gym || s.phase !== 'fight') return; const e = shove(s, h); if (e) { view.event(e, s); sound.play(e); buzz(14 + e.power); } }
@@ -239,14 +239,14 @@ async function start() {
   for (const t of ['pointerup', 'pointercancel']) M.addEventListener(t, e => { fingers.delete(e.pointerId); span = 0; });
   M.addEventListener('wheel', e => { if (view.menu && view.menu.mode !== 'title' && e.target === M) view.menu.pinch = Math.max(.45, Math.min(1.6, (view.menu.pinch || 1) * (1 + Math.sign(e.deltaY) * .08))); }, { passive: true });
   document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => zoom(b.dataset.zoom); });
-  lobby = new Lobby({ rules: h => menu.rules(h, 'lobby'), version: $('ver').textContent, me: mine, toast, tick: n => { sound.play({ type: n === 1 ? 'level' : 'coin' }); if (playing) buzz(20); }, ready: () => { lobby.room.setReady(true); gymStart(); }, gym: gymPlaces, hit: gymHit, drawn: gymText, joined: () => { menu.ctx = 'lobby'; menu.show('fighter'); }, show: x => { if (!playing) menu.show(x); }, match: onlineStart, result: onlineEnd,
+  lobby = new Lobby({ rules: h => menu.rules(h, 'lobby'), version: $('ver').textContent, me: mine, toast, ready: () => { lobby.room.setReady(true); gymStart(); }, gym: gymPlaces, hit: gymHit, drawn: gymText, joined: () => { menu.ctx = 'lobby'; menu.show('fighter'); }, show: x => { if (!playing) menu.show(x); }, match: onlineStart, result: onlineEnd,
     input(p, m) { if (net && !net.over) { net.seen[p] = 0; net.ses.onPacket(p, m); } }, feed(f, L) { if (net) { net.seen.fill(0); L.forEach((l, p) => net.ses.receive(p, f, l)); } },
     adopt(p) { if (net && !net.over) { net.npc[p] = npcController(net.level, rnd()); net.ses.adopt(p); } }, out() { if (net && !net.over) { toLobby(); toast('Der Computer spielt für dich weiter'); } },
     forfeit(w) { toast(net && net.local >= 0 && teamOf(net.local) === w ? (net.team ? 'Das andere Team gibt auf. Ihr gewinnt!' : 'Der andere ist weg. Du gewinnst!') : net && net.local >= 0 ? 'Aufgegeben' : 'Der Kampf wurde abgebrochen'); if (net && !net.over) s.f.forEach((f, i) => { if (teamOf(i) === w) f.wins = Math.max(s.need, f.wins); }); },
-    closed() { const was = net || gym; net = null; if (gym) gymLeave(); $('count').hidden = true; body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
+    closed() { const was = net || gym; net = null; if (gym) gymLeave(); body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
   view.onSmash = () => sound.play({ type: 'crate' }); menu.show('start');
   $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
-  $('gshare').onclick = () => lobby.share();
+  $('gshare').onclick = () => { $('gshare').blur(); lobby.share(); }; $('gstart').onclick = () => { $('gstart').blur(); lobby.room?.start(); };
   function pause() { if (!playing) return; if (gym) { gymOut(); return; } setPlaying(false); view.menu = null; menu.screen = ''; menu.show('pause'); }
   function resume() { view.menu = null; setPlaying(true); document.activeElement?.blur(); }
 
@@ -256,7 +256,7 @@ async function start() {
   $('movesback').onclick = $('optsback').onclick = () => menu.show(menu.from || 'title');
   $('full').hidden = !canFull; $('full').onclick = () => fullscreen(!document.fullscreenElement);
   document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Vollbild aus' : 'Vollbild'; });
-  const label = () => document.querySelectorAll('.sound').forEach(b => { b.textContent = sound.on ? 'Ton: an' : 'Ton: aus'; }); label();
+  const label = () => document.querySelectorAll('.sound').forEach(b => { b.textContent = sound.on ? 'Ton: an' : 'Ton: aus'; b.dataset.i = sound.on ? '🔊' : '🔇'; }); label();
   document.querySelectorAll('.sound').forEach(b => { b.onclick = () => { sound.unlock(); sound.toggle(); label(); }; });
   addEventListener('keydown', e => { if (e.code === 'Escape') { if (playing) pause(); else if (menu.screen === 'pause') resume(); } else if (e.code === 'KeyR' && playing && !s.match && !e.ctrlKey && !e.metaKey) restart(); });
   addEventListener('pointerdown', () => sound.unlock());
