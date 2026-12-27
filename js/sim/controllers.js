@@ -9,10 +9,10 @@ export const humanController = input => ({ read: () => input.read() });
 // combo: Chance, eine Kombo weiterzuführen | special: Chance auf den Spezialangriff bei voller Energie | late: Reaktionszeit
 export const LEVELS = {
   still:  { name: 'Steht still' },
-  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, smart: 0 },
-  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  smart: .35 },
-  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  smart: .7 },
-  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  smart: 1 },
+  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, smart: 0, parry: 0, grab: .05, mash: .05 },
+  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  smart: .35, parry: .04, grab: .12, mash: .085 },
+  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  smart: .7, parry: .12, grab: .22, mash: .11 },
+  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  smart: 1, parry: .22, grab: .3, mash: .135 },
 };
 const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick'], ['kick'], ['punch', 'punch']];
 const BIT = { punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
@@ -22,11 +22,16 @@ export function npcController(level, seed = 7) {
   if (!L.rest) return { read: () => 0 };
   let r = seed * 7919 % 2147483646 + 1;
   const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
-  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0;
+  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0, sharp = false, heldAt = -1, grab = 0, mashed = false;
+  const press0 = b => { tapped = true; return b; };
   return {
     read(s, i) {
       const f = s.f[i], o = s.f[1 - i], dist = distance(f, o);
-      if (s.cine) return 0;
+      if (s.cine || s.phase !== 'fight') return 0;
+      if (s.duel) { if (mashed) { mashed = false; return 0; } if (rnd() < L.mash * 1.15) { mashed = true; return IN.PUNCH; } return 0; }
+      if (f.state === 'held') { const id = s.frame - f.sf; if (heldAt !== id && f.sf > 5) { heldAt = id; if (rnd() < L.block * .6) return IN.PUNCH; } return 0; }
+      const wall = () => IN.BLOCK | (sharp ? 0 : IN.SOFT);
+      if (grab > 0) { grab--; if (dist > 1.2) grab = 0; else return grab ? IN.BLOCK | IN.SOFT : press0(IN.BLOCK | IN.SOFT | IN.PUNCH); }
       // Starke Gegner sparen manchmal auf eine höhere Stufe
       if (f.state === 'attack' && f.move === 'special' && f.sf === 1) aim = 1 + Math.floor(rnd() * (1 + 2 * L.smart));
       const ready = levelOf(f) >= aim || (levelOf(f) > 0 && f.hp < 250);
@@ -35,13 +40,13 @@ export function npcController(level, seed = 7) {
       if (tapped) { tapped = false; return 0; } // Taste kurz loslassen, damit der nächste Druck zählt
       const press = b => { tapped = true; return b; };
 
-      if (['hit', 'airhit', 'down', 'ko'].includes(f.state)) { string = null; rest = Math.min(rest, between(L.rest) * .5); return L.smart > rnd() && f.state === 'hit' ? IN.BLOCK : 0; }
+      if (['hit', 'airhit', 'down', 'ko'].includes(f.state)) { string = null; rest = Math.min(rest, between(L.rest) * .5); return L.smart > rnd() && f.state === 'hit' ? IN.BLOCK | IN.SOFT : 0; }
       if (['ko', 'getup', 'down'].includes(o.state) || o.hp <= 0) { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen
       const inc = s.shots.find(p => p.who !== i && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
-      if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) guard = Math.max(guard, 12); else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; } }
+      if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) { guard = Math.max(guard, 12); sharp = rnd() < L.parry / L.block; } else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; } }
       // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
       if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }
       const flier = o.y > 1.1 && ['fly', 'shoot', 'attack', 'jump'].includes(o.state);
@@ -69,12 +74,12 @@ export function npcController(level, seed = 7) {
         const id = s.frame - o.sf;
         if (seen !== id && o.sf >= Math.min(L.late, MOVES[o.move].start - 2)) {
           seen = id; const q = rnd();
-          if (q < L.block && !(f.guard < 30 && rnd() < L.smart)) { guard = 16; low = MOVES[o.move].level === 'low' && rnd() < L.smart; }
+          if (q < L.block && !(f.guard < 30 && rnd() < L.smart)) { guard = 16; sharp = rnd() < L.parry / L.block; low = MOVES[o.move].level === 'low' && rnd() < L.smart; }
           else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; }
         }
       }
       if (dodge > 0) { dodge--; return dodge === 1 ? 0 : go(0, side); } // zweimal tippen = Ausweichschritt
-      if (guard > 0) { guard--; if (guard === 0 && L.smart > rnd()) rest = 0; return IN.BLOCK | (low ? IN.DUCK : 0); }
+      if (guard > 0) { guard--; if (guard === 0 && L.smart > rnd()) rest = 0; return wall() | (low ? IN.DUCK : 0); }
 
       // Item holen, wenn der Gegner nicht gerade direkt davor steht
       if (s.item && !had) want = rnd() < L.item; had = !!s.item;
@@ -85,6 +90,7 @@ export function npcController(level, seed = 7) {
         if (ready && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
         if (dist > 1.15) { if (dist > 1.9 && dist < 2.6 && rnd() < .004) return IN.JUMP | go(1, 0); return go(1, side * .25); }
         rest = between(L.rest);
+        if (rnd() < (['block', 'cblock', 'bstun'].includes(o.state) ? L.grab * 2.2 : L.grab * .5)) { grab = 2; return IN.BLOCK | IN.SOFT; }
         if (rnd() < .3 * L.smart + .06) { string = ['punch', 'punch', 'kick']; at = 1; return press(IN.DUCK | (rnd() < .65 ? IN.PUNCH : IN.KICK)); }
         string = STRINGS[Math.floor(rnd() * STRINGS.length)]; at = 1;
         return press(BIT[string[0]]);

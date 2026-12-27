@@ -167,3 +167,29 @@ test('Keine Endlos-Kombos: wer blockt, kommt nach höchstens 8 Treffern frei', (
 test('Hammer: ein leichter Treffer unterbricht den großen Schlag nicht', () => {
   const s = armed('hammer', .95); s.f[0].state = 'attack'; s.f[0].move = 'hammer_hook'; s.f[0].armor = 1; const ev = run(s, 40, [], [[1, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'hit' && e.who === 1 && e.armor)); assert.ok(ev.some(e => e.type === 'hit' && e.who === 0));
 });
+const fight = (o = {}) => { const s = createState({ p1: { id: 'riko', el: 'fire', weapon: 'schwert' }, p2: { id: 'amal', el: 'water', weapon: 'stab' }, match: true, ...o }); return s; };
+test('Runden: Ansage, K.o., nächste Runde, Sieg nach zwei Runden', () => {
+  const s = fight(), all = []; const go = n => { for (let t = 0; t < n; t++) { step(s, 0, 0); all.push(...s.events); } };
+  go(60); assert.equal(s.phase, 'intro'); step(s, IN.PUNCH, 0); assert.equal(s.f[0].state, 'idle', 'vor dem Start keine Angriffe'); go(80); assert.equal(s.phase, 'fight');
+  for (let r = 0; r < 2; r++) { s.f[1].hp = 5; s.f[0].x = -.5; s.f[1].x = .5; s.f[0].z = s.f[1].z = 0; for (let t = 0; t < 40; t++) { step(s, t === 2 ? IN.PUNCH : 0, 0); all.push(...s.events); } assert.equal(s.phase, 'over'); go(330); }
+  assert.deepEqual(s.f.map(f => f.wins), [2, 0]); assert.equal(s.phase, 'done'); assert.equal(all.filter(e => e.type === 'match').length, 1); assert.equal(all.filter(e => e.type === 'round').length, 2); assert.ok(s.st[0].dmg > 0);
+});
+test('Zeit abgelaufen: mehr Leben gewinnt, Gleichstand zählt für keinen', () => {
+  for (const [hp, w] of [[900, 0], [1000, -1]]) { const s = fight(); while (s.phase !== 'fight') step(s, 0, 0); s.f[1].hp = hp; s.clock = 5; let e = null; for (let t = 0; t < 20; t++) { step(s, 0, 0); e ||= s.events.find(x => x.type === 'time'); } assert.equal(e.who, w); }
+});
+test('Perfekter Block: Angreifer taumelt, früher Block ist normal, Geschosse fliegen zurück', () => {
+  let s = fresh(.8), ev = run(s, 30, [[2, IN.PUNCH]], [[3, IN.BLOCK, 12]]); assert.ok(ev.some(e => e.type === 'parry')); assert.equal(s.f[0].state, 'hit'); assert.equal(s.f[1].hp, 1000);
+  s = fresh(.8); ev = run(s, 30, [[20, IN.PUNCH]], [[2, IN.BLOCK, 60]]); assert.ok(ev.some(e => e.type === 'block') && !ev.some(e => e.type === 'parry'));
+  s = armed('box', 4); s.f[0].energy = 99; let hit = null; for (let t = 0; t < 110; t++) { const near = s.shots.some(p => p.who === 0 && s.f[1].x - p.x < 1.1); step(s, t < 3 ? IN.KI : 0, near ? IN.BLOCK : 0); hit ||= s.events.find(e => e.type === 'hit'); } assert.equal(hit?.who, 1);
+});
+test('Griff: knackt den Block, lässt sich abwehren', () => {
+  let s = fresh(.8), ev = run(s, 90, [[0, IN.BLOCK, 6], [4, IN.PUNCH]], [[0, IN.BLOCK, 90]]); assert.deepEqual(hits(ev), ['throw']); assert.ok(s.f[1].hp < 900);
+  s = fresh(.8); ev = run(s, 90, [[0, IN.BLOCK, 6], [4, IN.PUNCH]], [[0, IN.BLOCK, 12], [18, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'tech')); assert.equal(s.f[1].hp, 1000); assert.equal(s.f[0].state, 'idle');
+});
+test('Wut: einmal unter 20 Prozent', () => { const s = armed('box'); s.refill = false; s.f[1].hp = 230; const ev = run(s, 200, [[2, IN.PUNCH], [70, IN.PUNCH]]); assert.equal(ev.filter(e => e.type === 'rage').length, 1); assert.ok(s.f[1].energy >= 100); });
+test('Strahlenduell: wer schneller tippt, gewinnt', () => {
+  for (const w of [0, 1]) { const s = fresh(1.4); s.f[0].energy = s.f[1].energy = 100; let seen = false, cine = -1; for (let t = 0; t < 500; t++) { const k = i => t < 3 ? IN.SPECIAL : s.duel && t % (i === w ? 6 : 12) < 2 ? IN.PUNCH : 0; step(s, k(0), k(1)); seen ||= !!s.duel; if (s.cine) cine = s.cine.who; } assert.ok(seen); assert.equal(cine, w); assert.equal(s.f[w].hp, 1000); assert.equal(s.f[1 - w].state, 'idle'); }
+});
+test('Match unter Zufallseingaben endet immer und bleibt gleich', () => {
+  let r = 77; const rnd = () => (r = r * 48271 % 2147483647); for (let k = 1; k <= 6; k++) { const a = fight({ items: true, seed: k }), b = fight({ items: true, seed: k }); let x = 0, y = 0; for (let t = 0; t < 26000 && a.phase !== 'done'; t++) { if (t % 6 === 0) { x = rnd() % 33 << 11 | rnd() & 2032; y = rnd() % 33 << 11 | rnd() & 2032; } step(a, x, y); step(b, x, y); } assert.equal(a.phase, 'done'); assert.equal(JSON.stringify(a), JSON.stringify(b)); }
+});

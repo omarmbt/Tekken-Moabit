@@ -25,6 +25,7 @@ export const MOVES = {
 };
 
 // Waffen ersetzen die Schläge. Nicht genannte Werte kommen vom Faustschlag.
+MOVES.throw = { name: 'Griff', start: 6, active: 3, rec: 20, dmg: 120, reach: 1.2, y: [.5, 1.6], level: 'mid', stun: 0, bstun: 0, push: .07, stop: 6, lunge: .05, limb: 'handR', grab: true };
 const ARMED = {
   schwert: { jab: { name: 'Hieb', start: 6, rec: 10, dmg: 46, reach: 1.55, stun: 23, stop: 6 }, cross: { name: 'Aufwärtsschnitt', start: 8, dmg: 60, reach: 1.6, stun: 27, stop: 7 }, hook: { name: 'Spaltschlag', start: 13, dmg: 102, reach: 1.7, stun: 28 }, upper: { name: 'Steigende Klinge', start: 10, dmg: 85, reach: 1.5 }, apunch: { name: 'Sturzhieb', reach: 1.45, dmg: 65 } },
   hammer:  { jab: { name: 'Hammerstoß', start: 10, rec: 14, dmg: 70, reach: 1.5, stun: 29, stop: 9, push: .06 }, cross: { name: 'Hammerschwung', start: 13, rec: 18, dmg: 88, reach: 1.55, stun: 35, stop: 11, push: .07, wide: .6, armor: 1 }, hook: { name: 'Erdspalter', start: 19, rec: 26, dmg: 152, reach: 1.65, stop: 17, push: .16, wide: .6, armor: 1 }, upper: { name: 'Himmelsschlag', start: 13, rec: 26, dmg: 110, reach: 1.45, stop: 13, launch: .165, armor: 1 }, apunch: { name: 'Fallhammer', start: 10, dmg: 92, reach: 1.35, stop: 11 } },
