@@ -1,0 +1,132 @@
+// Körperhaltungen und Bewegungsabläufe. Winkel in Grad je Gelenk als [x, y, z].
+// z hebt Arme und Beine nach vorn, Knie beugen mit negativem z, Oberkörper lehnt mit negativem z nach vorn.
+import { MOVES } from '../data/moves.js';
+
+const JOINTS = ['pel', 'sp', 'ch', 'hd', 'sl', 'el', 'sr', 'er', 'hl', 'kl', 'al', 'hr', 'kr', 'ar'];
+export const J = Object.fromEntries(JOINTS.map((n, i) => [n, i * 3]));
+export const OX = JOINTS.length * 3, RY = OX + 1, SIZE = OX + 2;
+
+const GUARD = {
+  pel: [0, -30, 0], sp: [0, -8, -6], ch: [0, -8, -8], hd: [0, 0, 8], sl: [14, 0, 66], el: [0, 0, 82], sr: [-16, 0, 38], er: [0, 0, 112],
+  hl: [8, 0, 32], kl: [0, 0, -34], hr: [-8, 0, -20], kr: [0, 0, -30], ox: 0, ry: 0,
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function make(over = {}, base = GUARD) {
+  const o = { ...base, ...over }, a = new Float32Array(SIZE);
+  for (const n of JOINTS) { const v = o[n]; if (v) for (let k = 0; k < 3; k++) a[J[n] + k] = v[k]; }
+  // Arme und Beine zeigen standardmäßig in Kampfrichtung, egal wie der Rumpf gedreht ist.
+  const yaw = a[J.pel + 1] + a[J.sp + 1] + a[J.ch + 1];
+  a[J.sl + 1] -= yaw; a[J.sr + 1] -= yaw; a[J.hd + 1] -= yaw + 14;
+  a[J.hl + 1] -= a[J.pel + 1]; a[J.hr + 1] -= a[J.pel + 1];
+  // Füße flach, wenn nichts anderes angegeben ist
+  for (const [h, k, f] of [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']]) if (!o[f]) a[J[f] + 2] = clamp(-(a[J.pel + 2] + a[J[h] + 2] + a[J[k] + 2]), -35, 55);
+  a[OX] = o.ox; a[RY] = o.ry;
+  return a;
+}
+const from = (base, over) => ({ ...base, ...over });
+
+const CROUCH = from(GUARD, { sp: [0, -8, -16], ch: [0, -6, -12], hd: [0, 0, 22], sl: [14, 0, 82], el: [0, 0, 82], sr: [-14, 0, 62], er: [0, 0, 104], hl: [16, 0, 92], kl: [0, 0, -122], hr: [-16, 0, 26], kr: [0, 0, -112] });
+const AIR = from(GUARD, { hl: [6, 0, 74], kl: [0, 0, -100], al: [0, 0, -10], hr: [-6, 0, 22], kr: [0, 0, -78], ar: [0, 0, -20], sl: [30, 0, 60], sr: [-34, 0, 34], er: [0, 0, 90] });
+const LYING = { pel: [0, -10, 88], sp: [0, 0, 2], ch: [0, 0, 2], hd: [0, 0, 4], sl: [62, 0, 18], el: [0, 0, 22], sr: [-70, 0, 8], er: [0, 0, 30], hl: [10, 0, 20], kl: [0, 0, -32], al: [0, 0, -10], hr: [-12, 0, 4], kr: [0, 0, -6], ar: [0, 0, -20], ox: 0, ry: 0 };
+
+const P = Object.fromEntries(Object.entries({
+  guard: GUARD, crouch: CROUCH, air: AIR, lying: LYING,
+  block: from(GUARD, { sp: [0, 0, -4], ch: [0, 6, -12], hd: [0, 0, -4], sl: [-10, 0, 82], el: [0, 0, 98], sr: [8, 0, 84], er: [0, 0, 92], hl: [8, 0, 38], kl: [0, 0, -48], hr: [-8, 0, -14], kr: [0, 0, -44] }),
+  cblock: from(CROUCH, { ch: [0, 6, -14], sl: [-10, 0, 98], el: [0, 0, 92], sr: [8, 0, 100], er: [0, 0, 86], hd: [0, 0, 8] }),
+  dashF: from(GUARD, { sp: [0, -8, -18], ch: [0, -8, -12], hd: [0, 0, 24], hl: [6, 0, 58], kl: [0, 0, -50], hr: [-6, 0, -42], kr: [0, 0, -22] }),
+  dashB: from(GUARD, { sp: [0, -8, 6], hl: [6, 0, 42], kl: [0, 0, -14], hr: [-6, 0, 8], kr: [0, 0, -52] }),
+
+  jab0: from(GUARD, { ch: [0, 6, -4], sl: [20, 0, 40], el: [0, 0, 118], hr: [-8, 0, -10], kr: [0, 0, -44] }),
+  jab1: from(GUARD, { pel: [0, -38, 0], sp: [0, -14, -8], ch: [0, -26, -10], sl: [2, 0, 106], el: [0, 0, 3], sr: [-12, 0, 44], er: [0, 0, 122], hl: [8, 0, 40], kl: [0, 0, -38], hr: [-8, 0, -30], kr: [0, 0, -10], ox: .07 }),
+  cross0: from(GUARD, { pel: [0, -40, 0], ch: [0, -26, -2], sr: [-30, 0, 4], er: [0, 0, 124] }),
+  cross1: from(GUARD, { pel: [0, 8, 0], sp: [0, 14, -10], ch: [0, 30, -12], sr: [-2, 0, 110], er: [0, 0, 3], sl: [12, 0, 52], el: [0, 0, 122], hl: [8, 0, 44], kl: [0, 0, -46], hr: [-8, 0, -38], kr: [0, 0, -10], ox: .1 }),
+  hook0: from(GUARD, { pel: [0, 10, 0], sp: [0, 16, -10], ch: [0, 34, -12], sl: [44, 20, 40], el: [0, 0, 84], hl: [8, 0, 44], kl: [0, 0, -56] }),
+  hook1: from(GUARD, { pel: [0, -52, 0], sp: [0, -20, -6], ch: [0, -40, -6], sl: [18, 14, 98], el: [-46, 0, 14], sr: [-14, 0, 44], er: [0, 0, 122], hl: [8, 0, 38], kl: [0, 0, -30], hr: [-8, 0, -34], kr: [0, 0, -8], ox: .1 }),
+  kick0: from(GUARD, { pel: [0, 4, 6], sp: [0, 6, 2], hr: [-10, 0, 70], kr: [0, 0, -118], ar: [0, 0, -30], hl: [6, 0, 0], kl: [0, 0, -18] }),
+  kick1: from(GUARD, { pel: [0, 30, 22], sp: [0, 10, 4], ch: [0, 6, -8], hd: [0, 0, -10], hr: [0, 0, 74], kr: [0, 0, -3], ar: [0, 0, -30], hl: [0, 0, -16], kl: [0, 0, -14], sl: [36, 0, 34], el: [0, 0, 80], sr: [-44, 0, -18], er: [0, 0, 40] }),
+  high1: from(GUARD, { pel: [0, 40, 38], sp: [0, 14, 4], ch: [0, 6, -14], hd: [0, 0, -22], hr: [0, 0, 92], kr: [0, 0, -2], ar: [0, 0, -34], hl: [0, 0, -30], kl: [0, 0, -12], sl: [44, 0, 20], el: [0, 0, 70], sr: [-52, 0, -30], er: [0, 0, 26] }),
+  spin0: from(GUARD, { pel: [0, 0, 0], sp: [0, -10, -10], ch: [0, -10, -10], hl: [6, 0, 14], kl: [0, 0, -34], hr: [-6, 0, 20], kr: [0, 0, -80], sl: [20, 0, 70], sr: [-20, 0, 60], ry: 190 }),
+  spin1: from(GUARD, { pel: [0, 20, 28], sp: [0, 10, 2], ch: [0, 6, -10], hd: [0, 0, -14], hr: [0, 0, 84], kr: [0, 0, -2], ar: [0, 0, 6], hl: [0, 0, -22], kl: [0, 0, -14], sl: [40, 0, 24], el: [0, 0, 70], sr: [-50, 0, -24], er: [0, 0, 30], ry: 360 }),
+  spin2: from(GUARD, { ry: 360 }),
+  upper0: from(CROUCH, { pel: [0, -46, 0], ch: [0, -26, -18], sr: [-20, 0, -10], er: [0, 0, 96] }),
+  upper1: from(GUARD, { pel: [0, 16, 6], sp: [0, 16, 4], ch: [0, 28, 4], hd: [0, 0, 14], sr: [-4, 0, 142], er: [0, 0, 30], sl: [16, 0, 30], el: [0, 0, 110], hl: [6, 0, 18], kl: [0, 0, -8], hr: [-6, 0, -20], kr: [0, 0, -4], ar: [0, 0, -20], ox: .08 }),
+  sweep0: from(CROUCH, { hr: [-20, 0, 50], kr: [0, 0, -120], ry: 0 }),
+  sweep1: from(CROUCH, { pel: [0, 20, 14], sp: [0, 8, -14], ch: [0, 8, -10], hr: [0, 0, 72], kr: [0, 0, -4], ar: [0, 0, 0], hl: [22, 0, 78], kl: [0, 0, -128], sr: [-50, 0, -30], er: [0, 0, 10], sl: [30, 0, 60] }),
+  apunch0: from(AIR, { ch: [0, -30, 4], sr: [-30, 0, 120], er: [0, 0, 80] }),
+  apunch1: from(AIR, { pel: [0, 6, -10], sp: [0, 14, -14], ch: [0, 28, -16], sr: [0, 0, 92], er: [0, 0, 4], hd: [0, 0, 6] }),
+  akick0: from(AIR, { hr: [-6, 0, 70], kr: [0, 0, -110] }),
+  akick1: from(AIR, { pel: [0, 24, 14], sp: [0, 4, -8], hr: [0, 0, 56], kr: [0, 0, -2], ar: [0, 0, -30], hl: [8, 0, 66], kl: [0, 0, -120], sl: [50, 0, 40], sr: [-54, 0, -10] }),
+  spec0: from(GUARD, { pel: [0, -58, 4], sp: [0, -20, 4], ch: [0, -30, 4], sr: [-20, 0, -46], er: [0, 0, 100], sl: [6, 0, 84], el: [0, 0, 30], hl: [10, 0, 44], kl: [0, 0, -70], hr: [-10, 0, -6], kr: [0, 0, -72] }),
+  spec1: from(GUARD, { pel: [0, 16, -6], sp: [0, 18, -12], ch: [0, 34, -12], hd: [0, 0, 20], sr: [0, 0, 118], er: [0, 0, 0], sl: [20, 0, -40], el: [0, 0, 70], hl: [8, 0, 72], kl: [0, 0, -72], hr: [-8, 0, -48], kr: [0, 0, -6], ox: .16 }),
+
+  hitHigh: from(GUARD, { pel: [0, -36, 8], sp: [0, -10, 12], ch: [0, -14, 14], hd: [0, 24, 26], sl: [30, 0, 40], el: [0, 0, 52], sr: [-40, 0, 6], er: [0, 0, 60], hl: [8, 0, 30], kl: [0, 0, -20], hr: [-8, 0, -20], kr: [0, 0, -46], ox: -.1 }),
+  hitLow: from(GUARD, { sp: [0, -6, -28], ch: [0, -6, -26], hd: [0, 0, -8], sl: [6, 0, 54], el: [0, 0, 96], sr: [-6, 0, 50], er: [0, 0, 92], hl: [8, 0, 44], kl: [0, 0, -56], hr: [-8, 0, -4], kr: [0, 0, -52], ox: -.12 }),
+  bstun: from(GUARD, { sp: [0, 0, 4], ch: [0, 6, -2], hd: [0, 0, -6], sl: [-10, 0, 74], el: [0, 0, 106], sr: [8, 0, 76], er: [0, 0, 100], hl: [8, 0, 40], kl: [0, 0, -40], hr: [-8, 0, -18], kr: [0, 0, -50], ox: -.08 }),
+  fly: from(LYING, { pel: [0, -14, 56], sp: [0, 0, -14], ch: [0, 0, -14], hd: [0, 0, -16], sl: [30, 0, 84], el: [0, 0, 14], sr: [-34, 0, 70], er: [0, 0, 18], hl: [8, 0, 52], kl: [0, 0, -40], hr: [-8, 0, 34], kr: [0, 0, -52] }),
+  getup1: from(CROUCH, { pel: [0, -30, 24], sp: [0, 0, -20], sr: [-40, 0, -30], er: [0, 0, 6] }),
+}).map(([k, v]) => [k, make(v)]));
+
+const ease = { out: t => 1 - (1 - t) ** 3, inout: t => t * t * (3 - 2 * t), lin: t => t };
+const tmp = new Float32Array(SIZE);
+function lerp(out, a, b, t) { for (let i = 0; i < SIZE; i++) out[i] = a[i] + (b[i] - a[i]) * t; return out; }
+// keys: [zeit, haltung, übergang]
+function track(keys, t) {
+  if (t <= keys[0][0]) return tmp.set(keys[0][1]), tmp;
+  for (let i = 1; i < keys.length; i++) if (t < keys[i][0]) {
+    const [t0, a] = keys[i - 1], [t1, b, e = 'inout'] = keys[i];
+    return lerp(tmp, a, b, ease[e]((t - t0) / (t1 - t0)));
+  }
+  tmp.set(keys[keys.length - 1][1]); return tmp;
+}
+
+const strike = (wind, hit, { base = P.guard, end = base, hold = 3 } = {}) => m => {
+  const s = m.start, a = m.active;
+  return [[0, base], [s * .55, wind, 'out'], [s, hit, 'out'], [s + a + hold, hit], [s + a + m.rec, end]];
+};
+const ATTACK = {
+  jab: strike(P.jab0, P.jab1, { hold: 2 }), cross: strike(P.cross0, P.cross1), hook: strike(P.hook0, P.hook1, { hold: 6 }),
+  kick: strike(P.kick0, P.kick1), high: strike(P.kick0, P.high1, { hold: 5 }), spin: strike(P.spin0, P.spin1, { hold: 4, end: P.spin2 }),
+  upper: strike(P.upper0, P.upper1, { base: P.crouch, end: P.guard, hold: 7 }), sweep: strike(P.sweep0, P.sweep1, { base: P.crouch }),
+  apunch: strike(P.apunch0, P.apunch1, { base: P.air, hold: 8 }), akick: strike(P.akick0, P.akick1, { base: P.air, hold: 8 }),
+  special: strike(P.spec0, P.spec1, { hold: 9 }),
+};
+const KEYS = Object.fromEntries(Object.entries(MOVES).map(([id, m]) => [id, ATTACK[id](m)]));
+
+// Liefert die Zielhaltung für den Zustand eines Kämpfers. t = Schritte im Zustand, time = Sekunden, dist = gelaufener Weg
+export function poseFor(f, t, time, walk) {
+  const s = Math.sin;
+  switch (f.state) {
+    case 'attack': return track(KEYS[f.move], t);
+    case 'walkF': case 'walkB': {
+      tmp.set(P.guard);
+      const ph = walk * 6.2, w = 24;
+      tmp[J.hl + 2] = 10 + s(ph) * w; tmp[J.hr + 2] = 4 - s(ph) * w;
+      tmp[J.kl + 2] = -20 - Math.max(0, Math.cos(ph)) * 34; tmp[J.kr + 2] = -20 - Math.max(0, -Math.cos(ph)) * 34;
+      tmp[J.al + 2] = clamp(-(tmp[J.hl + 2] + tmp[J.kl + 2]), -20, 40); tmp[J.ar + 2] = clamp(-(tmp[J.hr + 2] + tmp[J.kr + 2]), -20, 40);
+      tmp[J.sl + 2] += s(ph) * 5; tmp[J.sr + 2] -= s(ph) * 5; tmp[J.sp + 1] += s(ph) * 5;
+      return tmp;
+    }
+    case 'jump': tmp.set(P.air); return tmp;
+    case 'crouch': tmp.set(P.crouch); tmp[J.ch + 2] += s(time * 4) * 1.5; return tmp;
+    case 'block': tmp.set(P.block); return tmp;
+    case 'cblock': tmp.set(P.cblock); return tmp;
+    case 'bstun': tmp.set(P.bstun); return tmp;
+    case 'dashF': tmp.set(P.dashF); return tmp;
+    case 'dashB': tmp.set(P.dashB); return tmp;
+    case 'hit': { const h = f.hitLevel === 'high' ? P.hitHigh : P.hitLow; return track([[0, h], [f.stun * .35, h], [f.stun, P.guard]], t); }
+    case 'airhit': return track([[0, P.hitHigh], [7, P.fly, 'out'], [34, P.lying]], t);
+    case 'down': case 'ko': tmp.set(P.lying); return tmp;
+    case 'getup': return track([[0, P.lying], [13, P.getup1], [26, P.guard]], t);
+    default: {
+      tmp.set(P.guard);
+      const b = s(time * 5.2 + f.facing), k = s(time * 2.6);
+      tmp[J.hl + 2] += b * 2.5; tmp[J.kl + 2] -= b * 5; tmp[J.hr + 2] += b * 2; tmp[J.kr + 2] -= b * 5;
+      tmp[J.al + 2] += b * 2.5; tmp[J.ar + 2] += b * 3;
+      tmp[J.sl + 2] += b * 3; tmp[J.sr + 2] += k * 4; tmp[J.ch + 2] += b * 1.6; tmp[J.sp + 1] += k * 3;
+      return tmp;
+    }
+  }
+}
+// Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
+export const blendTime = state => ({ attack: 3, hit: 2, airhit: 2, bstun: 2, jump: 6, down: 5, ko: 5, getup: 4, dashF: 4, dashB: 4 }[state] ?? 8);

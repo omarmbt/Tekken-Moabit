@@ -1,0 +1,31 @@
+// Alle Angriffe als reine Daten. Zeiten in Schritten (60 Schritte = 1 Sekunde).
+//
+// start   Schritte bis zum Treffer      active  so lange kann er treffen
+// rec     Erholung danach               dmg     Schaden (Leben: siehe fighters.js)
+// reach   Reichweite in Metern          y       Trefferhöhe [unten, oben] relativ zu den Füßen
+// level   high | mid | low  (low muss geduckt geblockt werden, high geht über Geduckte)
+// stun    Trefferstarre                 bstun   Blockstarre
+// push    Rückstoß                      stop    Trefferstopp (kurzes Einfrieren)
+// launch  schleudert hoch               knock   wirft um
+// lunge   Vorwärtsbewegung bis zum Treffer
+// chain   Folgeangriffe je Taste        limb    womit getroffen wird (für Effekte)
+export const MOVES = {
+  jab:    { name: 'Führhand',     start: 5,  active: 3, rec: 11, dmg: 40, reach: 1.12, y: [1.2, 1.6],  level: 'high', stun: 20, bstun: 12, push: .045, stop: 5,  lunge: .03, limb: 'handL', chain: { punch: 'cross' } },
+  cross:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', chain: { punch: 'hook', kick: 'high' } },
+  hook:   { name: 'Haken',        start: 9,  active: 3, rec: 22, dmg: 95, reach: 1.12, y: [1.0, 1.6],  level: 'mid',  stun: 26, bstun: 16, push: .11,  stop: 11, lunge: .05, limb: 'handL', knock: true },
+  kick:   { name: 'Mittelkick',   start: 10, active: 3, rec: 17, dmg: 70, reach: 1.42, y: [0.7, 1.3],  level: 'mid',  stun: 24, bstun: 15, push: .06,  stop: 7,  lunge: .03, limb: 'footR', chain: { kick: 'spin' } },
+  spin:   { name: 'Drehkick',     start: 13, active: 4, rec: 23, dmg: 105, reach: 1.45, y: [0.8, 1.7], level: 'mid',  stun: 28, bstun: 17, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true },
+  high:   { name: 'Kopfkick',     start: 11, active: 3, rec: 24, dmg: 110, reach: 1.4, y: [1.1, 1.8],  level: 'high', stun: 28, bstun: 16, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true },
+  upper:  { name: 'Aufwärtshaken', start: 9, active: 4, rec: 25, dmg: 80, reach: 1.12, y: [0.6, 1.9],  level: 'mid',  stun: 30, bstun: 14, push: .022, stop: 10, lunge: .045, limb: 'handR', launch: .152 },
+  sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true },
+  apunch: { name: 'Sprungschlag', start: 6,  active: 8, rec: 10, dmg: 60, reach: 1.1,  y: [0, 1.4],    level: 'mid',  stun: 24, bstun: 14, push: .05,  stop: 7,  lunge: 0,   limb: 'handR', air: true },
+  akick:  { name: 'Sprungkick',   start: 7,  active: 9, rec: 10, dmg: 75, reach: 1.3,  y: [-.2, 1.2],  level: 'mid',  stun: 26, bstun: 15, push: .07,  stop: 8,  lunge: 0,   limb: 'footR', air: true },
+  special:{ name: 'Ringbahn-Faust', start: 18, active: 5, rec: 28, dmg: 180, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 50, fx: true },
+};
+
+// Welche Taste löst in welcher Haltung welchen Angriff aus?
+export const MOVE_FOR = {
+  stand:  { punch: 'jab',    kick: 'kick',  special: 'special' },
+  crouch: { punch: 'upper',  kick: 'sweep', special: 'special' },
+  air:    { punch: 'apunch', kick: 'akick' },
+};
