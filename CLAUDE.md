@@ -17,6 +17,10 @@ Block: `guard` sinkt mit jedem geblockten Treffer, bei 0 taumelt man (`broken`).
 Waffen: `ARMED` in moves.js ersetzt die Schläge je Waffe (`schwert_jab` usw.). Ki-Bomben und Pfeile: `SHOTS`, Zustand `shoot`, Liste `state.shots`. Fliegen: Sprung halten, Zustand `fly`, Flugkraft `fly`, Werte in `FLY`.
 Figuren-Baukasten: `assets/figuren/<m|f|w>/<teil>.bin`, gebaut mit `python3 tools/figuren/modelle.py [m|f|w] [teil ...]` (braucht numpy, scikit-image, fast-simplification). `tools/schau.html` zeigt Figuren und Haltungen zum Prüfen (`?s=jab:8&looks=[...]`).
 Profil: Riko und Amal sind fest, dazu drei eigene Plätze mit Level (höchstens 10 Punkte je Wert, Wirkung bewusst klein). Liegt in localStorage, Umzug über einen Link mit `#profil=`. Eingelesene Daten immer über `cleanSlot`/`cleanLook` prüfen. Eine Online-Speicherung gibt es noch nicht, sie soll in `profile.js` andocken.
+Kampfablauf 4.0: `match` in `createState` (Werte `MATCH`), Phasen intro/fight/over/done. Perfekter Block `PARRY`, Griff `throw` (Block + Waffe), Wut `RAGE`, Strahlenduell `DUEL`. Computergegner fliegen Fliegenden nach (Test vorhanden, nicht kaputt machen).
+Online: `js/net/rollback.js` (jede Seite rechnet selbst, nur Tasten werden übertragen, falsch Geratenes wird neu gerechnet), `room.js` (Raum über PeerJS, Gastgeber leitet weiter, alles Fremde wird geprüft), `bracket.js` (Turnier). Beide Seiten brauchen dieselbe Version. Lokal testen: eigener PeerServer und `?vermittler=localhost:9000`.
+Freischalten, Tagesaufgaben, Arcade: `js/data/extras.js`, Taler in `wallet` (profile.js). Nur Aussehen, nie Stärke, nie echtes Geld.
+Arenen: `ARENAS` und `SETS` in `arena.js`. Einstellungen: `ui/settings.js`. Wiederholung und Clip: `ui/replay.js`. Musik, Ansager, Rufe: `ui/audio.js`.
 Editor-Teile sind an bekannte Vorbilder nur angelehnt: keine fremden Zeichen, Frisuren oder kompletten Kostüme nachbauen.
 Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitzers).
 
@@ -34,7 +38,10 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 3.0: Bolzplatz, 7 Elemente, 3 Spezialstufen, Items, realistischere Figuren mit Waffen, Fliegen, Ki-Bomben, Editor, Level, Profil auf dem Gerät
-2. Runden und Ergebnisbildschirm
-3. Online-Speicherung der Profile (z. B. Firebase) und Online 1 gegen 1 per Einladungslink
-4. Turnier mit Zuschauen
+1. Fertig bis 4.0: dazu Runden, Ergebnis, Wiederholung, Arcade, Online 1 gegen 1 und Turnier, vier Arenen, Musik, Aufgaben
+2. Aussehen: Muskeln, Finger, Gesichter mit Mimik, Editor mit Drehen und Zoom, Spezialangriffe als zusammenhängende Strahlen/Wellen/Blitze/Nebel, Aura in Schlägen
+3. Mehr Bewegungsfreiheit, Zuschauer mit Flaggen, U-Bahnhof Birkenstraße, Arena-Schaden (nur Optik)
+4. Element-Stärken: Wasser>Feuer,Erde; Feuer>Dunkelheit,Geist; Erde>Blitz,Feuer; Luft>Geist,Erde; Blitz>Wasser,Luft; Dunkelheit>Blitz,Luft; Geist>Wasser,Dunkelheit
+5. Kampfstile nach echten Kampfsportarten, Tutorial, besondere Tastenfolgen, Runden/Zeit/Leben einstellbar, einfache Steuerung
+6. Online: Warteraum im Box-Gym mit Bereit-Knopf, 2 gegen 2 mit Teamangriffen
+7. Online-Speicherung der Profile

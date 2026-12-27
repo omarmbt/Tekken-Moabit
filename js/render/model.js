@@ -13,7 +13,7 @@ const HIDES_TOP = ['cap', 'muetze', 'strohhut', 'hijab'];
 // Welche Teile braucht dieses Aussehen? weapon kann vom Kampf vorgegeben sein
 export function partsOf(L, weapon = L.weapon) {
   const p = ['kopf' + L.smile, 'hals', weapon === 'box' ? 'boxhandschuhe' : 'haende', L.outfit];
-  if (['klinge', 'berserker', 'kampfanzug'].includes(L.outfit)) p.push('arme'); if (L.outfit === 'berserker' || (L.outfit === 'kampfanzug' && L.sex === 'm')) p.push('torso');
+  if (['klinge', 'berserker', 'kampfanzug', 'champion'].includes(L.outfit)) p.push('arme'); if (L.outfit === 'berserker' || (L.outfit === 'kampfanzug' && L.sex === 'm')) p.push('torso');
   if (L.hat !== 'hijab' && L.style !== 'glatze') {
     const top = !HIDES_TOP.includes(L.hat);
     if (L.style === 'locken') { if (top) p.push('locken'); else p.push('fade'); } else p.push(L.style);

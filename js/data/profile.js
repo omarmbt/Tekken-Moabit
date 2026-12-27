@@ -2,6 +2,7 @@
 // Später kann hier eine Online-Speicherung andocken: load() und store() sind die einzigen Zugriffe.
 import { FIGHTERS, SLOTS } from './fighters.js';
 import { cleanLook } from './looks.js';
+import { EXTRAS, TASKS, tasksFor, today, TASK_REWARD, ALL_REWARD, ARCADE } from './extras.js';
 
 export const STATS = { kraft: ['Kraft', 'mehr Schaden, +2 % je Punkt'], leben: ['Leben', 'mehr Lebenspunkte, +2,5 % je Punkt'], tempo: ['Tempo', 'schneller laufen und fliegen, +1,5 % je Punkt'], energie: ['Energie', 'Treffer laden mehr Energie, +3 % je Punkt'] };
 export const STAT_MAX = 10, LEVEL_MAX = 25;
@@ -10,19 +11,29 @@ export const need = level => 80 + 40 * level;
 export const XP_FACTOR = { still: 0, weak: .5, medium: 1, strong: 1.7, boss: 2.6 };
 export const cleanName = n => String(n ?? '').replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 10).toUpperCase();
 
+export function cleanStats(o, free = LEVEL_MAX - 1) { const r = {}; for (const k in STATS) { const v = Math.max(0, Math.min(STAT_MAX, free, Math.floor(o?.[k]) || 0)); r[k] = v; free -= v; } return r; }
 function cleanSlot(o) {
   if (!o || typeof o !== 'object') return null;
-  const level = Math.max(1, Math.min(LEVEL_MAX, Math.floor(o.level) || 1)), stats = {}; let free = level - 1;
-  for (const k in STATS) { const v = Math.max(0, Math.min(STAT_MAX, free, Math.floor(o.stats?.[k]) || 0)); stats[k] = v; free -= v; }
+  const level = Math.max(1, Math.min(LEVEL_MAX, Math.floor(o.level) || 1)), stats = cleanStats(o.stats, level - 1);
   return { name: cleanName(o.name) || 'NEU', look: cleanLook(o.look), level, xp: Math.max(0, Math.min(need(level) - 1, Math.floor(o.xp) || 0)), stats, wins: Math.max(0, Math.floor(o.wins) || 0) };
 }
+// Gemeinsam für alle drei Kämpfer: Taler, Freigeschaltetes, Arcade-Fortschritt, Tagesaufgaben
+const int = (v, max) => Math.max(0, Math.min(max, Math.floor(v) || 0));
+const cleanWallet = o => ({ coins: int(o?.coins, 1e6), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone });
+export let wallet = cleanWallet(null);
 const KEY = 'profil';
-export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); }
-export function store() { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, slots: SLOTS.map(k => FIGHTERS[k]) })); return true; } catch { return false; } }
+export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); wallet = cleanWallet(o?.wallet); }
+export function store() { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, slots: SLOTS.map(k => FIGHTERS[k]), wallet })); return true; } catch { return false; } }
+export const owns = key => !EXTRAS[key] || wallet.owned.includes(key);
+export function buy(key) { const e = EXTRAS[key]; if (!e?.price || owns(key) || wallet.coins < e.price) return false; wallet.coins -= e.price; wallet.owned.push(key); store(); return true; }
+export function unlock(key) { if (owns(key)) return false; wallet.owned.push(key); return true; }
+export function daily(day = today()) { if (wallet.day !== day) { wallet.day = day; wallet.done = Object.fromEntries(TASKS.map(t => [t.id, 0])); wallet.allDone = false; } return tasksFor(day).map(t => ({ ...t, have: wallet.done[t.id] })); }
+// Ergebnis eines Kampfs auf die Tagesaufgaben anrechnen, liefert neu geschaffte
+export function progress(m, day = today()) { const list = daily(day), fresh = []; for (const t of list) { if (t.have >= t.goal) continue; wallet.done[t.id] = Math.min(t.goal, t.have + t.count(m)); if (wallet.done[t.id] >= t.goal) { fresh.push(t.text); wallet.coins += TASK_REWARD; } } if (!wallet.allDone && list.every(t => wallet.done[t.id] >= t.goal)) { wallet.allDone = true; wallet.coins += ALL_REWARD; fresh.push('Alle Aufgaben des Tages'); } return fresh; }
 export const points = f => f.level - 1 - Object.values(f.stats).reduce((a, b) => a + b, 0);
 export function gainXp(f, xp) { let up = 0; f.xp += Math.round(xp); while (f.level < LEVEL_MAX && f.xp >= need(f.level)) { f.xp -= need(f.level); f.level++; up++; } if (f.level >= LEVEL_MAX) f.xp = 0; return up; }
 
 // Sicherung als Text für einen Link. Wird beim Einlesen genauso streng geprüft wie gespeicherte Daten.
-export function toCode() { const b = new TextEncoder().encode(JSON.stringify(SLOTS.map(k => FIGHTERS[k]))); let s = ''; b.forEach(c => { s += String.fromCharCode(c); }); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''); }
-export function fromCode(code) { const m = /(?:profil=)?([\w-]{20,})\s*$/.exec(code || ''); if (!m) return null; try { const b = atob(m[1].replaceAll('-', '+').replaceAll('_', '/')), a = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)))); if (!Array.isArray(a)) return null; const s = SLOTS.map((_, i) => cleanSlot(a[i])); return s.some(Boolean) ? s : null; } catch { return null; } }
-export function apply(slots) { SLOTS.forEach((k, i) => { FIGHTERS[k] = slots[i]; }); store(); }
+export function toCode() { const b = new TextEncoder().encode(JSON.stringify({ s: SLOTS.map(k => FIGHTERS[k]), w: wallet })); let s = ''; b.forEach(c => { s += String.fromCharCode(c); }); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''); }
+export function fromCode(code) { const m = /(?:profil=)?([\w-]{20,})\s*$/.exec(code || ''); if (!m) return null; try { const b = atob(m[1].replaceAll('-', '+').replaceAll('_', '/')), o = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)))), a = Array.isArray(o) ? o : o?.s; if (!Array.isArray(a)) return null; const s = SLOTS.map((_, i) => cleanSlot(a[i])); s.wallet = Array.isArray(o) ? null : cleanWallet(o.w); return s.some(Boolean) ? s : null; } catch { return null; } }
+export function apply(slots) { SLOTS.forEach((k, i) => { FIGHTERS[k] = slots[i]; }); if (slots.wallet) wallet = slots.wallet; store(); }

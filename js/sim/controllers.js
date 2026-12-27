@@ -6,13 +6,14 @@ import { MOVES, SHOTS } from '../data/moves.js';
 export const humanController = input => ({ read: () => input.read() });
 
 // rest: Pause zwischen Angriffen | block/dodge: Chance, Angriffe zu blocken oder auszuweichen
+// chase: so lange (Schritte) zögert er, bis er einem Fliegenden nachfliegt
 // combo: Chance, eine Kombo weiterzuführen | special: Chance auf den Spezialangriff bei voller Energie | late: Reaktionszeit
 export const LEVELS = {
   still:  { name: 'Steht still' },
-  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, smart: 0, parry: 0, grab: .05, mash: .05 },
-  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  smart: .35, parry: .04, grab: .12, mash: .085 },
-  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  smart: .7, parry: .12, grab: .22, mash: .11 },
-  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  smart: 1, parry: .22, grab: .3, mash: .135 },
+  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, chase: 80, smart: 0, parry: 0, grab: .05, mash: .05 },
+  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  chase: 40, smart: .35, parry: .04, grab: .12, mash: .085 },
+  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11 },
+  boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .22, grab: .3, mash: .135 },
 };
 const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick'], ['kick'], ['punch', 'punch']];
 const BIT = { punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
@@ -22,7 +23,7 @@ export function npcController(level, seed = 7) {
   if (!L.rest) return { read: () => 0 };
   let r = seed * 7919 % 2147483646 + 1;
   const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
-  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0, sharp = false, heldAt = -1, grab = 0, mashed = false;
+  let rest = 60, string = null, at = 0, tapped = false, guard = 0, low = false, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0, sharp = false, heldAt = -1, grab = 0, mashed = false, climb = 0, above = 0;
   const press0 = b => { tapped = true; return b; };
   return {
     read(s, i) {
@@ -49,13 +50,27 @@ export function npcController(level, seed = 7) {
       if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) { guard = Math.max(guard, 12); sharp = rnd() < L.parry / L.block; } else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; } }
       // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
       if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }
-      const flier = o.y > 1.1 && ['fly', 'shoot', 'attack', 'jump'].includes(o.state);
-      if (--volleyT < 0 && guard <= 0) { volleyT = 40 + rnd() * 130 * (1.4 - L.smart); const can = f.weapon === 'bogen' ? dist > 2.2 : f.energy >= SHOTS.ki.cost * 3; if (can && (dist > 2.6 || flier) && rnd() < L.ki + (flier ? .3 : 0)) { volley = 1 + Math.floor(rnd() * (1 + 4 * L.smart)); return 0; } }
-      if (f.state === 'fly') {
-        const dy = o.y - f.y; if (!flier && f.y < 1.2) return IN.DUCK; if (dist < 1.25 && Math.abs(dy) < .7 && rest <= 0) { rest = between(L.rest); return press(rnd() < .5 ? IN.PUNCH : IN.KICK); }
-        rest--; return go(1, side * .2) | (dy > .25 ? IN.JUMP : dy < -.25 ? IN.DUCK : 0);
+      // Ist der Gegner in der Luft? Dann nachfliegen oder schießen, nie unter ihm in die Luft schlagen.
+      const dy = o.y - f.y, flier = o.y > .9 && !['airhit', 'cineD'].includes(o.state); above = flier ? above + 1 : 0;
+      if (--volleyT < 0 && guard <= 0) { volleyT = 40 + rnd() * 130 * (1.4 - L.smart); const can = f.weapon === 'bogen' ? dist > 2.2 : f.energy >= SHOTS.ki.cost * (flier ? 1 : 3); if (can && (dist > 2.6 || flier) && rnd() < L.ki + (flier ? .35 : 0)) { volley = 1 + Math.floor(rnd() * (1 + 4 * L.smart)); return 0; } }
+      if (climb > 0) { // abheben: Sprung gedrückt halten, bis er fliegt
+        climb--; if (f.state === 'fly' || (f.y <= 0 && climb < 40)) climb = 0; else return IN.JUMP | (dist > .9 ? go(1, 0) : 0);
       }
-      if (flier && L.smart > .3 && f.fly > 200 && dist < 3.5 && (f.state === 'jump' || (f.y <= 0 && rnd() < .04 * L.smart + (f.prev & IN.JUMP ? 1 : 0)))) return IN.JUMP | go(1, 0);
+      if (f.state === 'fly') {
+        if (!flier && f.y < 1) return IN.DUCK;
+        if (rest > 0) rest -= 1;
+        const near = dist < 1.2 && Math.abs(dy) < .75; if (near && rest <= 0) { rest = between(L.rest) * .7; return press(rnd() < .55 ? IN.PUNCH : IN.KICK); }
+        // auf gleiche Höhe steuern und dranbleiben, sonst leicht umkreisen
+        return (near ? go(.15, side) : go(1, dist < 2 ? side * .3 : 0)) | (dy > .2 ? IN.JUMP : dy < -.2 ? IN.DUCK : 0);
+      }
+      if (flier && f.y <= 0 && ['idle', 'walk', 'run', 'block', 'crouch'].includes(f.state) && guard <= 0 && above > L.chase) {
+        if (f.fly > 160 && (dy > 1.3 || o.state === 'fly')) { climb = 60; return 0; }
+        if (dy < 1.9 && dist < 1.6 && rest <= 0) { rest = between(L.rest) * .6; climb = 44; return 0; } // kurzer Sprung an ihn heran
+      }
+      if (f.state === 'jump' && f.y > 0 && dist < 1.3 && Math.abs(dy) < .8 && rest <= 0) { rest = between(L.rest); return press(rnd() < .5 ? IN.PUNCH : IN.KICK); }
+      if (flier && f.y <= 0) { // Flugkraft leer oder noch am Zögern: in Bewegung bleiben, unter ihm wegziehen
+        rest--; string = null; if (['idle', 'walk', 'run'].includes(f.state)) return go(dist < 1.6 ? -.8 : dist > 3 ? 1 : 0, side || 1);
+      }
       if (o.state === 'broken') rest = 0; // Block gebrochen: Chance nutzen
 
       // Laufende Kombo
@@ -66,11 +81,11 @@ export function npcController(level, seed = 7) {
         return 0;
       }
       // Gegner in der Luft weiter treffen
-      if (o.state === 'airhit' && o.y > .3 && o.vy < .03 && rnd() < L.smart && air < 3 && dist < 1.3) { air++; string = ['punch', 'punch', 'kick']; at = 1; return press(IN.PUNCH); }
+      if (o.state === 'airhit' && o.y > .3 && o.vy < .03 && rnd() < L.smart && air < 3 && dist < 1.3 && dy < 1.2) { air++; string = ['punch', 'punch', 'kick']; at = 1; return press(IN.PUNCH); }
       if (o.state !== 'airhit') air = 0;
 
       // Verteidigung: einmal pro Angriff entscheiden
-      if (o.state === 'attack' && dist < MOVES[o.move].reach + .7) {
+      if (o.state === 'attack' && Math.abs(dy) < 1.6 && dist < MOVES[o.move].reach + .7) {
         const id = s.frame - o.sf;
         if (seen !== id && o.sf >= Math.min(L.late, MOVES[o.move].start - 2)) {
           seen = id; const q = rnd();
@@ -89,6 +104,7 @@ export function npcController(level, seed = 7) {
       if (rest <= 0) {
         if (ready && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
         if (dist > 1.15) { if (dist > 1.9 && dist < 2.6 && rnd() < .004) return IN.JUMP | go(1, 0); return go(1, side * .25); }
+        if (dy > 1.2) return go(.3, side || 1); // noch zu hoch, abwarten
         rest = between(L.rest);
         if (rnd() < (['block', 'cblock', 'bstun'].includes(o.state) ? L.grab * 2.2 : L.grab * .5)) { grab = 2; return IN.BLOCK | IN.SOFT; }
         if (rnd() < .3 * L.smart + .06) { string = ['punch', 'punch', 'kick']; at = 1; return press(IN.DUCK | (rnd() < .65 ? IN.PUNCH : IN.KICK)); }

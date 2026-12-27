@@ -1,10 +1,11 @@
 // Editor für die eigenen Kämpfer: Aussehen, Waffe und Werte. Jede Änderung ist sofort an der Figur zu sehen.
 import { OPTIONS, WEAPONS, COLORS, SLIDERS, DEFAULT_LOOK, cleanLook } from '../data/looks.js';
 import { TEMPLATES, FIGHTERS } from '../data/fighters.js';
-import { STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
+import { EXTRAS } from '../data/extras.js';
+import { owns, buy, wallet, STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
-const TABS = { koerper: 'Körper', gesicht: 'Gesicht', haare: 'Haare', outfit: 'Outfit', waffe: 'Waffe', werte: 'Werte' };
+const TABS = { koerper: 'Körper', gesicht: 'Gesicht', haare: 'Haare', outfit: 'Outfit', waffe: 'Waffe', sieg: 'Sieg', werte: 'Werte' };
 
 export const newSlot = () => ({ name: 'NEU', look: cleanLook({ ...DEFAULT_LOOK }), level: 1, xp: 0, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])), wins: 0 });
 
@@ -19,7 +20,14 @@ export class Editor {
   set(k, v, redraw = false) { this.f.look = cleanLook({ ...this.f.look, [k]: v }); store(); this.on.change(k); if (redraw) this.draw(); }
   chips(label, list, k) {
     const w = el('div', 'op'), c = el('div', 'chips'); if (label) w.append(el('span', '', label));
-    for (const [v, t] of list) { const b = el('button', '', t); b.setAttribute('aria-pressed', this.f.look[k] === v); b.onclick = () => { this.set(k, v); c.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'sex' || k === 'weapon') this.draw(); }; c.append(b); } w.append(c); return w;
+    for (const [v, t] of list) { const key = k + ':' + v, x = EXTRAS[key], lock = !owns(key), b = el('button', lock ? 'lock' : '', lock ? `${t} (${x.gate ? x.info : x.price + ' Taler'})` : t); b.setAttribute('aria-pressed', this.f.look[k] === v); b.onclick = () => { if (lock) { this.offer(key, k, v); return; } this.set(k, v); c.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'sex' || k === 'weapon') this.draw(); }; c.append(b); } w.append(c); return w;
+  }
+  // Gesperrtes Teil: Preis zeigen, Kauf bestätigen lassen. Taler gibt es nur im Spiel, nie für Geld.
+  offer(key, k, v) {
+    const x = EXTRAS[key], box = el('div', 'offer'); this.f && $('ebody').querySelector('.offer')?.remove();
+    if (x.gate) box.append(el('span', '', `${x.name}: ${x.info}`)); else if (wallet.coins < x.price) box.append(el('span', '', `${x.name} kostet ${x.price} Taler, du hast ${wallet.coins}. Taler gibt es für Kämpfe und Tagesaufgaben.`));
+    else { const b = el('button', '', 'Freischalten'); b.onclick = () => { if (buy(key)) { this.set(k, v, true); this.on.bought?.(); } }; box.append(el('span', '', `${x.name} für ${x.price} von deinen ${wallet.coins} Talern?`), b); }
+    $('ebody').prepend(box); $('m-edit').scrollTop = 0;
   }
   swatch(label, k) { const w = el('div', 'sw'); w.append(el('span', '', label)); COLORS[k].forEach((c, i) => { const b = el('button'); b.style.setProperty('--c', c); b.setAttribute('aria-label', `${label} ${i + 1}`); b.setAttribute('aria-pressed', this.f.look[k] === c); b.onclick = () => { this.set(k, c); w.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }; w.append(b); }); return w; }
   slider(k, label) { const w = el('label', 'sl'), i = el('input'); i.type = 'range'; i.min = 0; i.max = 100; i.value = Math.round(this.f.look[k] * 100); w.append(el('span', '', label), i); let wait = 0; i.oninput = () => { if (!wait) wait = requestAnimationFrame(() => { wait = 0; this.set(k, i.value / 100); }); }; return w; }
@@ -27,10 +35,11 @@ export class Editor {
     const B = $('ebody'), S = Object.fromEntries(SLIDERS), L = this.f.look; B.replaceChildren(); $('etabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === this.tab));
     if (this.tab === 'koerper') {
       B.append(this.chips('', [['m', 'Mann'], ['f', 'Frau']], 'sex')); for (const k of ['tall', 'muscle', 'broad', 'fat']) B.append(this.slider(k, S[k])); B.append(this.swatch('Haut', 'skin'));
-      const w = el('div', 'op'), c = el('div', 'chips'); w.append(el('span', '', 'Mit einer Vorlage starten')); for (const t of Object.values(TEMPLATES)) { const b = el('button', '', t.name); b.onclick = () => { this.f.look = cleanLook(t.look); store(); this.on.change('sex'); this.draw(); }; c.append(b); } w.append(c); B.append(w);
+      const w = el('div', 'op'), c = el('div', 'chips'); w.append(el('span', '', 'Mit einer Vorlage starten')); for (const t of Object.values(TEMPLATES).filter(q => q !== TEMPLATES.endboss)) { const b = el('button', '', t.name); b.onclick = () => { this.f.look = cleanLook(t.look); store(); this.on.change('sex'); this.draw(); }; c.append(b); } w.append(c); B.append(w);
     } else if (this.tab === 'gesicht') { B.append(this.chips('Ausdruck', OPTIONS.smile, 'smile')); if (L.sex === 'm') B.append(this.chips('Bart', OPTIONS.beard, 'beard')); B.append(this.slider('face', S.face), this.swatch('Augen', 'eye'), this.swatch('Haut', 'skin')); }
     else if (this.tab === 'haare') B.append(this.chips('Frisur', OPTIONS.style, 'style'), this.swatch('Haarfarbe', 'hair'), this.chips('Kopfbedeckung', OPTIONS.hat, 'hat'));
     else if (this.tab === 'outfit') B.append(this.chips('Kampfkleidung', OPTIONS.outfit, 'outfit'), this.swatch('Hauptfarbe', 'main'), this.swatch('Zweitfarbe', 'second'));
+    else if (this.tab === 'sieg') B.append(this.chips('Siegerpose', OPTIONS.pose, 'pose'), this.chips('Farbe der Item-Aura', OPTIONS.aura, 'aura'), el('p', 'hint', `Du hast ${wallet.coins} Taler. Freigeschaltet wird nur Aussehen, nichts davon macht stärker.`));
     else if (this.tab === 'waffe') { B.append(this.chips('', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '.')); }
     else {
       const free = points(this.f), full = this.f.level >= LEVEL_MAX, bar = el('div', 'xp'), i = el('i'); i.style.transform = `scaleX(${full ? 1 : this.f.xp / need(this.f.level)})`; bar.append(i);

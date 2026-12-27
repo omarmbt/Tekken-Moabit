@@ -79,6 +79,17 @@ def hats(s):
     s.cur = 'stirnband'; s.add(s.cloth(H, .0125, L('hd', lambda q: np.abs(q[:, 1] - .177 - q[:, 0] * .08) - .0135)), '@main', .0036, .85, tris=900, bones=['hd'], cover=False); s.add(hd(ell((.09, .184, 0), (.012, .011, .02))), '#ffffff', .0028, .25, 0, 1, tris=200, bones=['hd'], cover=False)
     kn = union([ell((-.018, .012, 0), (.018, .015, .02)), cone((-.02, .005, -.006), (-.06, -.19, -.03), .012, .016), cone((-.02, .005, .006), (-.045, -.23, .022), .012, .016)], .008); kf = lambda p: smax(kn(p), np.maximum(np.abs(p[:, 0] + .024 + (.0 - p[:, 1]) * .14) - .0065, -.012 - p[:, 1]) , .003) if False else kn(p); kf.b = kn.b; s.add(s.r.on('tail', kf), '@main', .004, .85, tris=700, bones=['tail'], cover=False)
 
+def extras(s):  # freischaltbare Kopfteile
+    L, H = s.local, s.headf; hd = lambda f: s.r.on('hd', f)
+    s.cur = 'krone'
+    def kr(q):
+        th = np.arctan2(q[:, 2], q[:, 0] + .014); R = np.hypot((q[:, 0] + .014) / 1.1, q[:, 2]); top = .262 + .034 * np.abs(((th / (2 * np.pi) * 8) % 1) * 2 - 1); return np.maximum.reduce([np.abs(R - .1 - (q[:, 1] - .2) * .12) - .0052, .196 - q[:, 1] - q[:, 0] * .1, (q[:, 1] - top) * .7])
+    kr.b = (np.array([-.16, .17, -.14]), np.array([.14, .31, .14])); s.add(hd(kr), GOLD, .0036, .25, 1, tris=3000, bones=['hd'], cover=False)
+    s.add(hd(union([ell((-.014 + np.cos(i * np.pi / 4) * .113, .222 + np.cos(i * np.pi / 4) * -.012, np.sin(i * np.pi / 4) * .103), (.011, .011, .011)) for i in range(8)], .001)), '#ffffff', .003, .2, 0, 1, tris=900, bones=['hd'], cover=False)
+    s.cur = 'brille'; gl = union([box((.106, .1275, q * .034), (.006, .0175, .0265), .006, (0, q * -14, 0)) for q in (-1, 1)], .001); s.add(hd(gl), '#0c0d14', .0026, .08, .4, tris=900, bones=['hd'], cover=False)
+    s.add(hd(union([cone((.108, .134, -.012), (.108, .134, .012), .0034)] + [cone((.098, .136, q * .06), (.0, .134, q * .083), .0036) for q in (-1, 1)], .001)), '@second', .0024, .3, .4, tris=500, bones=['hd'], cover=False)
+    s.cur = 'maske'; s.add(s.cloth(H, .0095, L('hd', lambda q: np.maximum.reduce([q[:, 1] - .1 - np.clip(.05 - q[:, 0], 0, .2) * .15, -.012 - q[:, 1], -.055 - q[:, 0]])), .0012, 120, 6), '@main', .0036, .8, tris=1900, bones=['hd'], cover=False); s.add(s.cloth(H, .012, L('hd', lambda q: np.maximum(np.abs(q[:, 1] - .094 - np.clip(.05 - q[:, 0], 0, .2) * .15) - .0035, -.055 - q[:, 0]))), GOLD, .003, .3, .9, tris=700, bones=['hd'], cover=False)
+
 def outfits(s):
     L, fem = s.local, s.B['fem']; W = lambda a, b: b if fem else a
     # Klinge: rote Plattenrüstung mit Schal und langem Waffenrock
@@ -106,6 +117,17 @@ def outfits(s):
     jk.b = (B_.b[0] - .05, B_.b[1] + .05); s.add(jk, '@main', .0068, .92, tris=3600, bones=['ch', 'sp', 'pel', 'sl', 'sr']); lp = lambda p: np.maximum.reduce([B_(p) - .029, np.abs(vee(p) + .017) - .0165, 1.02 - p[:, 1], np.abs(p[:, 2]) - .17]); lp.b = jk.b; s.add(lp, '#1f1c26', .0058, .8, tris=1700, bones=['ch', 'sp', 'pel'])
     cu = lambda p: np.maximum(jk(p) - .005, np.abs(np.abs(p[:, 2]) - W(.352, .327)) - .011); cu.b = jk.b; s.add(cu, '#1f1c26', .006, .8, tris=900, bones=['sl', 'sr', 'el', 'er']); s.trousers('@main', .034, .011, .3); tb = lambda p: np.maximum(union(s.g['shin'], .02)(p) - .036, np.abs(p[:, 1] - .325) - .017); tb.b = (np.array([-.2, .28, -.3]), np.array([.2, .37, .3])); s.add(tb, '#1f1c26', .006, .8, tris=700, bones=['kl', 'kr'])
     s.belt('#1f1c26', '#1f1c26', 1.0, .032, .034); xb = .148; s.add(s.r.on('pel', union([ell((xb, .045, .0), (.022, .026, .034)), cone((xb, .03, .012), (xb + .03, -.2, .05), .012, .021), cone((xb, .03, -.012), (xb + .024, -.15, -.045), .012, .02)], .01)), '#1f1c26', .0048, .9, tris=900, bones=['pel', 'hl', 'hr'], cover=False); s.bracers('@second*.8', '#1f1c26', .012, -.09, -.225); s.boots('@second*.8', '#1d1815', '#1f1c26', .275, .018)
+
+def outfits2(s):  # freischaltbare Outfits
+    L, fem = s.local, s.B['fem']; W = lambda a, b: b if fem else a
+    # Schatten: enger dunkler Anzug mit Kapuzenkragen, leichter Brustplatte und leuchtenden Bändern
+    s.cur = 'schatten'; s.shirt('#1b1a24', .64, .012, .003, .95, 1.53); s.trousers('#1b1a24', .014, .005); s.cuirass('@main*.55', '#2c2b3a', (1.12, 1.43), .022, W(.16, .145), rough=.6, ridge=.005, neck=.1); s.pauldron('l', '@main*.55', '#2c2b3a', W(1.0, 1.1), 2, metal=.2); s.bracers('@main*.55', '#2c2b3a', .013, -.02, -.225); s.belt('#2c2b3a', DSTEEL, 1.0, .026, .03, True)
+    s.skirt('@main*.6', .58, [(0, 14), (180, 40)], folds=.009, nf=9); s.boots('#23222e', '#0f0e14', '@main*.6', .44, .018, plate='#2c2b3a'); hood = s.r.on('ch', union([torus((-.02, .285, 0), .1, .034, 1, (1.05, .8, 1.1)), ell((-.105, .25, 0), (.05, .07, .1))], .03)); s.add(s.cloth(hood, 0, lambda p: np.full(len(p), -1.), .007, 60, 9), '@main*.6', .006, .95, tris=1700, bones=['ch'])
+    for k in ('l', 'r'): s.add(s.cloth(union(s.g['thigh'], .02), .021, lambda p, k=k: np.maximum(np.abs(p[:, 1] - .72) - .012, p[:, 2] if k == 'l' else -p[:, 2])), '#ffffff', .005, .4, 0, 1, tris=350, bones=['h' + k])
+    # Champion: prunkvolle Goldrüstung mit Umhang
+    s.cur = 'champion'; s.shirt('@second*.8', W(.36, .6)); s.trousers('@second*.7', .014, .005); s.cuirass(GOLD, '#f4e2b0', (1.08, 1.475), .026, W(.175, .16), lames=.09, metal=.95, rough=.24, ridge=.01); s.pauldron('l', GOLD, '#f4e2b0', W(1.25, 1.3), 3, 2, metal=.95, rough=.24); s.pauldron('r', GOLD, '#f4e2b0', W(1.25, 1.3), 3, 2, metal=.95, rough=.24)
+    s.bracers(GOLD, '#f4e2b0', .015, -.03, -.22, metal=.95, rough=.24); s.belt('#5b2f1d', GOLD, 1.02, .05, .034, True); s.skirt('@main', .5, [(0, 30), (180, 60)], trim=GOLD, nf=13); s.boots(GOLD, '#1d1815', '#f4e2b0', .43, plate=GOLD); s.add(s.r.on('ch', ell((W(.152, .14), .06, 0), (.016, .03, .03))), '#ffffff', .0035, .25, 0, 1, tris=300, bones=['ch'], cover=False)
+    cp = lambda p: np.maximum.reduce([np.abs(p[:, 0] + .155 + (1.46 - p[:, 1]) * .16 + .014 * np.sin(p[:, 2] * 46) * np.clip((1.46 - p[:, 1]) * 3, 0, 1)) - .007, np.abs(p[:, 2]) - .15 - (1.46 - p[:, 1]) * .16, p[:, 1] - 1.475, .5 - p[:, 1]]) * .85; cp.b = (np.array([-.36, .48, -.33]), np.array([-.1, 1.49, .33])); s.add(cp, '@main', .0085, .9, tris=2600, bones=['ch', 'pel'], cover=False)
 
 def quiver(s):
     s.cur = 'koecher'; s.strap('#5a3a26', (0, 1.04, -.13), (0, 1.46, .1), .015, .046)
@@ -145,5 +167,5 @@ def gloves(s):
 
 which, only = sys.argv[1:2] or ['m', 'f', 'w'], sys.argv[2:]
 for n, B in (('m', M), ('f', F)):
-    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); outfits(s); quiver(s); gloves(s); s.build(n, only)
+    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); outfits2(s); quiver(s); gloves(s); s.build(n, only)
 if 'w' in which: s = Figure('w', M); weapons(s); s.build('w', only)

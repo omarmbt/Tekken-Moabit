@@ -2,27 +2,32 @@
 import { FIGHTERS, FIXED, SLOTS } from '../data/fighters.js';
 import { WEAPONS } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
-import { store, points, toCode, fromCode, apply } from '../data/profile.js';
+import { ARENAS } from '../render/arena.js';
+import { ARCADE, TASK_REWARD, ALL_REWARD } from '../data/extras.js';
+import { OPT, SIZES, opt, setOpt } from './settings.js';
+import { wallet, daily, store, points, toCode, fromCode, apply } from '../data/profile.js';
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
 const $ = id => document.getElementById(id);
-const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'still', refill: true, items: true };
+const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true };
+const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
-  const who = (a, d) => ({ id: FIGHTERS[a?.id] ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] ? o.level : DEFAULT.level, refill: o.refill !== false, items: o.items !== false };
+  const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
+  const mode = ['match', 'training'].includes(o.mode) ? o.mode : 'match'; // ältere Stände kannten nur das Training
+  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && (o.mode || o.level !== 'still') ? o.level : DEFAULT.level, mode, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
   still: 'Bewegt sich nicht. Gut, um Kombos zu üben. Gibt keine Erfahrung.', weak: 'Greift selten an und blockt kaum.', medium: 'Greift an, blockt manchmal und kann kurze Kombos.',
-  strong: 'Blockt viel, weicht aus, fliegt und schießt Ki-Bomben.', boss: 'Reagiert blitzschnell und bestraft jeden Fehler. Meiste Erfahrung.',
+  strong: 'Blockt viel, weicht aus, fliegt dir nach und schießt Ki-Bomben.', boss: 'Reagiert blitzschnell und bestraft jeden Fehler. Meiste Erfahrung.',
 };
 
 export class Menu {
   // on.change(): Auswahl geändert, on.look(teil): eigene Figur verändert, on.show(screen), on.start(), on.portrait(look) -> Bild
   constructor(settings, on) {
-    this.s = settings; this.on = on; this.pics = {}; this.marks = [];
+    this.s = settings; this.on = on; this.ctx = 'npc'; this.pics = {}; this.marks = [];
     const chips = (box, items, get, set) => {
       const list = items.map(([key, text, color]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (color) b.style.setProperty('--c', color); b.onclick = () => { set(key); this.mark(); this.changed(); }; box.append(b); return [key, b]; });
       this.marks.push(() => list.forEach(([k, b]) => b.setAttribute('aria-pressed', k === get())));
@@ -35,16 +40,21 @@ export class Menu {
     this.marks.push(() => {
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own;
       $('p1info').textContent = WEAPONS[f.look.weapon].name + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ', fester Kämpfer. Eigene Kämpfer steigen im Level auf.');
-      for (const [k, t] of [['items', 'Items: '], ['refill', 'Leben auffüllen: ']]) { $(k).textContent = t + (this.s[k] ? 'an' : 'aus'); $(k).setAttribute('aria-pressed', this.s[k]); }
+      $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('mode').textContent = this.s.mode === 'match' ? 'Zwei Siege' : 'Training'; $('arena').textContent = 'Ort: ' + ARENAS[this.s.arena];
     });
-    for (const k of ['items', 'refill']) $(k).onclick = () => { this.s[k] = !this.s[k]; this.mark(); this.changed(); };
+    const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
+    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => { this.s.mode = next(['match', 'training'], this.s.mode); this.mark(); this.changed(); $('levelhint').textContent = this.s.mode === 'match' ? 'Wer zuerst zwei Runden gewinnt. 60 Sekunden je Runde.' : 'Ohne Ende: Leben füllt sich von selbst auf. Halbe Erfahrung, keine Taler.'; }; $('arena').onclick = () => { this.s.arena = next(Object.keys(ARENAS), this.s.arena); this.mark(); this.changed(); };
+    // Einstellungen
+    const O = $('opts'); for (const [k, [name]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
+    const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.entry = null; this.on.look(part); }, done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
-    $('edit').onclick = () => this.edit(this.s.p1.id);
+    $('edit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
+    document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
     $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
     // Zurück führt zum pausierten Kampf, solange dort nichts geändert wurde. Sonst einen Schritt zurück.
-    document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.entry === this.screen ? 'pause' : b.dataset.back); });
+    document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.entry === this.screen ? 'pause' : this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
     $('start').onclick = () => this.on.start(); this.cards(); this.mark();
   }
   mark() { this.marks.forEach(m => m()); }
@@ -63,6 +73,20 @@ export class Menu {
       }));
     }
   }
+  // Arcade: acht Gegner in einer Reihe, geschafft sind die ersten wallet.arcade
+  arcade() {
+    $('acards').replaceChildren(...ARCADE.map((a, i) => {
+      const f = FIGHTERS[a.id], b = document.createElement('button'), img = document.createElement('img'), n = document.createElement('span'), open = i <= wallet.arcade, boss = i === ARCADE.length - 1; b.type = 'button'; img.alt = ''; n.textContent = open || !boss ? f.name : 'ENDBOSS'; b.append(img, n); b.disabled = !open; if (i < wallet.arcade) { const e = document.createElement('em'); e.textContent = '✓'; b.append(e); }
+      const pic = this.pics[a.id]; if (pic) img.src = pic; else { img.style.visibility = 'hidden'; this.on.portrait(f.look).then(src => { this.pics[a.id] = src; img.src = src; img.style.visibility = ''; }).catch(() => {}); }
+      b.setAttribute('aria-pressed', i === Math.min(wallet.arcade, ARCADE.length - 1)); b.onclick = () => this.on.arcade(i); return b;
+    }));
+    const n = Math.min(wallet.arcade, ARCADE.length - 1); $('ainfo').textContent = wallet.arcade >= ARCADE.length ? 'Geschafft! Du kannst jeden Gegner noch einmal fordern.' : wallet.arcade ? `${wallet.arcade} von 8 geschafft. Als Nächstes: Kampf ${n + 1}, ${LEVELS[ARCADE[n].level].name}.` : 'Acht Gegner, jeder stärker als der letzte. Am Ende wartet der Endboss mit einer Krone als Belohnung.';
+    $('astart').textContent = `Kampf ${n + 1} starten`; $('astart').onclick = () => this.on.arcade(n); $('afighter').textContent = 'Kämpfer: ' + FIGHTERS[this.s.p1.id].name;
+  }
+  tasks() {
+    $('tlist').replaceChildren(...daily().map(t => { const li = document.createElement('li'), b = document.createElement('span'), u = document.createElement('u'), i = document.createElement('i'), n = document.createElement('b'); b.textContent = t.text; i.style.transform = `scaleX(${t.have / t.goal})`; u.append(i); n.textContent = t.have >= t.goal ? 'Geschafft' : `${Math.floor(t.have)} / ${t.goal}`; li.append(b, u, n); return li; }));
+    $('tcoins').textContent = wallet.coins + ' Taler'; $('tinfo').textContent = `Jede Aufgabe bringt ${TASK_REWARD} Taler, alle drei zusammen noch einmal ${ALL_REWARD}. Morgen gibt es neue. Mit Talern schaltest du im Editor Outfits, Auren und Siegerposen frei: Kämpfen, eigenen Kämpfer wählen, Anpassen.`;
+  }
   restore(code) {
     const slots = fromCode(code); if (!slots) { $('pinfo').textContent = 'Das ist kein gültiger Sicherungslink.'; return; }
     const names = slots.filter(Boolean).map(f => `${f.name} (Level ${f.level})`).join(', '), mine = SLOTS.some(k => FIGHTERS[k]);
@@ -72,7 +96,8 @@ export class Menu {
   // entry = Bildschirm, der direkt aus der Pause geöffnet wurde (null, sobald der alte Kampf weg ist)
   show(screen) {
     if (this.screen === 'pause' && ['fighter', 'npc'].includes(screen)) this.entry = screen; else if (['title', 'pause'].includes(screen)) this.entry = null;
-    if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); }
+    if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter zum Gegner' : 'Fertig'; }
+    if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks();
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); this.on.show(screen);
   }
 }

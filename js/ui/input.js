@@ -5,6 +5,7 @@ const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, 
 const MOVE = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
 const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, duck: IN.DUCK, ki: IN.KI };
 
+import { buzz } from './settings.js';
 export class Input {
   constructor(layer) {
     this.keys = new Set(); this.pointers = new Map(); this.latch = 0; this.enabled = false; this.yaw = 0; this.layer = layer;
@@ -53,7 +54,7 @@ export class Input {
       let best = null, bd = 1e9;
       for (const b of this.buttons) { const r = b.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = b; } }
       if (best && bd < 1.45) p.bits = best.bit;
-      if (first && p.bits && navigator.vibrate) navigator.vibrate(8);
+      if (first && p.bits) buzz(8);
     }
     this.latch |= p.bits & ~old; this.draw();
   }

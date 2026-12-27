@@ -28,7 +28,7 @@ export class FighterView {
       this.nock = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .78, 6).rotateZ(-Math.PI / 2).translate(.3, 0, 0), new THREE.MeshBasicMaterial({ color: el.light })); scene.add(this.nock); this.nock.visible = false;
     }
     // Bei wackeliger Verbindung mehrmals versuchen
-    const attempt = n => this.reshape(this.look).catch(e => { if (n > 6 || this.gone) throw e; return new Promise(r => setTimeout(r, 400 * n)).then(() => attempt(n + 1)); }); this.look = look; this.ready = attempt(1);
+    const attempt = n => this.reshape(this.look).catch(e => { if (n > 6 || this.gone) throw e; return new Promise(r => setTimeout(r, 400 * n)).then(() => attempt(n + 1)); }); this.elColor = new THREE.Color(el.color); this.look = look; this.ready = attempt(1);
   }
   // Aussehen (neu) aufbauen. Teile kommen aus dem Zwischenspeicher, deshalb geht das im Editor sofort.
   async reshape(look) {
@@ -41,13 +41,18 @@ export class FighterView {
   }
   dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { this.meshes[0].geometry.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
-  aura(on, left, time) { if (this.auraOn !== on) { this.auraOn = on; if (this.meshes[1]) this.meshes[1].visible = on; } if (on) this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : .55 + Math.sin(time * 11) * .2; }
+  // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
+  aura(on, left, time, rage) {
+    if (this.auraOn !== on) { this.auraOn = on; if (this.meshes[1]) this.meshes[1].visible = on; } if (!on) return; const c = this.auraMat.color, a = this.look.aura;
+    if (rage) c.set('#ff2f1f'); else if (a === 'gold') c.set('#ffb81f'); else if (a === 'regenbogen') c.setHSL(time * .5 % 1, 1, .5); else if (a === 'sterne') c.setHSL(.6 + Math.sin(time * 3) * .08, .9, .6 + Math.sin(time * 17) * .15); else c.copy(this.elColor);
+    this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : .55 + Math.sin(time * 11) * .2;
+  }
   hitFlash(power) { this.flash = Math.min(.5, .2 + power * .02); }
 
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
   update(f, p, sub, time, dt, shake, camYaw, el, level = 2) {
-    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level;
+    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.pose = this.look.pose;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;

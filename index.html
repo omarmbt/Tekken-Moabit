@@ -8,33 +8,40 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kiezkampf Moabit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=3.1">
+<link rel="stylesheet" href="style.css?v=4.0">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/elements.js": "./js/data/elements.js?v=3.1",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=3.1",
-  "./js/data/looks.js": "./js/data/looks.js?v=3.1",
-  "./js/data/moves.js": "./js/data/moves.js?v=3.1",
-  "./js/data/profile.js": "./js/data/profile.js?v=3.1",
-  "./js/main.js": "./js/main.js?v=3.1",
-  "./js/render/arena.js": "./js/render/arena.js?v=3.1",
-  "./js/render/build.js": "./js/render/build.js?v=3.1",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=3.1",
-  "./js/render/fx.js": "./js/render/fx.js?v=3.1",
-  "./js/render/model.js": "./js/render/model.js?v=3.1",
-  "./js/render/poses.js": "./js/render/poses.js?v=3.1",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=3.1",
-  "./js/render/view.js": "./js/render/view.js?v=3.1",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=3.1",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=3.1",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=3.1",
-  "./js/ui/editor.js": "./js/ui/editor.js?v=3.1",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=3.1",
-  "./js/ui/input.js": "./js/ui/input.js?v=3.1",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=3.1"
+  "./js/data/elements.js": "./js/data/elements.js?v=4.0",
+  "./js/data/extras.js": "./js/data/extras.js?v=4.0",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=4.0",
+  "./js/data/looks.js": "./js/data/looks.js?v=4.0",
+  "./js/data/moves.js": "./js/data/moves.js?v=4.0",
+  "./js/data/profile.js": "./js/data/profile.js?v=4.0",
+  "./js/main.js": "./js/main.js?v=4.0",
+  "./js/net/bracket.js": "./js/net/bracket.js?v=4.0",
+  "./js/net/rollback.js": "./js/net/rollback.js?v=4.0",
+  "./js/net/room.js": "./js/net/room.js?v=4.0",
+  "./js/render/arena.js": "./js/render/arena.js?v=4.0",
+  "./js/render/build.js": "./js/render/build.js?v=4.0",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=4.0",
+  "./js/render/fx.js": "./js/render/fx.js?v=4.0",
+  "./js/render/model.js": "./js/render/model.js?v=4.0",
+  "./js/render/poses.js": "./js/render/poses.js?v=4.0",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=4.0",
+  "./js/render/view.js": "./js/render/view.js?v=4.0",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=4.0",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=4.0",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=4.0",
+  "./js/ui/editor.js": "./js/ui/editor.js?v=4.0",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=4.0",
+  "./js/ui/input.js": "./js/ui/input.js?v=4.0",
+  "./js/ui/lobby.js": "./js/ui/lobby.js?v=4.0",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=4.0",
+  "./js/ui/replay.js": "./js/ui/replay.js?v=4.0",
+  "./js/ui/settings.js": "./js/ui/settings.js?v=4.0"
  }
 }
 </script>
@@ -45,16 +52,19 @@
 
 <div id="hud">
   <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div></div>
-  <div class="mid"><button id="reset" type="button">Reset</button><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
+  <div class="mid"><button id="reset" type="button">Reset</button><b id="clock">60</b><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
   <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
   <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
   <div id="flybar"><span>Flug</span><u><i id="flyfill"></i></u></div>
-  <div id="toast"></div>
+  <div id="duel" hidden><b>TIPPEN!</b><u><i id="duelbar"></i></u></div>
   <div id="mark" hidden><i id="markarrow"></i><span>Item</span></div>
   <div id="banner"></div>
   <div id="ko">K.O.!</div>
 </div>
+
+<div id="toast" role="status"></div>
+<div id="over"><b id="overtext"></b><div class="emotes chips"></div></div>
 
 <div id="controls">
   <div class="stick"><s class="u"></s><s class="r"></s><s class="d"></s><s class="l"></s><div class="knob"></div></div>
@@ -73,9 +83,9 @@
   <button id="update" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg><span id="updatetext">Aktualisieren</span></button>
   <section class="screen" id="m-title">
     <h1><span>Kiezkampf</span> Moabit</h1>
-    <button class="big" type="button" data-go="fighter">Kämpfen</button>
-    <div class="row"><button type="button" data-go="moves">Moves</button><button type="button" data-go="profile">Profil</button><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
-    <p class="ver">Version <span id="ver">3.1</span></p>
+    <div class="row"><button class="big" type="button" data-go="fighter">Kämpfen</button><button class="big b2" type="button" data-go="arcade">Arcade</button><button class="big b3" type="button" data-go="online">Mit Freunden</button></div>
+    <div class="row"><button type="button" data-go="tasks">Aufgaben</button><button type="button" data-go="moves">Moves</button><button type="button" data-go="profile">Profil</button><button type="button" data-go="options">Einstellungen</button></div>
+    <p class="ver">Version <span id="ver">4.0</span></p>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -84,7 +94,7 @@
     <p class="hint" id="p1info"></p>
     <h3>Element <small id="p1move"></small></h3>
     <div class="chips" id="p1el"></div>
-    <div class="nav"><button type="button" data-back="title">Zurück</button><button class="big" type="button" data-go="npc">Weiter zum Gegner</button></div>
+    <div class="nav"><button type="button" data-back="title">Zurück</button><button class="big" type="button" id="fnext">Weiter zum Gegner</button></div>
   </section>
 
   <section class="screen pick" id="m-edit" hidden>
@@ -95,7 +105,7 @@
 
   <section class="screen" id="m-profile" hidden>
     <h2>Dein Profil</h2>
-    <p class="hint">Deine drei Kämpfer mit Level und Werten sind auf diesem Gerät gespeichert. Mit dem Sicherungslink holst du sie auf ein anderes Handy oder zurück, falls der Browser seine Daten löscht. Der Link enthält nur Name, Aussehen und Werte.</p>
+    <p class="hint">Deine drei Kämpfer mit Level und Werten sind auf diesem Gerät gespeichert. Mit dem Sicherungslink holst du sie auf ein anderes Handy oder zurück, falls der Browser seine Daten löscht. Der Link enthält nur Name, Aussehen, Werte und Taler.</p>
     <div class="row"><button class="big" type="button" id="psave">Link kopieren</button><button type="button" data-go="title">Zurück</button></div>
     <label class="hint" for="pcode">Sicherung laden: Link hier einfügen</label>
     <div class="row"><input id="pcode" autocomplete="off" spellcheck="false" placeholder="https://…#profil=…"><button type="button" id="pload">Laden</button></div>
@@ -103,21 +113,69 @@
   </section>
 
   <section class="screen pick" id="m-npc" hidden>
-    <div class="head"><h2>Dein Gegner</h2><button type="button" id="items"></button></div>
+    <div class="head"><h2>Dein Gegner</h2><button type="button" id="arena"></button></div>
     <div class="chips seg" id="level"></div>
     <p class="hint" id="levelhint"></p>
     <div class="cards small" id="p2fig"></div>
     <h3>Element <small id="p2move"></small></h3>
     <div class="chips" id="p2el"></div>
-    <div class="nav"><button type="button" data-back="fighter">Zurück</button><button type="button" id="refill"></button><button class="big" id="start" type="button">Kampf starten</button></div>
+    <div class="nav"><button type="button" data-back="fighter">Zurück</button><button type="button" id="items"></button><button type="button" id="mode"></button><button class="big" id="start" type="button">Kampf starten</button></div>
   </section>
 
   <section class="screen" id="m-pause" hidden>
     <h2>Pause</h2>
     <button class="big" id="resume" type="button">Weiterkämpfen</button>
     <div class="row"><button id="again" type="button">Kampf neu starten</button><button id="quit" type="button">Kampf beenden</button></div>
-    <div class="row"><button type="button" data-go="fighter">Kämpfer wechseln</button><button type="button" data-go="npc">Gegner einstellen</button></div>
-    <div class="row"><button type="button" data-go="moves">Moves</button><button class="sound" type="button">Ton</button></div>
+    <div class="row" id="pausepick"><button type="button" data-go="fighter">Kämpfer wechseln</button><button type="button" data-go="npc">Gegner einstellen</button></div>
+    <div class="row"><button type="button" data-go="moves">Moves</button><button type="button" data-go="options">Einstellungen</button></div>
+  </section>
+
+  <section class="screen pick" id="m-result" hidden>
+    <h2 id="rtitle"></h2>
+    <table><thead><tr><td></td><th id="rn0"></th><th id="rn1"></th></tr></thead><tbody id="rstats"></tbody></table>
+    <p class="hint" id="rgain"></p>
+    <div class="chips" id="rtools"><button type="button" id="rko">K.o. ansehen</button><button type="button" id="rclip">Clip aufnehmen</button><button type="button" id="rmenu">Menü</button></div>
+    <button class="big" type="button" id="rnext"></button>
+  </section>
+
+  <section class="screen" id="m-arcade" hidden>
+    <h2>Arcade</h2>
+    <p class="hint" id="ainfo"></p>
+    <div class="cards eight" id="acards"></div>
+    <div class="row"><button class="big" type="button" id="astart"></button><button type="button" id="afighter" data-fighter="arcade"></button><button type="button" data-go="title">Zurück</button></div>
+  </section>
+
+  <section class="screen" id="m-online" hidden>
+    <h2>Mit Freunden</h2>
+    <p class="hint">2 Spieler kämpfen gegeneinander, 3 bis 8 spielen ein Turnier. Eure Handys verbinden sich dabei direkt, das andere Gerät kann also deine Internet-Adresse sehen. Spiel nur mit Leuten, die du kennst.</p>
+    <div class="row"><button class="big" type="button" id="ocreate">Raum öffnen</button><input id="ocode" maxlength="6" size="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Raumcode"><button type="button" id="ojoin">Beitreten</button></div>
+    <div class="row"><button type="button" data-fighter="online">Kämpfer wählen</button><button type="button" data-go="title">Zurück</button></div>
+    <p class="hint" id="oinfo" role="status"></p>
+  </section>
+
+  <section class="screen scroll" id="m-lobby" hidden>
+    <div class="head"><h2>Raum <span id="lcode"></span></h2><button class="big" type="button" id="lshare">Link teilen</button></div>
+    <p class="hint" id="linfo" role="status"></p>
+    <ul id="lplayers"></ul>
+    <div id="ltree" hidden></div>
+    <div class="chips"><button type="button" id="larena"></button><button type="button" id="litems"></button><button type="button" id="lfair"></button></div>
+    <div class="row"><button class="big" type="button" id="lstart"></button><button type="button" data-fighter="lobby">Kämpfer wechseln</button><button type="button" id="lleave">Verlassen</button></div>
+    <div class="chips emotes"></div>
+  </section>
+
+  <section class="screen" id="m-tasks" hidden>
+    <h2>Heute <small id="tcoins"></small></h2>
+    <ul id="tlist"></ul>
+    <p class="hint" id="tinfo"></p>
+    <button class="big" type="button" data-go="title">Zurück</button>
+  </section>
+
+  <section class="screen" id="m-options" hidden>
+    <h2>Einstellungen</h2>
+    <div class="chips" id="opts"><button class="sound" type="button">Ton</button><button id="full" type="button">Vollbild</button></div>
+    <h3>Größe der Knöpfe</h3>
+    <div class="chips seg" id="sizes"></div>
+    <button class="big" id="optsback" type="button">Zurück</button>
   </section>
 
   <section class="screen" id="m-moves" hidden>
@@ -135,6 +193,10 @@
       <dt>Ki</dt><dd>Ki-Bombe deines Elements, kostet etwas Spezial-Energie</dd>
       <dt>Leuchtende Dose</dt><dd>8 Sekunden Element-Aura: schneller, stärker, höher, mehr Energie</dd>
       <dt>Block halten</dt><dd>Bricht nach etwa 5 Treffern, dann taumelst du. Pause lädt ihn auf</dd>
+      <dt>Block genau im letzten Moment</dt><dd>Perfekter Block: der Gegner ist kurz wehrlos</dd>
+      <dt>Block + Waffe, ganz nah</dt><dd>Griff, geht durch jeden Block. Wirst du gepackt: sofort Waffe drücken</dd>
+      <dt>Unter 20 % Leben</dt><dd>Einmal pro Kampf Wut: mehr Schaden und eine Stufe Energie</dd>
+      <dt>Beide Spezial gleichzeitig</dt><dd>Strahlenduell: wer schneller tippt, gewinnt</dd>
       <dt>Block + Ducken</dt><dd>Blockt auch den Feger</dd>
     </dl>
     <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Waffe <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung <kbd>C</kbd> Ducken <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
@@ -144,6 +206,6 @@
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=3.1"></script>
+<script type="module" src="js/main.js?v=4.0"></script>
 </body>
 </html>

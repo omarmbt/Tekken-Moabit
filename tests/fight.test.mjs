@@ -193,3 +193,46 @@ test('Strahlenduell: wer schneller tippt, gewinnt', () => {
 test('Match unter Zufallseingaben endet immer und bleibt gleich', () => {
   let r = 77; const rnd = () => (r = r * 48271 % 2147483647); for (let k = 1; k <= 6; k++) { const a = fight({ items: true, seed: k }), b = fight({ items: true, seed: k }); let x = 0, y = 0; for (let t = 0; t < 26000 && a.phase !== 'done'; t++) { if (t % 6 === 0) { x = rnd() % 33 << 11 | rnd() & 2032; y = rnd() % 33 << 11 | rnd() & 2032; } step(a, x, y); step(b, x, y); } assert.equal(a.phase, 'done'); assert.equal(JSON.stringify(a), JSON.stringify(b)); }
 });
+test('Gegner greift auch Fliegende an und schlägt nicht unter ihnen in die Luft', () => {
+  const rate = {};
+  for (const L of ['weak', 'medium', 'strong', 'boss']) for (const weapon of ['schwert', 'hammer', 'stab', 'bogen', 'box']) {
+    let hit = 0, air = 0, flew = 0;
+    for (let k = 1; k <= 3; k++) {
+      const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water', weapon }, refill: false }), B = npcController(L, k * 5); let drift = 0;
+      for (let t = 0; t < 60 * 30; t++) {
+        const p = s.f[0]; p.hp = p.maxHp; p.fly = 400; if (t % 90 === 0) drift = [LEFT, RIGHT, DEEP, 0][(t / 90 + k) % 4];
+        step(s, (p.state === 'fly' ? (p.y < 2.4 ? IN.JUMP : 0) : p.state === 'jump' || (p.y <= 0 && p.state === 'idle') ? IN.JUMP : 0) | drift, B.read(s, 1));
+        const f = s.f[1]; if (f.state === 'fly') flew = 1; if (f.state === 'attack' && f.sf === 1 && p.y - f.y > 1.5) air++; hit += s.events.filter(e => e.type === 'hit' && e.who === 1).length;
+      }
+    }
+    assert.ok(hit >= 3, `${L} ${weapon}: nur ${hit} Treffer`); assert.ok(flew, `${L} ${weapon} fliegt nie`); assert.ok(air <= 3, `${L} ${weapon}: ${air} Schläge in die Luft`); rate[L] = (rate[L] || 0) + hit;
+  }
+  console.log('Treffer gegen Fliegende', JSON.stringify(rate)); assert.ok(rate.weak < rate.medium && rate.medium < rate.boss);
+});
+
+import { Session } from '../js/net/rollback.js';
+import { createBracket, nextMatch, report } from '../js/net/bracket.js';
+test('Online: zwei Geräte mit Verzögerung und Paketverlust rechnen exakt denselben Kampf', () => {
+  let r = 9; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647;
+  for (const [lag, loss] of [[2, 0], [5, .1], [9, .3], [14, .2]]) {
+    const mk = () => createState({ p1: { id: 'riko', el: 'fire', weapon: 'schwert' }, p2: { id: 'amal', el: 'bolt', weapon: 'bogen' }, match: true, items: true, seed: 42 }), S = [new Session(mk(), 0), new Session(mk(), 1)], W = new Session(mk(), -1), net = [], ev = [[], []]; let fed = 0, waited = 0;
+    const ai = [npcController('strong', 3), npcController('boss', 8)];
+    for (let t = 0; t < 5200; t++) {
+      for (let i = 0; i < 2; i++) { if (rnd() < .03) continue; const o = S[i].tick(() => ai[i].read(S[i].s, i)); if (o === null) waited++; else ev[i].push(...o); if (rnd() >= loss) net.push([t + lag + Math.floor(rnd() * 3), 1 - i, JSON.stringify(S[i].packet())]); }
+      for (let k = net.length - 1; k >= 0; k--) if (net[k][0] <= t) { const [, to, m] = net.splice(k, 1)[0]; S[to].onPacket(1 - to, JSON.parse(m)); }
+      const n = Math.min(S[0].confirmed(0), S[0].confirmed(1)); if (n > fed + 6) { W.receive(0, fed, S[0].inputs[0].slice(fed, n)); W.receive(1, fed, S[0].inputs[1].slice(fed, n)); fed = n; } while (W.tick() !== null);
+    }
+    const n = Math.min(...S.flatMap(s => [s.confirmed(0), s.confirmed(1)])), ref = mk(); assert.ok(n > 2500, `lag ${lag}: nur ${n}`); assert.deepEqual(S[0].inputs[0].slice(0, n), S[1].inputs[0].slice(0, n)); assert.deepEqual(S[0].inputs[1].slice(0, n), S[1].inputs[1].slice(0, n));
+    for (let f = 0; f < W.cur; f++) step(ref, S[0].inputs[0][f], S[0].inputs[1][f]); assert.equal(W.sum(), W.sum(ref));
+    for (const s of S) { s.tick(() => 0); const f = Math.min(n, s.cur) - 1; if (s.saved.has(f) && s.dirty === Infinity) { const x = mk(); for (let k = 0; k < f; k++) step(x, S[0].inputs[0][k], S[0].inputs[1][k]); assert.equal(s.sum(s.saved.get(f)), s.sum(x), 'lag ' + lag); } }
+  }
+});
+test('Turnierbaum: jede Größe von 2 bis 8 hat am Ende genau einen Sieger', () => {
+  for (let n = 2; n <= 8; n++) { const b = createBracket(Array.from({ length: n }, (_, i) => i)); let k = 0; for (let m; (m = nextMatch(b)) && k < 20; k++) { assert.ok(Number.isInteger(m.a) && Number.isInteger(m.b)); report(b, k % 2 ? m.a : m.b); } assert.equal(k, n - 1); assert.ok(b.champion !== null); }
+});
+test('Tagesaufgaben und Freischalten', () => {
+  P.load; P.wallet.coins = 0; const t = P.daily('2027-01-05'); assert.equal(t.length, 3); assert.equal(new Set(t.map(x => x.id)).size, 3); const m = { won: true, mode: 'arcade', level: 'boss', st: { parry: 9, grab: 9, special: 9, ki: 20, dmg: 9999, best: 8 } }; P.progress(m, '2027-01-05'); P.progress(m, '2027-01-05'); P.progress(m, '2027-01-05'); assert.equal(P.wallet.coins, 180); P.progress(m, '2027-01-05'); assert.equal(P.wallet.coins, 180);
+  assert.equal(P.buy('outfit:champion'), false); assert.equal(P.buy('hat:maske'), true); assert.equal(P.wallet.coins, 90); assert.equal(P.buy('hat:maske'), false); assert.equal(P.buy('hat:krone'), false);
+});
+import { poseFor } from '../js/render/poses.js';
+test('Jeder Angriff hat eine Haltung', () => { for (const id in MOVES) for (const t of [0, 5, 20, 90]) { const a = poseFor({ state: 'attack', move: id, weapon: 'box', sf: t, energy: 0, power: 0, vy: 0, y: 0, jumps: 0 }, t, 0, 0, { f: 0, l: 0, el: 'fire', level: 1, pose: 'jubel' }); assert.ok(a && [...a].every(Number.isFinite), id); } });
