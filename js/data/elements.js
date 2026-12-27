@@ -15,3 +15,9 @@ export const EFFECT = { strong: 1.2, weak: .84 };
 export const effect = (a, d) => BEATS[a].includes(d) ? 1 : BEATS[d].includes(a) ? -1 : 0;
 export const effectMult = (a, d) => [EFFECT.weak, 1, EFFECT.strong][effect(a, d) + 1];
 export const weakTo = id => Object.keys(BEATS).filter(k => BEATS[k].includes(id));
+// Teamangriff: zwei Elemente mischen sich, jedes Paar hat einen eigenen Namen. Gleiche Elemente verdoppeln sich.
+const MIX = {
+  fire: { water: 'Dampfkessel', earth: 'Lavastrom', air: 'Feuersturm', bolt: 'Plasma', ghost: 'Irrlicht', dark: 'Schwarzes Feuer' }, water: { earth: 'Schlammlawine', air: 'Wirbelflut', bolt: 'Gewitterflut', ghost: 'Nebelgeister', dark: 'Tiefsee' },
+  earth: { air: 'Sandsturm', bolt: 'Magnetfeld', ghost: 'Steinwächter', dark: 'Erdschlund' }, air: { bolt: 'Gewitter', ghost: 'Heulsturm', dark: 'Finsterer Orkan' }, bolt: { ghost: 'Polterblitz', dark: 'Schwarzer Blitz' }, ghost: { dark: 'Schattenreich' },
+};
+export const mixName = (a, b) => a === b ? 'Doppel-' + ELEMENTS[a].name : MIX[a]?.[b] || MIX[b][a];

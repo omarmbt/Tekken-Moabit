@@ -1,6 +1,6 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
-import { IN, dirBits, distance, levelOf } from './fight.js';
+import { IN, dirBits, distance, levelOf, teamOf } from './fight.js';
 import { MOVES, SHOTS } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
@@ -27,7 +27,8 @@ export function npcController(level, seed = 7) {
   const press0 = b => { tapped = true; return b; };
   return {
     read(s, i) {
-      const f = s.f[i], o = s.f[1 - i], dist = distance(f, o);
+      const f = s.f[i], o = s.f[f.tg], dist = distance(f, o);
+      if (s.cine?.wait > 0 && s.cine.ally === i && rnd() < L.special * .03) return IN.SPECIAL; // Teamangriff: beim Partner einsteigen
       if (s.cine || s.phase !== 'fight') return 0;
       if (s.duel) { if (mashed) { mashed = false; return 0; } if (rnd() < L.mash * 1.15) { mashed = true; return IN.PUNCH; } return 0; }
       if (f.state === 'held') { const id = s.frame - f.sf; if (heldAt !== id && f.sf > 5) { heldAt = id; if (rnd() < L.block * .6) return IN.PUNCH; } return 0; }
@@ -46,7 +47,7 @@ export function npcController(level, seed = 7) {
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen
-      const inc = s.shots.find(p => p.who !== i && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
+      const inc = s.shots.find(p => teamOf(p.who) !== teamOf(i) && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
       if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) { guard = Math.max(guard, 12); sharp = rnd() < L.parry / L.block; } else if (q < L.block + L.dodge) { dodge = 3; side = rnd() < .5 ? 1 : -1; } }
       // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
       if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }

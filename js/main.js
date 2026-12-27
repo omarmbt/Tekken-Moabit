@@ -13,7 +13,7 @@ import { OPTIONS } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
 import { LEVELS } from './sim/controllers.js';
-import { IN, SHOW, BAG, shell, shove } from './sim/fight.js';
+import { IN, SHOW, BAG, shell, shove, teamOf } from './sim/fight.js';
 import { MOVES } from './data/moves.js';
 import { GYM_STATES, moveNo, moveOf } from './net/room.js';
 import { ARCADE } from './data/extras.js';
@@ -30,10 +30,10 @@ async function start() {
   await Promise.all(['900 italic 40px "Barlow Condensed"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f, 'Ä'))).catch(() => {});
   load(); const cfg = loadSettings(), view = new View($('scene')), input = new Input($('controls')), sound = new Sound(), replay = new Replay(), body = document.body.classList;
   let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, train = false, seen = '', gym = null;
-  const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name);
+  const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name), sides = () => s.f.length > 2 ? ['Team Rot', 'Team Blau'] : names();
   const pitch = L => (L.sex === 'f' ? 215 : 128) * (1.12 - L.tall * .12 - L.broad * .1);
   function begin(state, me) { // gemeinsamer Anfang für alle Kampfarten
-    s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'replay', 'waiting', 'intro'); $('entry').hidden = true; sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; view.me = net?.local === -1 ? -1 : me; hud.reset(s);
+    s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'replay', 'waiting', 'intro'); $('entry').hidden = true; sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.watch = net?.local === -1; view.me = net?.local === -1 ? -1 : me; hud.reset(s);
   }
   const rnd = () => 1 + Math.floor(Math.random() * 1e9);
   function newFight(show = false) { // gegen den Computer. stage >= 0: Arcade, train: Training, coach: Übung
@@ -49,17 +49,17 @@ async function start() {
   function reward(e) { const k = coach || gym ? 0 : XP_FACTOR[cfg.sparring] * .5; if (s.match || e.type !== 'hit') return; if (e.who === 0) xp += (e.dmg * .035 + (e.ko ? 45 : 0)) * k; if (e.ko) { const t = giveXp(1); if (t) { if (t.up) sound.play({ type: 'level' }); toast(t.up ? `Level ${t.f.level}! Neuer Punkt für ${t.f.name}` : `+${t.got} Erfahrung`); } } }
   // Belohnung am Ende eines ganzen Kampfs
   function award(won, me, mode, level) {
-    const st = s.st[me], k = mode === 'online' ? 1.7 : XP_FACTOR[level], f = FIGHTERS[cfg.p1.id], lines = []; xp = ((st.dmg / s.f[1 - me].maxHp * 1000) * .035 + s.f[me].wins * 45) * k; if (won && f.stats) f.wins++; const gain = giveXp(1);
+    const st = s.st[me], k = mode === 'online' ? 1.7 : XP_FACTOR[level], f = FIGHTERS[cfg.p1.id], lines = []; xp = ((st.dmg / s.f[s.f[me].tg].maxHp * 1000) * .035 + s.f[me].wins * 45) * k; if (won && f.stats) f.wins++; const gain = giveXp(1);
     let coins = Math.round((COINS[mode === 'online' ? 'online' : level] || 0) * (won ? 1 : .25)); const fresh = progress({ won, mode, level, st });
     if (mode === 'arcade' && won) { const first = stage === wallet.arcade; if (first) { wallet.arcade++; coins += 20; if (wallet.arcade === ARCADE.length) { coins += 150; if (unlock('hat:krone')) lines.push('Krone freigeschaltet'); } } }
     wallet.coins += coins; store(); if (coins) lines.push(`+${coins} Taler`); for (const q of fresh) lines.push('Aufgabe geschafft: ' + q); if (fresh.length) sound.play({ type: 'coin' }); return { gain, text: lines.join(' · ') };
   }
 
   function present(events) { // Ereignisse zeigen und hörbar machen
-    for (const e of events) { if (gym && gym.near?.bag) e.bag = true; if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e); sound.play(e); sound.announce(e, names()); if (!net) reward(e); if (e.type === 'hit' && e.ko) slowmo = net ? 0 : .9; if (e.type === 'hit' && e.who === 1 - hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
+    for (const e of events) { if (gym && gym.near?.bag) e.bag = true; if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e, s); sound.play(e); sound.announce(e, sides()); if (!net) reward(e); if (e.type === 'hit' && e.ko) slowmo = net ? 0 : .9; if (e.type === 'hit' && (e.to ?? 1 - e.who) === hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
     if (s.match) replay.add(s);
   }
-  function tick() { prev = pos(); step(s, controllers[0].read(s, 0), controllers[1].read(s, 1)); present(s.events); if (coach) coach.after(s, s.events); if (gym) gymStep(s.events); if (s.phase === 'done' && !ended) finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); }
+  function tick() { prev = pos(); step(s, ...s.f.map((_, i) => controllers[i].read(s, i))); present(s.events); if (coach) coach.after(s, s.events); if (gym) gymStep(s.events); if (s.phase === 'done' && !ended) finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); }
 
   // Einlauf: Namen einblenden, Bedienung ausblenden, Ansager
   function intro(e) {
@@ -71,10 +71,11 @@ async function start() {
 
   // ---- Online: jede Seite rechnet selbst, siehe net/rollback.js ----
   function onlineStart(info) {
-    const room = lobby.room, me = info.a.id === room.me ? 0 : info.b.id === room.me ? 1 : -1, q = [info.a, info.b]; sound.unlock(); stage = -1; coach = null; train = false; view.low = false; if (gym) gymLeave(); view.low = false; body.remove('coached'); $('coach').hidden = true;
+    const room = lobby.room, q = info.p, me = q.findIndex(p => p.id === room.me), n4 = q.length > 2; sound.unlock(); stage = -1; coach = null; train = false; view.low = false; if (gym) gymLeave(); view.low = false; body.remove('coached'); $('coach').hidden = true;
     q.forEach((p, i) => { FIGHTERS['on' + i] = { name: p.name, look: p.look, level: p.level }; }); view.setArena(info.opts.arena);
-    const who = i => ({ id: 'on' + i, el: q[i].el, weapon: q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats }), st = createState({ p1: who(0), p2: who(1), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
-    net = { ses: new Session(st, me), local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: [0, 0], over: false }; begin(st, Math.max(0, me)); body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${q[0].name} gegen ${q[1].name}` : ''; view.menu = null; setPlaying(true); document.activeElement?.blur();
+    const who = i => ({ id: 'on' + i, el: q[i].el, weapon: q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats }), st = createState({ p1: who(0), p2: who(1), ...(n4 ? { p3: who(2), p4: who(3) } : {}), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
+    const bots = room.isHost ? [...q.keys()].filter(i => q[i].bot) : []; // Computergegner rechnet der Gastgeber für alle
+    net = { ses: new Session(st, me, bots), npc: Object.fromEntries(bots.map(i => [i, npcController(info.opts.bots, rnd())])), level: info.opts.bots, team: n4, local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: q.map(() => 0), over: false }; begin(st, Math.max(0, me)); body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${n4 ? 'Team Rot gegen Team Blau' : `${q[0].name} gegen ${q[1].name}`}` : ''; view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   // ---- Gym: Warteraum für alle, die bereit sind. Jeder läuft frei herum, Schläge tun nicht weh. ----
   function gymStart() {
@@ -103,34 +104,40 @@ async function start() {
     if (gym.done && gym.rest > 0) { gym.rest--; return; } if (hit && (!gym.t || gym.done)) { gym.t = 1; gym.dmg = 0; gym.done = false; } if (!gym.t || gym.done) return; gym.dmg += hit; gym.t++;
     if (gym.t >= 1800) { gym.done = true; gym.rest = 90; gym.fresh = gym.dmg > wallet.bag; if (gym.fresh) { wallet.bag = gym.dmg; store(); sound.play({ type: 'level' }); } room.bagScore(gym.dmg); } if (hit || gym.t % 30 === 0 || gym.done) gymText();
   }
-  function gymDraw(dt) { // Mitspieler und ihre Namen
-    view.guests(gymPlayers().filter(p => gym.others.has(p.id)).map(p => ({ id: p.id, key: JSON.stringify(p.look) + p.el, look: p.look, el: p.el, f: gym.others.get(p.id) })), dt); const T = $('tags'), M = [...view.mates]; while (T.children.length < M.length) T.append(document.createElement('b')); while (T.children.length > M.length) T.lastChild.remove();
-    M.forEach(([id, g], i) => { const v = view.v.set(g.x, g.y + 2.05, g.z).project(view.cam), e = T.children[i], n = lobby.room.players.find(p => p.id === id)?.name || ''; if (e.textContent !== n) e.textContent = n; e.hidden = v.z > 1 || Math.abs(v.x) > 1.1; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${((1 - v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; });
+  // Namen über den Köpfen: L = [{ x, y, z, text, cls }]
+  function tags(L) {
+    const T = $('tags'); while (T.children.length < L.length) T.append(document.createElement('b')); while (T.children.length > L.length) T.lastChild.remove();
+    L.forEach((g, i) => { const v = view.v.set(g.x, g.y + 2.05, g.z).project(view.cam), e = T.children[i]; if (e.textContent !== g.text) e.textContent = g.text; if (e.className !== g.cls) e.className = g.cls; e.hidden = v.z > 1 || Math.abs(v.x) > 1.1; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${Math.max(g.top || 0, (1 - v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; });
   }
+  function gymDraw(dt) { // Mitspieler und ihre Namen
+    view.guests(gymPlayers().filter(p => gym.others.has(p.id)).map(p => ({ id: p.id, key: JSON.stringify(p.look) + p.el, look: p.look, el: p.el, f: gym.others.get(p.id) })), dt);
+    tags([...view.mates].map(([id, g]) => ({ x: g.x, y: g.y, z: g.z, text: lobby.room.players.find(p => p.id === id)?.name || '', cls: '' })));
+  }
+  const teamDraw = () => tags(s.f.flatMap((f, i) => i === view.me || f.hp <= 0 ? [] : [{ ...view.views[i].root.position, y: f.y - .1, top: 124, text: (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + FIGHTERS[f.id].name, cls: teamOf(i) ? 'b' : 'r' }]));
   function onlineTick() {
-    const N = net, S = N.ses, room = lobby.room; if (!room) return; prev = pos(); let ev = S.tick(() => controllers[0].read(s, N.local)); if (N.local < 0) for (let k = Math.min(3, Math.floor((Math.min(S.confirmed(0), S.confirmed(1)) - S.cur) / 20)); ev && k-- > 0;) ev.push(...(S.tick() || []));
+    const N = net, S = N.ses, room = lobby.room; if (!room) return; prev = pos(); const watch = !S.own.size; let ev = S.tick(p => p === N.local ? controllers[0].read(s, p) : N.npc[p].read(S.s, p)); if (watch) for (let k = Math.min(3, Math.floor((S.safe - S.cur) / 20)); ev && k-- > 0;) ev.push(...(S.tick() || []));
     s = S.s; if (ev) { N.stuck = 0; present(ev); } else N.stuck++; N.n++;
-    if (N.over) return; if (N.local >= 0 && N.n % 2 === 0) room.send(S.packet());
-    const wait = N.local >= 0 && N.stuck > 45; if (wait !== N.wait) { N.wait = wait; body.toggle('waiting', wait); if (wait) $('overtext').textContent = 'Warte auf den anderen …'; }
-    N.seen[0]++; N.seen[1]++; // Schritte ohne Nachricht
+    if (N.over) return; if (N.n % 2 === 0) for (const p of S.own) room.send(S.packet(p));
+    const wait = !watch && N.stuck > 45; if (wait !== N.wait) { N.wait = wait; body.toggle('waiting', wait); if (wait) $('overtext').textContent = N.team ? 'Warte auf die anderen …' : 'Warte auf den anderen …'; }
+    for (const p of S.others) N.seen[p]++; // Schritte ohne Nachricht
     if (room.isHost) {
-      if (N.n % 6 === 0) { const c = Math.min(S.confirmed(0), S.confirmed(1)); if (c > N.fed) { room.feed(N.fed, S.inputs[0].slice(N.fed, c), S.inputs[1].slice(N.fed, c)); N.fed = c; } }
-      if (s.phase === 'done' && S.dirty === Infinity && S.cur <= Math.min(S.confirmed(0), S.confirmed(1)) + 1) { room.finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); return; }
-      for (const p of [0, 1]) if (p !== N.local && N.seen[p] > 900) { toast('Verbindung verloren'); room.forfeit(1 - p); return; } // 15 Sekunden Stille
-    } else if (N.local >= 0 && N.seen[1 - N.local] > 1500) { lobby.leave(); $('oinfo').textContent = 'Die Verbindung ist abgebrochen.'; menu.show('online'); }
+      if (N.n % 6 === 0) { const c = S.safe; if (c > N.fed) { room.feed(N.fed, S.inputs.map(I => I.slice(N.fed, c))); N.fed = c; } }
+      if (s.phase === 'done' && S.dirty === Infinity && S.cur <= S.safe + 1) { room.finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); return; }
+      for (const p of S.others) if (N.seen[p] > 900) { if (!N.team) toast('Verbindung verloren'); room.lost(p); if (!N.team) return; } // 15 Sekunden Stille
+    } else if (N.local >= 0 && Math.min(...S.others.map(p => N.seen[p])) > 1500) { lobby.leave(); $('oinfo').textContent = 'Die Verbindung ist abgebrochen.'; menu.show('online'); }
   }
   function onlineEnd(winner) { if (!net || net.over) return; net.over = true; body.remove('waiting'); finish(winner); }
 
   // ---- Ende eines Kampfs: K.o. in Zeitlupe, dann Ergebnis ----
   const TABLE = [['Treffer', 'hits'], ['Schaden', 'dmg'], ['Längste Kombo', 'best'], ['Perfekte Blocks', 'parry'], ['Griffe', 'grab'], ['Spezialtreffer', 'special'], ['Ki-Treffer', 'ki']];
   function finish(winner) {
-    const mode = net ? 'online' : stage >= 0 ? 'arcade' : 'npc', level = stage >= 0 ? ARCADE[stage].level : cfg.level, me = net ? net.local : 0, won = winner === me, res = me < 0 ? { gain: null, text: '' } : award(won, me, mode, level), n = names(), st = s.st[Math.max(0, me)];
-    ended = { winner, me, won, res, state: s, nums: [['rhits', st.hits], ['rdmg', Math.round(st.dmg)], ['rbest', st.best]] }; $('rtitle').textContent = `${me < 0 ? n[winner] + ' gewinnt' : won ? (stage === ARCADE.length - 1 ? 'Arcade geschafft!' : 'Gewonnen!') : 'Verloren'} ${s.f[0].wins} : ${s.f[1].wins}`; $('rn0').textContent = n[0]; $('rn1').textContent = n[1];
-    $('rstats').replaceChildren(...TABLE.map(([t, k]) => { const r = document.createElement('tr'); for (const v of [t, Math.round(s.st[0][k]), Math.round(s.st[1][k])]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); $('rmore').hidden = true; $('rdetails').textContent = 'Mehr';
+    const mode = net ? 'online' : stage >= 0 ? 'arcade' : 'npc', level = stage >= 0 ? ARCADE[stage].level : cfg.level, me = net ? net.local : 0, won = me >= 0 && winner === teamOf(me), res = me < 0 ? { gain: null, text: '' } : award(won, me, mode, level), n = names(), t2 = sides(), st = s.st[Math.max(0, me)];
+    ended = { winner, me, won, res, state: s, nums: [['rhits', st.hits], ['rdmg', Math.round(st.dmg)], ['rbest', st.best]] }; $('rtitle').textContent = `${me < 0 ? t2[winner] + ' gewinnt' : won ? (stage === ARCADE.length - 1 ? 'Arcade geschafft!' : 'Gewonnen!') : 'Verloren'} ${s.f[0].wins} : ${s.f[1].wins}`; $('rhead').replaceChildren(document.createElement('td'), ...n.map((t, i) => { const h = document.createElement('th'); h.textContent = t; if (n.length > 2) h.className = teamOf(i) ? 'b' : 'r'; return h; }));
+    $('rstats').replaceChildren(...TABLE.map(([t, k]) => { const r = document.createElement('tr'); for (const v of [t, ...s.st.map(q => Math.round(q[k]))]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); $('rmore').hidden = true; $('rdetails').textContent = 'Mehr';
     $('rgain').textContent = res.text; $('rnext').textContent = net ? 'Zurück zum Raum' : stage < 0 ? 'Revanche' : !won ? 'Noch einmal' : stage < ARCADE.length - 1 ? 'Nächster Gegner' : 'Zur Übersicht'; ended.next = stage >= 0 && won ? stage + 1 : stage;
     const clip = !!replay.cut(); $('rko').hidden = !clip; $('rclip').hidden = !clip || !canRecord(); $('rclip').textContent = 'Clip aufnehmen'; ended.file = null; setPlaying(false); $('menu').hidden = true; if (clip) watchKo(false); else results();
   }
-  function results() { film = null; view.replay = 0; body.remove('replay'); s = ended.state; prev = pos(); const who = ended.me < 0 ? ended.winner : ended.me; view.menu = { mode: 'p' + (who + 1), off: 1.05, pose: who === ended.winner }; view.fx.clear(); $('menu').hidden = false; menu.show('result'); if (!ended.told) { ended.told = true; tally(); } }
+  function results() { film = null; view.replay = 0; body.remove('replay'); s = ended.state; prev = pos(); const who = ended.me < 0 ? ended.winner : ended.me; view.menu = { mode: 'p' + (who + 1), off: 1.05, pose: teamOf(who) === ended.winner }; view.fx.clear(); $('menu').hidden = false; menu.show('result'); if (!ended.told) { ended.told = true; tally(); } }
   // Ergebnis hochzählen: erst Treffer, Schaden, Kombo, dann der Erfahrungsbalken. Ein Tipp zeigt sofort das Ende.
   let count = null; const smooth = u => 1 - (1 - u) ** 3;
   function tally() {
@@ -168,7 +175,7 @@ async function start() {
     if (count && menu?.screen === 'result') countStep(dt); const live = net && !net.over, run = playing || live;
     if (run) { input.yaw = view.yaw; acc += Math.min(dt, .1) * speed; const N = net; while (acc >= STEP && !film && N === net && (!ended || net)) { acc -= STEP; if (net) { if (net.over) break; onlineTick(); } else tick(); } if (acc > STEP) acc = 0; if (playing) hud.update(s, dt); if (film) return; }
     if (run || view.menu) view.render(s, prev, Math.min(1, acc / STEP), dt, dt * speed);
-    if (gym) gymDraw(dt); if (playing) hud.mark(view.mark);
+    if (gym) gymDraw(dt); else if (playing && s.f.length > 2) teamDraw(); if (playing) hud.mark(view.mark);
   }
   const portrait = matchMedia('(orientation: portrait)');
   const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.25, (now - last) / 1000 || 0); last = now; if ((!portrait.matches || net) && !document.hidden) { frame(Math.min(dt, .1)); if (playing && !opt.eco) view.watch(dt); } };
@@ -233,8 +240,9 @@ async function start() {
   M.addEventListener('wheel', e => { if (view.menu && view.menu.mode !== 'title' && e.target === M) view.menu.pinch = Math.max(.45, Math.min(1.6, (view.menu.pinch || 1) * (1 + Math.sign(e.deltaY) * .08))); }, { passive: true });
   document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => zoom(b.dataset.zoom); });
   lobby = new Lobby({ rules: h => menu.rules(h, 'lobby'), version: $('ver').textContent, me: mine, toast, tick: n => { sound.play({ type: n === 1 ? 'level' : 'coin' }); if (playing) buzz(20); }, ready: () => { lobby.room.setReady(true); gymStart(); }, gym: gymPlaces, hit: gymHit, drawn: gymText, joined: () => { menu.ctx = 'lobby'; menu.show('fighter'); }, show: x => { if (!playing) menu.show(x); }, match: onlineStart, result: onlineEnd,
-    input(p, m) { if (net && !net.over) { net.seen[p] = 0; net.ses.onPacket(p, m); } }, feed(f, a, b) { if (net) { net.seen = [0, 0]; net.ses.receive(0, f, a); net.ses.receive(1, f, b); } },
-    forfeit(w) { toast(net && net.local === w ? 'Der andere ist weg. Du gewinnst!' : net && net.local === 1 - w ? 'Aufgegeben' : 'Der Kampf wurde abgebrochen'); if (net && !net.over) s.f[w].wins = Math.max(s.need, s.f[w].wins); },
+    input(p, m) { if (net && !net.over) { net.seen[p] = 0; net.ses.onPacket(p, m); } }, feed(f, L) { if (net) { net.seen.fill(0); L.forEach((l, p) => net.ses.receive(p, f, l)); } },
+    adopt(p) { if (net && !net.over) { net.npc[p] = npcController(net.level, rnd()); net.ses.adopt(p); } }, out() { if (net && !net.over) { toLobby(); toast('Der Computer spielt für dich weiter'); } },
+    forfeit(w) { toast(net && net.local >= 0 && teamOf(net.local) === w ? (net.team ? 'Das andere Team gibt auf. Ihr gewinnt!' : 'Der andere ist weg. Du gewinnst!') : net && net.local >= 0 ? 'Aufgegeben' : 'Der Kampf wurde abgebrochen'); if (net && !net.over) s.f.forEach((f, i) => { if (teamOf(i) === w) f.wins = Math.max(s.need, f.wins); }); },
     closed() { const was = net || gym; net = null; if (gym) gymLeave(); $('count').hidden = true; body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
   view.onSmash = () => sound.play({ type: 'crate' }); menu.show('start');
   $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
@@ -259,6 +267,6 @@ async function start() {
   addEventListener('hashchange', invite); invite();
   if (/#profil=/.test(location.hash)) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); menu.show('profile'); menu.restore(code); }
   frame(0); if (TEST) await view.loading; document.body.classList.add('ready');
-  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, frame, restart, tick, menu, cfg, go, lobby, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, train(v) { train = v; }, replay }; else requestAnimationFrame(loop);
+  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, frame, restart, tick, menu, cfg, go, lobby, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, train(v) { train = v; }, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
 }
 start().catch(err => { console.error(err); $('error').hidden = false; });

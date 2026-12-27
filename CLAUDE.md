@@ -36,6 +36,8 @@ Freischalten, Tagesaufgaben, Arcade: `js/data/extras.js`, Taler in `wallet` (pro
 Arenen: `ARENAS` und `SETS` in `arena.js`. Einstellungen: `ui/settings.js`. Wiederholung und Clip: `ui/replay.js`. Musik, Ansager, Rufe: `ui/audio.js`.
 Energie-Effekte: `js/render/energy.js` zeichnet zusammenhängende Strahlen (`beam`), Säulen, Kugeln, Druckwellen, Wasserwelle und Blitze; `scenes.js` ruft sie je Takt auf, was nicht mehr aufgerufen wird, verschwindet. Teilchen (`fx.js`) nur als Beiwerk. Bodenschäden: `fx.scar`, nur Optik.
 Mimik: `mimic` in fighter.js setzt böse/Schmerz/Augen zu/Mund auf, gezeichnet im Material (`fighterMaterial`, Attribut `aHead`). Muskelrelief und Finger: `relief` und `hands` in `tools/figuren/figuren.py`.
+2 gegen 2 (nur online): Plätze 0 und 2 sind Team Rot, 1 und 3 Team Blau (`teamOf`, `mateOf`), jeder hat ein Ziel `tg`. Ereignisse mit Opfer tragen `to`, nie `1 - who` rechnen. Trifft ein Spezialangriff und hat der Partner eine volle Stufe, wartet die Szene kurz (`cine.wait`, Ereignis `offer`); drückt er Spezial, wird daraus ein Teamangriff (`TEAM`, Ereignis `team`), Namen der 28 Mischungen in `mixName` (elements.js), Effekte des Partners über `fx2` in view.js. Treffer beider Partner zählen als eine Kombo (`assist`).
+Freie Plätze spielt der Computer, gerechnet beim Gastgeber (`Session.own`). Geht jemand, übernimmt der Computer (`lost` in room.js, `adopt` in rollback.js). `info.p` = Liste der Kämpfer, `sides` = Team je Spieler. Mit 1 gegen 1 darf sich dabei nichts ändern.
 Zuschauer und Flaggen: `crowd.js`. Element-Wirkung: `BEATS` in elements.js (Spezial, Ki, Schläge mit Aura). Regeln: `cleanRules` in fight.js. Weglaufen kostet Ausdauer (`STAM`).
 Titelbild und App-Symbole entstehen aus `tools/titel.html`. Startbildschirm: `manifest.webmanifest`.
 Editor-Teile sind an bekannte Vorbilder nur angelehnt: keine fremden Zeichen, Frisuren oder kompletten Kostüme nachbauen.
@@ -55,6 +57,5 @@ Figuren: sportlich, muskulös, angezogen, nicht sexualisiert (Wunsch des Besitze
 Lokal starten: `python3 -m http.server`
 
 ## Fahrplan
-1. Fertig bis 5.2 (gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik), davor: neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
-2. 2 gegen 2 mit Teamangriffen und gemischten Elementen (Kampflogik kennt bisher nur zwei Kämpfer)
-3. Online-Speicherung der Profile
+1. Fertig bis 5.3 (2 gegen 2 online mit Teamangriffen und gemischten Elementen), davor: gemeinsames Gym, Kamera folgt der eigenen Figur, Skelett-Physik, neues Menü, Tutorial, Training, Folgen, Richtungsangriffe, Kampfstile, Waffen in der Arena, Einlauf, neues Ergebnis
+2. Online-Speicherung der Profile

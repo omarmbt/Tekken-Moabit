@@ -296,3 +296,56 @@ test('Online: Zuschauer kommen mit, auch wenn das allererste Paket verloren geht
   const st = () => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, seed: 3 }), A = new Session(st(), 0), B = new Session(st(), 1), Z = new Session(st(), -1);
   for (let t = 0; t < 300; t++) { A.tick(() => t % 40 < 3 ? IN.PUNCH : 0); B.tick(() => 0); const a = structuredClone(A.packet()), b = structuredClone(B.packet()); A.onPacket(1, b); Z.onPacket(1, b); if (t > 2) { B.onPacket(0, a); Z.onPacket(0, a); } Z.tick(); } assert.ok(Z.cur > 250, 'Zuschauer hängt bei ' + Z.cur);
 });
+
+// ---- 2 gegen 2 ----
+import { teamOf, distance, TEAM } from '../js/sim/fight.js';
+import { mixName } from '../js/data/elements.js';
+const four = (o = {}) => { const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, p3: { id: 'bobo', el: 'water' }, p4: { id: 'nala', el: 'air' }, match: true, rules: { arms: 0, need: 1 }, ...o }); return s; };
+const live4 = o => { const s = four(o); while (s.phase !== 'fight') step(s, 0, 0, 0, 0); return s; };
+const spots = (s, ...P) => { P.forEach(([x, z], i) => { s.f[i].x = x; s.f[i].z = z; }); return s; };
+const play = (s, n, f = () => []) => { const ev = []; for (let t = 0; t < n; t++) { step(s, ...f(t)); ev.push(...s.events); } return ev; };
+test('Team: man trifft Gegner, nie den Partner', () => {
+  const s = spots(live4(), [-.45, 0], [6, 5], [.45, 0], [6, -5]); play(s, 60, t => [t % 14 < 3 ? IN.PUNCH : 0]); assert.equal(s.f[2].hp, 1000);
+  const q = spots(live4(), [-.45, 0], [.45, 0], [-5, 5], [6, -5]), ev = play(q, 30, t => [t > 2 && t < 6 ? IN.PUNCH : 0]); assert.ok(q.f[1].hp < 1000); assert.equal(ev.find(e => e.type === 'hit').to, 1);
+});
+test('Team: Ziel ist der Nächste, Lenken wählt den anderen', () => {
+  const s = spots(live4(), [0, 0], [1.5, 0], [-6, 5], [-2, 0]); play(s, 5); assert.equal(s.f[0].tg, 1); play(s, 40, () => [LEFT]); assert.equal(s.f[0].tg, 3);
+});
+test('Team: Runde endet erst, wenn beide am Boden sind, der Überlebende sucht sich ein neues Ziel', () => {
+  const s = spots(live4(), [-.45, 0], [.45, 0], [-5, 5], [1.6, 0]); s.f[1].hp = 5; s.f[3].hp = 5; play(s, 30, t => [t > 2 && t < 6 ? IN.PUNCH : 0]); assert.equal(s.f[1].hp, 0); assert.equal(s.phase, 'fight'); play(s, 60); assert.equal(s.f[0].tg, 3); assert.equal(s.f[1].state, 'ko');
+  spots(s, [-.45, 0], [5, 5], [-5, 5], [.45, 0]); play(s, 40, t => [t > 2 && t < 6 ? IN.PUNCH : 0]); assert.equal(s.phase, 'over'); assert.deepEqual(s.f.map(f => f.wins), [1, 0, 1, 0]); play(s, 400); assert.equal(s.phase, 'done');
+});
+test('Team: gemeinsame Kombo zählt weiter, gibt beiden Energie und endet nach höchstens 10 Treffern', () => {
+  const s = spots(live4({ rules: { arms: 0, need: 1, time: 0 } }), [-.5, 0], [0, 0], [.5, 0], [8, 6]); const ev = play(s, 34, t => [t > 1 && t < 5 ? IN.PUNCH : 0, 0, t > 11 && t < 15 ? IN.PUNCH : 0]); const a = ev.find(e => e.type === 'assist'); assert.ok(a && a.hits === 2); assert.ok(s.f[0].energy > 10 && s.f[2].energy > 10);
+  const q = spots(live4({ rules: { arms: 0, need: 1, time: 0 } }), [-.5, 0], [0, 0], [.5, 0], [8, 6]); q.f[1].hp = q.f[1].maxHp = 1e6; let best = 0;
+  play(q, 1500, t => [0, 2].map(i => { const f = q.f[i], o = q.f[1]; return (distance(f, o) > .9 ? dirBits(o.x - f.x, o.z - f.z) : 0) | (f.state !== 'attack' && (t + i * 3) % 4 < 2 || f.state === 'attack' && f.connected && t % 2 ? IN.PUNCH : 0); }).flatMap((k, i) => i ? [k] : [k, t > 30 ? IN.BLOCK : 0])); best = Math.max(...q.st.map(x => x.best)); assert.ok(best <= 10, 'Kombo ' + best);
+});
+const joint = (e0, e2, press = true) => { const s = spots(live4(), [-.7, 0], [.7, 0], [-2, 2.5], [8, 6]); s.f[0].energy = e0; s.f[2].energy = e2; s.f[1].hp = s.f[1].maxHp = 3000; const ev = play(s, 330, t => [t > 1 && t < 5 ? IN.SPECIAL : 0, 0, press && s.cine && s.cine.wait < 20 && t % 9 < 3 ? IN.SPECIAL : 0]); return [s, ev, 3000 - s.f[1].hp]; };
+test('Teamangriff: Partner steigt ein, beide zahlen Energie, zusammen mehr Schaden als einzeln', () => {
+  const [s, ev, both] = joint(100, 100), T = ev.find(e => e.type === 'team'); assert.ok(T); assert.deepEqual([T.who, T.mate, T.to, T.id, T.id2], [0, 2, 1, 'fire', 'water']); assert.equal(s.cine, null); assert.ok(s.f[0].energy < 40 && s.f[2].energy < 40); assert.deepEqual([s.f[0].y, s.f[2].y, s.f[2].state], [0, 0, 'idle']);
+  const [q, ev2, alone] = joint(100, 100, false); assert.ok(!ev2.some(e => e.type === 'team')); assert.ok(q.f[2].energy >= 100); assert.equal(alone, 180); assert.ok(both > 2 * alone, `${both} ${alone}`); assert.ok(both <= 1000);
+  assert.ok(!joint(100, 50)[1].some(e => e.type === 'offer')); const max = joint(300, 300)[2]; assert.ok(max > both && max <= 920, 'höchstens ' + max);
+});
+test('Teamangriff: jedes Paar läuft sauber durch und hat einen eigenen Namen', () => {
+  const E = Object.keys(ELEMENTS), N = new Set(); for (const a of E) for (const b of E) { assert.equal(mixName(a, b), mixName(b, a)); assert.ok(mixName(a, b)); N.add(mixName(a, b)); const s = spots(live4(), [8.4, 6], [9.2, 6.6], [7, 6.6], [-8, -6]); s.f[0].el = a; s.f[2].el = b; s.f[0].energy = s.f[2].energy = 300; let n = 0; play(s, 300, t => [t > 1 && t < 5 ? IN.SPECIAL : 0, 0, s.cine?.wait ? IN.SPECIAL : 0]).forEach(e => { n += e.type === 'team'; }); assert.equal(n, 1, a + b); for (const f of s.f) assert.ok(Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z && f.y === 0); }
+  assert.equal(N.size, 28);
+});
+test('Team: Computerkämpfe enden, bleiben gleich und nutzen Teamangriffe', () => {
+  let team = 0, assist = 0; const W = [0, 0]; for (let k = 1; k <= 8; k++) { const mk = () => [four({ items: true, rules: { arms: 1, need: 1 }, seed: k }), [0, 1, 2, 3].map(i => npcController('strong', k * 9 + i))], [a, A] = mk(), [b, B] = mk(); for (let t = 0; t < 9000 && a.phase !== 'done'; t++) { step(a, ...A.map((c, i) => c.read(a, i))); step(b, ...B.map((c, i) => c.read(b, i))); for (const e of a.events) { team += e.type === 'team'; assist += e.type === 'assist'; } for (const f of a.f) assert.ok(Number.isFinite(f.x + f.y + f.z) && (f.y >= 0 || a.cine)); } assert.equal(a.phase, 'done'); assert.equal(JSON.stringify(a), JSON.stringify(b)); W[a.f[0].wins ? 0 : 1]++; }
+  console.log('2 gegen 2, Siege', W.join(':'), 'Teamangriffe', team, 'gemeinsame Treffer', assist); assert.ok(team > 0 && assist > 0);
+});
+test('Team: Zufallseingaben zu viert, nichts bleibt hängen', () => {
+  let r = 5; const rnd = () => (r = r * 48271 % 2147483647); for (let k = 1; k <= 6; k++) { const s = four({ items: true, seed: k, rules: { arms: 1, need: 2, time: 30 } }); let I = [0, 0, 0, 0]; for (let t = 0; t < 26000 && s.phase !== 'done'; t++) { if (t % 6 === 0) I = I.map(() => rnd() % 33 << 11 | rnd() & 2032); step(s, ...I); if (t % 7 === 0) for (const f of s.f) assert.ok(f.sf < 400 || ['idle', 'crouch', 'block', 'cblock', 'walk', 'run', 'fly', 'ko', 'cineA', 'cineD'].includes(f.state), f.state); } assert.equal(s.phase, 'done'); }
+});
+test('Online zu viert: drei Geräte, ein Computergegner, Verlust, und einer verschwindet mittendrin', () => {
+  let r = 31; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647; const mk = () => four({ items: true, seed: 8, rules: { arms: 1, need: 3 } });
+  const S = [new Session(mk(), 0, [3]), new Session(mk(), 1), new Session(mk(), 2)], Z = new Session(mk(), -1), ai = [0, 1, 2, 3].map(i => npcController('strong', 20 + i)), net = []; let fed = 0; const put = (t, to, p, m) => { if (rnd() > .15) net.push([t + 3 + Math.floor(rnd() * 5), to, p, structuredClone(m)]); };
+  for (let t = 0; t < 4200; t++) {
+    if (t === 2000) { S[0].adopt(2); S[2] = null; }
+    S.forEach((q, i) => { if (!q || rnd() < .03) return; q.tick(p => ai[p].read(q.s, p)); for (const p of q.own) { const m = q.packet(p); if (i === 0) { for (const g of [1, 2]) if (S[g]) put(t, g, p, m); } else put(t, 0, p, m); } });
+    for (let k = net.length - 1; k >= 0; k--) if (net[k][0] <= t) { const [, to, p, m] = net.splice(k, 1)[0]; if (!S[to]) continue; if (to === 0 && S[0].own.has(p)) continue; S[to].onPacket(p, m); if (to === 0) for (const g of [1, 2]) if (g !== p && S[g]) put(t, g, p, m); }
+    const n = S[0].safe; if (n > fed + 6) { S[0].inputs.forEach((I, p) => Z.receive(p, fed, I.slice(fed, n))); fed = n; } while (Z.tick() !== null);
+  }
+  const n = Math.min(S[0].safe, S[1].safe); assert.ok(n > 3000, 'nur ' + n); for (const p of [0, 1, 2, 3]) assert.deepEqual(S[0].inputs[p].slice(0, n), S[1].inputs[p].slice(0, n), 'Tasten ' + p);
+  const ref = mk(); for (let f = 0; f < Z.cur; f++) step(ref, ...S[0].inputs.map(I => I[f])); assert.equal(Z.sum(), Z.sum(ref)); for (const q of [S[0], S[1]]) { q.tick(() => 0); const f = Math.min(q.safe, q.cur) - 1; if (q.saved.has(f) && q.dirty === Infinity) { const x = mk(); for (let k = 0; k < f; k++) step(x, ...S[0].inputs.map(I => I[k])); assert.equal(q.sum(q.saved.get(f)), q.sum(x)); } }
+});

@@ -42,7 +42,7 @@ export class Sound {
     const S = window.speechSynthesis; if (!this.on || !opt.voice || !S) return; const v = S.getVoices().find(q => q.lang?.toLowerCase().startsWith('de')); if (!v) return;
     S.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.pitch = .55; u.rate = 1.15; u.volume = .9; S.speak(u);
   }
-  announce(e, names) { switch (e.type) { case 'round': this.say(e.last ? 'Letzte Runde' : 'Runde ' + e.n); break; case 'go': this.say('Kampf!'); break; case 'time': this.say('Die Zeit ist um'); break; case 'parry': this.say('Perfekt!'); break; case 'duel': this.say('Strahlenduell!'); break; case 'hit': if (e.ko) this.say('K.O.!'); break; case 'match': this.say(names[e.winner].toLowerCase() + ' gewinnt!'); break; } }
+  announce(e, names) { switch (e.type) { case 'round': this.say(e.last ? 'Letzte Runde' : 'Runde ' + e.n); break; case 'go': this.say('Kampf!'); break; case 'time': this.say('Die Zeit ist um'); break; case 'parry': this.say('Perfekt!'); break; case 'duel': this.say('Strahlenduell!'); break; case 'team': this.say('Teamangriff!'); break; case 'hit': if (e.ko) this.say('K.O.!'); break; case 'match': this.say(names[e.winner].toLowerCase() + ' gewinnt!'); break; } }
   // Kampfruf: Stimmband-Ton durch zwei Vokalfilter. pitch je Figur
   shout(pitch, kind) {
     const c = this.ctx, t = c.currentTime, long = kind === 'ko' ? .55 : kind === 'big' ? .34 : .13 + Math.random() * .06, o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; const p = pitch * (.94 + Math.random() * .12); o.frequency.setValueAtTime(p * (kind === 'hurt' ? 1.35 : 1.1), t); o.frequency.exponentialRampToValueAtTime(p * (kind === 'big' ? 1.5 : .75), t + long);
@@ -56,7 +56,7 @@ export class Sound {
   tone(v, len, type, f0, f1, delay = 0) { const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); o.connect(this.env(v, t, len)); o.start(t); o.stop(t + len); }
   play(e) {
     if (!this.ctx || !this.on || this.ctx.state !== 'running') return;
-    const r = .92 + Math.random() * .16, P = this.pitch || [120, 200], me = P[e.who], ot = P[1 - e.who];
+    const r = .92 + Math.random() * .16, P = this.pitch || [120, 200], me = P[e.who], ot = P[e.to ?? 1 - e.who];
     if (me && opt.voice) { if (e.type === 'whoosh' && Math.random() < .35) this.shout(me, 'hit'); else if (e.type === 'cine' || e.type === 'rage' || e.type === 'duel') this.shout(me, 'big'); else if (e.type === 'hit' && (e.ko || e.power >= 9 && Math.random() < .6)) this.shout(ot, e.ko ? 'ko' : 'hurt'); }
     switch (e.type) {
       case 'whoosh': this.noise(.22, .13, 'bandpass', 700 * r, 2200 * r); break;
@@ -91,6 +91,9 @@ export class Sound {
       case 'ui': this.tone(.12, .06, 'square', 520, 640); break;
       case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240);
         ({ bolt: () => [.3, .6, .85, 1.1, 1.8].forEach(d => { this.noise(.6, .12, 'highpass', 2500, 900, d); this.tone(.3, .12, 'square', 1500, 120, d); }), ghost: () => [0, .5, 1].forEach(d => this.tone(.2, .6, 'sine', 320, 720, d)), dark: () => this.tone(.5, 1.4, 'triangle', 150, 32), earth: () => [.35, 1, 1.25].forEach(d => this.noise(.9, .3, 'lowpass', 500, 60, d)), water: () => this.noise(.6, 1.9, 'lowpass', 1400, 400, .3), air: () => this.noise(.5, 1.8, 'bandpass', 500, 1800, .1) })[e.id]?.(); break;
+      case 'offer': [880, 1175].forEach((f, i) => this.tone(.2, .16, 'square', f, f, i * .07)); break;
+      case 'team': [131, 196, 262, 392].forEach((f, i) => this.tone(.3, .8, 'sawtooth', f, f * 2, i * .05)); this.noise(.8, 1, 'bandpass', 300, 3400); break;
+      case 'assist': this.tone(.1, .1, 'triangle', 988, 1319); break;
       case 'slam': if (e.level === 3) { this.tone(1, 1.8, 'sine', 70, 20); this.noise(1, 2.2, 'lowpass', 1200, 40, .05); } this.tone(1, .9, 'sine', 95, 26); this.noise(1, 1.1, 'lowpass', 1800, 60); this.noise(.5, .25, 'highpass', 900, 500); break;
       case 'block': this.tone(.25, .07, 'square', 320 * r, 170); this.noise(.28, .06, 'highpass', 1800, 2400); break;
       case 'jump': this.noise(.12, .12, 'bandpass', 420, 900); break;
