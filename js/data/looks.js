@@ -6,10 +6,12 @@ export const OPTIONS = {
   hat: [['', 'Ohne'], ['strohhut', 'Strohhut'], ['cap', 'Cap'], ['muetze', 'Mütze'], ['stirnband', 'Stirnband'], ['hijab', 'Hijab'], ['brille', 'Sonnenbrille'], ['maske', 'Kampfmaske'], ['krone', 'Krone']],
   outfit: [['klinge', 'Klingenrüstung'], ['berserker', 'Berserker'], ['wache', 'Schuppenpanzer'], ['jagd', 'Jagdleder'], ['kampfanzug', 'Kampfanzug'], ['schatten', 'Schattenanzug'], ['champion', 'Champion']],
   aura: [['element', 'Element'], ['gold', 'Gold'], ['sterne', 'Sterne'], ['regenbogen', 'Regenbogen']],
+  art: [['strasse', 'Straßenkampf'], ['boxen', 'Boxen'], ['taekwondo', 'Taekwondo'], ['karate', 'Karate'], ['judo', 'Judo'], ['capoeira', 'Capoeira']],
   pose: [['jubel', 'Jubel'], ['muskeln', 'Muskeln'], ['verbeugen', 'Verbeugung'], ['tanz', 'Siegertanz']],
 };
 // Waffen: Schlag-Taste. Alle Figuren können jede Waffe tragen.
 export const WEAPONS = {
+  faust:   { name: 'Fäuste', info: 'Ohne Waffe, schnell und direkt' },
   schwert: { name: 'Schwert', info: 'Ausgewogen, gute Reichweite' },
   hammer:  { name: 'Kriegshammer', info: 'Langsam, aber sehr hart' },
   stab:    { name: 'Kampfstab', info: 'Größte Reichweite, trifft breit' },
@@ -24,7 +26,7 @@ export const COLORS = {
   second: ['#26335c', '#1f1c26', '#5a3a26', '#8e1d24', '#0f5c56', '#2a62c4', '#d9a441', '#e6dfd2'],
 };
 export const SLIDERS = [['tall', 'Größe'], ['muscle', 'Muskeln'], ['broad', 'Breite'], ['fat', 'Gewicht'], ['face', 'Gesicht breit'], ['eyes', 'Augen'], ['nose', 'Nase'], ['chin', 'Kinn'], ['lips', 'Lippen']];
-export const DEFAULT_LOOK = { sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .15, face: .5, eyes: .5, nose: .5, chin: .5, lips: .5, skin: '#cf9a72', hair: '#15100f', eye: '#3a2212', smile: 1, style: 'wild', beard: '', hat: '', outfit: 'kampfanzug', main: '#e07a1f', second: '#26335c', weapon: 'box', aura: 'element', pose: 'jubel' };
+export const DEFAULT_LOOK = { sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .15, face: .5, eyes: .5, nose: .5, chin: .5, lips: .5, skin: '#cf9a72', hair: '#15100f', eye: '#3a2212', smile: 1, style: 'wild', beard: '', hat: '', outfit: 'kampfanzug', main: '#e07a1f', second: '#26335c', weapon: 'faust', aura: 'element', pose: 'jubel', art: 'strasse' };
 
 const has = (list, v) => list.some(([k]) => k === v), hex = v => /^#[0-9a-f]{6}$/i.test(v);
 // Gespeicherte oder fremde Daten prüfen: alles Unbekannte wird durch den Standard ersetzt.

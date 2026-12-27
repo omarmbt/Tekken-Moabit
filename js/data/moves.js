@@ -11,33 +11,47 @@
 // lunge   Vorwärtsbewegung bis zum Treffer
 // chain   Folgeangriffe je Taste        limb    womit getroffen wird (für Effekte)
 export const MOVES = {
-  jab:    { name: 'Führhand',     start: 5,  active: 3, rec: 11, dmg: 40, reach: 1.12, y: [1.2, 1.6],  level: 'high', stun: 20, bstun: 12, push: .045, stop: 5,  lunge: .03, limb: 'handL', chain: { punch: 'cross' } },
+  jab:    { name: 'Führhand',     start: 5,  active: 3, rec: 11, dmg: 40, reach: 1.12, y: [1.2, 1.6],  level: 'high', stun: 20, bstun: 12, push: .045, stop: 5,  lunge: .03, limb: 'handL', chain: { punch: 'cross', kick: 'knee' } },
   cross:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', chain: { punch: 'hook', kick: 'high' } },
   hook:   { name: 'Haken',        start: 9,  active: 3, rec: 22, dmg: 95, reach: 1.12, y: [1.0, 1.6],  level: 'mid',  stun: 26, bstun: 16, push: .11,  stop: 11, lunge: .05, limb: 'handL', knock: true },
-  kick:   { name: 'Mittelkick',   start: 10, active: 3, rec: 17, dmg: 70, reach: 1.42, y: [0.7, 1.3],  level: 'mid',  stun: 24, bstun: 15, push: .06,  stop: 7,  lunge: .03, limb: 'footR', chain: { kick: 'spin' } },
+  kick:   { name: 'Mittelkick',   start: 10, active: 3, rec: 17, dmg: 70, reach: 1.42, y: [0.7, 1.3],  level: 'mid',  stun: 24, bstun: 15, push: .06,  stop: 7,  lunge: .03, limb: 'footR', chain: { kick: 'kick2', punch: 'cross' } },
   spin:   { name: 'Drehkick',     start: 13, active: 4, rec: 23, dmg: 105, reach: 1.45, y: [0.8, 1.7], level: 'mid',  stun: 28, bstun: 17, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true, wide: .75 },
   high:   { name: 'Kopfkick',     start: 11, active: 3, rec: 24, dmg: 110, reach: 1.4, y: [1.1, 1.8],  level: 'high', stun: 28, bstun: 16, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true },
-  upper:  { name: 'Aufwärtshaken', start: 9, active: 4, rec: 25, dmg: 80, reach: 1.12, y: [0.6, 1.9],  level: 'mid',  stun: 30, bstun: 14, push: .022, stop: 10, lunge: .045, limb: 'handR', launch: .152 },
+  upper:  { name: 'Aufwärtshaken', start: 9, active: 4, rec: 25, dmg: 80, reach: 1.12, y: [0.6, 1.9],  level: 'mid',  stun: 30, bstun: 14, push: .010, stop: 10, lunge: .045, limb: 'handR', launch: .152 },
   sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true, wide: .8 },
   apunch: { name: 'Sprungschlag', start: 6,  active: 8, rec: 10, dmg: 60, reach: 1.1,  y: [0, 1.4],    level: 'mid',  stun: 24, bstun: 14, push: .05,  stop: 7,  lunge: 0,   limb: 'handR', air: true },
   akick:  { name: 'Sprungkick',   start: 7,  active: 9, rec: 10, dmg: 75, reach: 1.3,  y: [-.2, 1.2],  level: 'mid',  stun: 26, bstun: 15, push: .07,  stop: 8,  lunge: 0,   limb: 'footR', air: true },
+  // Richtung + Knopf: der erste Schlag sieht anders aus, danach gehen dieselben Folgen weiter
+  fpunch: { name: 'Ellbogen',     start: 9,  active: 3, rec: 17, dmg: 58, reach: 1.2,  y: [1.0, 1.6],  level: 'mid',  stun: 27, bstun: 15, push: .05,  stop: 8,  lunge: .07, limb: 'handR', chain: { punch: 'cross', kick: 'knee' } },
+  upunch: { name: 'Überkopfschlag', start: 14, active: 4, rec: 20, dmg: 78, reach: 1.2, y: [.4, 1.9],  level: 'mid',  stun: 32, bstun: 19, push: .03,  stop: 10, lunge: .03, limb: 'handR', wide: .5, crush: 2, chain: { kick: 'knee' } },
+  bpunch: { name: 'Rückfaust',    start: 11, active: 4, rec: 19, dmg: 66, reach: 1.28, y: [1.1, 1.7],  level: 'high', stun: 28, bstun: 15, push: .05,  stop: 8,  lunge: .02, limb: 'handR', wide: .9, chain: { punch: 'hook', kick: 'spin' } },
+  fkick:  { name: 'Stoßkick',     start: 12, active: 3, rec: 19, dmg: 68, reach: 1.62, y: [.7, 1.4],   level: 'mid',  stun: 28, bstun: 17, push: .07,  stop: 8,  lunge: .055, limb: 'footR', chain: { kick: 'kick2', punch: 'cross' } },
+  ukick:  { name: 'Axtkick',      start: 16, active: 4, rec: 22, dmg: 94, reach: 1.42, y: [.3, 1.9],   level: 'mid',  stun: 34, bstun: 20, push: .02,  stop: 11, lunge: .03, limb: 'footR', crush: 2, chain: { punch: 'upper' } },
+  bkick:  { name: 'Rückwärtskick', start: 14, active: 3, rec: 24, dmg: 104, reach: 1.58, y: [.7, 1.5], level: 'mid',  stun: 28, bstun: 18, push: .16,  stop: 12, lunge: .02, limb: 'footR', knock: true },
+  // Zwischenschritte der Folgen
+  knee:   { name: 'Kniestoß',     start: 8,  active: 3, rec: 18, dmg: 50, reach: 1.12, y: [.7, 1.4],   level: 'mid',  stun: 29, bstun: 15, push: .03,  stop: 7,  lunge: .06, limb: 'footR', chain: { punch: 'upper', kick: 'spin' } },
+  kick2:  { name: 'Doppelkick',   start: 8,  active: 3, rec: 20, dmg: 52, reach: 1.45, y: [.9, 1.6],   level: 'mid',  stun: 34, bstun: 15, push: .035, stop: 7,  lunge: .05, limb: 'footR', chain: { kick: 'spin', punch: 'cross', jump: 'hop' } },
+  hop:    { name: 'Absprung',     start: 5,  active: 0, rec: 22, dmg: 0,  reach: 0,    y: [0, 0],      level: 'mid',  stun: 0,  bstun: 0,  push: 0,    stop: 0,  lunge: 0, limb: 'footR', air: true, hop: true, chain: { kick: 'tornado', punch: 'apunch' } },
+  tornado:{ name: 'Tornadokick',  start: 8,  active: 7, rec: 12, dmg: 112, reach: 1.6, y: [-.7, 1.4],  level: 'mid',  stun: 30, bstun: 18, push: .15,  stop: 14, lunge: 0, limb: 'footR', air: true, knock: true, wide: .8 },
   special:{ name: 'Spezialangriff', start: 18, active: 5, rec: 28, dmg: 60, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 100, fx: true, cine: true },
 };
 
 // Waffen ersetzen die Schläge. Nicht genannte Werte kommen vom Faustschlag.
 MOVES.throw = { name: 'Griff', start: 6, active: 3, rec: 20, dmg: 120, reach: 1.2, y: [.5, 1.6], level: 'mid', stun: 0, bstun: 0, push: .07, stop: 6, lunge: .05, limb: 'handR', grab: true };
 const ARMED = {
+  faust:   { jab: { start: 6, rec: 12, dmg: 24, reach: 1.05 }, cross: { start: 7, rec: 15, dmg: 35, reach: 1.11 }, hook: { start: 10, rec: 23, dmg: 64, reach: 1.05 }, upper: { start: 9, dmg: 62, reach: 1.08 }, apunch: { dmg: 56 } },
   schwert: { jab: { name: 'Hieb', start: 6, rec: 10, dmg: 46, reach: 1.55, stun: 23, stop: 6 }, cross: { name: 'Aufwärtsschnitt', start: 8, dmg: 60, reach: 1.6, stun: 27, stop: 7 }, hook: { name: 'Spaltschlag', start: 13, dmg: 102, reach: 1.7, stun: 28 }, upper: { name: 'Steigende Klinge', start: 10, dmg: 85, reach: 1.5 }, apunch: { name: 'Sturzhieb', reach: 1.45, dmg: 65 } },
   hammer:  { jab: { name: 'Hammerstoß', start: 8, rec: 14, dmg: 74, reach: 1.7, stun: 29, stop: 9, push: .06 }, cross: { name: 'Hammerschwung', start: 11, rec: 18, dmg: 88, reach: 1.75, stun: 35, stop: 11, push: .07, wide: .6, armor: 1 }, hook: { name: 'Erdspalter', start: 19, rec: 26, dmg: 152, reach: 1.65, stop: 17, push: .16, wide: .6, armor: 1 }, upper: { name: 'Himmelsschlag', start: 13, rec: 26, dmg: 110, reach: 1.45, stop: 13, launch: .165, armor: 1 }, apunch: { name: 'Fallhammer', start: 10, dmg: 92, reach: 1.35, stop: 11 } },
   stab:    { jab: { name: 'Stabstoß', start: 6, rec: 10, dmg: 42, reach: 1.85, stun: 23 }, cross: { name: 'Stabschwung', start: 8, dmg: 53, reach: 1.75, stun: 28, wide: .8 }, hook: { name: 'Wirbelstab', start: 14, dmg: 95, reach: 1.75, wide: 1.1, active: 5 }, upper: { name: 'Hebestoß', start: 10, dmg: 78, reach: 1.6 }, apunch: { name: 'Luftwirbel', reach: 1.6, dmg: 60, wide: .7 } },
   bogen:   { jab: { name: 'Bogenhieb', start: 6, dmg: 38, reach: 1.25, limb: 'handL' }, cross: { name: 'Pfeilstich', start: 6, dmg: 48, reach: 1.2 }, hook: { name: 'Nahschuss', start: 13, dmg: 92, reach: 1.7, stun: 28 }, upper: { name: 'Pfeilheber', dmg: 72 }, apunch: { name: 'Luftstich', dmg: 55 } },
-  box:     { jab: { start: 5, rec: 11, dmg: 28, reach: 1.08 }, cross: { start: 6, rec: 14, dmg: 40, reach: 1.14 }, hook: { start: 9, rec: 23, dmg: 74, reach: 1.08 }, upper: { start: 9, dmg: 65, reach: 1.08 }, apunch: { dmg: 56 } },
+  box:     { jab: { start: 5, rec: 11, dmg: 23, reach: 1.02 }, cross: { start: 6, rec: 14, dmg: 33, reach: 1.06 }, hook: { start: 9, rec: 23, dmg: 60, reach: 1.02 }, upper: { start: 9, dmg: 60, reach: 1.06 }, apunch: { dmg: 54 } },
 };
-export const WEAPON_MOVES = ['jab', 'cross', 'hook', 'upper', 'apunch'];
-for (const [w, set] of Object.entries(ARMED)) for (const id of WEAPON_MOVES) {
-  const m = { ...MOVES[id], ...set[id], base: id, weapon: w };
-  if (m.chain) m.chain = Object.fromEntries(Object.entries(m.chain).map(([k, v]) => [k, WEAPON_MOVES.includes(v) ? w + '_' + v : v]));
-  MOVES[w + '_' + id] = m;
+export const WEAPON_MOVES = ['jab', 'cross', 'hook', 'upper', 'apunch'], TURNED = { fpunch: 'jab', upunch: 'hook', bpunch: 'cross' }; // TURNED: Richtungsschlag und die Haltung, die er mit Waffe nutzt
+const ARMABLE = id => WEAPON_MOVES.includes(id) || id in TURNED;
+export const armed = (weapon, id) => ARMABLE(id) ? weapon + '_' + id : id;
+for (const [w, set] of Object.entries(ARMED)) {
+  for (const id of WEAPON_MOVES) MOVES[w + '_' + id] = { ...MOVES[id], ...set[id], base: id, weapon: w };
+  for (const [id, like] of Object.entries(TURNED)) { const m = MOVES[id], a = MOVES[like], b = MOVES[w + '_' + like]; MOVES[w + '_' + id] = { ...m, base: id, weapon: w, pose: like, start: m.start + b.start - a.start, dmg: Math.round(m.dmg * b.dmg / a.dmg), reach: Math.max(m.reach + (b.reach - a.reach), b.reach), wide: Math.max(m.wide || .42, b.wide || .42), stop: Math.max(m.stop, b.stop), limb: b.limb, ...(w === 'faust' || w === 'box' ? {} : { name: { fpunch: 'Vorstoß', upunch: 'Überkopfhieb', bpunch: 'Rundumschlag' }[id] }) }; }
 }
 // Geschosse: Ki-Bomben kosten etwas Energie, Pfeile nichts, sind dafür langsamer nachgeladen.
 export const SHOTS = {
@@ -77,10 +91,31 @@ export const CINES = {
     d: [[14, 0, 0, 0], [32, 0, -2.1, 0, 'i'], [44, 0, -2.1, 0], [58, 0, 2.6, 0, 'o'], [101, 0, 2.7, 0, 'l'], [111, .3, 0, 0, 'i']] },
 };
 
-// Welche Taste löst in welcher Haltung welchen Angriff aus?
+// Welche Taste löst in welcher Haltung oder Richtung welchen Angriff aus?
 const MOVE_FOR = {
   stand:  { punch: 'jab',    kick: 'kick',  special: 'special' },
+  fwd:    { punch: 'fpunch', kick: 'fkick', special: 'special' },
+  up:     { punch: 'upunch', kick: 'ukick', special: 'special' },
+  back:   { punch: 'bpunch', kick: 'bkick', special: 'special' },
   crouch: { punch: 'upper',  kick: 'sweep', special: 'special' },
   air:    { punch: 'apunch', kick: 'akick' },
 };
-export const moveFor = (weapon, stance, button) => { const id = MOVE_FOR[stance][button]; return id && WEAPON_MOVES.includes(id) ? weapon + '_' + id : id; };
+export const moveFor = (weapon, stance, button) => { const id = MOVE_FOR[stance][button]; return id && armed(weapon, id); };
+
+// Zum Lernen im Training: Folgen und Richtungsangriffe. steps = Tasten, moves = was dabei treffen muss (ohne Waffen-Vorsilbe)
+export const COMBOS = [
+  { id: 'kette',   name: 'Straßenkette', steps: ['punch', 'punch', 'punch'], moves: ['jab', 'cross', 'hook'], info: 'Die schnelle Grundfolge. Passt immer.' },
+  { id: 'kopf',    name: 'Kopfjäger', steps: ['punch', 'punch', 'kick'], moves: ['jab', 'cross', 'high'], info: 'Endet mit einem harten Kick zum Kopf.' },
+  { id: 'sturm',   name: 'Kicksturm', steps: ['kick', 'kick', 'kick'], moves: ['kick', 'kick2', 'spin'], info: 'Drei Kicks, der letzte ist ein Drehkick.' },
+  { id: 'tornado', name: 'Tornado', steps: ['kick', 'kick', 'jump', 'kick'], moves: ['kick', 'kick2', 'tornado'], info: 'Nach dem zweiten Kick abspringen und in der Luft noch einmal treten.' },
+  { id: 'zange',   name: 'Zange', steps: ['kick', 'punch', 'kick'], moves: ['kick', 'cross', 'high'], info: 'Unten, Mitte, oben. Schwer zu blocken.' },
+  { id: 'aufzug',  name: 'Aufzug', steps: ['punch', 'kick', 'punch'], moves: ['jab', 'knee', 'upper'], info: 'Schleudert den Gegner hoch. Danach in der Luft weitermachen.' },
+  { id: 'knie',    name: 'Kniebrecher', steps: ['punch', 'kick', 'kick'], moves: ['jab', 'knee', 'spin'], info: 'Kniestoß, dann Drehkick.' },
+  { id: 'finale',  name: 'Element-Finale', steps: ['punch', 'punch', 'special'], moves: ['jab', 'cross', 'special'], info: 'Jede Folge kann im Spezialangriff enden. Dann macht er 15 % mehr Schaden.', energy: true },
+];
+export const TURNS = [
+  { id: 'fk', name: 'Stoßkick', steps: ['vor+kick'], moves: ['fkick'], info: 'Lange Reichweite. Danach geht jede Kick-Folge weiter.' }, { id: 'uk', name: 'Axtkick', steps: ['hoch+kick'], moves: ['ukick'], info: 'Trifft Geduckte und zerrt stark am Block.' },
+  { id: 'dk', name: 'Feger', steps: ['runter+kick'], moves: ['sweep'], info: 'Zieht die Beine weg. Nur geduckt blockbar.' }, { id: 'bk', name: 'Rückwärtskick', steps: ['zurueck+kick'], moves: ['bkick'], info: 'Sehr hart, wirft um.' },
+  { id: 'fp', name: 'Ellbogen', steps: ['vor+punch'], moves: ['fpunch'], info: 'Springt nach vorn, gut als Einstieg.' }, { id: 'up', name: 'Überkopfschlag', steps: ['hoch+punch'], moves: ['upunch'], info: 'Trifft Geduckte und zerrt stark am Block.' },
+  { id: 'dp', name: 'Aufwärtshaken', steps: ['runter+punch'], moves: ['upper'], info: 'Hebt den Gegner in die Luft.' }, { id: 'bp', name: 'Rückfaust', steps: ['zurueck+punch'], moves: ['bpunch'], info: 'Trifft breit, auch wer zur Seite ausweicht.' },
+];

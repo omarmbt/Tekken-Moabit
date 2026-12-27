@@ -16,7 +16,7 @@ export class Session {
   // Eingaben des anderen ab Schritt from. Unbekannte Lücken werden nicht angenommen.
   receive(p, from, list) {
     const I = this.inputs[p]; if (p === this.local || !Array.isArray(list) || !Number.isInteger(from) || from < 0 || from > I.length || list.length > 600) return;
-    for (let k = 0; k < list.length; k++) { const f = from + k; if (f < I.length) continue; const v = list[k] & 0x1ffff; I[f] = v; if (f < this.cur && this.used[p][f] !== v) this.dirty = Math.min(this.dirty, f); }
+    for (let k = 0; k < list.length; k++) { const f = from + k; if (f < I.length) continue; const v = list[k] & 0x7ffff; I[f] = v; if (f < this.cur && this.used[p][f] !== v) this.dirty = Math.min(this.dirty, f); }
   }
   // Paket an den anderen: alles, was er noch nicht bestätigt hat
   packet() { const from = Math.max(0, Math.min(this.ack, this.confirmed(this.local))); return { f: from, i: this.inputs[this.local].slice(from, from + 240), c: this.cur, l: this.lead, a: this.confirmed(1 - this.local) }; }
@@ -35,7 +35,7 @@ export class Session {
     if (this.local < 0) { if (this.cur >= Math.min(this.confirmed(0), this.confirmed(1))) return out.length ? out : null; this.run(out); return out; }
     const behind = this.cur - this.confirmed(1 - this.local); if (behind >= MAX_AHEAD) return out.length ? out : null;
     if (++this.skip > 12 && (this.lead - this.remoteLead) / 2 > 1.5) { this.skip = 0; return out; } // wer vorausläuft, wartet ab und zu einen Takt
-    this.inputs[this.local][this.cur + DELAY] = read() & 0x1ffff; this.run(out); return out;
+    this.inputs[this.local][this.cur + DELAY] = read() & 0x7ffff; this.run(out); return out;
   }
   // Prüfsumme eines Zustands, in dem beide Eingaben sicher sind
   sum(s = this.s) { let h = 7; for (const f of s.f) for (const v of [f.x, f.y, f.z, f.hp, f.energy, f.sf]) h = (h * 31 + Math.round(v * 1000)) % 1000003; return h; }

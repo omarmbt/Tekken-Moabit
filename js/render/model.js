@@ -23,7 +23,7 @@ export function partsOf(L, weapon = L.weapon) {
   }
   if (L.hat) p.push(L.hat); if (L.sex === 'm') { if (L.beard === 'kurz') p.push('bart_kurz'); if (L.beard === 'voll') p.push('bart_voll'); if (L.beard === 'schnurrbart') p.push('schnurrbart'); }
   if (weapon === 'bogen') p.push('koecher');
-  const list = p.map(q => `${L.sex}/${q}.bin`); if (weapon !== 'box') list.push(`w/${weapon}.bin`); return list;
+  const list = p.map(q => `${L.sex}/${q}.bin`); if (weapon !== 'box' && weapon !== 'faust') list.push(`w/${weapon}.bin`); return list;
 }
 
 // ---- Gesicht: Regler aus dem Editor. p = Punkt am Kopf in Ruhe, t = Art (siehe aHead), Ergebnis = Verschiebung ----
@@ -41,6 +41,13 @@ function matrices(rig, joints) { const M = {}; for (const n of rig.names) { cons
 export async function loadModel(L, weapon = L.weapon) {
   const paths = partsOf(L, weapon), [rig, wrig, ...parts] = await Promise.all([get(L.sex + '/gelenke.json', 'json'), get('w/gelenke.json', 'json'), ...paths.map(p => get(p, 'arrayBuffer'))]);
   return { L, weapon, rig, wrig, parts, paths };
+}
+// Einzelne Waffe, die man im Kampf aufhebt. bind = Lage des Waffengelenks in der Grundhaltung (fehlt = lose auf dem Boden)
+export async function loadWeapon(kind, L, bind, wp = 0) {
+  const [wrig, p] = await Promise.all([get('w/gelenke.json', 'json'), get(`w/${kind}.bin`, 'arrayBuffer')]), M = matrices(wrig, wrig.joints).wp.clone().invert(); if (bind) M.premultiply(bind);
+  const pal = [null, lin(L?.skin || '#c98d63'), lin('#201814'), lin(L?.main || '#8a1f26'), lin(L?.second || '#26222c'), lin('#3a2212')], nm = new THREE.Matrix3().setFromMatrix4(M), v = new THREE.Vector3(), N = p.n, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), mat = new Float32Array(N * 3), head = new Float32Array(N * 4), idx = new Uint8Array(N * 4).fill(wp), wei = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) { const a = i * 4, b = i * 3, z = p.mat[a + 3]; v.set(p.lo[0] + p.pos[a] * p.sc[0], p.lo[1] + p.pos[a + 1] * p.sc[1], p.lo[2] + p.pos[a + 2] * p.sc[2]); head[a] = v.x; head[a + 1] = v.y; head[a + 2] = v.z; head[a + 3] = 14; v.applyMatrix4(M).toArray(pos, b); v.set(p.nor[a], p.nor[a + 1], p.nor[a + 2]).applyMatrix3(nm).normalize().toArray(nor, b); for (let c = 0; c < 3; c++) { const q = p.col[a + c] / 255; col[b + c] = z ? pal[z][c] * q / .502 : q ** 2.2; mat[b + c] = p.mat[a + c] / 255; } wei[a] = 1; }
+  const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['aMat', mat, 3], ['aHead', head, 4], ['skinWeight', wei, 4]]) g.setAttribute(k, new THREE.BufferAttribute(a, n)); g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(p.tri), 1)); return g;
 }
 export const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 
@@ -90,7 +97,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aHead', new THREE.BufferAttribute(headA, 4)); g.setAttribute('aMat', new THREE.BufferAttribute(mat, 3));
   g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wei, 4)); g.setIndex(new THREE.BufferAttribute(tri, 1));
   const coarse = (cell, fine, flat) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new THREE.BufferAttribute(cluster(pos, nor, headA, mat, tri, cell, fine, flat), 1)); return q; };
-  return { geometry: g, far: coarse(.0135, .0055), low: coarse(.036, .036, 1), joints: J, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
+  return { geometry: g, wpBind: B1.wp, far: coarse(.0135, .0055), low: coarse(.036, .036, 1), joints: J, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
 }
 
 // Gröbere Dreiecke über denselben Punkten: nahe Punkte mit gleicher Richtung fallen zusammen. Spart auf Entfernung und beim Schatten sehr viel Arbeit.

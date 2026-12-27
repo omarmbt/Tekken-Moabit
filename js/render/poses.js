@@ -92,6 +92,28 @@ const P = Object.fromEntries(Object.entries({
   getup1: from(CROUCH, { pel: [0, -30, 24], sp: [0, 0, -20], sr: [-40, 0, -30], er: [0, 0, 6] }),
 }).map(([k, v]) => [k, make(v)]));
 
+// Richtungsangriffe und Zwischenschritte der Folgen
+Object.assign(P, Object.fromEntries(Object.entries({
+  elb0: from(GUARD, { pel: [0, -44, 0], ch: [0, -24, -4], sr: [-54, 0, 40], er: [0, 0, 138], hl: [8, 0, 46], kl: [0, 0, -60], hr: [-8, 0, -12], kr: [0, 0, -50] }),
+  elb1: from(GUARD, { pel: [0, 22, -4], sp: [0, 18, -12], ch: [0, 34, -12], hd: [0, 0, 14], sr: [-30, 40, 92], er: [0, 0, 142], sl: [12, 0, 48], el: [0, 0, 118], hl: [8, 0, 58], kl: [0, 0, -58], hr: [-8, 0, -44], kr: [0, 0, -6], ox: .14 }),
+  oh0: from(GUARD, { pel: [0, -26, 8], sp: [0, -12, 10], ch: [0, -24, 12], hd: [0, 0, -8], sr: [-30, 0, 186], er: [0, 0, 80], sl: [10, 0, 70], el: [0, 0, 60], hl: [8, 0, 30], kl: [0, 0, -40], hr: [-8, 0, -8], kr: [0, 0, -44] }),
+  oh1: from(GUARD, { pel: [0, 18, -12], sp: [0, 14, -26], ch: [0, 30, -24], hd: [0, 0, 26], sr: [-6, 0, 84], er: [0, 0, 6], sl: [20, 0, 20], el: [0, 0, 100], hl: [10, 0, 66], kl: [0, 0, -70], hr: [-10, 0, -40], kr: [0, 0, -20], ox: .13 }),
+  bf0: from(GUARD, { pel: [0, -20, 0], sp: [0, -10, -6], ch: [0, -24, -6], sr: [20, 0, 84], er: [0, 0, 126], sl: [20, 0, 60], ry: 170 }),
+  bf1: from(GUARD, { pel: [0, 6, 0], sp: [0, 8, -4], ch: [0, 12, -4], sr: [-52, 0, 100], er: [0, 0, 6], sl: [18, 0, 44], el: [0, 0, 116], hl: [10, 0, 40], kl: [0, 0, -44], hr: [-10, 0, -30], kr: [0, 0, -16], ry: 360, ox: .08 }),
+  fk0: from(GUARD, { pel: [0, -6, 6], sp: [0, 0, 2], hr: [-6, 0, 98], kr: [0, 0, -128], ar: [0, 0, 20], hl: [6, 0, 2], kl: [0, 0, -20] }),
+  fk1: from(GUARD, { pel: [0, 6, 20], sp: [0, 4, 2], ch: [0, 4, -8], hd: [0, 0, -8], hr: [0, 0, 78], kr: [0, 0, -2], ar: [0, 0, 24], hl: [0, 0, -18], kl: [0, 0, -14], sl: [30, 0, 40], el: [0, 0, 90], sr: [-34, 0, 10], er: [0, 0, 70], ox: .08 }),
+  ax0: from(GUARD, { pel: [0, 14, 30], sp: [0, 4, 2], ch: [0, 0, -12], hd: [0, 0, -16], hr: [0, 0, 122], kr: [0, 0, -6], ar: [0, 0, 6], hl: [0, 0, -22], kl: [0, 0, -10], sl: [44, 0, 30], el: [0, 0, 70], sr: [-50, 0, 0], er: [0, 0, 40] }),
+  ax1: from(GUARD, { pel: [0, 14, 2], sp: [0, 4, -14], ch: [0, 4, -18], hd: [0, 0, 14], hr: [0, 0, 58], kr: [0, 0, -2], ar: [0, 0, 20], hl: [0, 0, 6], kl: [0, 0, -34], sl: [30, 0, 60], el: [0, 0, 70], sr: [-40, 0, 20], er: [0, 0, 50], ox: .07 }),
+  bk0: from(GUARD, { pel: [0, -30, -6], sp: [0, -10, -10], ch: [0, -10, -10], hr: [-6, 0, 60], kr: [0, 0, -118], hl: [6, 0, 10], kl: [0, 0, -40], ry: 165 }),
+  bk1: from(GUARD, { pel: [0, 34, 36], sp: [0, 8, 8], ch: [0, 8, 2], hd: [0, 0, -24], hr: [0, 0, 74], kr: [0, 0, -2], ar: [0, 0, 26], hl: [0, 0, -34], kl: [0, 0, -16], sl: [50, 0, 10], el: [0, 0, 60], sr: [-30, 0, -40], er: [0, 0, 40], ry: 360 }),
+  kn0: from(GUARD, { sp: [0, 0, -4], ch: [0, 0, -6], sl: [6, 0, 104], el: [0, 0, 30], sr: [-6, 0, 104], er: [0, 0, 30], hr: [-6, 0, -26], kr: [0, 0, -40] }),
+  kn1: from(GUARD, { pel: [0, 16, 14], sp: [0, 6, 0], ch: [0, 4, -8], hd: [0, 0, -4], sl: [10, 0, 58], el: [0, 0, 100], sr: [-10, 0, 52], er: [0, 0, 104], hr: [0, 0, 104], kr: [0, 0, -128], ar: [0, 0, -34], hl: [0, 0, -10], kl: [0, 0, -8], ox: .12 }),
+  k20: from(GUARD, { pel: [0, 20, 18], sp: [0, 6, 2], hr: [-6, 0, 76], kr: [0, 0, -96], ar: [0, 0, -30], hl: [0, 0, -12], kl: [0, 0, -16], sl: [36, 0, 34], sr: [-40, 0, 0] }),
+  hop: from(AIR, { pel: [0, -20, -6], hl: [6, 0, 88], kl: [0, 0, -112], hr: [-6, 0, 50], kr: [0, 0, -112], sl: [40, 0, 90], el: [0, 0, 70], sr: [-44, 0, 80], er: [0, 0, 70] }),
+  tor0: from(AIR, { pel: [0, 0, 6], hl: [10, 0, 30], kl: [0, 0, -96], hr: [-20, 0, 30], kr: [0, 0, -100], ry: 200 }),
+  tor1: from(AIR, { pel: [0, 26, 24], sp: [0, 10, 0], ch: [0, 8, -8], hd: [0, 0, -12], hr: [0, 0, 82], kr: [0, 0, -2], ar: [0, 0, -20], hl: [0, 0, 20], kl: [0, 0, -100], sl: [50, 0, 24], el: [0, 0, 60], sr: [-56, 0, -10], er: [0, 0, 30], ry: 360 }),
+}).map(([k, v]) => [k, make(v)])));
+
 const spinY = (pose, deg) => { const a = pose.slice(); a[RY] = deg; return a; };
 // Vorlauf je Gelenk in Schritten: die Kraft kommt aus Beinen und Hüfte und läuft bis in die Waffe
 const LEAD = new Float32Array(SIZE); for (const [n, v] of Object.entries({ pel: 1.7, hl: 1.2, kl: 1.2, al: 1, hr: 1.2, kr: 1.2, ar: 1, sp: 1.1, ch: .6, hd: .9, el: -.5, er: -.5, wp: -.8 })) LEAD.fill(v, J[n], J[n] + 3); LEAD[OX] = 1; LEAD[RY] = .8;
@@ -164,14 +186,17 @@ const WP = { // je Waffe und Schlag: [Ausholen, Treffen]
   },
 };
 const DRAW = [A('bogen', BODY.windR, { pel: [0, -66, 0], sp: [0, -10, 0], ch: [0, -12, 0], hd: [0, 6, 0], sl: [2, 0, 88], el: [0, 0, 3], wp: [0, 0, -2], sr: [-50, 0, 66], er: [0, 0, 118], hl: [8, 0, 30], kl: [0, 0, -28], hr: [-8, 0, -24], kr: [0, 0, -18] })];
-const KI = w => [make({ ...(w === 'box' ? {} : ARMS[w]), ...BODY.windL, sl: [16, 0, 20], el: [0, 0, 116] }), make({ ...(w === 'box' ? {} : ARMS[w]), ...BODY.hitL, sl: [0, 0, 98], el: [0, 0, 4], sr: [-30, 0, 0], er: [0, 0, 70] })];
-const KIS = Object.fromEntries(['box', ...Object.keys(ARMS)].map(w => [w, KI(w)]));
+const KI = w => [make({ ...ARMS[w], ...BODY.windL, sl: [16, 0, 20], el: [0, 0, 116] }), make({ ...ARMS[w], ...BODY.hitL, sl: [0, 0, 98], el: [0, 0, 4], sr: [-30, 0, 0], er: [0, 0, 70] })];
+const KIS = Object.fromEntries(['box', 'faust', ...Object.keys(ARMS)].map(w => [w, KI(w)]));
 const FLYING = make({ ...AIR, pel: [0, -20, -14], sp: [0, -6, -4], ch: [0, -8, 0], hd: [0, 0, 16], hl: [6, 0, 34], kl: [0, 0, -62], al: [0, 0, -36], hr: [-6, 0, -10], kr: [0, 0, -36], ar: [0, 0, -40], sl: [48, 0, 20], el: [0, 0, 44], sr: [-48, 0, 14], er: [0, 0, 50] });
 const ATTACK = {
   jab: strike(P.jab0, P.jab1, { hold: 2 }), cross: strike(P.cross0, P.cross1), hook: strike(P.hook0, P.hook1, { hold: 6 }),
   kick: strike(P.kick0, P.kick1), high: strike(P.kick0, P.high1, { hold: 5 }), spin: strike(P.spin0, P.spin1, { hold: 4, end: P.spin2 }),
   upper: strike(P.upper0, P.upper1, { base: P.crouch, end: P.guard, hold: 7 }), sweep: strike(P.sweep0, P.sweep1, { base: P.crouch }),
   apunch: strike(P.apunch0, P.apunch1, { base: P.air, hold: 8 }), akick: strike(P.akick0, P.akick1, { base: P.air, hold: 8 }),
+  fpunch: strike(P.elb0, P.elb1), upunch: strike(P.oh0, P.oh1, { hold: 5 }), bpunch: strike(P.bf0, P.bf1, { end: P.spin2 }),
+  fkick: strike(P.fk0, P.fk1), ukick: strike(P.ax0, P.ax1, { hold: 5 }), bkick: strike(P.bk0, P.bk1, { hold: 4, end: P.spin2 }), knee: strike(P.kn0, P.kn1), kick2: strike(P.k20, P.high1),
+  hop: () => [[0, P.crouch], [5, P.hop, 'out'], [30, P.air]], tornado: m => [[0, P.hop], [4, P.tor0], [m.start + 2, P.tor1, 'hit'], [m.start + m.active, P.tor1], [m.start + m.active + m.rec + 3, spinY(P.air, 360)]],
   special: strike(P.spec0, P.spec1, { hold: 9 }),
 };
 const CINE_A = [[0, P.spec1], [20, P.spec1], [32, P.upper0], [40, P.upper1, 'out'], [54, P.upper1], [58, P.apunch0], [62, P.apunch1, 'out'], [66, P.apunch1], [72, P.airL, 'out'], [76, P.airL], [82, P.apunch1, 'out'], [85, P.apunch1], [94, P.ham0], [96, P.ham0], [100, P.ham1, 'out'], [112, P.ham1], [122, P.air], [130, P.crouch], [138, P.crouch], [152, P.guard]];
@@ -212,16 +237,51 @@ const ULTRA = { a: [[0, P.spec1], [12, P.spec1], [20, P.crouch], [28, P.upper1, 
   d: [[0, P.hitHigh], [12, P.hitHigh], [44, P.float], [53, P.float], [55, P.zap], [64, P.float], [67, P.hitLow], [76, P.float], [79, P.zap], [88, P.float], [91, P.hitLow], [100, P.float], [103, P.zap], [116, P.float], [136, P.float], [139, P.flyHit], [147, P.lyingB]] };
 const scenePose = L => L.level === 1 ? QUICK : L.level === 3 ? ULTRA : SCENES[L.el];
 const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id]).map(([id, m]) => {
-  const p = m.weapon && WP[m.weapon]?.[m.base]; if (!p) return [id, ATTACK[m.base || id](m)];
+  const p = m.weapon && WP[m.weapon]?.[m.pose || m.base]; if (!p) return [id, ATTACK[m.base || id](m)];
   const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon], add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
-  const e = add(end); if (p[1][RY] > 200) e[RY] = 360; return [id, strike(p[0], p[1], { base: add(base), end: e, hold: m.base === 'hook' ? 7 : 3 })(m)];
+  const e = add(end); if (p[1][RY] > 200) e[RY] = 360; return [id, strike(p[0], p[1], { base: add(base), end: e, hold: (m.pose || m.base) === 'hook' ? 7 : 3 })(m)];
 }));
 KEYS.throw = [[0, P.guard], [MOVES.throw.start, P.push, 'out'], [MOVES.throw.start + 6, P.push], [MOVES.throw.start + MOVES.throw.active + MOVES.throw.rec, P.guard]]; // Greifen, noch ohne Gegner
+// ---- Kampfstile: gleiche Knöpfe und Werte, andere Haltung, andere Schläge und Tritte, eigene Auftrittsfolge ----
+const G_ = o => from(GUARD, o), ARTS = {
+  strasse: { guard: {}, moves: {} },
+  boxen: { guard: { pel: [0, -36, 0], sp: [0, -8, -10], ch: [0, -8, -14], hd: [0, 0, 16], sl: [4, 0, 74], el: [0, 0, 118], sr: [-4, 0, 58], er: [0, 0, 128], hl: [8, 0, 28], kl: [0, 0, -40], hr: [-10, 0, -20], kr: [0, 0, -36] }, moves: {
+    knee: [G_({ sp: [0, 10, -14], ch: [0, 20, -14], sl: [30, 0, 20], el: [0, 0, 110], hl: [8, 0, 46], kl: [0, 0, -64] }), G_({ pel: [0, -30, -2], sp: [0, -12, -16], ch: [0, -26, -14], sl: [6, 0, 66], el: [0, 0, 76], sr: [-8, 0, 64], er: [0, 0, 128], hl: [8, 0, 50], kl: [0, 0, -62], hr: [-8, 0, -30], ox: .12 })] } }, // Körperhaken statt Knie
+  taekwondo: { guard: { pel: [0, -50, 2], sp: [0, -6, -2], ch: [0, -4, -2], hd: [0, 0, 6], sl: [18, 0, 34], el: [0, 0, 60], sr: [-20, 0, 24], er: [0, 0, 90], hl: [6, 0, 18], kl: [0, 0, -22], hr: [-8, 0, -14], kr: [0, 0, -26] }, moves: {
+    kick: [P.k20, G_({ pel: [0, 46, 40], sp: [0, 12, 8], ch: [0, 6, -10], hd: [0, 0, -26], hr: [0, 0, 78], kr: [0, 0, -2], ar: [0, 0, -34], hl: [0, 0, -36], kl: [0, 0, -8], sl: [30, 0, 10], el: [0, 0, 80], sr: [-40, 0, -30], er: [0, 0, 60] })],
+    high: [P.fk0, G_({ pel: [0, 48, 50], sp: [0, 14, 10], ch: [0, 4, -12], hd: [0, 0, -34], hr: [0, 0, 108], kr: [0, 0, -1], ar: [0, 0, -36], hl: [0, 0, -48], kl: [0, 0, -6], sl: [40, 0, 0], el: [0, 0, 70], sr: [-46, 0, -40], er: [0, 0, 40] })],
+    fkick: [P.fk0, G_({ pel: [0, 64, 24], sp: [0, 16, 2], ch: [0, 10, -6], hd: [0, 0, -12], hr: [0, 0, 82], kr: [0, 0, -1], ar: [0, 0, 24], hl: [0, 0, -22], kl: [0, 0, -10], sl: [20, 0, 20], el: [0, 0, 96], sr: [-40, 0, -20], er: [0, 0, 60], ox: .1 })] } },
+  judo: { guard: { pel: [0, -14, -4], sp: [0, -4, -14], ch: [0, -4, -14], hd: [0, 0, 24], sl: [16, 0, 72], el: [0, 0, 44], sr: [-20, 0, 66], er: [0, 0, 48], hl: [16, 0, 36], kl: [0, 0, -56], hr: [-16, 0, -4], kr: [0, 0, -52] }, moves: {
+    jab: [G_({ sl: [30, 0, 40], el: [0, 0, 96] }), G_({ pel: [0, -30, -4], sp: [0, -10, -12], ch: [0, -20, -12], sl: [0, 0, 96], el: [0, 0, 6], sr: [-14, 0, 66], er: [0, 0, 50], hl: [12, 0, 48], kl: [0, 0, -56], ox: .08 })],
+    kick: [P.kick0, G_({ pel: [0, 22, 6], sp: [0, 6, -8], ch: [0, 6, -14], hd: [0, 0, 10], hr: [8, 0, 46], kr: [0, 0, -6], ar: [0, 0, 10], hl: [6, 0, 4], kl: [0, 0, -36], sl: [10, 0, 92], el: [0, 0, 30], sr: [-20, 0, 80], er: [0, 0, 40], ox: .1 })],
+    hook: [P.push, G_({ pel: [0, 20, -8], sp: [0, 10, -18], ch: [0, 16, -16], hd: [0, 0, 20], sl: [4, 0, 104], el: [0, 0, 6], sr: [-4, 0, 104], er: [0, 0, 6], hl: [10, 0, 66], kl: [0, 0, -66], hr: [-10, 0, -40], kr: [0, 0, -10], ox: .16 })] } },
+  capoeira: { guard: { pel: [6, -20, -6], sp: [0, -10, -16], ch: [0, -10, -8], hd: [0, 0, 24], sl: [50, 0, 50], el: [0, 0, 70], sr: [-24, 0, 70], er: [0, 0, 70], hl: [18, 0, 52], kl: [0, 0, -84], hr: [-20, 0, -26], kr: [0, 0, -36] }, moves: {
+    kick: [from(CROUCH, { pel: [0, -40, -10], sl: [60, 0, 20], el: [0, 0, 20], ry: 150 }), G_({ pel: [16, 40, 56], sp: [0, 10, 6], ch: [0, 8, -4], hd: [0, 0, -30], sl: [70, 0, -40], el: [0, 0, 10], sr: [-60, 0, 30], er: [0, 0, 30], hr: [0, 0, 70], kr: [0, 0, -2], ar: [0, 0, -20], hl: [0, 0, -52], kl: [0, 0, -30], ry: 360 }), 360],
+    high: [from(CROUCH, { pel: [0, -40, -20], sl: [40, 0, 40], el: [0, 0, 10], ry: 120 }), G_({ pel: [10, 40, 78], sp: [0, 10, 10], ch: [0, 8, 0], hd: [0, 0, -40], sl: [50, 0, -70], el: [0, 0, 6], sr: [-70, 0, -40], er: [0, 0, 10], hr: [0, 0, 74], kr: [0, 0, -2], ar: [0, 0, -30], hl: [0, 0, -76], kl: [0, 0, -30], ry: 360 }), 360] } },
+  karate: { guard: { pel: [0, -36, 0], sp: [0, -4, 0], ch: [0, -4, 0], hd: [0, 0, 0], sl: [6, 0, 72], el: [0, 0, 34], sr: [-34, 0, -26], er: [0, 0, 108], hl: [10, 0, 46], kl: [0, 0, -56], hr: [-12, 0, -32], kr: [0, 0, -18] }, moves: {
+    jab: [G_({ pel: [0, -40, 0], sl: [30, 0, -20], el: [0, 0, 104], sr: [-10, 0, 80], er: [0, 0, 40] }), G_({ pel: [0, -20, 0], sp: [0, -8, -2], ch: [0, -20, -2], sl: [0, 0, 98], el: [0, 0, 1], sr: [-34, 0, -30], er: [0, 0, 112], hl: [10, 0, 56], kl: [0, 0, -58], hr: [-12, 0, -44], kr: [0, 0, -6], ox: .1 })],
+    cross: [G_({ pel: [0, -44, 0], sl: [4, 0, 84], el: [0, 0, 20], sr: [-34, 0, -34], er: [0, 0, 112] }), G_({ pel: [0, 0, 0], sp: [0, 10, -2], ch: [0, 24, -2], sr: [0, 0, 98], er: [0, 0, 1], sl: [34, 0, -30], el: [0, 0, 112], hl: [10, 0, 58], kl: [0, 0, -60], hr: [-12, 0, -46], kr: [0, 0, -6], ox: .12 })],
+    hook: [G_({ pel: [0, -40, 0], ch: [0, -30, 0], sr: [-60, 0, 120], er: [0, 0, 110], sl: [6, 0, 96], el: [0, 0, 10] }), G_({ pel: [0, 24, -4], sp: [0, 14, -6], ch: [0, 30, -6], sr: [-20, 0, 92], er: [0, 0, 24], sl: [34, 0, -20], el: [0, 0, 110], hl: [10, 0, 62], kl: [0, 0, -64], hr: [-12, 0, -44], kr: [0, 0, -6], ox: .13 })] } },
+};
+const ART = Object.fromEntries(Object.entries(ARTS).map(([k, a]) => { const g = make({ ...a.guard }), d = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) d[i] = g[i] - PG[i]; const K = {}; for (const [id, [w, h, spin]] of Object.entries(a.moves)) { const W = w instanceof Float32Array ? w : make(w), H = make(h), end = spin ? spinY(PG, 360) : PG; for (const pre of ['', 'faust_', 'box_']) { const m = MOVES[pre + id]; if (m && (pre || !m.weapon)) K[pre + id] = strike(W, H, { end, hold: id === 'high' || id === 'hook' ? 5 : 3 })(m); } } return [k, { d, K }]; }));
+// Auftritt vor dem Kampf: jeder Stil zeigt seine eigene Folge
+const S_ = (list, gap = 13) => { let t = 10; const K = [[0, P.hero]]; for (const [p, d = gap, e = 'out'] of list) { K.push([t, p, e]); t += d; } return K; }, sg = (a, id) => ART[a].K['faust_' + id]?.[3]?.[1] || ART[a].K[id]?.[3]?.[1];
+const SIGN = {
+  strasse: S_([[P.jab1, 9], [P.cross1, 12], [P.kick0, 9], [P.high1, 22], [P.guard, 14], [P.muskel1, 30], [P.hero, 10, 'inout']]),
+  boxen: S_([[P.jab1, 7], [P.cross1, 8], [P.jab1, 7], [P.cross1, 8], [P.hook1, 12], [P.upper1, 18], [P.guard, 12], [P.jubel, 34]]),
+  taekwondo: S_([[P.kick0, 9], [sg('taekwondo', 'kick'), 13], [P.fk0, 8], [sg('taekwondo', 'high'), 24], [spinY(P.spin0, 200), 9, 'lin'], [P.spin1, 20], [spinY(P.guard, 360), 14], [spinY(P.bow, 360), 30]]),
+  judo: S_([[P.bow, 26], [P.hero, 12, 'inout'], [P.push, 12], [P.raise, 16], [P.slamThrow, 22], [make(ARTS.judo.guard), 24]]),
+  capoeira: S_([[spinY(P.crouch, 40), 10], [sg('capoeira', 'kick'), 16, 'lin'], [spinY(P.crouch, 420), 10], [spinY(sg('capoeira', 'high'), 720), 20, 'lin'], [spinY(P.tanz1, 720), 13], [spinY(P.tanz2, 720), 13], [spinY(make(ARTS.capoeira.guard), 720), 20]]),
+  karate: S_([[P.bow, 24], [make(ARTS.karate.guard), 14], [sg('karate', 'jab'), 12], [sg('karate', 'cross'), 14], [P.fk0, 8], [P.fk1, 12], [sg('karate', 'hook'), 26], [make(ARTS.karate.guard), 20]]),
+};
+export const ART_NAMES = Object.keys(ARTS), SIGN_LEN = 130;
+
 // In welchen Zuständen wird die Waffe normal gehalten?
 const HOLDS = new Set(['idle', 'walk', 'run', 'crouch', 'dash', 'jump', 'block', 'cblock', 'bstun', 'getup', 'fly']);
 function withHold(a, w, k = 1) { const h = HOLD[w]; if (h) for (let i = 0; i < SIZE; i++) a[i] += h[i] * k; return a; }
 export function poseFor(f, t, time, walk, loc) {
-  const kicks = f.state === 'attack' && !MOVES[f.move].weapon && !MOVES[f.move].fx, a = poseBase(f, t, time, walk, loc);
+  const kicks = f.state === 'attack' && !MOVES[f.move].weapon && !MOVES[f.move].fx, a = poseBase(f, t, time, walk, loc), free = f.weapon === 'faust' || f.weapon === 'box';
+  if (free && loc.art && (f.state === 'idle' || f.state === 'walk')) { const d = ART[loc.art]?.d; if (d) for (let i = 0; i < SIZE; i++) a[i] += d[i]; if (loc.art === 'capoeira' && f.state === 'idle') { const g = Math.sin(time * 3.1); a[J.pel] += g * 9; a[J.sp] -= g * 6; a[J.hl] += g * 10; a[J.hr] += g * 10; a[J.sl + 2] += g * 26; a[J.sr + 2] -= g * 26; } }
   if (kicks || (HOLDS.has(f.state) && !(f.state === 'jump' && f.jumps === 2 && t < 20))) withHold(a, f.weapon, ['block', 'cblock', 'bstun'].includes(f.state) ? .55 : 1); return a;
 }
 // Greift die zweite Hand an die Waffe? (0 bis 1)
@@ -237,7 +297,8 @@ export const runLift = walk => Math.max(0, Math.sin((walk * .60 * 2 - .52) * Mat
 function poseBase(f, t, time, walk, loc) {
   const s = Math.sin;
   switch (f.state) {
-    case 'attack': return track(KEYS[f.move], t);
+    case 'attack': return track(ART[loc.art]?.K[f.move] || KEYS[f.move], t);
+    case 'sign': track(SIGN[loc.art] || SIGN.strasse, t); return tmp;
     case 'cineA': return track(scenePose(loc).a, t);
     case 'cineD': return track(scenePose(loc).d, t);
     case 'walk': { // Die Schritte selbst macht motion.js, hier nur Rumpf und Arme
@@ -248,7 +309,7 @@ function poseBase(f, t, time, walk, loc) {
       tmp.set(P.run1); const u = walk * .60, L = cyc(RUN_LEG, u), R = cyc(RUN_LEG, u + .5), q = Math.PI * 2 * u; // u = Umlauf, das linke Bein setzt bei 0 auf
       tmp[J.hl + 2] = L[0]; tmp[J.kl + 2] = L[1]; tmp[J.al + 2] = L[2]; tmp[J.hr + 2] = R[0]; tmp[J.kr + 2] = R[1]; tmp[J.ar + 2] = R[2]; tmp[J.pel] = Math.cos(q * 1) * -3;
       const w = Math.cos(q - .5); tmp[J.pel + 1] = -6 + w * 9; tmp[J.sp + 1] = -w * 8; tmp[J.ch + 1] = -w * 15; tmp[J.hd + 1] = -8 + w * 13; tmp[J.pel + 2] = -9 + Math.cos(q * 2) * 2; tmp[J.sp + 2] = -9; tmp[J.ch + 2] = -6 - Math.cos(q * 2) * 2; tmp[J.hd + 2] = 20;
-      const arm = f.weapon === 'box' ? 1 : .38; tmp[J.sl + 2] = 6 - w * 50; tmp[J.sr + 2] = 6 + w * 50 * arm; tmp[J.sl] = 12; tmp[J.sr] = -12; tmp[J.el + 2] = 88 - w * 24; tmp[J.er + 2] = 88 + w * 24 * arm; return tmp;
+      const arm = f.weapon === 'box' || f.weapon === 'faust' ? 1 : .38; tmp[J.sl + 2] = 6 - w * 50; tmp[J.sr + 2] = 6 + w * 50 * arm; tmp[J.sl] = 12; tmp[J.sr] = -12; tmp[J.el + 2] = 88 - w * 24; tmp[J.er + 2] = 88 + w * 24 * arm; return tmp;
     }
     case 'jump': tmp.set(P.air); if (f.jumps === 2) { const u = Math.min(1, t / 24); tmp[J.pel + 2] -= 360 * u * u * (3 - 2 * u); if (u < 1) { tmp[J.hr + 2] = 84; tmp[J.kr + 2] = -112; tmp[J.hl + 2] = 92; tmp[J.kl + 2] = -116; } } return tmp;
     case 'broken': { const w = s(t * .16); lerp(tmp, P.hitHigh, P.float, .45); tmp[J.sp] += w * 14; tmp[J.sp + 2] += Math.cos(t * .16) * 9; tmp[J.hd] += w * 20; tmp[J.sl + 2] = 14; tmp[J.sr + 2] = 6; return tmp; }

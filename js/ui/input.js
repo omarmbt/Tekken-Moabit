@@ -32,6 +32,7 @@ export class Input {
     for (const p of this.pointers.values()) { b |= p.bits; if (p.dx || p.dy) { x = p.dx; y = p.dy; } }
     if (!this.enabled) return 0;
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    if (Math.abs(y) > Math.abs(x) * 1.25 && y) b |= y < 0 ? IN.UP : IN.DOWN; // hoch/runter im Bild, für Richtungsangriffe
     return b | dirBits(x * c + y * s, -x * s + y * c);
   }
 

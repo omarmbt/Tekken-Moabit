@@ -24,7 +24,7 @@ test('Schlag, Schlag, Schlag ist eine echte Kombo', () => {
   assert.deepEqual(hits(ev), ['jab', 'cross', 'hook']); assert.equal(s.combo[0].hits, 3);
 });
 test('Schlag, Schlag, Kick', () => assert.deepEqual(hits(run(fresh(), 80, [[2, IN.PUNCH], [14, IN.PUNCH], [32, IN.KICK]])), ['jab', 'cross', 'high']));
-test('Kick, Kick', () => { const s = fresh(1.2); assert.deepEqual(hits(run(s, 90, [[2, IN.KICK], [18, IN.KICK]])), ['kick', 'spin']); assert.equal(s.combo[0].hits, 2); });
+test('Kick, Kick, Kick', () => { const s = fresh(1.2); assert.deepEqual(hits(run(s, 110, [[2, IN.KICK], [16, IN.KICK], [32, IN.KICK]])), ['kick', 'kick2', 'spin']); });
 test('Aufwärtshaken hebt aus, danach Luftkombo', () => {
   const s = fresh(), ev = run(s, 110, [[0, IN.DUCK, 8], [4, IN.PUNCH], [48, IN.PUNCH], [60, IN.PUNCH]]);
   assert.equal(hits(ev)[0], 'upper'); assert.ok(s.combo[0].hits >= 2, JSON.stringify(hits(ev)));
@@ -85,7 +85,7 @@ test('Laufen in alle Richtungen, Umkreisen und Ausweichen', () => {
   const s = fresh(1.2); run(s, 60, [[0, DEEP, 60]]); assert.ok(s.f[0].z < -1); assert.ok(Math.hypot(s.f[0].fx, s.f[0].fz) > .99);
   const t = fresh(1.1); const ev = run(t, 30, [[8, IN.PUNCH]], [[0, DEEP, 3], [6, DEEP, 3]]); assert.deepEqual(hits(ev), [], 'Ausweichschritt');
 });
-test('Zurück + Schlag ist der Aufwärtshaken', () => assert.equal(hits(run(fresh(.8), 40, [[2, LEFT | IN.PUNCH]]))[0], 'upper'));
+test('Zurück + Schlag ist die Rückfaust', () => assert.equal(hits(run(fresh(.8), 40, [[2, LEFT | IN.PUNCH]]))[0], 'bpunch'));
 test('Gegner: stärkere Stufen gewinnen gegen schwächere', () => {
   const duel = (a, b, seed) => { const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'nala', el: 'dark' }, refill: false }), A = npcController(a, seed), B = npcController(b, seed + 50); for (let t = 0; t < 60 * 90; t++) step(s, A.read(s, 0), B.read(s, 1)); return s.f.map(f => f.wins); };
   for (const [hi, lo] of [['medium', 'weak'], ['strong', 'medium'], ['boss', 'strong']]) {
@@ -110,7 +110,7 @@ test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', 
   const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, items: true, seed: 5 }); let spawned = 0;
   for (let t = 0; t < 600 && !s.item; t++) { step(s, 0, 0); } assert.ok(s.item); assert.ok(Math.abs(s.item.x) <= FIELD.x && Math.abs(s.item.z) <= FIELD.z);
   s.f[0].x = s.item.x; s.f[0].z = s.item.z; step(s, 0, 0); assert.ok(s.f[0].power > 400); assert.equal(s.item, null);
-  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 35);
+  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 29);
   const way = p => { const q = fresh(6); q.f[0].power = p; const x = q.f[0].x; run(q, 30, [[0, RIGHT, 30]]); return q.f[0].x - x; }; assert.ok(way(400) > way(0) * 1.2);
   run(s, 520); assert.equal(s.f[0].power, 0);
 });
@@ -149,7 +149,7 @@ test('Fliegen: Sprung halten steigt, loslassen schwebt, Flugkraft geht aus, am B
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
-  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 34); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
+  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 28); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
 });
 test('Profil: Sicherungslink hin und zurück, Unsinn wird abgewiesen', () => {
   FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3 }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
@@ -246,7 +246,7 @@ test('Elemente: jedes ist stark gegen zwei und schwach gegen zwei, nie beides', 
   const [strong, e1] = hit('water', 'fire'), [weak, e2] = hit('fire', 'water'), [normal, e0] = hit('fire', 'air'); assert.ok(strong > normal && normal > weak, `${strong} ${normal} ${weak}`); assert.deepEqual([e1, e2, e0], [1, -1, 0]);
 });
 test('Regeln: Siege, Zeit und Leben sind einstellbar, Unsinn wird ersetzt', () => {
-  assert.deepEqual(cleanRules({ need: 99, time: 'x', hp: -1 }), { need: 2, time: 60, hp: 100 });
+  assert.deepEqual(cleanRules({ need: 99, time: 'x', hp: -1 }), { need: 2, time: 60, hp: 100, arms: 1 });
   const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, rules: { need: 1, time: 30, hp: 200 } }); assert.equal(s.f[0].maxHp, 2000); s.f[1].hp = 500; let t = 0; while (s.phase !== 'done' && t++ < 4000) step(s, 0, 0); assert.equal(s.phase, 'done'); assert.equal(s.f[0].wins, 1); assert.ok(t < 30 * 60 + 400);
   const u = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, rules: { need: 1, time: 0, hp: 100 } }); for (let k = 0; k < 9000; k++) step(u, 0, 0); assert.equal(u.phase, 'fight');
 });
@@ -262,4 +262,33 @@ test('Verbindung: Nachrichten kommen trotz Verlust vollständig, einmalig und in
   const wait = async f => { for (let k = 0; k < 400 && !f(); k++) await new Promise(r => setTimeout(r, 15)); assert.ok(f()); };
   for (let k = 0; k < 40; k++) { A.send('b1', { k }); B.send('gast0', { k }); } await wait(() => got.a.length >= 40 && got.b.length >= 40); assert.deepEqual(got.a.map(m => m.k), [...Array(40).keys()]); assert.deepEqual(got.b.map(m => m.k), [...Array(40).keys()]);
   B.close(); await new Promise(r => setTimeout(r, 40)); got.a = []; got.b = []; B = mk('b1', 'b'); await B.start(); quick(B); B.send('gast0', { neu: 1 }); await wait(() => got.a.length); A.send('b1', { hallo: 1 }); await wait(() => got.b.length); assert.deepEqual([got.a, got.b], [[{ neu: 1 }], [{ hallo: 1 }]]); A.close(); B.close();
+});
+
+// ---- Folgen, Richtungsangriffe, Waffen, Einlauf ----
+import { COMBOS, TURNS } from '../js/data/moves.js';
+const BIT = { punch: IN.PUNCH, kick: IN.KICK, jump: IN.JUMP, special: IN.SPECIAL }, TURN = { vor: RIGHT, zurueck: LEFT, hoch: IN.UP | DEEP, runter: IN.DOWN | dirBits(0, 1) };
+function chain(s, steps, n = 170) { // drückt den nächsten Knopf, sobald der letzte Schlag getroffen hat
+  const ev = []; let at = 0, up = true; for (let t = 0; t < n; t++) { const f = s.f[0], m = f.move && MOVES[f.move]; let k = 0; if (!up) up = true; else if (at < steps.length && (at === 0 ? t > 1 : m && f.state === 'attack' && (f.connected || m.hop) && f.sf >= m.start + 1)) { k = BIT[steps[at++]]; up = false; } step(s, k, 0); ev.push(...s.events); } return ev;
+}
+test('Jede Folge trifft mit jeder Waffe komplett und lässt keine Lücke', () => {
+  for (const w of ['faust', 'box', 'schwert', 'hammer', 'stab']) for (const c of COMBOS) for (const gap of [.75, 1.05]) {
+    const s = createState({ p1: { id: 'riko', el: 'fire', weapon: w }, p2: { id: 'bobo', el: 'air' }, refill: false }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; if (c.energy) s.f[0].energy = 100; let free = 0, first = false; const ev = [];
+    let at = 0, up = true; for (let t = 0; t < 130; t++) { const f = s.f[0], m = f.move && MOVES[f.move]; let k = 0; if (!up) up = true; else if (at < c.steps.length && (at === 0 ? t > 1 : m && f.state === 'attack' && (f.connected || m.hop) && f.sf >= m.start + 1)) { k = BIT[c.steps[at++]]; up = false; } step(s, k, 0); ev.push(...s.events); if (hits(ev).length) first = true; if (first && hits(ev).length < c.moves.length && s.f[1].state === 'idle') free++; }
+    assert.deepEqual(hits(ev).slice(0, c.moves.length), c.moves, `${w} ${c.name} ${gap}`); assert.equal(free, 0, `${w} ${c.name}: Lücke`);
+  }
+});
+test('Hoch, runter, vor, zurück: jede Richtung ein eigener Angriff', () => { for (const c of TURNS) { const [d, b] = c.steps[0].split('+'), s = fresh(.95); assert.deepEqual(hits(run(s, 60, [[2, TURN[d] | BIT[b]]])).slice(0, 1), c.moves, c.name); } });
+test('Nach einem Richtungsangriff gehen die Folgen weiter', () => { const s = fresh(1); const ev = run(s, 90, [[2, RIGHT | IN.KICK], [18, IN.PUNCH], [32, IN.KICK]]); assert.deepEqual(hits(ev), ['fkick', 'cross', 'high']); });
+test('Finale: Spezial nach einer Folge macht mehr Schaden', () => { const f = c => { const s = fresh(); s.f[0].energy = 100; chain(s, c, 12 + c.length * 16); return s.cine; }; assert.equal(f(['punch', 'punch', 'special']).flow, true); assert.equal(f(['special'])?.flow ?? false, false); });
+const arena = arms => createState({ p1: { id: 'riko', el: 'fire', weapon: 'schwert' }, p2: { id: 'bobo', el: 'air', weapon: 'hammer' }, match: true, rules: { arms }, seed: 5 });
+test('Waffen: fallen in die Arena, halten einige Treffer, gehen beim Griff verloren', () => {
+  assert.deepEqual([0, 1, 2].map(a => arena(a).f.map(f => f.weapon).join()), ['faust,faust', 'faust,faust', 'schwert,hammer']);
+  const s = arena(1); run(s, 500); assert.ok(s.arm); const { kind } = s.arm; s.f[0].x = s.arm.x; s.f[0].z = s.arm.z; run(s, 40); assert.equal(s.f[0].weapon, kind); assert.ok(s.f[0].uses > 4);
+  s.f[0].uses = 1; s.f[0].x = 0; s.f[0].z = 0; s.f[1].x = .9; s.f[1].z = 0; const ev = run(s, 40, [[2, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'wbreak')); assert.equal(s.f[0].weapon, 'faust');
+  s.f[1].weapon = 'stab'; s.f[1].uses = 5; s.arm = null; run(s, 60); s.f[0].x = 0; s.f[1].x = .9; s.f[1].z = s.f[0].z; const e2 = run(s, 60, [[1, IN.BLOCK, 4], [6, IN.PUNCH]]); assert.ok(e2.some(e => e.type === 'disarm')); assert.equal(s.f[1].weapon, 'faust'); assert.equal(s.arm?.kind, 'stab');
+  const n = arena(0); run(n, 1500); assert.equal(n.arm, null);
+});
+test('Einlauf: läuft ab, lässt sich überspringen, online nur gemeinsam', () => {
+  const mk = both => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, match: true, show: true, both }), len = (s, a, b) => { let n = 0; while (s.phase === 'intro' && n < 2000) { n++; const k = n > 40 && n < 44 ? IN.PUNCH : 0; step(s, a ? k : 0, b ? k : 0); } return n; };
+  const full = len(mk(false)); assert.ok(full > 550 && full < 700); assert.ok(len(mk(false), 1) < 200); assert.equal(len(mk(true), 1), full); assert.ok(len(mk(true), 1, 1) < 200);
 });

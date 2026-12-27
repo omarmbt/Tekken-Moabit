@@ -5,11 +5,11 @@ import { ELEMENTS } from '../data/elements.js';
 import { MOVES } from '../data/moves.js';
 import { moody, merge, toon, cyl, blob, canvasTexture } from './build.js';
 import { FighterView } from './fighter.js';
-import { BLOOD } from './model.js';
+import { BLOOD, loadWeapon } from './model.js';
 import { buildArena, buildLights } from './arena.js';
 import { Effects } from './fx.js';
 import { sceneFx, shotFx, shotBurst, flyFx, auraFx, strikeFx } from './scenes.js';
-import { levelOf } from '../sim/fight.js';
+import { levelOf, DROPS } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -44,9 +44,9 @@ export class View {
   // Figuren passend zum Zustand aufbauen, nur wenn sich etwas geändert hat
   cast(s) {
     s.f.forEach((f, i) => {
-      const look = (FIGHTERS[f.id] || FIGHTERS.riko).look, id = [f.id, f.el, f.weapon, look.sex].join(), old = this.views[i];
+      const look = (FIGHTERS[f.id] || FIGHTERS.riko).look, id = [f.id, f.el, f.w0, look.sex].join(), old = this.views[i];
       if (this.ids[i] !== id) { // neue Figur: die alte bleibt sichtbar, bis alle Teile geladen sind
-        this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.weapon);
+        this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0);
         this.loading = Promise.all([this.loading, v.ready.then(() => old?.dispose())]);
       } else { const l = JSON.stringify(look); if (l !== this.looks[i]) { this.looks[i] = l; old.reshape(look).catch(() => {}); } }
     });
@@ -92,6 +92,10 @@ export class View {
       this.shake = [0, .16, .3, .3][e.level]; this.fx.scar(e.x, e.z, e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level).slam(this.context({ id: e.id, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[1 - e.who], 0, -1), e.x, e.z);
       this.fx.spawn('word_' + e.id, { x: e.x, y: 1.75, z: e.z, size: [0, .72, 1, 1.45][e.level], aspect: 2, grow: .3, life: 1, vy: .25, order: 8, pop: true });
     }
+    else if (e.type === 'arm') { this.fx.glow(e.x, .6, e.z, 2.4, '#ff9a4c', .4); }
+    else if (e.type === 'armed') { this.fx.ring(e.x, e.z, '#ff9a4c', .2, 6, .4); this.fx.glow(e.x, 1, e.z, 2, '#ffb070', .25); }
+    else if (e.type === 'wbreak') { for (let k = 0; k < 9; k++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 1 + Math.random() * 3, g: 10, size: .06 + Math.random() * .06, life: .6, color: k % 2 ? '#aab0bd' : '#5a4030', depth: true, order: 4 }); } this.fx.glow(e.x, e.y, e.z, 1.6, '#ffffff', .15); }
+    else if (e.type === 'disarm') this.fx.glow(e.x, 1, e.z, 1.8, '#ff9a4c', .25);
     else if (e.type === 'block') this.fx.block(e);
     else if (e.type === 'fire') shotBurst(this.fx, f.el, el, e.x, e.y, e.z, .55);
     else if (e.type === 'fizzle') { if (e.kind === 'ki') shotBurst(this.fx, e.el, el, e.x, e.y, e.z, .8); else this.fx.dust(e.x, e.z, 2); }
@@ -128,9 +132,19 @@ export class View {
     const t = this.time, end = it.t > 500 && Math.floor(it.t / 9) % 2; this.item.position.set(it.x, 0, it.z); this.can.visible = !end; const drop = Math.max(0, 1 - it.t / 24);
     this.can.position.y = .72 + Math.sin(t * 3) * .08 + drop * drop * 4; this.can.rotation.set(.25, t * 2.6, 0); this.beam.material.opacity = (.17 + Math.sin(t * 5) * .05) * (end ? .5 : 1);
     if ((this.itemFx -= dt) < 0) { this.itemFx = .09; const a = Math.random() * 6.3; this.fx.spawn('dizzy', { x: it.x + Math.cos(a) * .32, y: .2 + Math.random() * .8, z: it.z + Math.sin(a) * .32, vy: .9, size: .11, grow: -.1, life: .5, depth: true, order: 3 }); this.fx.glow(it.x, this.can.position.y, it.z, .95, '#8a6414', .2, 2); }
+    this.pointer(it);
+  }
+  // Waffe auf dem Boden: steckt schräg im Boden, dreht sich nicht, leuchtet am Rand
+  showArm(s, dt) {
+    const A = this.menu ? null : s.arm, K = this.ground ||= {}; if (s.arms === 1 && !K.load) { K.load = true; K.m = {}; for (const k of DROPS) loadWeapon(k).then(g => { const m = new THREE.Mesh(g, toon({ roughness: .4, metalness: .35 })); m.castShadow = true; m.visible = false; this.scene.add(m); K.m[k] = m; }).catch(() => {}); K.glow = new THREE.Mesh(new THREE.CylinderGeometry(.3, .42, 2.6, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ff8a3c', transparent: true, opacity: .16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); K.glow.position.y = 1.3; this.scene.add(K.glow); }
+    if (!K.m) return; const end = A && A.t > 940 && Math.floor(A.t / 9) % 2; for (const k in K.m) K.m[k].visible = !!A && A.kind === k && !end; K.glow.visible = !!A; if (!A) return;
+    const u = Math.min(1, A.t / 22), y = (1 - u) * (1 - u) * 5, m = K.m[A.kind]; K.glow.position.set(A.x, 1.3, A.z); K.glow.material.opacity = .1 + Math.sin(this.time * 5) * .04; if (m) { const L = { schwert: [.98, -1], hammer: [.86, -1], stab: [.8, 1] }[A.kind]; m.rotation.set(0, A.x * 3, Math.PI / 2 * L[1] + .22 + (1 - u) * 9); m.position.set(A.x, L[0] + y, A.z); }
+    if (!s.item) this.pointer(A, true);
+  }
+  pointer(it, arm) {
     // Zeiger am Bildrand, wenn das Item gerade nicht zu sehen ist
     const v = this.v.set(it.x, .8, it.z).project(this.cam), back = v.z > 1, x = back ? -v.x : v.x, y = back ? -Math.abs(v.y) - 1 : v.y;
-    if (back || Math.abs(x) > .95 || Math.abs(y) > .9) this.mark = { on: true, x: Math.max(-.9, Math.min(.9, x)), y: Math.max(.14, Math.min(.5, y)), a: Math.atan2(-y, x) };
+    if (back || Math.abs(x) > .95 || Math.abs(y) > .9) this.mark = { on: true, arm, x: Math.max(-.9, Math.min(.9, x)), y: Math.max(.14, Math.min(.5, y)), a: Math.atan2(-y, x) };
   }
 
   cinema(s, pos, dt, alpha) {
@@ -169,6 +183,7 @@ this.ctx = this.context(q, w, a, d, t, last);
     if (!s.cine || this.menu) this.views.forEach((v, i) => v.show(!this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1)));
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
     s.f.forEach((f, i) => {
+      if (s.arms === 1) { this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); }
       const hurt = s.stop > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match); else this.views[i].wear = 0;
       const won = s.match && s.winner === i && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
@@ -219,7 +234,7 @@ this.ctx = this.context(q, w, a, d, t, last);
     // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.
     const hot = Math.max(s.cine || s.duel ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), s.phase === 'over' || s.phase === 'done' || s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
-    this.cam.updateMatrixWorld(); this.showItem(s, dt);
+    this.cam.updateMatrixWorld(); this.showItem(s, dt); this.showArm(s, dt);
     const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); for (const q of this.views) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); this.r.render(this.scene, this.cam);
   }
 }

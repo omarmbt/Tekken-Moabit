@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { outlineMaterial } from './build.js';
 import { poseFor, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
 import { Motion } from './motion.js';
-import { loadModel, assemble, fighterMaterial, inkMaterial } from './model.js';
+import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
 const NODES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
@@ -45,9 +45,12 @@ export class FighterView {
     const sm = this.shade = new THREE.SkinnedMesh(a.low, SHADE); sm.bind(skeleton, new THREE.Matrix4()); sm.frustumCulled = false; sm.castShadow = true; this.root.add(sm); this.meshes.push(sm); this.lod = [a.geometry, a.far];
     for (const m of old) { this.root.remove(m); } if (old[0]) { for (const g of was) g.dispose(); old[3].geometry.dispose(); old[0].skeleton.dispose(); } if (first) { this.first = this.fresh = true; this.meshes[0].visible = this.meshes[2].visible = this.shade.visible = false; }
   }
+  // Aufgehobene Waffe in die Hand geben oder wegnehmen. Die Formen werden vorab gebaut, damit es im Kampf nicht ruckelt.
+  async prepare(kinds) { await this.ready; const m = this.meshes[0]; if (this.kit || !m || this.gone) return; const K = this.kit = {}, ix = Object.keys(this.nodes).length && m.skeleton.bones.indexOf(this.nodes.wp), bind = m.skeleton.boneInverses[ix].clone().invert(); for (const k of kinds) { const g = await loadWeapon(k, this.look, bind, ix); if (this.gone) return; K[k] = [this.mat, this.inkMat].map(mat => { const q = new THREE.SkinnedMesh(g, mat); q.bind(m.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.visible = false; q.castShadow = mat === this.mat; this.root.add(q); return q; }); } }
+  arm(kind) { if (this.held === kind) return; this.held = kind; this.weapon = kind; this.ik = 0; for (const k in this.kit || {}) for (const q of this.kit[k]) q.visible = k === kind; }
   // Weit weg genügt die sparsame Form. Kleine Totzone gegen Flackern.
   detail(px) { if (!this.lod) return; const far = this.isFar ? px < 560 : px < 480; this.isFar = far; for (const k of [0, 1, 2]) this.meshes[k].geometry = this.lod[far || k === 1 ? 1 : 0]; }
-  dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
+  dispose() { this.gone = true; for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry, ...Object.values(this.kit || {}).map(q => q[0].geometry)]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
   aura(on, left, time, rage) {
@@ -62,7 +65,7 @@ export class FighterView {
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
   update(f, p, sub, time, dt, shake, camYaw, el, level = 2) {
-    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.pose = this.look.pose;
+    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.pose = this.look.pose; L.art = this.look.art;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;
@@ -96,7 +99,7 @@ export class FighterView {
     const S = f.state, t = f.sf + sub, u = this.mat.userData, F = u.face.value, M = u.mouth.value, L = this.look, seedT = time + (this.nodes.pel.id % 7) * .6, blink = seedT % 3.4 < .13 ? 1 : 0; let a = .8, p = 0, c = blink, o = 0, cl = 1, k = 14;
     if (S === 'hero' || S === 'idle0') a = [.75, .45, .2][L.smile] ?? .5; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
     else if (S === 'attack' || S === 'throwA' || S === 'shoot') { a = 1; const big = S === 'throwA' || f.move && /hook|spin|high|air|upper|throw/.test(f.move); o = t > 3 && t < 22 ? big ? .8 : .42 : .2; cl = big ? 0 : 1; k = 24; }
-    else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
+    else if (S === 'sign') { a = 1; o = t % 13 < 7 ? .5 : .1; } else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
     else if (['hit', 'airhit', 'cineD', 'held'].includes(S)) { a = .2; p = 1; c = S === 'cineD' && t % 40 > 26 ? .25 : .92; o = f.hitLevel === 'low' || S === 'held' ? .45 : .8; cl = o < .6 ? 1 : 0; k = 40; }
     else if (S === 'block' || S === 'cblock' || S === 'bstun') { a = 1; o = S === 'bstun' ? .5 : .2; c = Math.max(c, S === 'bstun' ? .5 : .2); }
     else if (S === 'broken') { a = 0; p = .7; c = .45 + Math.sin(time * 6) * .2; o = .5; cl = 0; } else if (S === 'ko' || S === 'down') { a = 0; p = .55; c = 1; o = .35; cl = 0; }

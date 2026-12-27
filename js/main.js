@@ -31,7 +31,7 @@ async function start() {
   function newFight() { // gegen den Computer. stage >= 0: Arcade
     const who = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: FIGHTERS[c.id].stats }), a = ARCADE[stage]; net = null; body.remove('watching');
     view.setArena(a ? a.arena : cfg.arena); controllers = [humanController(input), npcController(a ? a.level : cfg.level, rnd())];
-    begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !!a || cfg.mode === 'match', rules: a ? null : cfg.rules, items: cfg.items, seed: rnd() }), 0);
+    begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !!a || cfg.mode === 'match', rules: a ? { arms: 1 } : cfg.rules, items: cfg.items, seed: rnd() }), 0);
   }
   const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = newFight; newFight();
 

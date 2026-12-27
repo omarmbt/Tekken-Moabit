@@ -15,8 +15,8 @@ export const LEVELS = {
   strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11 },
   boss:   { name: 'Sehr stark', rest: [8, 28],   block: .8,  dodge: .16, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .22, grab: .3, mash: .135 },
 };
-const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick'], ['kick'], ['punch', 'punch']];
-const BIT = { punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
+const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick', 'kick'], ['kick'], ['punch', 'punch'], ['kick', 'punch', 'kick'], ['punch', 'kick', 'punch'], ['punch', 'kick', 'kick'], ['kick', 'kick', 'jump', 'kick']];
+const BIT = { jump: IN.JUMP, punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
 
 export function npcController(level, seed = 7) {
   const L = LEVELS[level];
@@ -77,7 +77,7 @@ export function npcController(level, seed = 7) {
       if (f.state === 'attack') {
         const m = MOVES[f.move];
         if (f.connected && ready && !m.energy && rnd() < L.special * .3) return press(IN.SPECIAL);
-        if (string && at < string.length && f.connected && f.sf >= m.start + 2) { if (rnd() < L.combo) return press(BIT[string[at++]]); string = null; }
+        if (string && at < string.length && (f.connected || m.hop) && f.sf >= m.start + 2) { if (rnd() < L.combo) return press(BIT[string[at++]]); string = null; }
         return 0;
       }
       // Gegner in der Luft weiter treffen
@@ -99,6 +99,7 @@ export function npcController(level, seed = 7) {
       // Item holen, wenn der Gegner nicht gerade direkt davor steht
       if (s.item && !had) want = rnd() < L.item; had = !!s.item;
       if (s.item && want && (dist > 1.5 || o.state !== 'attack')) { const dx = s.item.x - f.x, dz = s.item.z - f.z, k = Math.sqrt(dx * dx + dz * dz) || 1; if (k < distance(o, s.item) + 1.2) return dirBits(dx / k, dz / k); }
+      if (s.arm && f.uses < 0 && s.arm.t > 10 && L.item > .15 && (dist > 1.4 || o.state !== 'attack')) { const dx = s.arm.x - f.x, dz = s.arm.z - f.z, k = Math.sqrt(dx * dx + dz * dz) || 1; if (k < distance(o, s.arm) + .8 + L.smart) return dirBits(dx / k, dz / k); }
       if (rest > 0) rest -= f.power > 0 ? 2 : 1;
       if (--sideT < 0) { sideT = 40 + rnd() * 80; side = rnd() < .5 ? 1 : -1; if (rnd() < .4) side = 0; }
       if (rest <= 0) {
@@ -109,7 +110,8 @@ export function npcController(level, seed = 7) {
         if (rnd() < (['block', 'cblock', 'bstun'].includes(o.state) ? L.grab * 2.2 : L.grab * .5)) { grab = 2; return IN.BLOCK | IN.SOFT; }
         if (rnd() < .3 * L.smart + .06) { string = ['punch', 'punch', 'kick']; at = 1; return press(IN.DUCK | (rnd() < .65 ? IN.PUNCH : IN.KICK)); }
         string = STRINGS[Math.floor(rnd() * STRINGS.length)]; at = 1;
-        return press(BIT[string[0]]);
+        const q = rnd(), turn = q < .16 ? go(1, 0) : q < .16 + .14 * L.smart ? IN.UP | go(0, 1) : q < .30 + .1 * L.smart && string[0] === 'kick' ? go(-1, 0) : 0; if (turn) string = string.slice(0, turn & IN.UP ? 1 : 3);
+        return press(BIT[string[0]] | turn);
       }
       // Abstand halten und umkreisen
       if (dist > 2.3) return go(1, side * .4);
