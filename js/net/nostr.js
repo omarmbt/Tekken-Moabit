@@ -13,6 +13,17 @@ const tagged = async (tag, ...p) => { const t = await sha(enc.encode(tag)); retu
 export function newKey() { const d0 = big(crypto.getRandomValues(new Uint8Array(32))) % (N - 1n) + 1n, [x, y] = mulG(d0); return { d: y & 1n ? N - d0 : d0, pub: bytes(x) }; }
 export async function sign(key, id) { const aux = crypto.getRandomValues(new Uint8Array(32)), k0 = big(await tagged('BIP0340/nonce', aux, bytes(key.d), key.pub, id)) % N, [x, y] = mulG(k0), k = y & 1n ? N - k0 : k0, rx = bytes(x), e = big(await tagged('BIP0340/challenge', rx, key.pub, id)) % N; return hex(rx) + hex(bytes((k + e * key.d) % N)); }
 
+// ---- Für das Spielerkonto (konto.js): Schlüssel merken, fremde Unterschriften prüfen, gemeinsames Geheimnis zweier Spieler ----
+export const keyFrom = d16 => { const d0 = BigInt('0x' + d16); if (d0 <= 0n || d0 >= N) throw new Error('Schlüssel'); const [x, y] = mulG(d0); return { d: y & 1n ? N - d0 : d0, pub: bytes(x) }; };
+export const secretOf = key => hex(bytes(key.d)), toHex = hex, isKey = s => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+function lift(pub16) { const x = BigInt('0x' + pub16); if (x >= P) return null; const c = m(x * x % P * x + 7n); let y = 1n, b = c; for (let e = (P + 1n) / 4n; e; e >>= 1n) { if (e & 1n) y = y * b % P; b = b * b % P; } return y * y % P !== c ? null : [x, y & 1n ? P - y : y, 1n]; }
+function mul(Q, k) { let R = null; for (const c of k.toString(2)) { if (R) R = dbl(R); if (c === '1') R = add(R, Q); } return R; }
+const flat = R => { const z = inv(R[2]), z2 = z * z % P; return [R[0] * z2 % P, R[1] * z2 % P * z % P]; };
+export async function verify(pub16, id, sig16) { const r = BigInt('0x' + sig16.slice(0, 64)), s = BigInt('0x' + sig16.slice(64)), Q = lift(pub16); if (!Q || r >= P || s <= 0n || s >= N) return false; const e = big(await tagged('BIP0340/challenge', bytes(r), bytes(Q[0]), id)) % N, R = add([...mulG(s), 1n], e ? mul(Q, N - e) : null); if (!R || !R[2]) return false; const [x, y] = flat(R); return !(y & 1n) && x === r; }
+export async function shared(key, pub16) { const Q = lift(pub16); if (!Q) throw new Error('Schlüssel'); return crypto.subtle.importKey('raw', await sha(enc.encode('tekken-moabit-zu-zweit'), bytes(flat(mul(Q, key.d))[0])), 'AES-GCM', false, ['encrypt', 'decrypt']); }
+export const eventId = e => sha(enc.encode(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])));
+export async function makeEvent(key, kind, tags, content, at) { const e = { pubkey: hex(key.pub), created_at: at, kind, tags, content }, id = await eventId(e); return { ...e, id: hex(id), sig: await sign(key, id) }; }
+
 export const RELAYS = ['wss://relay.primal.net', 'wss://relay.snort.social', 'wss://offchain.pub', 'wss://nostr.oxtr.dev', 'wss://nos.lol', 'wss://relay.damus.io'], KIND = 21753;
 const b64 = d => { let s = ''; for (const v of d) s += String.fromCharCode(v); return btoa(s); }, raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export class Nostr {

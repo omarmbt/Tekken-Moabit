@@ -70,7 +70,7 @@ export class Menu {
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
     $('edit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
     document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
-    $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
+    $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(this.on.konto()); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
     document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
@@ -121,9 +121,9 @@ export class Menu {
   }
   restore(code) {
     const slots = fromCode(code); if (!slots) { $('pinfo').textContent = 'Das ist kein gültiger Sicherungslink.'; return; }
-    const names = slots.filter(Boolean).map(f => `${f.name} (Level ${f.level})`).join(', '), mine = SLOTS.some(k => FIGHTERS[k]);
-    if (mine && this.pending !== code) { this.pending = code; $('pcode').value = code; $('pinfo').textContent = `Gefunden: ${names}. Das ersetzt deine jetzigen Kämpfer auf diesem Gerät. Tippe noch einmal auf Laden, um zu bestätigen.`; return; }
-    this.pending = null; apply(slots); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
+    const names = slots.filter(Boolean).map(f => `${f.name} (Level ${f.level})`).concat(slots.konto ? ['Freunde und Ranglistenpunkte'] : []).join(', '), mine = SLOTS.some(k => FIGHTERS[k]) || slots.konto && this.on.konto();
+    if (mine && this.pending !== code) { this.pending = code; $('pcode').value = code; $('pinfo').textContent = `Gefunden: ${names}. Das ersetzt deinen jetzigen Stand auf diesem Gerät. Tippe noch einmal auf Laden, um zu bestätigen.`; return; }
+    this.pending = null; apply(slots); if (slots.konto) this.on.konto(slots.konto); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
   }
   show(screen) {
     if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }

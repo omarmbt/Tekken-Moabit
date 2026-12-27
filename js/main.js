@@ -24,6 +24,8 @@ import { Lobby } from './ui/lobby.js';
 import { icon } from './ui/staerke.js';
 import { RATING, powerOf, crownsOf } from './data/power.js';
 import { Session } from './net/rollback.js';
+import { Konto } from './net/konto.js';
+import { Social } from './ui/freunde.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60;
 const TEST = new URLSearchParams(location.search).has('test'); // nur für automatische Tests: Zeit läuft nicht von allein
@@ -78,7 +80,7 @@ async function start() {
     q.forEach((p, i) => { FIGHTERS['on' + i] = { name: p.name, look: p.look, level: p.level }; }); view.setArena(info.opts.arena);
     const who = i => ({ id: 'on' + i, el: q[i].el, weapon: q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats }), st = createState({ p1: who(0), p2: who(1), ...(n4 ? { p3: who(2), p4: who(3) } : {}), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
     const bots = room.isHost ? [...q.keys()].filter(i => q[i].bot) : []; // Computergegner rechnet der Gastgeber für alle
-    net = { ses: new Session(st, me, bots), npc: Object.fromEntries(bots.map(i => [i, npcController(info.opts.bots, rnd())])), level: info.opts.bots, team: n4, local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: q.map(() => 0), over: false }; begin(st, Math.max(0, me)); body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${n4 ? 'Team Rot gegen Team Blau' : `${q[0].name} gegen ${q[1].name}`}` : ''; view.menu = null; setPlaying(true); document.activeElement?.blur();
+    net = { p: info.p.slice(), ses: new Session(st, me, bots), npc: Object.fromEntries(bots.map(i => [i, npcController(info.opts.bots, rnd())])), level: info.opts.bots, team: n4, local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: q.map(() => 0), over: false }; begin(st, Math.max(0, me)); body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${n4 ? 'Team Rot gegen Team Blau' : `${q[0].name} gegen ${q[1].name}`}` : ''; view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   // ---- Gym: Warteraum für alle, die bereit sind. Jeder läuft frei herum, Schläge tun nicht weh. ----
   function gymStart() {
@@ -134,9 +136,10 @@ async function start() {
   // ---- Ende eines Kampfs: K.o. in Zeitlupe, dann Ergebnis ----
   const TABLE = [['Treffer', 'hits'], ['Schaden', 'dmg'], ['Längste Kombo', 'best'], ['Perfekte Blocks', 'parry'], ['Griffe', 'grab'], ['Spezialtreffer', 'special'], ['Ki-Treffer', 'ki']];
   function finish(winner) {
-    const mode = net ? 'online' : stage >= 0 ? 'arcade' : 'npc', level = stage >= 0 ? ARCADE[stage].level : cfg.level, me = net ? net.local : 0, won = me >= 0 && winner === teamOf(me), res = me < 0 ? { gain: null, coins: 0, text: '' } : award(won, me, mode, level), n = names(), t2 = sides(), st = s.st[Math.max(0, me)];
+    const mode = net ? 'online' : stage >= 0 ? 'arcade' : 'npc', level = stage >= 0 ? ARCADE[stage].level : cfg.level, me = net ? net.local : 0, won = me >= 0 && winner === teamOf(me), res = me < 0 ? { gain: null, coins: 0, text: '' } : award(won, me, mode, level), rank = net ? konto.fight(net.p, me, won) : null, n = names(), t2 = sides(), st = s.st[Math.max(0, me)];
     ended = { winner, me, won, res, state: s, nums: [['rhits', st.hits], ['rdmg', Math.round(st.dmg)], ['rbest', st.best], ['rcoins', res.coins]] }; $('rcoins').parentNode.hidden = me < 0; $('rtitle').textContent = `${me < 0 ? t2[winner] + ' gewinnt' : won ? (stage === ARCADE.length - 1 ? 'Arcade geschafft!' : 'Gewonnen!') : 'Verloren'} ${s.f[0].wins} : ${s.f[1].wins}`; $('rhead').replaceChildren(document.createElement('td'), ...n.map((t, i) => { const h = document.createElement('th'); h.textContent = t; if (n.length > 2) h.className = teamOf(i) ? 'b' : 'r'; return h; }));
     $('rstats').replaceChildren(...TABLE.map(([t, k]) => { const r = document.createElement('tr'); for (const v of [t, ...s.st.map(q => Math.round(q[k]))]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); $('rmore').hidden = true; $('rdetails').textContent = 'Mehr';
+    if (rank) res.text = `Rangliste: ${rank.d < 0 ? '−' : '+'}${Math.abs(rank.d)}, jetzt ${rank.pts} Punkte` + (res.text ? ' · ' + res.text : '');
     $('rgain').textContent = res.text; $('rnext').textContent = net ? 'Zurück zum Raum' : stage < 0 ? 'Revanche' : !won ? 'Noch einmal' : stage < ARCADE.length - 1 ? 'Nächster Gegner' : 'Zur Übersicht'; ended.next = stage >= 0 && won ? stage + 1 : stage;
     const clip = !!replay.cut(); $('rko').hidden = !clip; $('rclip').hidden = !clip || !canRecord(); $('rclip').textContent = 'Clip aufnehmen'; ended.file = null; setPlaying(false); $('menu').hidden = true; if (clip) watchKo(false); else results();
   }
@@ -208,6 +211,8 @@ async function start() {
   function zoom(k) { if (view.menu) Object.assign(view.menu, { zoom: k, lift: 0, pinch: 1 }); document.querySelectorAll('[data-zoom]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.zoom === k); }); }
   let queue = Promise.resolve();
   const setPlaying = on => { playing = on; if (on) menu.screen = ''; input.enabled = on; input.clear(); document.body.classList.toggle('playing', on); $('menu').hidden = on; };
+  // Rangliste und Freunde. Nur für Tests: eigener Weiterleiter über ?weiterleiter=localhost:9002
+  const node = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URLSearchParams(location.search).get('weiterleiter') || ''), konto = new Konto({ ...(node ? { urls: [`ws://${node[0]}`], app: 'tm-test' } : {}), on: { change: () => social?.draw(), ring: c => social?.invited(c), busy: () => playing } }); let social = null;
   let menu = null; menu = new Menu(cfg, {
     portrait: look => (queue = queue.then(() => view.portrait(look), () => view.portrait(look))),
     ready() { lobby.picked = true; lobby.room.setMe(mine()); lobby.room.setReady(true); gymStart(); }, lesson(i) { drill(LESSONS, i, true); }, drill(i) { drill(DRILLS, i, false); }, free() { stage = -1; coach = null; train = true; go(); },
@@ -216,7 +221,9 @@ async function start() {
     zoom: k => zoom(k),
     option(k) { applyOpts(); if (k !== 'music' && k !== 'voice') sound.play({ type: 'ui' }); if (k === 'voice') sound.say('Kampf!'); },
     arcade(n) { stage = n; coach = null; train = false; go(true); },
+    konto: o => o ? konto.adopt(o) : konto.export(),
     show(screen) {
+      social?.show(screen); if (menu && menu.screen !== screen) return; // ohne Konto erst zum Mitmachen
       $('update').hidden = !['start', 'title', 'pause'].includes(screen); if (!$('update').hidden) checkUpdate();
       if (screen !== 'pause') { const old = view.menu; view.menu = ['fighter', 'edit', 'shop'].includes(screen) ? { mode: 'p1', off: 1.05, ...(old?.mode === 'p1' && !old.pose ? { turn: old.turn, zoom: old.zoom, c: old.c } : {}) } : screen === 'npc' ? { mode: 'p2', off: 1.05 }  : screen === 'place' ? { mode: 'title' } : ['moves', 'options'].includes(screen) ? view.menu : screen === 'result' ? view.menu : { mode: 'title' }; }
       if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { $('again').hidden = !!net; $('plevel').hidden = !train; $('plevel').textContent = 'Gegner: ' + LEVELS[cfg.sparring].name; $('quit').textContent = net ? (net.local < 0 ? 'Raum verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : train ? 'Training beenden' : 'Kampf beenden'; }
@@ -235,7 +242,7 @@ async function start() {
   $('cdemo').onclick = () => coach?.show(s); $('cnext').onclick = () => coach?.next();
   function go(show) { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); newFight(show); view.menu = null; setPlaying(true); document.activeElement?.blur(); }
   const applyOpts = () => { view.shakeOn = opt.shake; view.setBlood(opt.blood); view.setEco(opt.eco); document.documentElement.style.setProperty('--k', opt.size); }; applyOpts();
-  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, level: f.level || 1 }; };
+  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, level: f.level || 1, pts: konto.me?.pts }; };
   // Figur im Menü: wischen dreht, zwei Finger oder Mausrad zoomen, Knöpfe springen zu Gesicht, Körper, Beinen
   const fingers = new Map(); let span = 0; const M = $('menu');
   M.addEventListener('pointerdown', e => { if (e.target === M && view.menu && view.menu.mode !== 'title') { fingers.set(e.pointerId, e); M.setPointerCapture(e.pointerId); span = 0; } });
@@ -248,6 +255,7 @@ async function start() {
     adopt(p) { if (net && !net.over) { net.npc[p] = npcController(net.level, rnd()); net.ses.adopt(p); } }, out() { if (net && !net.over) { toLobby(); toast('Der Computer spielt für dich weiter'); } },
     forfeit(w) { toast(net && net.local >= 0 && teamOf(net.local) === w ? (net.team ? 'Das andere Team gibt auf. Ihr gewinnt!' : 'Der andere ist weg. Du gewinnst!') : net && net.local >= 0 ? 'Aufgegeben' : 'Der Kampf wurde abgebrochen'); if (net && !net.over) s.f.forEach((f, i) => { if (teamOf(i) === w) f.wins = Math.max(s.need, f.wins); }); },
     closed() { const was = net || gym; net = null; if (gym) gymLeave(); body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
+  social = new Social({ konto, show: x => menu.show(x), toast, name: () => FIGHTERS[cfg.p1.id].name, room: () => lobby.room?.code, join: code => { menu.show('online'); lobby.go(code); }, free: () => !playing && !film && !lobby.active && !lobby.busy, sound: () => sound.play({ type: 'level' }) }); if (!TEST || node) konto.connect();
   view.onSmash = () => sound.play({ type: 'crate' }); menu.show('start');
   $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
   $('gshare').onclick = () => { $('gshare').blur(); lobby.share(); }; $('gstart').onclick = () => { $('gstart').blur(); lobby.room?.start(); };
@@ -265,12 +273,13 @@ async function start() {
   addEventListener('keydown', e => { if (e.code === 'Escape') { if (playing) pause(); else if (menu.screen === 'pause') resume(); } else if (e.code === 'KeyR' && playing && !s.match && !e.ctrlKey && !e.metaKey) restart(); });
   addEventListener('pointerdown', () => sound.unlock());
   for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault());
-  document.addEventListener('visibilitychange', () => { if (document.hidden && !net) pause(); if (document.hidden) { sound.beat(''); sound.crowd(-1); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) konto.wake(); if (document.hidden && !net) pause(); if (document.hidden) { sound.beat(''); sound.crowd(-1); } });
 
   const invite = () => { const m = /#raum=([\w]{6})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (lobby.active) return; if (playing) pause(); menu.show('online'); $('ocode').value = m[1].toUpperCase(); $('oinfo').textContent = 'Du bist eingeladen. Wähle deinen Kämpfer und tippe auf Beitreten.'; };
-  addEventListener('hashchange', invite); invite();
+  const befriend = () => { const m = /#freund=([\w]{8})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (lobby.active) return; if (playing) pause(); social.add = m[1].toUpperCase(); menu.show('freunde'); };
+  addEventListener('hashchange', invite); invite(); addEventListener('hashchange', befriend); befriend();
   if (/#profil=/.test(location.hash)) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); menu.show('profile'); menu.restore(code); }
   frame(0); if (TEST) await view.loading; document.body.classList.add('ready');
-  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, frame, restart, tick, menu, shop, finish, cfg, go, lobby, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, train(v) { train = v; }, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
+  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, train(v) { train = v; }, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
 }
 start().catch(err => { console.error(err); $('error').hidden = false; });

@@ -4,6 +4,7 @@ import { Link, randomId } from './link.js';
 import { cleanLook } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
 import { cleanName, cleanStats } from '../data/profile.js';
+import { cleanPoints } from './konto.js';
 import { cleanRules, FIELD, teamOf } from '../sim/fight.js';
 import { TEMPLATES } from '../data/fighters.js';
 import { MOVES } from '../data/moves.js';
@@ -14,7 +15,7 @@ export const MAX_PLAYERS = 8, EMOTES = ['💪 Stark!', '😂 Haha!', '🤝 Respe
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', stats: cleanStats(o?.stats), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)) });
+const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', stats: cleanStats(o?.stats), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts) });
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier) oder 'team' (2 gegen 2). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];

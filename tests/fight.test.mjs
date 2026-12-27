@@ -422,3 +422,41 @@ test('Kampfkraft: passt zu den echten Werten im Kampf, Kronen steigen mit', () =
   assert.equal(K.crownsOf(119), 1); assert.equal(K.crownsOf(120), 2); assert.equal(K.crownsOf(180), 5); assert.equal(K.crownsOf(999), 5); assert.deepEqual(K.nextCrown(110), { left: 10, part: .5 }); assert.equal(K.nextCrown(180), null);
   assert.equal(K.crownsOf(K.powerOf({ stats: { kraft: 6, leben: 6, tempo: 6, energie: 6 } })), 5); // Level 25, gleichmäßig verteilt
 });
+// ---- Rangliste und Freunde ----
+import { verify, isKey } from '../js/net/nostr.js';
+import { Konto, delta, foes, codeOf, cleanAccount, cleanFriendCode } from '../js/net/konto.js';
+test('Unterschriften: amtliches Prüfbeispiel stimmt, veränderte werden abgewiesen', async () => {
+  const pub = 'f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9', id = new Uint8Array(32), sig = 'e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0';
+  assert.ok(await verify(pub, id, sig)); id[3] = 1; assert.ok(!await verify(pub, id, sig)); id[3] = 0; assert.ok(!await verify(pub, id, sig.slice(0, -1) + '1')); assert.ok(!await verify('00'.repeat(32), id, sig));
+});
+test('Rangliste: Punkte je nach Stärke, nur Computer als Gegner zählt nicht', () => {
+  assert.equal(delta(1000, 1000, true), 16); assert.equal(delta(1000, 1000, false), -16); assert.ok(delta(1000, 1600, true) > 28); assert.ok(delta(1600, 1000, true) <= 2); assert.ok(delta(1600, 1000, false) < -28); assert.equal(delta(4000, 100, true), 1);
+  assert.equal(foes([{ pts: 1200 }, { pts: 1400 }], 0), 1400); assert.equal(foes([{ pts: 1200 }, { bot: true }, { bot: true }, { bot: true }], 0), null); assert.equal(foes([{ pts: 1200 }, { pts: 1400 }, { bot: true }, { bot: true }], 2), 1200);
+});
+// Weiterleiter im Speicher: hebt je Spieler und Name nur den neuesten Eintrag auf
+function relay() {
+  const store = new Map(), subs = new Set(), match = (f, e) => (!f.kinds || f.kinds.includes(e.kind)) && (!f.authors || f.authors.includes(e.pubkey)) && Object.entries(f).every(([k, v]) => k[0] !== '#' || e.tags.some(t => t[0] === k[1] && v.includes(t[1])));
+  return { store, WS: class { constructor() { this.readyState = 0; this.r = new Map(); setTimeout(() => { this.readyState = 1; subs.add(this); this.onopen?.(); }); } say(m) { const t = JSON.stringify(m); setTimeout(() => this.onmessage?.({ data: t })); } close() { this.readyState = 3; subs.delete(this); setTimeout(() => this.onclose?.()); }
+    send(t) { const [a, b, c] = JSON.parse(t); if (a === 'REQ') { this.r.set(b, c); for (const e of store.values()) if (match(c, e)) this.say(['EVENT', b, e]); this.say(['EOSE', b]); } else if (a === 'CLOSE') this.r.delete(b); else if (a === 'EVENT') { const k = b.pubkey + b.tags.find(q => q[0] === 'd')[1]; if (!(store.get(k)?.created_at > b.created_at)) { store.set(k, b); for (const s of subs) for (const [id, f] of s.r) if (match(f, b)) s.say(['EVENT', id, b]); } this.say(['OK', b.id, true, '']); } } } };
+}
+const memory = () => { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; }, until = async (f, what) => { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise(r => setTimeout(r, 15)); } assert.ok(false, 'Zeit um: ' + what); };
+test('Freunde: anfragen, annehmen, einladen, entfernen, ablehnen, umziehen', async () => {
+  const old = globalThis.WebSocket, R = relay(); globalThis.WebSocket = R.WS; const all = [];
+  try {
+    const rings = [], make = (box = memory(), on = {}) => { const k = new Konto({ urls: ['ws://a'], box, on }); all.push(k); return k; }, a = make(), b = make(memory(), { ring: c => rings.push(c) }), c = make(); a.create('Ali'); b.create('Bea'); c.create('Cem'); assert.ok(isKey(a.pub)); assert.equal(a.code.length, 8); assert.equal(cleanFriendCode(' ' + a.code.toLowerCase()), a.code);
+    const f = await a.find(b.code); assert.equal(f?.pub, b.pub); assert.equal(f.name, 'BEA'); assert.equal(await a.find('AAAAAAAA', 300), null);
+    assert.ok(a.ask(b.pub, f.name)); assert.ok(!a.ask(b.pub)); assert.ok(!a.ask(a.pub)); assert.equal(a.state(b.pub), 'gesendet'); await until(() => b.state(a.pub) === 'anfrage', 'Anfrage kommt an'); assert.equal(b.list('anfrage')[0].name, 'ALI'); assert.equal(b.friends().length, 0);
+    b.ask(a.pub); await until(() => a.isFriend(b.pub) && b.isFriend(a.pub), 'befreundet');
+    await a.invite(b.pub, 'ABC234'); await until(() => rings.length, 'Einladung'); assert.equal(rings[0].code, 'ABC234'); assert.equal(rings[0].name, 'ALI'); assert.ok(![...R.store.values()].some(e => e.content.includes('ABC234')), 'Raumcode ist verschlüsselt'); await c.invite(b.pub, 'XYZ234'); await new Promise(r => setTimeout(r, 200)); assert.equal(rings.length, 1, 'Fremde können nicht einladen');
+    a.fight([{ pts: 1000 }, { pts: 1000 }], 0, true); await until(() => b.ranking(false)[0].pts === 1016, 'Punkte beim Freund'); assert.equal(b.ranking(false)[0].name, 'ALI'); assert.equal(a.fight([{}, { bot: true }], 0, true), null);
+    const a2 = make(); assert.ok(a2.adopt(a.export())); await until(() => a2.isFriend(b.pub) && a2.me.pts === 1016, 'Umzug'); a2.close();
+    c.ask(a.pub); await until(() => a.state(c.pub) === 'anfrage', 'zweite Anfrage'); a.drop(c.pub); assert.equal(a.state(c.pub), ''); await until(() => c.state(a.pub) === '', 'abgelehnt');
+    a.drop(b.pub); assert.equal(a.friends().length, 0); await until(() => b.friends().length === 0 && b.state(a.pub) === '', 'entfernt auf beiden Seiten');
+    b.ask(a.pub); a.ask(b.pub); await until(() => a.isFriend(b.pub) && b.isFriend(a.pub), 'wieder befreundet');
+  } finally { all.forEach(k => k.close()); globalThis.WebSocket = old; }
+});
+test('Spielerkonto: Unsinn wird abgewiesen oder begrenzt', () => {
+  assert.equal(cleanAccount(null), null); assert.equal(cleanAccount({ d: 'xyz' }), null); assert.equal(cleanAccount({ d: '0'.repeat(64) }), null); const o = cleanAccount({ d: '1'.repeat(64), name: '<b>Ali</b>', pts: 1e9, won: -5, rel: { x: { s: 'yes' }, ['a'.repeat(64)]: { s: 'yes', at: 'q' }, ['b'.repeat(64)]: { s: 'böse' } } });
+  assert.equal(o.name, 'BALIB'); assert.equal(o.pts, 4000); assert.equal(o.won, 0); assert.equal(Object.keys(o.rel).length, 1); assert.equal(codeOf('f'.repeat(64)), '99999999');
+});
+test('Sicherungslink nimmt das Spielerkonto mit', () => { const k = { d: '1'.repeat(64), name: 'ALI', pts: 1200 }, s = P.fromCode(P.toCode(k)); assert.equal(s.konto.pts, 1200); });
