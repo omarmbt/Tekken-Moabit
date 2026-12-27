@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { canvasTexture, blob, merge, toon } from './build.js';
 import { Energy } from './energy.js';
 import { ELEMENTS } from '../data/elements.js';
+import { GROUND } from './crater.js';
 
 const INK = '#17121f', R = Math.random;
 const star = (c, W, points, r1, r2, fill, edge) => {
@@ -82,7 +83,8 @@ export class Effects {
   // Schlaggewicht auf dem Boden: Staub in Richtung des Rückstoßes, wenn jemand über den Boden rutscht
   skid(x, z, vx, vz) { for (const q of [-1, 1]) this.spawn('fog', { x: x + vz * q * 2.4, y: .07, z: z - vx * q * 2.4, vx: vx * 14 + (R() - .5) * .5, vz: vz * 14 + (R() - .5) * .5, vy: .3 + R() * .3, size: .2 + R() * .12, grow: .9, life: .36 + R() * .16, alpha: .34, color: '#b9b0b4', rot: R() * 6, depth: true, order: 3 }); }
   // Riss (level 1, 2) oder Krater (level 3), bleibt bis zum nächsten Kampf
-  scar(x, z, level) { const m = this.scars[this.nextScar = (this.nextScar + 1) % this.scars.length], s = [.8, 1.5, 2.8, 5][level]; m.material.map = this.crackTex[level > 2 ? 1 : 0]; m.material.opacity = level ? .92 : .6; m.position.x = x; m.position.z = z; m.rotation.z = R() * 6.3; m.scale.setScalar(s); m.visible = true; }
+  scar(x, z, level) { if (GROUND.at(x, z) > .02) return; const m = this.scars[this.nextScar = (this.nextScar + 1) % this.scars.length], s = [.8, 1.5, 2.8, 5][level]; m.material.map = this.crackTex[level > 2 ? 1 : 0]; m.material.opacity = level ? .92 : .6; m.position.x = x; m.position.z = z; m.rotation.z = R() * 6.3; m.scale.setScalar(s); m.visible = true; }
+  sweep(x, z, r) { for (const m of [...this.scars, ...this.stains]) if (m.visible && Math.hypot(m.position.x - x, m.position.z - z) < r + m.scale.x * .3) m.visible = false; } // im Krater ist die alte Oberfläche weg
   heal() { for (const m of [...this.scars, ...this.stains]) m.visible = false; }
   fog(x, y, z, size, color, o = {}) { this.spawn('fog', { x, y, z, size, grow: size * .5, life: .7, alpha: .8, color, spin: (R() - .5) * 1.2, rot: R() * 6, depth: true, order: 4, ...o }); }
   ring(x, z, color, size = .5, grow = 9, life = .5) { const r = this.rings[this.nextRing = (this.nextRing + 1) % this.rings.length]; r.m.position.set(x, .03, z); r.m.material.color.set(color); Object.assign(r, { t: 0, life, size, grow }); }
@@ -108,7 +110,7 @@ export class Effects {
   // Blut (abschaltbar): Tropfen in Schlagrichtung und ein Fleck am Boden
   bleed(e, f) {
     const n = e.ko ? 26 : Math.round(3 + e.power * .9), dx = f.fx, dz = f.fz; for (let i = 0; i < n; i++) { const v = .6 + R() * 3.4, a = (R() - .5) * 1.5, c = Math.cos(a), s = Math.sin(a); this.spawn('drop', { x: e.x, y: e.y, z: e.z, vx: (dx * c - dz * s) * v, vz: (dz * c + dx * s) * v, vy: R() * 3 - .2, g: 11, size: .035 + R() * R() * .09, life: .35 + R() * .3, aspect: .7, rot: R() * 6, depth: true, order: 4 }); }
-    if (e.power > 7 || e.ko) for (let i = 0; i < (e.ko ? 3 : 1); i++) { const m = this.stains[this.nextStain = (this.nextStain + 1) % this.stains.length], d = .3 + R() * .9; m.position.x = e.x + dx * d + (R() - .5) * .4; m.position.z = e.z + dz * d + (R() - .5) * .4; m.rotation.z = R() * 6.3; m.scale.setScalar(.22 + R() * .4); m.visible = true; }
+    if (e.power > 7 || e.ko) for (let i = 0; i < (e.ko ? 3 : 1); i++) { const m = this.stains[this.nextStain = (this.nextStain + 1) % this.stains.length], d = .3 + R() * .9; m.position.x = e.x + dx * d + (R() - .5) * .4; m.position.z = e.z + dz * d + (R() - .5) * .4; m.rotation.z = R() * 6.3; m.scale.setScalar(.22 + R() * .4); m.visible = GROUND.at(m.position.x, m.position.z) < .02; }
   }
   block(e) { const k = 1 + (e.power || 5) * .03; this.spawn('block', { x: e.x, y: e.y, z: e.z, size: .42 * k, grow: 1.6, life: .15, rot: R() * 6, add: true }); this.spawn('shock', { x: e.x, y: e.y, z: e.z, size: .16, grow: 3.2 * k, life: .15, alpha: .6, color: '#8fd0ff', add: true }); for (let i = 0; i < 5 * this.k; i++) { const a = R() * 6.3, v = 1.6 + R() * 2.6; this.spawn('shard', { x: e.x, y: e.y, z: e.z, vr: Math.cos(a) * v, vy: Math.sin(a) * v, g: 7, size: .1 + R() * .08, aspect: .4, life: .16 + R() * .14, align: true, add: true, color: '#7fc4ff' }); } }
   guardBreak(e) {
@@ -133,7 +135,7 @@ export class Effects {
     for (const r of this.rings) { r.t += dt; r.m.visible = r.t < r.life; if (r.m.visible) { r.m.scale.setScalar(r.size + r.grow * r.t); r.m.material.opacity = 1 - r.t / r.life; } }
     for (const r of this.rocks) {
       r.t += dt; r.g.visible = r.t < r.life; if (!r.g.visible) continue;
-      r.v.y -= 13 * dt * (r.still ? 0 : 1); r.g.position.addScaledVector(r.v, dt); if (r.g.position.y < .12 && r.v.y < 0) { r.g.position.y = .12; r.v.y *= -.4; r.v.x *= .7; r.v.z *= .7; }
+      r.v.y -= 13 * dt * (r.still ? 0 : 1); r.g.position.addScaledVector(r.v, dt); const low = .12 * Math.min(1, r.s * 2) - GROUND.at(r.g.position.x, r.g.position.z); if (r.g.position.y < low && r.v.y < 0) { r.g.position.y = low; r.v.y *= -.4; r.v.x *= .7; r.v.z *= .7; }
       r.g.rotation.x += r.v.z * dt * 2; r.g.rotation.z -= r.v.x * dt * 2; r.g.scale.setScalar(r.s * Math.min(1, (r.life - r.t) * 5));
     }
   }
