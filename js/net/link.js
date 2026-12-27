@@ -2,8 +2,9 @@
 // 1. Alle treffen sich über freie Vermittler im Internet (MQTT). Mehrere gleichzeitig, einer genügt. Das klappt aus jedem Netz.
 // 2. Parallel wird eine direkte Verbindung versucht (WebRTC). Klappt sie, läuft der Kampf darüber und ist schneller. Wenn nicht, bleibt es bei 1.
 // Alles ist mit dem Raumcode verschlüsselt. Wichtige Nachrichten werden wiederholt, bis sie bestätigt sind.
-// Zwei davon laufen über den normalen Webseiten-Anschluss 443, den jedes Netz durchlässt. public:public ist der öffentliche Gastzugang von shiftr.io.
-export const BROKERS = ['wss://public:public@public.cloud.shiftr.io:443/', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'peer:wss://0.peerjs.com/peerjs'];
+// Nostr und shiftr laufen über den normalen Webseiten-Anschluss 443, den jedes Netz durchlässt. public:public ist der öffentliche Gastzugang von shiftr.io.
+export const BROKERS = ['wss://public:public@public.cloud.shiftr.io:443/', 'wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'nostr'];
+import { Nostr } from './nostr.js';
 const enc = new TextEncoder(), dec = new TextDecoder(), hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, '0')).join('');
 export const randomId = () => hex(crypto.getRandomValues(new Uint8Array(6)));
 
@@ -30,23 +31,9 @@ export class Broker {
   close() { this.closed = true; clearInterval(this.ping); try { this.ws?.close(); } catch { /* egal */ } }
 }
 
-// Der Vermittler von PeerJS leitet kleine Nachrichten zwischen zwei Kennungen weiter. Nur als Reserve (lite), nicht für den ganzen Kampf.
-const b64 = d => { let s = ''; for (const v of d) s += String.fromCharCode(v); return btoa(s); }, raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), flat = t => t.replace(/[^a-zA-Z0-9]/g, '-');
-export class PeerBroker {
-  constructor(url, topic, onData, onState) { Object.assign(this, { url, id: flat(topic), onData, onState, ready: false, wait: 1000, lite: true }); this.open(); }
-  open() {
-    if (this.closed) return; let ws; try { ws = this.ws = new WebSocket(`${this.url}?key=peerjs&id=${this.id}&token=${this.id.slice(-12)}&version=1.5.4`); } catch { return; } this.rx = Date.now();
-    ws.onmessage = e => { this.rx = Date.now(); let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { this.ready = true; this.wait = 1000; this.onState(); } else if (m.type === 'OFFER' && typeof m.payload?.d === 'string') { try { this.onData(raw(m.payload.d)); } catch { /* kaputt */ } } };
-    ws.onclose = () => { if (this.ws !== ws) return; this.ready = false; this.onState(); if (!this.closed) setTimeout(() => { if (this.ws === ws) this.open(); }, this.wait = Math.min(10000, this.wait * 1.8)); }; ws.onerror = () => ws.close(); clearInterval(this.ping); this.ping = setInterval(() => { if (ws.readyState === 1) ws.send('{"type":"HEARTBEAT"}'); }, 5000);
-  }
-  renew() { const w = this.ws; this.ws = null; this.ready = false; try { w?.close(); } catch { /* egal */ } this.open(); }
-  send(topic, data) { if (this.ready && this.ws.readyState === 1) this.ws.send(JSON.stringify({ type: 'OFFER', dst: flat(topic), payload: { d: b64(data) } })); }
-  close() { this.closed = true; clearInterval(this.ping); try { this.ws?.close(); } catch { /* egal */ } }
-}
-
 export class Link {
   // on: msg(von, nachricht), state(). make = Vermittler bauen (für Tests austauschbar)
-  constructor({ code, id, on, brokers = BROKERS, make = (url, topic, data, state) => url.startsWith('peer:') ? new PeerBroker(url.slice(5), topic, data, state) : new Broker(url, topic, data, state), rtc = globalThis.RTCPeerConnection }) { Object.assign(this, { code, id, on, make, RTC: rtc, urls: brokers }); this.epoch = Date.now(); this.peers = new Map(); this.list = []; }
+  constructor({ code, id, on, brokers = BROKERS, make = (url, topic, data, state) => url === 'nostr' ? new Nostr(topic.replace(/\//g, '-'), data, state) : url.startsWith('nostr:') ? new Nostr(topic.replace(/\//g, '-'), data, state, [url.slice(6)]) : new Broker(url, topic, data, state), rtc = globalThis.RTCPeerConnection }) { Object.assign(this, { code, id, on, make, RTC: rtc, urls: brokers }); this.epoch = Date.now(); this.peers = new Map(); this.list = []; }
   async start(timeout = 14000) {
     const h = await crypto.subtle.digest('SHA-256', enc.encode('tekken-moabit-raum-' + this.code)); this.base = 'tekken-moabit/' + hex(h).slice(0, 20) + '/'; this.key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', enc.encode('schluessel-' + this.code)), 'AES-GCM', false, ['encrypt', 'decrypt']); if (this.gone) return;
     this.list = this.urls.map(u => this.make(u, this.base + this.id, d => this.receive(d), () => { this.on.state?.(); this.waiting?.(); })); this.timer = setInterval(() => this.beat(), 600);
@@ -60,8 +47,9 @@ export class Link {
   // fast: darf verloren gehen (Tasten), sonst wird bis zur Bestätigung wiederholt
   send(to, m, fast) { const p = this.peer(to); if (fast) { this.push(p, { u: m }, true); return; } const q = { s: p.next++, m }; p.out.push(q); if (p.out.length > 400) p.out.shift(); this.push(p, { r: [q] }); }
   async push(p, f, fast) {
-    const plain = JSON.stringify({ f: this.id, e: this.epoch, a: p.want, ae: p.epoch, ...f }); p.sent = Date.now(); if (p.ch?.readyState === 'open') { try { p.ch.send(plain); if (fast) return; } catch { /* dann eben über den Vermittler */ } }
-    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(plain))), data = new Uint8Array(12 + ct.length); data.set(iv); data.set(ct, 12); if (this.gone) return; const strong = this.list.some(b => b.ready && !b.lite); for (const b of this.list) if (!b.lite || !fast || !strong) b.send(this.base + p.id, data);
+    const plain = JSON.stringify({ f: this.id, e: this.epoch, a: p.want, ae: p.epoch, ...f }); p.sent = Date.now(); if (p.ch?.readyState === 'open') { try { p.ch.send(plain); if (fast || Date.now() - p.seen < 5000 && (!f.r || Date.now() - (p.relay || 0) < 2000)) return; p.relay = Date.now(); } catch { /* dann eben über den Vermittler */ } }
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.key, enc.encode(plain))), data = new Uint8Array(12 + ct.length); data.set(iv); data.set(ct, 12); if (this.gone) return; const strong = this.list.some(b => b.ready && !b.lite); const now = Date.now();
+    for (const b of this.list) if (!b.lite) b.send(this.base + p.id, data); else if (!fast || !strong && now - b.last > 160) { b.last = now; b.send((this.base + p.id).replace(/\//g, '-'), data); } // Nostr ist nur für wenige Nachrichten gedacht
   }
   async receive(d) { if (d.length < 30 || d.length > 60000) return; let t; try { t = dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, this.key, d.slice(12))); } catch { return; } this.take(t); }
   take(text) {
@@ -71,7 +59,7 @@ export class Link {
     if (Array.isArray(o.r)) { let fresh = false; for (const q of o.r.slice(0, 40)) if (Number.isInteger(q?.s) && q.s >= p.want && q.s < p.want + 500) { p.buf.set(q.s, q.m); fresh = true; } while (p.buf.has(p.want)) { const m = p.buf.get(p.want); p.buf.delete(p.want++); if (m?._rtc) this.signal(p, m._rtc); else this.on.msg(p.id, m); if (this.gone) return; } if (fresh || o.r.length) p.owe = true; clearTimeout(p.ackT); p.ackT = setTimeout(() => { if (p.owe && !this.gone) { p.owe = false; this.push(p, {}); } }, 60); }
     if (o.u !== undefined) this.on.msg(p.id, o.u, true);
   }
-  beat() { const now = Date.now(); for (const p of this.peers.values()) { if (p.out.length) this.push(p, { r: p.out.slice(0, 12) }); else if (now - p.sent > 3000 && p.epoch) this.push(p, {}); } this.on.beat?.(); }
+  beat() { const now = Date.now(); for (const p of this.peers.values()) { if (p.out.length) { if (now - p.seen < 6000 || now - p.sent > 2400) this.push(p, { r: p.out.slice(0, 12) }); } else if (now - p.sent > 3000 && p.epoch) this.push(p, {}); } this.on.beat?.(); }
   wake() { for (const b of this.list) if (!b.ready || !b.lite && Date.now() - b.rx > 8000 || Date.now() - b.rx > 30000) b.renew?.(); this.beat(); }
 
   // ---- Direkte Verbindung als Abkürzung ----
