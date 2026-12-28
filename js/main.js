@@ -36,9 +36,11 @@ import { Knoepfe } from './ui/knoepfe.js';
 import { drawQr } from './ui/qr.js';
 import { Notfall } from './ui/notfall.js';
 import { GymBots, BOT } from './net/gymbots.js';
-import { icon, wirkung } from './ui/staerke.js';
+import { icon, vergleich, wirkung } from './ui/staerke.js';
 import { RATING, powerOf, talentStage, TALENTS } from './data/power.js';
 import { TECHNIK, PRUEFUNG, UEBUNG, MEISTER, FOLGE, ueben, zielText, testText, cleanKann } from './data/baum.js';
+import { spruchVon } from './data/auftritt.js';
+import { buchen, titelName } from './data/karriere.js';
 import { SPRUCH, GUTES, guteTat } from './data/weisheit.js';
 import { SCHWUR, stilOf, typName } from './data/rollen.js';
 import { Baum } from './ui/baum.js';
@@ -74,7 +76,8 @@ async function start() {
     const me = net ? net.local : 0, f = FIGHTERS[cfg.p1.id]; if (me < 0 || coach) return; const mein = e.who === me, was = e.type === 'evade' && mein && e.perfect ? 'dodge' : e.type === 'parry' && mein && !e.shot ? 'parry' : e.type === 'hit' && mein && e.move === 'throw' ? 'grab' : e.type === 'hit' && mein && e.combo === 5 ? 'kombo' : e.type === 'cine' && mein ? 'cine' : e.type === 'power' && e.form && mein ? 'form' : '';
     if (probe) { if (was === probe.test[0]) probe.n++; return; } if (e.to >= 0 && s.f[e.to]?.bag) return;
     if (was) { const neu = ueben(f, was); gezaehlt = true; if (neu) { toast(`${TECHNIK[neu].name}: bereit für die Prüfung beim Sensei!`); sound.play({ type: 'coin' }); } }
-    const w = e.type === 'hit' && mein && MOVES[e.move]?.weapon; if (w && w in FOLGE) { gezaehlt = true; if (++wallet.meister[w] === MEISTER) { toast(`Meister mit ${WEAPONS[w].name}: ${FOLGE[w]}! Tippe viermal Schlag`); sound.play({ type: 'level' }); } }
+    const w = e.type === 'hit' && mein && MOVES[e.move]?.weapon; if (w && w in FOLGE) { gezaehlt = true; if (f.kar) f.kar.w[w]++; if (++wallet.meister[w] === MEISTER) { toast(`Meister mit ${WEAPONS[w].name}: ${FOLGE[w]}! Tippe viermal Schlag`); sound.play({ type: 'level' }); } }
+    if (e.type === 'torzu' && s.q?.welt) for (const t of buchen(f, { art: 'tor', won: true })) toast(`Neuer Titel: ${t}`);
     if (e.type === 'helped' && s.q && !s.q.train && e.who !== me && s.q.n > 1 && s.f[me].hp > 0 && Math.hypot(s.f[me].x - s.f[e.who].x, s.f[me].z - s.f[e.who].z) < 2.5) gut();
   }
   function gut() { const g = guteTat(wallet.gut, today()); if (g.lohn) wallet.coins += GUTES.taler; gezaehlt = true; toast(g.lohn ? `Gute Tat: +${GUTES.taler} Taler` : 'Gute Tat'); return g; }
@@ -104,9 +107,11 @@ async function start() {
     const had = wallet.coins, st = s.st[me], k = mode === 'online' ? 1.7 : XP_FACTOR[level], f = FIGHTERS[cfg.p1.id], lines = [], beute = mode !== 'online' && won ? SCHWUR[cfg.schwur].beute : 1; xp = beute * ((st.dmg / s.f[s.f[me].tg].maxHp * 1000) * .035 + s.f[me].wins * 45) * k; if (won && f.stats) f.wins++; const gain = giveXp(1);
     let coins = Math.round((COINS[mode === 'online' ? 'online' : level] || 0) * (won ? 1 : .4) * beute); if (beute > 1) lines.push(`Schwur gehalten: +${Math.round((beute - 1) * 100)} % Beute`); const fresh = progress({ won, mode, level, st });
     if (mode === 'arcade' && won) { const first = stage === wallet.arcade; if (first) { wallet.arcade++; coins += 20; if (wallet.arcade === ARCADE.length) { coins += 150; if (unlock('hat:krone')) lines.push('Krone freigeschaltet'); } } }
-    wallet.coins += coins; store(); for (const q of fresh) lines.push('Aufgabe geschafft: ' + q); if (fresh.length) sound.play({ type: 'coin' }); return { gain, coins: wallet.coins - had, text: lines.join(' · ') };
+    lines.push(...karriere({ won, kombo: st.best })); wallet.coins += coins; store(); for (const q of fresh) lines.push('Aufgabe geschafft: ' + q); if (fresh.length) sound.play({ type: 'coin' }); return { gain, coins: wallet.coins - had, text: lines.join(' · ') };
   }
 
+  // Karriere: Ergebnis beim gewählten eigenen Kämpfer eintragen, neue Titel melden
+  const karriere = o => { const L = buchen(FIGHTERS[cfg.p1.id], o); if (L.length) store(); return L.map(t => `Neuer Titel: ${t}`); };
   function present(events) { // Ereignisse zeigen und hörbar machen
     for (const e of events) { zaehlen(e); if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e, s); welt?.event(e, s); talk.event(e, s); sound.play(e.type === 'kodown' && (s.q || s.r) ? { ...e, small: !s.f[e.who].chief && !(s.r && [e.who, s.f[e.who].by].includes(hud.me)) } : e); if (e.type === 'hit' && e.ko) slowmo = net || s.q || s.r ? 0 : .9; if (e.type === 'hit' && (e.to ?? 1 - e.who) === hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
     if (s.q?.route && !net && events.some(e => e.type === 'cleared' && !e.last)) { wallet.lauf = { seed: s.seed0, stage: s.q.stage, time: s.q.time, kills: s.q.kills }; store(); } // Zwischenstand im Straßenkampf
@@ -117,8 +122,8 @@ async function start() {
   // Einlauf: Namen einblenden, Bedienung ausblenden
   function intro(e) {
     const on = e.type !== 'round'; body.toggle('intro', on); $('entry').hidden = !on; if (!on) return; const E = $('entry'); E.className = ''; void E.offsetWidth; E.className = e.type === 'show' ? 'center' : e.who ? 'right' : 'left';
-    if (e.type === 'show') { const a = ARENAS[view.arenaId]; $('ewhat').textContent = net ? 'Online-Kampf' : stage >= 0 ? `Arcade, Kampf ${stage + 1}` : 'Heute Abend'; $('ewho').textContent = a; $('ehow').textContent = names().join(' gegen '); E.style.setProperty('--c', '#ffd21f'); sound.play({ type: 'show' }); return; }
-    const f = s.f[e.who], L = FIGHTERS[f.id], el = ELEMENTS[f.el], art = OPTIONS.art.find(([k]) => k === L.look.art)[1], typ = typName(f.el, f.stil); $('ewhat').textContent = L.level ? `Level ${L.level}` : 'Hier kommt'; $('ewho').textContent = L.name; $('ehow').textContent = `${typ} · ${art}`; E.style.setProperty('--c', el.light); sound.play({ type: 'special' });
+    if (e.type === 'show') { const a = ARENAS[view.arenaId]; $('ewhat').textContent = net ? 'Online-Kampf' : stage >= 0 ? `Arcade, Kampf ${stage + 1}` : 'Heute Abend'; $('ewho').textContent = a; $('ehow').textContent = names().join(' gegen '); $('esay').textContent = ''; E.style.setProperty('--c', '#ffd21f'); sound.play({ type: 'show' }); return; }
+    const f = s.f[e.who], L = FIGHTERS[f.id], el = ELEMENTS[f.el], art = OPTIONS.art.find(([k]) => k === L.look.art)[1], typ = typName(f.el, f.stil); $('ewhat').textContent = [L.level ? `Level ${L.level}` : '', titelName(L.look.titel)].filter(Boolean).join(' · ') || 'Hier kommt'; $('ewho').textContent = L.name; $('ehow').textContent = `${typ} · ${art}`; $('esay').textContent = `„${spruchVon(L.look)}“`; E.style.setProperty('--c', el.light); sound.play({ type: 'special' });
   }
   addEventListener('pointerdown', () => { if (playing && s.show && s.phase === 'intro' && s.round === 1 && s.pt < SHOW.end) input.latch |= IN.KICK; });
 
@@ -229,11 +234,11 @@ async function start() {
     const q = s.q, v = (q.phase === 'start' ? Math.max(0, 1 - q.t / 30) : 0).toFixed(2); if ($('fade').style.opacity !== v) $('fade').style.opacity = v; karte.draw(s, view.me, welt.plan(0), view.time);
   }
   function streetEnd(winner) {
-    const q = s.q, me = net ? net.local : 0, won = winner === 0, done = won ? STREETS.length : q.stage, time = Math.round(q.time / 60), online = !!net; let coins = 0, fresh = false; ritoGrow(); $('fade').style.opacity = 0;
+    let neuT = []; const q = s.q, me = net ? net.local : 0, won = winner === 0, done = won ? STREETS.length : q.stage, time = Math.round(q.time / 60), online = !!net; let coins = 0, fresh = false; ritoGrow(); $('fade').style.opacity = 0;
     const neu = done - (s.lauf || 0); if (won && !online) wallet.lauf = null; // Bestzeit nur für Läufe am Stück
     if (me >= 0) {
       const st = s.st[me]; coins = neu * 6 + (won ? 20 : 0); if (won && wallet.route < STREETS.length) coins += 30; fresh = done > wallet.route || won && !s.lauf && (!wallet.routeT || time < wallet.routeT); wallet.route = Math.max(wallet.route, done); if (won && !s.lauf && (!wallet.routeT || time < wallet.routeT)) wallet.routeT = time;
-      const had = wallet.coins; progress({ won, mode: 'street', level: 'medium', st }); xp = st.dmg * .012 + neu * 25; const g = giveXp(1); wallet.coins += coins; store(); coins = wallet.coins - had; if (g) toast(g.up ? `Level ${g.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${g.got} Erfahrung`); sound.play({ type: won || fresh ? 'level' : 'coin' });
+      const had = wallet.coins; progress({ won, mode: 'street', level: 'medium', st }); neuT = karriere({ art: 'strasse', won, kombo: st.best }); xp = st.dmg * .012 + neu * 25; const g = giveXp(1); wallet.coins += coins; store(); coins = wallet.coins - had; const T = [g ? g.up ? `Level ${g.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${g.got} Erfahrung` : '', ...neuT].filter(Boolean).join(' · '); if (T) toast(T); sound.play({ type: won || fresh ? 'level' : 'coin' });
     }
     ended = { state: s }; street = false; minis.street({ won, done, kills: q.kills, time, coins, fresh, online, watch: me < 0 }); setPlaying(false); view.menu = { mode: 'title' }; menu.show('strasse');
   }
@@ -244,10 +249,10 @@ async function start() {
     const me = person(cfg.p1), E = Object.keys(ELEMENTS), st = createBoss({ team: [me, person({ id: cfg.p1.id === 'amal' ? 'riko' : 'amal', el: E[(E.indexOf(me.el) + 1) % E.length] })], boss: id, solo: true, seed: rnd() }); controllers = st.f.map((_, i) => i ? missionController(rnd()) : humanController(input)); begin(st, 0); view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   function bossEnd(winner) {
-    const q = s.q, id = q.boss, b = s.f[q.n], me = net ? net.local : 0, won = winner === 0, time = Math.round(q.time / 60), online = !!net; let coins = 0, fresh = false; ritoGrow(); $('fade').style.opacity = 0;
+    let neuT = []; const q = s.q, id = q.boss, b = s.f[q.n], me = net ? net.local : 0, won = winner === 0, time = Math.round(q.time / 60), online = !!net; let coins = 0, fresh = false; ritoGrow(); $('fade').style.opacity = 0;
     if (me >= 0) {
       const st = s.st[me], had = wallet.coins, part = 1 - b.hp / b.maxHp; coins = won ? 35 : Math.round(part * 14); if (won && !wallet.boss[id]) coins += 40; fresh = won && (!wallet.boss[id] || time < wallet.boss[id]); if (fresh) wallet.boss[id] = Math.max(1, time);
-      progress({ won, mode: 'street', level: 'strong', st }); xp = st.dmg * .012 + (won ? 90 : 60 * part); const g = giveXp(1); wallet.coins += coins; store(); coins = wallet.coins - had; if (g) toast(g.up ? `Level ${g.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${g.got} Erfahrung`); sound.play({ type: won ? 'level' : 'coin' });
+      progress({ won, mode: 'street', level: 'strong', st }); neuT = karriere({ art: 'riese', won, kombo: st.best, was: id }); xp = st.dmg * .012 + (won ? 90 : 60 * part); const g = giveXp(1); wallet.coins += coins; store(); coins = wallet.coins - had; const T = [g ? g.up ? `Level ${g.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${g.got} Erfahrung` : '', ...neuT].filter(Boolean).join(' · '); if (T) toast(T); sound.play({ type: won ? 'level' : 'coin' });
     }
     ended = { state: s }; riese = false; minis.boss({ id, won, left: Math.max(1, Math.round(b.hp / b.maxHp * 100)), time, dmg: Math.round(s.st[Math.max(0, me)].dmg), coins, fresh, online, watch: me < 0 }); setPlaying(false); view.menu = { mode: 'title' }; menu.show('boss');
   }
@@ -257,8 +262,8 @@ async function start() {
     const me = person(cfg.p1), st = createRumble({ ...R, team: [me], skip: [me.id], buff: { rito: statsOf(FIGHTERS.rito) }, seed: rnd() }); controllers = st.f.map((_, i) => i ? rumbleController(rnd()) : humanController(input)); begin(st, 0); view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   function rumbleEnd() {
-    const me = net ? net.local : 0, L = ranking(s), online = !!net, grew = ritoGrow(true), place = L.findIndex(b => b.i === me) + 1, won = place === 1, lv = online || cfg.rumble.level === 'mix' ? 'medium' : cfg.rumble.level; let coins = 0;
-    if (me >= 0) { const st = s.st[me], had = wallet.coins, k = s.r.rounds * .6; if (won) wallet.rumble++; progress({ won, mode: 'rumble', level: lv, st }); wallet.coins += Math.round(COINS[lv] * k * ([1.5, 1, .7][place - 1] || .4)); xp = (st.dmg * .02 + (won ? 45 : 15) * k) * XP_FACTOR[lv]; const g = giveXp(1); store(); coins = wallet.coins - had; if (g) toast(g.up ? `Level ${g.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${g.got} Erfahrung`); sound.play({ type: won ? 'level' : 'coin' }); }
+    let neuT = []; const me = net ? net.local : 0, L = ranking(s), online = !!net, grew = ritoGrow(true), place = L.findIndex(b => b.i === me) + 1, won = place === 1, lv = online || cfg.rumble.level === 'mix' ? 'medium' : cfg.rumble.level; let coins = 0;
+    if (me >= 0) { const st = s.st[me], had = wallet.coins, k = s.r.rounds * .6; if (won) wallet.rumble++; progress({ won, mode: 'rumble', level: lv, st }); neuT = karriere({ art: 'ring', won, kombo: st.best }); wallet.coins += Math.round(COINS[lv] * k * ([1.5, 1, .7][place - 1] || .4)); xp = (st.dmg * .02 + (won ? 45 : 15) * k) * XP_FACTOR[lv]; const g = giveXp(1); store(); coins = wallet.coins - had; const T = [g ? g.up ? `Level ${g.f.level}! 🎁 Dein Geschenk liegt im Shop` : `+${g.got} Erfahrung` : '', ...neuT].filter(Boolean).join(' · '); if (T) toast(T); sound.play({ type: won ? 'level' : 'coin' }); }
     ended = { state: s }; rumble = false; minis.rumble({ place, coins, online, rito: grew?.to > grew?.from ? grew.to : 0, list: L.map(b => ({ name: (FIGHTERS[b.id] || FIGHTERS.riko).name, me: b.i === me, man: b.man, pts: b.pts, ko: b.ko, wins: b.wins })) }); setPlaying(false); view.menu = { mode: 'title' }; menu.show('rumble');
   }
   const LYING = ['airhit', 'down', 'getup', 'cineA'];
@@ -322,7 +327,7 @@ async function start() {
   // Ergebnis hochzählen: erst Treffer, Schaden, Kombo, dann der Erfahrungsbalken. Ein Tipp zeigt sofort das Ende.
   let count = null; const smooth = u => 1 - (1 - u) ** 3;
   function tally() {
-    const g = ended.res.gain, f = g?.f || FIGHTERS[cfg.p1.id]; $('rxp').hidden = ended.me < 0; $('rup').hidden = true; $('rnote').textContent = ''; $('rgot').textContent = ''; $('rbar').style.transform = 'scaleX(0)'; $('rlvl').textContent = '';
+    const g = ended.res.gain, f = g?.f || FIGHTERS[cfg.p1.id]; $('rxp').hidden = ended.me < 0; $('rup').hidden = true; spend.war = null; $('rnote').textContent = ''; $('rgot').textContent = ''; $('rbar').style.transform = 'scaleX(0)'; $('rlvl').textContent = '';
     if (f === FIGHTERS.rito && ended.me >= 0) { const q = ended.rito, p = powerOf(f); $('rlvl').textContent = `Rito, Kampfkraft ${p}`; $('rgot').textContent = q?.to > q?.from ? `+${q.to - q.from} Kampfkraft` : ''; $('rbar').parentNode.hidden = false; $('rbar').style.transform = `scaleX(${p % 10 / 10})`; $('rnote').textContent = `${(q?.dmg || 0).toLocaleString('de-DE')} Schaden eingesteckt, das macht Rito stärker.`; }
     else if (!f.stats && ended.me >= 0) { $('rlvl').textContent = f.name; $('rnote').textContent = 'Feste Kämpfer sammeln keine Erfahrung. Erstell dir unter „Mein Kämpfer“ einen eigenen, dann steigst du im Level auf.'; $('rbar').parentNode.hidden = true; } else $('rbar').parentNode.hidden = false;
     count = { t: 0, tick: 0, g, f, lv: 0 }; const from = g ? g.from : { level: f.level || 1, xp: f.xp || 0 }; count.from = from; draw();
@@ -335,8 +340,8 @@ async function start() {
   function countStep(dt) { const c = count; c.t += dt; draw(); if ((c.t < 1 || c.g && c.t < 2.6) && (c.tick += dt) > .07) { c.tick = 0; sound.play({ type: 'count' }); } if (c.t >= (c.g ? 2.7 : 1.05)) { count = null; if (c.f.stats && ended.me >= 0) spend(c.f, c.g?.up); if (c.g?.up) shop.gift(c.f.level); } }
   // Freie Punkte gleich hier vergeben: man sieht, was sich ändert
   function spend(f, up) {
-    const free = points(f); $('rup').hidden = !free; if (!free) return; $('ruptitle').textContent = up ? `Level ${f.level - up} → ${f.level}! Was soll steigen?` : `${free} ${free === 1 ? 'Punkt' : 'Punkte'} frei. Was soll steigen?`;
-    $('rups').replaceChildren(...Object.entries(STATS).map(([k, [n]]) => { const v = f.stats[k], b = document.createElement('button'), a = document.createElement('b'), c = document.createElement('span'); b.type = 'button'; a.textContent = n; c.textContent = v < STAT_MAX ? `${v} → ${v + 1}` : 'voll'; a.prepend(icon(k)); b.append(a, c); if (v < STAT_MAX) { const p = document.createElement('small'); p.textContent = wirkung(k, v); b.append(p); } b.disabled = v >= STAT_MAX; b.onclick = () => { const war = powerOf(f); f.stats[k]++; store(); const p = powerOf(f); sound.play({ type: talentStage(f.stats[k]) > talentStage(v) ? 'level' : 'coin' }); if (talentStage(f.stats[k]) > talentStage(v)) toast(`Talent ${TALENTS[k][0]}: ${TALENTS[k][talentStage(f.stats[k])]}`); buzz(20); b.classList.add('got'); c.textContent = String(f.stats[k]); $('rups').querySelectorAll('button').forEach(q => { q.disabled = true; }); setTimeout(() => { if (points(f)) spend(f); else { $('ruptitle').textContent = `Kampfkraft ${war} → ${p}. ${wirkung(k, v)}`; } }, 650); }; return b; }));
+    const free = points(f); $('rup').hidden = !free; if (!free) return; spend.war ||= { ...f.stats }; $('rups').className = 'ups'; $('ruptitle').textContent = up ? `Level ${f.level - up} → ${f.level}! Was soll steigen?` : `${free} ${free === 1 ? 'Punkt' : 'Punkte'} frei. Was soll steigen?`;
+    $('rups').replaceChildren(...Object.entries(STATS).map(([k, [n]]) => { const v = f.stats[k], b = document.createElement('button'), a = document.createElement('b'), c = document.createElement('span'); b.type = 'button'; a.textContent = n; c.textContent = v < STAT_MAX ? `${v} → ${v + 1}` : 'voll'; a.prepend(icon(k)); b.append(a, c); if (v < STAT_MAX) { const p = document.createElement('small'); p.textContent = wirkung(k, v); b.append(p); } b.disabled = v >= STAT_MAX; b.onclick = () => { const war = powerOf(f); f.stats[k]++; store(); const p = powerOf(f); sound.play({ type: talentStage(f.stats[k]) > talentStage(v) ? 'level' : 'coin' }); if (talentStage(f.stats[k]) > talentStage(v)) toast(`Talent ${TALENTS[k][0]}: ${TALENTS[k][talentStage(f.stats[k])]}`); buzz(20); b.classList.add('got'); c.textContent = String(f.stats[k]); $('rups').querySelectorAll('button').forEach(q => { q.disabled = true; }); setTimeout(() => { if (points(f)) spend(f); else { const alt = spend.war; spend.war = null; $('ruptitle').textContent = `Stärker geworden! Kampfkraft ${powerOf({ stats: alt })} → ${p}`; $('rups').className = 'ups vgl'; $('rups').replaceChildren(...vergleich(alt, f.stats)); } }, 650); }; return b; }));
   }
   $('rdetails').onclick = () => { const o = $('rmore').hidden; $('rmore').hidden = !o; $('rdetails').textContent = o ? 'Weniger' : 'Mehr'; if (o) $('rmore').scrollIntoView({ block: 'nearest' }); };
   $('m-result').addEventListener('pointerdown', () => { if (count && count.t > .2) count.t = Math.max(count.t, count.g ? 2.6 : 1); });
@@ -404,7 +409,7 @@ async function start() {
     portrait: look => (queue = queue.then(() => view.portrait(look), () => view.portrait(look))),
     ready() { lobby.picked = true; if (lobby.room.dazu) { menu.show('lobby'); dazu(); return; } lobby.room.setMe(mine()); lobby.room.setReady(true); gymStart(); }, lesson(i) { drill(LESSONS, i, true); }, drill(i) { drill(DRILLS, i, false); },
     gym: { go() { sound.unlock(); wide(); const r = lobby.room, B = roomBoss(); if (!lobby.active) gymStart(true); else if (B) r.train({ ...cfg.gym, boss: B }); else if (r.live?.train) r.endTrain(); else gymStart(false); }, friends() { if (gym) gymLeave(); restart(); menu.show('online'); }, back() { if (net) resume(); else if (gym && !gym.solo) gymStart(false); else menu.show(gym ? 'pause' : 'training'); }, who: n => crewIds(n), foes: FOES, boss: roomBoss, canTrain: () => !lobby?.active || lobby.room.canTrain, foe: () => foeOf(cfg.gym), leave() { if (gym) { gymLeave(); restart(); setPlaying(false); } }, room: () => !!lobby?.active, crew: () => !lobby?.active ? null : lobby.room.isHost ? lobby.room.opts.crew : -1, setCrew: n => lobby.room.setOpts({ crew: n }) },
-    look(part) { if (part === 'weapon' || part === 'sex' || part === 'stats') restart(); if (view.menu) { view.menu.pose = part === 'pose'; view.menu.aura = part === 'aura'; } },
+    look(part) { if (part === 'weapon' || part === 'sex' || part === 'stats') restart(); if (view.menu) { view.menu.pose = part === 'pose' ? true : part === 'auftritt' ? 'sign' : false; view.menu.t0 = undefined; view.menu.aura = part === 'aura'; } },
     change() { stage = -1; street = rumble = riese = false; if (inWelt) weltEnd(); restart(); sound.play({ type: 'ui' }); },
     zoom: k => zoom(k),
     option(k) { applyOpts(); if (k !== 'music' && k !== 'voice') sound.play({ type: 'ui' }); if (k === 'voice' && opt.voice) sound.shout(140, 'big'); },
@@ -424,7 +429,7 @@ async function start() {
     start() { stage = -1; coach = null; const k = JSON.stringify([cfg.p1, cfg.p2, cfg.arena]); go(k !== seen); seen = k; },
   });
   const dank = danke(); if (dank) setTimeout(() => toast(`Der Fähigkeiten-Baum ersetzt die Kronen. Für deine Kronen gibt es ${dank} Taler!`), 1500);
-  const baum = new Baum({ fighter: () => FIGHTERS[cfg.p1.id], probe: k => pruefen(k) });
+  const baum = new Baum({ fighter: () => FIGHTERS[cfg.p1.id], portrait: (look, size) => (queue = queue.then(() => view.portrait(look, size), () => view.portrait(look, size))), share: async f => { if (await shareFile(f) === 'gespeichert') toast('Karte gespeichert'); }, worn() { menu.pics[cfg.p1.id] = null; }, probe: k => pruefen(k) });
   // Übungen: auto = Tutorial, läuft von selbst weiter
   function drill(list, i, auto) {
     stage = -1; const over = () => { const fin = coach; coach = null; fin?.end(); setPlaying(false); restart(); };

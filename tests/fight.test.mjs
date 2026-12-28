@@ -168,7 +168,7 @@ test('Level: Werte wirken und bleiben im Rahmen', () => {
   const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1300); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 30); assert.ok(a.f[0].energy > 50 + 10 && a.f[0].energy < 50 + 100);
 });
 test('Profil: Sicherungslink hin und zurück, Unsinn wird abgewiesen', () => {
-  FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3, weg: cleanWeg({ tech: ['griff'], ueb: { dodge: 4 }, ziel: 'auge' }) }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
+  FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3, weg: cleanWeg({ tech: ['griff'], ueb: { dodge: 4 }, ziel: 'auge' }), kar: cleanKar({ s: 3, k: 7, kombo: 9, w: { hammer: 12 } }) }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
   assert.equal(P.fromCode('quatschquatschquatschquatsch'), null); assert.equal(P.fromCode(''), null);
   const cheat = P.fromCode(btoa(JSON.stringify([{ name: '<b>x</b>', level: 999, stats: { kraft: 99, leben: 99 }, look: { skin: 'red;}', outfit: 'nix' } }])).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')); assert.equal(cheat[0].stats.kraft, 10); assert.ok(cheat[0].level <= 25 && !cheat[0].name.includes('<') && cheat[0].look.outfit === 'kampfanzug');
   assert.equal(P.gainXp(FIGHTERS.p1, 1000), 3);
@@ -931,4 +931,30 @@ test('Alte Spielstände: wer schon gespielt hat, behält alle Knöpfe, ein kaput
 });
 test('Straßenkampf: Ein angefangener Lauf geht an der nächsten Etappe weiter, mit denselben Aufgaben', () => {
   for (const stage of [1, 2, 3, 4]) { const a = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 77 }), b = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 77, lauf: { stage, time: 600, kills: 5 } }), d = aufRoute(b.f[0].x, b.f[0].z).d; assert.deepEqual(b.q.plan, a.q.plan); assert.equal(b.q.stage, stage); assert.equal(b.q.time, 600); assert.ok(d > STREETS[stage - 1].d && d < STREETS[stage].d); for (let k = 0; k < 200; k++) step(b, IN.RIGHT || 0, 0, 0); assert.equal(b.q.stage, stage); }
+});
+// ---- Outfit-Baukasten, Auftritt, Karriere ----
+import { existsSync, readdirSync } from 'node:fs';
+import { partsOf } from '../js/data/teile.js';
+import { waren, STUECKE } from '../js/data/looks.js';
+import { SPRUECHE, cleanSpruch, spruchVon } from '../js/data/auftritt.js';
+import { TITEL, buchen, cleanKar, titelVon } from '../js/data/karriere.js';
+test('Baukasten: jede Mischung aus Oberteil, Hose und Schuhen hat ihre Dateien, keine Datei liegt unbenutzt herum', () => {
+  const used = new Set(), ids = OPTIONS.outfit.map(([k]) => k); for (const sex of ['m', 'f']) for (const outfit of ids) for (const hose of ['', ...ids]) for (const schuhe of ['', ...ids]) for (const p of partsOf(cleanLook({ sex, outfit, hose, schuhe }), 'faust')) used.add(p);
+  for (const p of used) assert.ok(existsSync('assets/figuren/' + p), p); for (const sex of ['m', 'f']) for (const n of readdirSync('assets/figuren/' + sex)) if (/_[ohs]\.bin$/.test(n)) assert.ok(used.has(`${sex}/${n}`), n);
+  assert.ok(partsOf(cleanLook({ outfit: 'kampfanzug', hose: 'pirat' }), 'faust').includes('m/struempfe.bin')); assert.ok(partsOf({ sex: 'm', smile: 0, style: 'glatze', outfit: 'jagd' }, 'faust').includes('m/jagd_h.bin')); // Riesen ohne die neuen Felder
+});
+test('Baukasten: alte Aussehen bleiben gleich, Fremdes wird geprüft, gekauft gilt für alle drei Stücke', () => {
+  const o = cleanLook({ sex: 'm', outfit: 'sultan', main: '#b0242c' }); for (const k of ['hose', 'schuhe', 'muster', 'stoff', 'wappen', ...Object.keys(STUECKE)]) assert.equal(o[k], ''); assert.equal(cleanLook({ outfit: 'jagd', hose: 'jagd' }).hose, '');
+  const x = cleanLook({ sex: 'm', hose: 'nachtfalke', schuhe: 'nix', fo: 'red;}', muster: '<b>', wappen: 'AB', titel: 'Kein Titel!', spruch: '<img src=x>' + 'a'.repeat(90) }); assert.deepEqual([x.hose, x.schuhe, x.fo, x.muster, x.wappen, x.titel], ['', '', '', '', '', '']); assert.ok(x.spruch.length <= 42 && !/[<>]/.test(x.spruch)); assert.equal(cleanLook({ wappen: 'R' }).wappen, 'R'); assert.deepEqual(cleanLook(x), x);
+  P.wallet.owned = []; assert.ok(!P.owns(waren('hose', 'pirat'))); P.wallet.owned = ['outfit:pirat']; assert.ok(P.owns(waren('hose', 'pirat')) && P.owns(waren('schuhe', 'pirat')) && P.owns(waren('hose', ''))); P.wallet.owned = [];
+  for (const k of Object.keys(EXTRAS)) { const [a, b] = k.split(':'); assert.ok(OPTIONS[a].some(([v]) => v === b), k); }
+});
+test('Auftritt: jede Pose ist eine eigene und bleibt endlich, jeder Kämpfer hat einen Spruch', () => {
+  const seen = new Set(); for (const [auf] of OPTIONS.auftritt) { let sum = ''; for (let t = 0; t <= 140; t += 5) { const a = poseFor({ state: 'sign', weapon: 'faust', sf: t, stun: 0, y: 0 }, t, 0, 0, { art: 'karate', auf, f: 0, l: 0, el: 'fire' }); for (const v of a) assert.ok(Number.isFinite(v)); sum += [...a].map(Math.round).join(); } assert.ok(!seen.has(sum), auf); seen.add(sum); }
+  for (const t of SPRUECHE) assert.equal(cleanSpruch(t), t); for (const [art] of OPTIONS.art) assert.ok(spruchVon({ art })); assert.ok(spruchVon({}));
+});
+test('Karriere: zählt Siege, Serien, Riesen und meldet jeden Titel genau einmal', () => {
+  const f = { level: 1, weg: { tech: [] }, kar: cleanKar(null) }; assert.deepEqual(titelVon(f), []); assert.deepEqual(buchen(f, { won: true, kombo: 4 }), ['Kiezkind']); assert.deepEqual(buchen(f, { won: true }), []); buchen(f, { won: false }); assert.deepEqual([f.kar.k, f.kar.s, f.kar.serie, f.kar.best, f.kar.kombo], [3, 2, 0, 2, 4]);
+  assert.deepEqual(buchen(f, { art: 'riese', won: true, was: 'glut' }), ['Riesenschreck']); buchen(f, { art: 'riese', won: true, was: '__proto__' }); assert.deepEqual(buchen(f, { art: 'tor', won: true }), ['Torwache']); assert.equal(f.kar.k, 5);
+  assert.equal(cleanKar(undefined, 23).s, 23); assert.equal(cleanKar({ s: 5, k: 2 }).k, 5); assert.deepEqual(cleanKar(cleanKar({ s: 9, w: { hammer: 7 }, r: { nacht: 2 } })), cleanKar({ s: 9, w: { hammer: 7 }, r: { nacht: 2 } })); for (const k in TITEL) assert.equal(cleanLook({ titel: k }).titel, k); assert.deepEqual(buchen(undefined, {}), []);
 });
