@@ -387,3 +387,13 @@ body.welt.playing #tags { display: block; } .welt #tags .torauf { color: #ffd21f
 #qr > div { grid-template-columns: auto 1fr; align-items: center; gap: 20px; max-width: min(640px, 94vw); } #qr > div > div { display: grid; gap: 12px; justify-items: start; } #qrbild { width: min(66vh, 300px); height: min(66vh, 300px); image-rendering: pixelated; }
 .calm :is(.btn, .energy i, .bar, #tags, .tile, #combo) { animation: none !important; }
 .lhead #lqr { min-height: 46px; padding: 0 14px; background: rgb(23 18 31 / .6); border: 2px solid rgb(255 243 220 / .6); color: var(--paper); }
+
+/* Outfit-Baukasten, Auftritt, Karriere */
+.kleid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .kleid button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 50px; padding: 2px 0; font-size: 15px; line-height: 1.1; } .kleid button::before { margin: 0; }
+.chips.wappen button { flex: 0 0 56px; padding: 4px; } .chips.wappen canvas { display: block; width: 36px; height: 36px; margin: auto; } .chips.wappen [aria-pressed=true] canvas { filter: invert(1); }
+.sw .orig { width: auto; padding: 0 9px; background: rgb(23 18 31 / .7); color: var(--paper); font-size: 15px; } .zufall { align-self: flex-start; min-height: 44px; padding: 0 16px; background: var(--sign); color: var(--ink); border: 0; font-weight: 600; }
+.spruch { display: grid; grid-template-columns: 1fr auto; gap: 6px; } .spruch > span { grid-column: 1 / -1; margin: 0; } .spruch input { min-width: 0; min-height: 44px; padding: 0 12px; border: 0; background: var(--paper); color: var(--ink); font: 600 18px "Barlow Condensed", sans-serif; } .spruch button { min-height: 44px; padding: 0 14px; background: rgb(23 18 31 / .7); border: 2px solid rgb(255 243 220 / .55); font-size: 17px; }
+#esay { display: block; font: 600 min(6.4vh, 26px)/1.25 "Barlow Condensed", sans-serif; quotes: none; } #esay:empty { display: none; } #stabs { flex-wrap: nowrap; } #stabs button { padding: 0 3px; }
+.ups.vgl > div { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 62px; padding: 3px; background: rgb(255 243 220 / .1); font-size: 16px; line-height: 1.2; text-align: center; } .ups.vgl s { opacity: .65; font-size: 14px; } .ups.vgl .mehr { background: #1f6a43; } .ups.vgl .mehr span { font: italic 900 21px/1.1 "Barlow Condensed", sans-serif; color: #7dffb0; }
+.tree button:disabled { opacity: .55; } .titel [aria-pressed=true] { border-color: var(--sign); } #kbody .big3 { max-width: none; grid-template-columns: repeat(4, 1fr); } #kbody .big3 b { font-size: 34px; }
+@media (max-width: 760px) { .kleid button { font-size: 13px; } }

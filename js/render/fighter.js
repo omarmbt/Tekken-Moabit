@@ -7,7 +7,7 @@ import { Ragdoll } from './ragdoll.js';
 import { Strike, reactionOf } from './impact.js';
 import { Spiegel } from './spiegel.js';
 import { FINALES, MOVES, SHOTS } from '../data/moves.js';
-import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial } from './model.js';
+import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial, stilen } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
 const NODES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
@@ -45,7 +45,7 @@ export class FighterView {
     const a = assemble(model), first = !this.meshes.length; this.tall = a.tall * (look.big || 1);
     for (const n of a.names) { const [par, pos] = a.joints[n], b = this.nodes[n]; b.position.set(...pos); (par ? this.nodes[par] : this.body).add(b); } this.nodes.pel.position.set(0, 0, 0);
     this.len = a.len || LEN; this.nodes.hd.scale.setScalar(a.map ? 1.05 : look.sex === 'f' ? 1.14 : 1.1); // Kopf etwas größer als in echt, wie im Anime
-    const U = this.mat.userData, f = look.sex === 'f', z = .82 + look.eyes * .36; U.eye.value.set((f ? .0262 : .0252) * (.93 + look.eyes * .14), (f ? .0262 : .0192) * z, f ? .10 : .07, f ? 1 : 0); U.tear.value = f || a.map ? 0 : 1; if (a.map && this.mat.map !== a.map) { this.mat.map = a.map; this.hairMat = this.mat.clone(); this.hairMat.userData = this.mat.userData; this.hairMat.onBeforeCompile = this.mat.onBeforeCompile; this.hairMat.map = a.hair; } U.iris.value.set(look.eye); U.hair.value.set(look.hair);
+    const U = this.mat.userData, f = look.sex === 'f', z = .82 + look.eyes * .36; U.eye.value.set((f ? .0262 : .0252) * (.93 + look.eyes * .14), (f ? .0262 : .0192) * z, f ? .10 : .07, f ? 1 : 0); U.tear.value = f || a.map ? 0 : 1; if (a.map && this.mat.map !== a.map) { this.mat.map = a.map; this.hairMat = this.mat.clone(); this.hairMat.userData = this.mat.userData; this.hairMat.onBeforeCompile = this.mat.onBeforeCompile; this.hairMat.map = a.hair; } stilen(U, look); U.iris.value.set(look.eye); U.hair.value.set(look.hair);
     const skeleton = new THREE.Skeleton(a.names.map(n => this.nodes[n]), a.inverses); const old = this.meshes, was = this.lod; this.meshes = [];
     for (const [mat, main] of [[this.mat, true], [this.auraMat, false], [this.inkMat, false]]) { const m = new THREE.SkinnedMesh(a.geometry, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = main; if (mat === this.auraMat) { m.visible = !!this.auraOn; m.renderOrder = 2; } if (mat === this.inkMat) m.visible = this.ink !== false; this.root.add(m); this.meshes.push(m); }
     if (a.map) { const m = new THREE.SkinnedMesh(a.hairGeo, this.hairMat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); if (this.hairMesh) { this.root.remove(this.hairMesh); this.hairMesh.geometry.dispose(); } this.hairMesh = m; if (first) m.visible = false; if (!['faust', 'box'].includes(this.weapon) && !this.kit) { const w = this.weapon; this.prepare([w]).then(() => { this.held = null; this.arm(w); }).catch(() => {}); } }
@@ -78,7 +78,7 @@ export class FighterView {
   // fin = Waffe, deren Waffen-Spezial gerade als Szene läuft, sonst null
   update(f, p, sub, time, dt, shake, camYaw, el, level = 2, fin = null) {
     if (f.roll && ROLLT.has(f.state)) { f = { ...f, state: 'roller' }; p = { x: p.x, y: p.y + DECK, z: p.z }; } const weg = f.state === 'roller' ? .001 : 1; if (this.nodes.wp.scale.x !== weg) this.nodes.wp.scale.setScalar(weg); // Waffe steckt weg, solange beide Hände am Lenker sind
-    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.fin = fin; L.pose = this.look.pose; L.art = this.look.art; L.crew = this.look.crew;
+    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.fin = fin; L.pose = this.look.pose; L.art = this.look.art; L.auf = this.look.auftritt; L.crew = this.look.crew;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;
@@ -94,7 +94,7 @@ export class FighterView {
     if (!this.rag.busy && !['airhit', 'down', 'ko'].includes(f.state) && side * this.flip < (CAN_FLIP.has(f.state) ? -.05 : -.45)) this.flip *= -1;
 
     this.root.position.set(p.x + f.fx * c[OX] + Math.cos(camYaw) * shake, 0, p.z + f.fz * c[OX] - Math.sin(camYaw) * shake);
-    this.root.rotation.y = this.yaw; this.root.scale.set(this.tall, this.tall, this.tall * this.flip); this.body.rotation.y = c[RY] * RAD;
+    this.root.rotation.y = this.yaw; this.root.scale.set(this.tall, this.tall, this.tall * this.flip); this.mat.userData.stil.value.w = this.flip; this.body.rotation.y = c[RY] * RAD;
     for (const n in J) { const i = J[n]; this.nodes[n].rotation.set(c[i] * RAD, c[i + 1] * RAD, c[i + 2] * RAD); }
     this.nodes.handL.rotation.set(0, 0, 0); this.nodes.handR.rotation.set(0, 0, 0);
     this.nodes.tail.rotation.set(0, 0, -.1 - Math.min(.9, speed * 9) * (f.state === 'run' || f.state === 'fly' ? 1 : .4) + Math.sin(time * 5.2) * .07 - f.vy * 3);
@@ -111,7 +111,7 @@ export class FighterView {
   }
   // Mimik: böser Blick im Kampf, Schreien beim Schlag, verzerrtes Gesicht bei Treffern
   mimic(f, sub, time, dt) {
-    const S = f.state, t = f.sf + sub, u = this.mat.userData, F = u.face.value, M = u.mouth.value, L = this.look, seedT = time + (this.nodes.pel.id % 7) * .6, blink = seedT % 3.4 < .13 ? 1 : 0; let a = .8, p = 0, c = blink, o = 0, cl = 1, k = 14;
+    const S = f.state, t = f.sf + sub, u = this.mat.userData, F = u.face.value, M = u.mouth.value, L = this.look, seedT = time + (this.nodes.pel.id % 7) * .6, blink = dt < .5 && seedT % 3.4 < .13 ? 1 : 0; /* dt groß = Standbild, dort nie blinzeln */ let a = .8, p = 0, c = blink, o = 0, cl = 1, k = 14;
     if (L.crew) { a = L.crew === 'schiri' ? .3 : 0; if (f.talk) { o = .18 + .4 * Math.abs(Math.sin(time * 9.5) * Math.sin(time * 4.1)); cl = .0; k = 30; } else if (S === 'stunt') { o = .6; cl = 0; a = .1; } } else if (S === 'hero' || S === 'idle0') a = [.75, .45, .2][L.smile] ?? .5; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
     else if (S === 'attack' || S === 'throwA' || S === 'shoot') { a = 1; const big = S === 'throwA' || f.move && /hook|spin|high|air|upper|throw/.test(f.move); o = t > 3 && t < 22 ? big ? .8 : .42 : .2; cl = big ? 0 : 1; k = 24; }
     else if (S === 'sign') { a = 1; o = t % 13 < 7 ? .5 : .1; } else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
