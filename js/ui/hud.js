@@ -79,7 +79,7 @@ export class Hud {
     ];
     let n = 0; B.add('warm'); const step = () => {
       const on = B.contains('playing'); if (!on && n < steps.length * 10) { if (n % 10 === 0) steps[n / 10](); n++; requestAnimationFrame(step); return; }
-      B.remove('warm'); cls([...bars, ...guards, ...keys, $('combo'), $('flybar'), $('eff')], 'show', false); for (const c of ['hard', 'ouch', 'low', 'good', 'bump']) cls([...bars, ...guards, $('eff'), $('combo')], c, false); $('hits').textContent = '0'; $('eff').className = '';
+      B.remove('warm'); $('kont').hidden = true; cls([...bars, ...guards, ...keys, $('combo'), $('flybar'), $('eff')], 'show', false); for (const c of ['hard', 'ouch', 'low', 'good', 'bump']) cls([...bars, ...guards, $('eff'), $('combo')], c, false); $('hits').textContent = '0'; $('eff').className = '';
       if (on) { this.last = {}; $('last').classList.remove('show'); } else this.reset(state()); // hat der Kampf schon begonnen, setzt update() alles neu
     }; requestAnimationFrame(step);
   }
