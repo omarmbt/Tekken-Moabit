@@ -1,10 +1,11 @@
 // Freilaufende Löwen für die Löwenhöhle. Nur Optik: Sie weichen den Kämpfern aus und bleiben aus dem Blick der Kamera, die Kampflogik kennt sie nicht.
+import { hole } from './datei.js';
 import * as THREE from 'three';
 import { toon } from './build.js';
 import { GROUND } from './crater.js';
 import { fuse, mix, noise } from './form.js';
 
-let file = null; const load = () => file ||= fetch(new URL('../../assets/figuren/loewe.bin', import.meta.url).href + new URL(import.meta.url).search).then(r => { if (!r.ok) throw new Error('loewe ' + r.status); return r.arrayBuffer(); }).then(b => {
+let file = null; const load = () => file ||= hole(new URL('../../assets/figuren/loewe.bin', import.meta.url).href + new URL(import.meta.url).search).then(b => {
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n;
   H.geo = H.forms.map(f => { const g = new THREE.BufferGeometry(), I = new Int16Array(b, o, f.n * 4), N = new Int8Array(b, o + f.n * 8, f.n * 4), C = new Uint8Array(b, o + f.n * 12, f.n * 4), P = new Float32Array(f.n * 3), M = new Float32Array(f.n * 3), K = new Float32Array(f.n * 3), c = new THREE.Color();
     for (let i = 0; i < f.n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = I[i * 4 + k] / H.scale; M[i * 3 + k] = N[i * 4 + k] / 127; } c.setRGB(C[i * 4] / 255, C[i * 4 + 1] / 255, C[i * 4 + 2] / 255, THREE.SRGBColorSpace).toArray(K, i * 3); }

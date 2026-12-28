@@ -249,7 +249,7 @@ export function buildArena(world, id, lights) {
       sun.target.position.set(cx, 0, cz); sun.position.set(cx - 3 * c + 6 * s, 8, cz + 3 * s + 6 * c);
       rim.target.position.set(cx, 0, cz); rim.position.set(cx + 4 * c - 5 * s, 3, cz - 4 * s - 5 * c);
       sky.position.set(cam.x, 0, cam.z); env.x = cx; env.z = cz; env.cam = cam; env.feet = staff.length ? [...feet, ...staff] : feet; env.rumble = Math.max(0, env.rumble - dt * .9); for (const f of anim) f(time, dt, env); env.boom = 0;
-      if (env.flash > 0) { env.flash = Math.max(0, env.flash - dt * 3.2); lights.flash(env.flash); sky.material.color.setScalar(1 + env.flash * 1.6); }
+      if (env.calm) env.flash = 0; if (env.flash > 0) { env.flash = Math.max(0, env.flash - dt * 3.2); lights.flash(env.flash); sky.material.color.setScalar(1 + env.flash * 1.6); }
       glows.forEach((g, i) => { g.material.opacity = .85 + .06 * Math.sin(time * 9 + i * 4) * Math.sin(time * 2.3 + i); });
       for (const q of sides) {
         q.near.visible = -(q.nx * cam.x + q.nz * cam.z) < q.dist - .15; // Kamera steht draußen: Zaun und Autos dieser Seite ausblenden

@@ -1,9 +1,10 @@
 // Setzt eine Figur aus den Teilen des Baukastens zusammen: lädt die Dateien, färbt sie ein und formt den Körper.
+import { hole } from './datei.js';
 import * as THREE from 'three';
 
 import { loadBoxer } from './boxer.js';
 const BASE = 'assets/figuren/', files = new Map(), VERSION = new URL(import.meta.url).search;
-const get = (path, kind) => { if (!files.has(path)) files.set(path, fetch(BASE + path + VERSION).then(r => { if (!r.ok) throw new Error(path + ' ' + r.status); return r[kind](); }).then(d => kind === 'json' ? d : decode(d)).catch(e => { files.delete(path); throw e; })); return files.get(path); };
+const get = (path, kind) => { if (!files.has(path)) files.set(path, hole(BASE + path + VERSION).then(d => kind === 'json' ? JSON.parse(new TextDecoder().decode(d)) : decode(d)).catch(e => { files.delete(path); throw e; })); return files.get(path); };
 function decode(buf) {
   const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n;
   const take = (T, len) => { const a = new T(buf, o, len); o += a.byteLength; return a; };

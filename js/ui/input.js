@@ -50,10 +50,11 @@ export class Input {
   down(e) {
     if (e.pointerType === 'touch') document.body.classList.remove('keyboard');
     try { this.layer.setPointerCapture(e.pointerId); } catch { /* egal */ }
-    const p = { side: e.clientX < innerWidth * .45 ? 'stick' : 'btn', bits: 0 };
+    const r0 = this.stick.getBoundingClientRect(), links = r0.left + r0.width / 2 > innerWidth / 2, half = links ? e.clientX > innerWidth * .55 : e.clientX < innerWidth * .45, p = { side: half && !(this.nah(e).bd < 1) ? 'stick' : 'btn', bits: 0 }; // Linkshänder haben den Joystick rechts. Ein Knopf, der auf dieser Seite liegt, geht vor
     if (p.side === 'stick') { const r = this.stick.getBoundingClientRect(); p.cx = r.left + r.width / 2; p.cy = r.top + r.height / 2; p.r = r.width / 2; }
     this.pointers.set(e.pointerId, p); this.track(p, e, true);
   }
+  nah(e) { let best = null, bd = 1e9; for (const b of this.buttons) { const r = b.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = b; } } return { best: best?.el.classList.contains('weg') ? null : best, bd: best?.el.classList.contains('weg') ? 9 : bd }; } // ausgeblendete Knöpfe tun nichts, auch nicht der Nachbar
   move(e) { const p = this.pointers.get(e.pointerId); if (p) this.track(p, e, false); }
   up(e) { const p = this.pointers.get(e.pointerId); if (!p) return; if (p.pull && !p.pull.done && e.type === 'pointerup') this.latch |= IN.SPECIAL; this.pointers.delete(e.pointerId); this.draw(); }
   track(p, e, first) {
@@ -69,8 +70,7 @@ export class Input {
     } else if (p.lift && this.flying && p.lift.y !== null) {
       p.y = e.clientY; const q = p.lift, dy = e.clientY - q.y; if (Math.abs(dy) > q.r * 3) q.y = e.clientY - Math.sign(dy) * q.r * 3; p.bits = IN.JUMP | (dy < -q.r ? IN.RISE : dy > q.r ? IN.SINK : 0); // Nullpunkt wandert mit, damit man sofort umkehren kann
     } else {
-      let best = null, bd = 1e9;
-      for (const b of this.buttons) { const r = b.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = b; } }
+      const { best, bd } = this.nah(e);
       if (best && bd < 1.45) p.bits = best.bit;
       if (first && p.bits) buzz(8); const w = best?.el.offsetWidth || 60; p.y = e.clientY;
       if (first && p.bits === IN.SPECIAL) { p.pull = { x: e.clientX, y: e.clientY, r: Math.max(16, w * PULL), n: 0, done: false, to: '' }; p.bits = 0; } if (first && p.bits === IN.DODGE) p.flick = { x: e.clientX, y: e.clientY, r: Math.max(8, w * .14), n: 12, on: false, dx: 0, dy: 0 }; p.lift = p.bits === IN.JUMP ? p.lift || { y: null, r: Math.max(9, w * .18) } : null;

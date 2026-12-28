@@ -10,7 +10,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 #hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; padding: max(10px, env(safe-area-inset-top)) var(--r) 0 var(--l); display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 12px; align-content: start; }
 .playing #hud { opacity: 1; }
-body.warm #hud, body.warm #controls { opacity: .012; transition: none; }
+body.warm #hud, body.warm #controls, body.warm #kont { opacity: .012; transition: none; }
 .side b { display: block; font: italic 900 21px/1 "Barlow Condensed", sans-serif; text-shadow: 0 2px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); margin-bottom: 3px; }
 .p2 { text-align: right; }
 .bar { position: relative; height: 20px; background: var(--ink); border: 3px solid var(--ink); transform: skewX(-18deg); overflow: hidden; }
@@ -362,3 +362,15 @@ body.welt.playing #tags { display: block; } .welt #tags .nuri { color: #7dffb0; 
 #kont { position: absolute; left: 50%; bottom: max(14px, 4%); z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; pointer-events: none; text-align: center; text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -1px 0 var(--ink); } #kont[hidden] { display: none; }
 #kont b { font: italic 900 min(13vh, 60px)/1 "Barlow Condensed", sans-serif; color: var(--sign); white-space: nowrap; } #kont small { font-size: 18px; font-weight: 700; line-height: 1.2; color: #fff; } #kont i { width: 230px; height: 9px; margin-top: 5px; background: rgb(23 18 31 / .75); border: 2px solid var(--ink); } #kont u { display: block; height: 100%; background: var(--sign); transform-origin: left; }
 .kontern::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; box-shadow: inset 0 0 90px 24px rgb(10 6 24 / .8); } .kontern .btn.punch { opacity: 1; animation: want .2s ease-in-out infinite alternate; } .kontern .btn:not(.punch):not(.kick) { opacity: .35; } .kontern #speech, .kontern #eff, .kontern #last, .kontern #flybar, .kontern #banner { opacity: 0; } .kontern #controls, .kontern #hud { z-index: 2; }
+/* ---- 5.44: schlankes Menü, eigene Knöpfe, ruhiger Modus ---- */
+#weiter { display: flex; align-items: baseline; gap: 16px; width: min(100%, 780px); min-height: 64px; padding: 6px 24px 10px; border: 0; background: var(--sign); color: var(--ink); text-align: left; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); } #weiter::before { align-self: center; } #weiter b { font: italic 900 clamp(28px, 9.5vh, 42px)/1 "Barlow Condensed", sans-serif; white-space: nowrap; } #weiter span { font-size: 18px; font-weight: 600; line-height: 1.15; } #weiter:active { filter: brightness(1.1); }
+.vier .tile { grid-column: span 3; margin: 0; min-height: min(23vh, 130px); } .drei .tile { grid-column: span 2; } #m-kampf .t0, #m-kampf .t3 { grid-column: span 3; }
+#m-kampf, #m-leute, #m-options { overflow-y: auto; touch-action: pan-y; justify-content: safe center; } #m-options .chips button { flex: 0 1 auto; padding: 0 12px; } #m-options h3 { color: var(--sign); } #m-options .hint { max-width: 620px; } #m-options .hint:empty { display: none; }
+.btn { transition: opacity .18s; } .btn.weg { opacity: 0 !important; visibility: hidden; animation: none !important; }
+.links .stick { left: auto; right: calc(var(--r) + 6px); } .links .pad { right: auto; left: calc(var(--l) - 4px); }
+.tasten #controls { opacity: 1; z-index: 6; transition: none; } .tasten :is(.stick, .btn) { pointer-events: auto; } .tasten .wahl { outline: 4px dashed var(--sign); outline-offset: 4px; opacity: 1; } .keyboard.tasten #controls { opacity: 1; }
+#m-tasten { justify-content: flex-start; background: rgb(12 10 18 / .55); } #m-tasten > * { position: relative; } #m-tasten .hint { font-size: 18px; }
+#neu, #qr { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; background: rgb(12 10 18 / .82); } #neu[hidden], #qr[hidden] { display: none; } #neu > div, #qr > div { max-width: min(560px, 90vw); padding: 16px 20px; display: grid; gap: 12px; background: var(--ink); border: 3px solid var(--sign); } #neu b, #qr b { font: italic 900 34px/1 "Barlow Condensed", sans-serif; color: var(--sign); } #neu p, #qr p { margin: 0; font-size: 19px; line-height: 1.3; } #neu .row { justify-content: space-between; } #neu button, #qr button { min-height: 48px; padding: 0 16px; }
+#qr > div { grid-template-columns: auto 1fr; align-items: center; gap: 20px; max-width: min(640px, 94vw); } #qr > div > div { display: grid; gap: 12px; justify-items: start; } #qrbild { width: min(66vh, 300px); height: min(66vh, 300px); image-rendering: pixelated; }
+.calm :is(.btn, .energy i, .bar, #tags, .tile, #combo) { animation: none !important; }
+.lhead #lqr { min-height: 46px; padding: 0 14px; background: rgb(23 18 31 / .6); border: 2px solid rgb(255 243 220 / .6); color: var(--paper); }

@@ -1,5 +1,6 @@
 # Löwe und Löwin für die Löwenhöhle: ein Netz mit Knochen, z zeigt nach vorn. Ergebnis: assets/figuren/loewe.bin
 # Aufbau: Länge des Kopfteils (uint32), JSON [{n, t}], dann je Form pos i16x4 (geteilt durch scale), nor i8x4, col u8x4, bone u8x4, weight u8x4, tri u16. Aufruf: python3 tools/figuren/loewe.py
+import gzip
 import json, os, struct
 import numpy as np
 from sdf import *
@@ -73,4 +74,4 @@ for male in (True, False):
     v, n, c, b, w, t = lion(male); k = len(v); pad = lambda a, ty: np.concatenate([a, np.zeros((k, 1))], 1).astype(ty).tobytes()
     head.append({'n': k, 't': len(t)}); raw = pad(np.round(v * SCALE), '<i2') + pad(np.round(n * 127), 'i1') + pad(np.round(c), 'u1') + b.astype('u1').tobytes() + w.astype('u1').tobytes() + t.astype('<u2').tobytes(); blob_ += raw + b'\0' * (-len(raw) % 4)
 h = json.dumps({'scale': SCALE, 'joints': {k: [round(x, 4) for x in v] for k, v in J.items()}, 'forms': head}, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
-out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/figuren/loewe.bin'); open(out, 'wb').write(struct.pack('<I', len(h)) + h + blob_); print(head, os.path.getsize(out) // 1024, 'KB')
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/figuren/loewe.bin'); open(out, 'wb').write(gzip.compress(struct.pack('<I', len(h)) + h + blob_, 9, mtime=0)); print(head, os.path.getsize(out) // 1024, 'KB')
