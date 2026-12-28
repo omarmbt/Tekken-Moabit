@@ -177,7 +177,25 @@ def gloves(s):
         b = 'hand' + k; s.add(s.r.on(b, union([ell((.0, -.082, m * .006), (.068, .076, .062)), ell((.012, -.055, m * .014), (.06, .06, .056)), cone((0, .05, 0), (0, -.03, 0), .05, .05)], .02)), '@main*1.1', .0052, .28, tris=1700, bones=[b, 'el' if k == 'L' else 'er'], cover=False); s.add(s.r.on(b, union([cone((.045, -.02, m * .03), (.05, -.075, m * .046), .024, .021)], .001)), '@main*1.05', .0045, .28, tris=500, bones=[b], cover=False)
         cf = lambda q: np.maximum(np.hypot(q[:, 0], q[:, 2]) - .0555, np.abs(q[:, 1] - .048) - .026); cf.b = (np.array([-.06, .015, -.06]), np.array([.06, .08, .06])); s.add(s.r.on(b, cf), '#f1ece2', .0045, .7, tris=600, bones=[b], cover=False); gl = lambda q: np.maximum(np.hypot(q[:, 0], q[:, 2]) - .0585, np.abs(q[:, 1] - .048) - .008); gl.b = cf.b; s.add(s.r.on(b, gl), '#ffffff', .0042, .3, 0, 1, tris=350, bones=[b], cover=False)
 
+# Outfits werden in drei Stücke zerlegt, damit man sie im Spiel frei mischen kann: <outfit>_o (Oberteil), _h (Hose), _s (Schuhe).
+# Hat ein Stück nichts in der Hauptfarbe, wird sein größter Stoff einfärbbar: Zone 6, die Originalfarbe steht als f im Kopf der Datei.
+OUTFITS = ['berserker', 'jagd', 'kampfanzug', 'pirat', 'funken', 'nachtfalke', 'damaskus', 'sultan']
+def zerlegen(s):
+    for q in s.parts:
+        if q['group'] in OUTFITS: b = set(q['bones'] or ['pel']); q['group'] += '_s' if q.get('schuh') or b & {'al', 'ar'} else '_o' if b & {'ch', 'sl', 'sr', 'el', 'er'} else '_h'
+    for g in {q['group'] for q in s.parts if q['group'][:-2] in OUTFITS}:
+        L = [q for q in s.parts if q['group'] == g]; big = {}
+        if any(q['zone'] == 3 and q['metal'] < .5 and q['tris'] > 1000 for q in L): continue
+        for q in L:
+            if not q['zone'] and q['metal'] < .5 and not q['glow']: big[q['color']] = big.get(q['color'], 0) + q['tris']
+        if not big: continue
+        c = max(big, key=big.get); s.farbe[g] = c
+        for q in L:
+            if q['color'] == c and not q['zone'] and q['metal'] < .5: q.update(zone=6, color='#808080')
+    # Enge Strümpfe füllen die Lücke, wenn eine kurze Hose auf niedrige Schuhe trifft (nur dann geladen, siehe partsOf)
+    s.cur = 'struempfe'; s.add(s.cloth(union(s.g['thigh'] + s.g['shin'], .03), .005, lambda p: np.maximum(.09 - p[:, 1], p[:, 1] - .72), .001, 62), '#211f2b', .0065, .92, tris=1500, bones=['hl', 'hr', 'kl', 'kr', 'al', 'ar'])
+
 which, only = sys.argv[1:2] or ['m', 'f', 'w'], sys.argv[2:]
 for n, B in (('m', M), ('f', F)):
-    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); sets(s); (crew(s) if n == 'm' else None); quiver(s); gloves(s); s.parts = [q for q in s.parts if n == 'f' or q['group'] != 'hijab']; s.build(n, only) # Hijab nur für Frauen
+    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); sets(s); (crew(s) if n == 'm' else None); quiver(s); gloves(s); s.parts = [q for q in s.parts if n == 'f' or q['group'] != 'hijab']; zerlegen(s); s.build(n, only) # Hijab nur für Frauen
 if 'w' in which: s = Figure('w', M); weapons(s); s.build('w', only)

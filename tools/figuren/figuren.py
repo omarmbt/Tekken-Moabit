@@ -15,7 +15,7 @@ def noise(p, s, seed=0):
 
 class Figure:
     def __init__(s, name, B):
-        s.name, s.B, s.parts, s.cur, s.want = name, B, [], '', set()
+        s.name, s.B, s.parts, s.cur, s.want, s.farbe, s.schuh = name, B, [], '', set(), {}, False
         sh, hw = B['sh'], B['hip']
         s.joints = {'pel': (None, (0, .96, 0)), 'sp': ('pel', (0, .1, 0)), 'ch': ('sp', (0, .17, 0)), 'hd': ('ch', (.006, .326, 0)), 'tail': ('hd', (-.095, .16, 0)),
             'sl': ('ch', (0, .235, -sh)), 'el': ('sl', (0, -.28, 0)), 'handL': ('el', (0, -.25, 0)), 'sr': ('ch', (0, .235, sh)), 'er': ('sr', (0, -.28, 0)), 'handR': ('er', (0, -.25, 0)),
@@ -86,7 +86,7 @@ class Figure:
     def add(s, f, color, h=.007, rough=.8, metal=0, glow=0, tris=1200, bones=None, cut=None, tint=None, cover=True, k=1, var=.05, bounds=None):
         zone = 0
         if color[0] == '@': zone, color = {'@skin': 1, '@hair': 2, '@main': 3, '@second': 4, '@eye': 5}[color.split('*')[0]], '#%02x%02x%02x' % ((int(round(128 * float((color + '*1').split('*')[1]))),) * 3)
-        s.parts.append(dict(group=s.cur, zone=zone, f=f, color=color, h=h, rough=rough, metal=metal, glow=glow, tris=tris, bones=bones, cut=cut, tint=tint, cover=cover, var=var, b=bounds or f.b))
+        s.parts.append(dict(group=s.cur, zone=zone, f=f, color=color, h=h, rough=rough, metal=metal, glow=glow, tris=tris, bones=bones, cut=cut, tint=tint, cover=cover, var=var, schuh=s.schuh, b=bounds or f.b))
     def cloth(s, base, t, cut, folds=0, freq=60, seed=1, k=.006):  # Kleidung: Körper plus Dicke, zugeschnitten
         def f(p):
             d = base(p) - t
@@ -111,7 +111,8 @@ class Figure:
             for x in (-.0208, 0, .0208): d -= a * .5 * np.exp(-((q[:, 0] - x) / .0026) ** 2)
         return np.clip(d, .4, 1)
     def trousers(s, col, t=.014, folds=.0045, low=.405): s.add(s.cloth(union(s.g['thigh'] + s.g['shin'] + s.on('pel', ell((-.01, -.0, 0), (.112 * s.B['hips'], .1, .15 * s.B['hips'])), ell((-.045, -.05, -.07), (.09, .092, .08)), ell((-.045, -.05, .07), (.09, .092, .08))), .03), t, lambda p: np.maximum(low - p[:, 1], p[:, 1] - 1.02), folds, 62), col, .008, .92, tris=2600)
-    def boots(s, col, sole, trim, top=.42, t=.02, plate=None):
+    def boots(s, *a, **k): s.schuh = True; s._boots(*a, **k); s.schuh = False
+    def _boots(s, col, sole, trim, top=.42, t=.02, plate=None):
         F = lambda q: [ell((.075, -.042, 0), (.115, .04, .046)), ell((.0, -.03, 0), (.062, .05, .043)), cone((0, .06, 0), (0, -.02, 0), .046, .045)]
         base = union(s.g['shin'] + s.on('al', *F(-1)) + s.on('ar', *F(1)), .03); s.add(s.cloth(base, t * .55, lambda p: np.maximum(p[:, 1] - top, .012 - p[:, 1]), .0025, 80, 5), col, .0065, .6, tris=2400, bones=['kl', 'kr', 'al', 'ar'])
         so = lambda q: [ell((.07, -.078, 0), (.135, .02, .054)), box((-.03, -.078, 0), (.045, .017, .04), .012)]; s.add(s.cloth(union(s.on('al', *so(-1)) + s.on('ar', *so(1)), .02), 0, lambda p: .0 - p[:, 1]), sole, .006, .85, tris=700, bones=['al', 'ar'])
@@ -179,7 +180,7 @@ class Figure:
     def build(s, folder, only=None):
         names = s.r.names; seg = s.bones(); total = 0
         for grp in dict.fromkeys(P['group'] for P in s.parts):
-            if only and grp not in only: continue
+            if only and grp not in only and grp[:-2] not in only: continue
             mine = [P for P in s.parts if P['group'] == grp]; body = [P for P in s.parts if P['group'] in ('kopf0', 'hals', 'arme', 'torso', 'haende') and P['cover'] and P['group'] != grp and not (grp.startswith('kopf') and P['group'].startswith('kopf'))]
             V, N, C, M, I, W, T = [], [], [], [], [], [], []; base = 0
             for n, P in enumerate(mine):
@@ -212,7 +213,7 @@ class Figure:
                 ww = ww / ww.sum(1, keepdims=True); q = np.round(ww * 255); q[:, 0] += 255 - q.sum(1)
                 V.append(v); N.append(g); C.append(np.clip(col, 0, 1) if P['zone'] else np.clip(col, 0, 1) ** (1 / 2.2)); M.append(np.tile([P['rough'] * 255, P['metal'] * 255, P['glow'] * 255, P['zone']], (len(v), 1))); I.append(idx); W.append(q); T.append(t + base); base += len(v)
             V, N, C, M, I, W, T = map(np.concatenate, (V, N, C, M, I, W, T)); lo, hi = V.min(0), V.max(0); sc = (hi - lo) / 65535
-            head = json.dumps(dict(n=len(V), t=len(T), lo=lo.round(6).tolist(), sc=sc.tolist())).encode(); head += b' ' * (-len(head) % 4)
+            head = json.dumps(dict(n=len(V), t=len(T), lo=lo.round(6).tolist(), sc=sc.tolist(), **({'f': s.farbe[grp]} if grp in s.farbe else {}))).encode(); head += b' ' * (-len(head) % 4)
             buf = [np.round((V - lo) / sc).astype('<u2'), np.round(N * 127).astype('i1'), np.round(C * 255).astype('u1'), np.round(M).astype('u1'), I.astype('u1'), W.astype('u1')]
             pad4 = lambda a: np.concatenate([a, np.zeros((len(a), 1), a.dtype)], 1); data = struct.pack('<I', len(head)) + head + b''.join(pad4(a).tobytes() if a.shape[1] == 3 else a.tobytes() for a in buf) + T.astype('<u2' if len(V) < 65536 else '<u4').tobytes()
             os.makedirs(os.path.join(OUT, folder), exist_ok=True); open(os.path.join(OUT, folder, grp + '.bin'), 'wb').write(gzip.compress(data, 9, mtime=0)); total += len(zlib.compress(data)); print(f'{folder}/{grp:12} {len(T):6} Dreiecke {len(zlib.compress(data)) // 1024:4} KB')
