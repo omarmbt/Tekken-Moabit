@@ -20,7 +20,7 @@ export const STREETS = [
   { arena: 'ubahn', name: 'U-Bahnhof Birkenstraße', who: ['baron', 'kappe', 'schal'], count: 4, level: 'medium', hp: .3, dmg: .7, boss: { hp: 1.15, dmg: .9, level: 'strong' } },
 ];
 export const MISSION = { start: 80, out: 70, fade: 40, arrive: 24, exit: 7.3, wait: 24, near: 1.15, help: 80, back: .4, lift: .35, solo: 2 };
-export const SLOTS = [2, 3, 3, 2]; const SCALE = [1, 1, 1.15, 1.6]; // Gegner gleichzeitig und Leben der Gegner je nach Zahl der Freunde
+export const SLOTS = [2, 3, 3, 2], SCALE = [1, 1, 1.15, 1.6]; // Gegner gleichzeitig und Leben der Gegner je nach Zahl der Freunde
 export const streetOf = s => STREETS[s.q.stage];
 export const foesLeft = s => s.q.left + s.f.filter((f, i) => i >= s.q.n && f.hp > 0).length;
 

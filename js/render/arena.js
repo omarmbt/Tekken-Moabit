@@ -21,7 +21,7 @@ function windowPane(c, x, y, w, h, lit) {
 }
 const LIT = [['#ffe49a', '#ffb347'], ['#fff0c4', '#ffcf6b'], ['#ffc46b', '#f58b3c'], ['#a8e6ff', '#5aa8e8']];
 
-function facade(b) {
+export function facade(b) {
   return canvasTexture(512, 1024, (c) => {
     c.scale(512 / 768, 512 / 768); const W = 768, H = 1536;
     const floorH = 262, shopH = 330;
@@ -47,7 +47,7 @@ function facade(b) {
   });
 }
 
-function graffiti(c, text, x, y, size, fill, edge, rot = -.06) {
+export function graffiti(c, text, x, y, size, fill, edge, rot = -.06) {
   c.save(); c.translate(x, y); c.rotate(rot); c.font = `italic 900 ${size}px ${FONT}`; c.lineJoin = 'round'; c.textAlign = 'center';
   c.strokeStyle = '#17121f'; c.lineWidth = size * .3; c.strokeText(text, 5, 6); c.strokeStyle = edge; c.lineWidth = size * .17; c.strokeText(text, 0, 0);
   const g = c.createLinearGradient(0, -size * .7, 0, 0); g.addColorStop(0, fill[0]); g.addColorStop(1, fill[1]); c.fillStyle = g; c.fillText(text, 0, 0);
@@ -62,7 +62,7 @@ function shopWindow(c, x, y, w, h, colors) {
 const door = (c, x, y, w, h, col) => { c.fillStyle = '#17121f'; c.fillRect(x - 7, y - 7, w + 14, h + 7); c.fillStyle = col; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + w / 2 - 3, y, 6, h); for (const k of [.08, .58]) { c.fillRect(x + w * k, y + h * .42, w * .34, h * .46); } c.fillStyle = '#ffd98a'; c.fillRect(x + w * .08, y + 12, w * .34, h * .28); c.fillRect(x + w * .58, y + 12, w * .34, h * .28); };
 
 const GOODS = ['#e5383b', '#2a9d5b', '#2f7fd6', '#ffd21f', '#f58b3c', '#8a4fd1', '#fff'];
-const BUILDINGS = [
+export const BUILDINGS = [
   { top: '#6d5b8f', wall: '#a9748a', trim: '#e6c3b4', base: '#4d3a55', style: 'flat', shop(c, y, W, H) { graffiti(c, 'NACHTBUS', 270, y + 215, 128, ['#7dffb2', '#1fae86'], '#fff3dc'); door(c, 570, y + 70, 130, 260, '#2f5d50'); } },
   { top: '#75649c', wall: '#d08d72', trim: '#f4d9b8', base: '#7d4a46', style: 'gable', shop(c, y, W, H) { shopWindow(c, 60, y + 95, 250, 170, ['#8b4a2f', '#c97b3f', '#e6b566', '#f4d9b8']); door(c, 350, y + 80, 110, 250, '#7a2e35'); shopWindow(c, 500, y + 95, 210, 170, ['#8b4a2f', '#c97b3f', '#e6b566']); } },
   { top: '#5c5590', wall: '#c4797a', trim: '#f0cdb6', base: '#3b3050', style: 'flat', shop(c, y, W, H) { shopWindow(c, 50, y + 85, 280, 195, GOODS); door(c, 372, y + 75, 116, 255, '#1f3f6b'); shopWindow(c, 530, y + 85, 190, 195, GOODS); } },
@@ -71,7 +71,7 @@ const BUILDINGS = [
   { top: '#6a5c93', wall: '#c98579', trim: '#f2d6c0', base: '#4a3a55', style: 'gable', shop(c, y, W, H) { graffiti(c, 'WEDDINGER TOR 7', 300, y + 210, 78, ['#8fd3ff', '#3f7ae0'], '#fff3dc'); door(c, 575, y + 70, 130, 260, '#54633a'); } },
 ];
 
-function sign(text, w, h, bg, fg) {
+export function sign(text, w, h, bg, fg) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ fog: false, map: canvasTexture(Math.round(w * 180), Math.round(h * 180), (c, W, H) => {
     c.fillStyle = bg; c.fillRect(0, 0, W, H); c.strokeStyle = fg; c.lineWidth = 5; c.strokeRect(8, 8, W - 16, H - 16);
     c.fillStyle = fg; c.font = `italic 900 ${H * .7}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, W / 2, H * .54, W - 40);
@@ -79,7 +79,7 @@ function sign(text, w, h, bg, fg) {
   return m;
 }
 
-const glowTex = () => canvasTexture(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,225,150,1)'); g.addColorStop(.25, 'rgba(255,190,90,.45)'); g.addColorStop(1, 'rgba(255,160,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+export const glowTex = () => canvasTexture(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, 'rgba(255,225,150,1)'); g.addColorStop(.25, 'rgba(255,190,90,.45)'); g.addColorStop(1, 'rgba(255,160,60,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
 
 
 import { Crowd } from './crowd.js';
@@ -93,15 +93,16 @@ export const CAGE = { x: 10.1, z: 7.5 };       // Zaun
 const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
 export const ARENAS = { platz: 'Bolzplatz', ubahn: 'Birkenstraße', dach: 'Dach', spree: 'Spreeufer', gym: 'Box-Gym', ...feld('name') };
-const SKY = {
+export const SKY = {
   platz: [[0, '#07080f'], [.35, '#141627'], [.58, '#2a2234'], [.74, '#5a2f34'], [.86, '#8a4a34'], [1, '#a8643c']],
   dach: [[0, '#04050c'], [.4, '#0a0f20'], [.66, '#161c38'], [.8, '#2e2a48'], [.9, '#5a3a48'], [1, '#8a5040']],
   spree: [[0, '#1a222c'], [.4, '#36424e'], [.62, '#5a656c'], [.78, '#8a8a80'], [1, '#a89878']],
 };
-const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dach: ['#171a30', 17, 70], spree: ['#6c767a', 17, 74] };
+export const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dach: ['#171a30', 17, 70], spree: ['#6c767a', 17, 74] };
 // Licht: [Hauptlicht, Stärke, Himmel, Boden, Stärke, Gegenlicht, Stärke]
-const LIGHT = { platz: ['#ffdcb0', 3.6, '#8a96d0', '#38344a', 1.0, '#ff7a4a', 3.2], ubahn: ['#eef8f0', 3.3, '#a4bcc0', '#46423a', 1.0, '#ffb04a', 2.4], dach: ['#c4d4ff', 3.3, '#6c80c8', '#302a42', .98, '#ff7a3c', 3.6], spree: ['#fff0d8', 3.4, '#a4bccc', '#5a5c4c', 1.1, '#ffc880', 2.2] };
+export const LIGHT = { platz: ['#ffdcb0', 3.6, '#8a96d0', '#38344a', 1.0, '#ff7a4a', 3.2], ubahn: ['#eef8f0', 3.3, '#a4bcc0', '#46423a', 1.0, '#ffb04a', 2.4], dach: ['#c4d4ff', 3.3, '#6c80c8', '#302a42', .98, '#ff7a3c', 3.6], spree: ['#fff0d8', 3.4, '#a4bccc', '#5a5c4c', 1.1, '#ffc880', 2.2] };
 
+FOG.stadt = ['#171a30', 14, 74]; LIGHT.stadt = ['#cdd6ff', 3.2, '#7484cc', '#2c2844', 1.05, '#b06aff', 3.4]; // offene Welt, gebaut in stadt.js
 FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe6c0', 3.4, '#b09c8a', '#46362c', 1.0, '#ffa050', 2.6];
 Object.assign(SKY, feld('sky')); Object.assign(FOG, feld('fog')); Object.assign(LIGHT, feld('light'));
 export function buildLights(scene) {

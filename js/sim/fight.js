@@ -5,6 +5,7 @@
 import { MOVES, SHOTS, warnOf, heavyOf, surgeOf, artOf, moveFor, armed, CINE, FINALE, sceneFor } from '../data/moves.js';
 import { effect, effectMult } from '../data/elements.js';
 import { missionStep } from './mission.js';
+import { weltStep, raus, inWand, inStadt } from './welt.js';
 
 const HP = 1000;
 
@@ -23,7 +24,7 @@ export function dirBits(x, z) {
 const dirNo = input => input >> DIR_SHIFT & 63;
 const dirOf = input => { const i = dirNo(input); return i ? DIRS[i - 1] : null; };
 
-export const FIELD = { x: 9.2, z: 6.6 };
+export const FIELD = { x: 9.2, z: 6.6 }, fieldOf = s => s.field || FIELD; // s.field: größeres Feld, zum Beispiel die Stadt in der offenen Welt
 // Energie hat drei Stufen zu je 100. Der Spezialangriff verbraucht alle vollen Stufen und wird mit jeder stärker.
 export const LEVEL_ENERGY = 100, MAX_ENERGY = 300;
 export const levelOf = f => Math.floor(f.energy / LEVEL_ENERGY);
@@ -138,7 +139,7 @@ export function createState({ p1, p2, p3 = null, p4 = null, refill = true, items
 
 export const distance = (a, b) => Math.sqrt(sq(a.x - b.x) + sq(a.z - b.z));
 export function set(f, state) { f.state = state; f.sf = 0; }
-function face(f, o) { const dx = o.x - f.x, dz = o.z - f.z, d = Math.sqrt(dx * dx + dz * dz); if (d > .05) { f.fx = dx / d; f.fz = dz / d; } }
+function face(f, o) { if (o.out && o.z > 99) return; /* offene Welt: gerade kein Gegner da */ const dx = o.x - f.x, dz = o.z - f.z, d = Math.sqrt(dx * dx + dz * dz); if (d > .05) { f.fx = dx / d; f.fz = dz / d; } }
 
 // 2 gegen 2: Ziel ist der nächste Gegner. Wer in Richtung eines Gegners lenkt, nimmt lieber den.
 const FREE = new Set(['idle', 'walk', 'run', 'block', 'jump', 'fly', 'dash', 'flip', 'getup']);
@@ -212,7 +213,7 @@ function startShot(s, i, kind) {
 }
 const wantShot = (f, dist) => f.buf === 'far' ? (f.energy >= SHOTS.blast.cost ? 'blast' : null) : f.buf === 'ki' ? (f.energy >= SHOTS.ki.cost ? 'ki' : null) : f.buf === 'punch' && f.weapon === 'bogen' && dist > 2.1 ? 'arrow' : null;
 function fire(s, i) {
-  const f = s.f[i], o = foeOf(s, i), k = SHOTS[f.shot], y = f.y + 1.25, x = f.x + f.fx * .5, z = f.z + f.fz * .5, dx = o.x - x, dy = o.y + 1.05 - y, dz = o.z - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+  const f = s.f[i], T = foeOf(s, i), o = T.out && T.z > 99 ? { x: f.x + f.fx * 9, y: f.y + .2, z: f.z + f.fz * 9 } : T, k = SHOTS[f.shot], y = f.y + 1.25, x = f.x + f.fx * .5, z = f.z + f.fz * .5, dx = o.x - x, dy = o.y + 1.05 - y, dz = o.z - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
   s.shots.push({ id: ++s.shotId, who: i, to: f.tg, kind: f.shot, w: f.weapon, el: f.el, x, y, z, vx: dx / d * k.speed, vy: dy / d * k.speed, vz: dz / d * k.speed, t: 0, boost: mult(f) });
   s.events.push({ type: 'fire', who: i, kind: f.shot, el: f.el, x, y, z });
 }
@@ -224,7 +225,7 @@ function shotStep(s) {
     }
     p.x += p.vx; p.y += p.vy; p.z += p.vz;
     const gone = type => { p.dead = true; s.events.push({ type, who: p.who, kind: p.kind, el: p.el, x: p.x, y: p.y, z: p.z }); };
-    if (p.t > k.life || Math.abs(p.x) > FIELD.x + .8 || Math.abs(p.z) > FIELD.z + .8 || p.y < .08) { gone('fizzle'); continue; }
+    if (p.t > k.life || Math.abs(p.x) > fieldOf(s).x + .8 || Math.abs(p.z) > fieldOf(s).z + .8 || p.y < .08 || inStadt(s) && inWand(p.x, p.y, p.z)) { gone('fizzle'); continue; }
     for (const { j, o, dx, dz } of T) {
       if (spared(s, o)) continue;
       const flat = Math.sqrt(dx * dx + dz * dz), [lo, hi] = hurtBox(o); if (flat > k.r || p.y < lo - .12 || p.y > hi + .12) continue;
@@ -335,7 +336,7 @@ function control(s, i, input, tap) {
       const ux = (o.x - f.x) / (dist || 1), uz = (o.z - f.z) / (dist || 1), from = dir[0] * ux + dir[1] * uz < (f.state === 'run' ? .1 : -.4), was = f.state === 'run'; f.away = from ? f.away + 1 : 0;
       const flee = from && !f.tired && (was || f.away > STAM.turn); if (from && dist < 5.5 && (was || flee)) { f.stam -= effort(f) + STAM.refill; if (f.stam <= 0) f.tired = true; }
       const free = flee || (dist > RUN_DIST && !(from && f.tired)) || (was && dist > RUN_DIST - .5 && !(from && f.tired));
-      if (free) { next = 'run'; f.vx = dir[0] * RUN * fast; f.vz = dir[1] * RUN * fast; f.fx = dir[0]; f.fz = dir[1]; }
+      if (free) { next = 'run'; const v = RUN * fast * (f.sprint || 1); f.vx = dir[0] * v; f.vz = dir[1] * v; f.fx = dir[0]; f.fz = dir[1]; }
       else {
         next = 'walk'; face(f, o); const u = dir[0] * f.fx + dir[1] * f.fz, v = (u > .5 ? WALK : u < -.5 ? BACK : SIDE) * fast;
         f.vx = dir[0] * v; f.vz = dir[1] * v;
@@ -588,7 +589,7 @@ function cineStep(s, c) {
   if (c.stop > 0) { c.stop--; return; } if (c.wait > 0) { c.wait--; return; }
   const k = sceneFor(c.id, c.level, c.art), C = c.art ? { ...FINALE, hitDmg: FINALE.sum / k.hits.length } : CINE[c.level], a = s.f[c.who], d = s.f[c.to], M = s.f[c.mate], t = ++c.t, m = s.combo[c.who];
   a.sf = d.sf = t; a.buf = d.buf = null; d.safeT = 0; m.t = 0;
-  const place = (f, [u, y, v]) => { f.x = clamp(c.ox + c.fx * u - c.fz * v, FIELD.x); f.z = clamp(c.oz + c.fz * u + c.fx * v, FIELD.z); f.y = y; };
+  const place = (f, [u, y, v]) => { f.x = clamp(c.ox + c.fx * u - c.fz * v, fieldOf(s).x); f.z = clamp(c.oz + c.fz * u + c.fx * v, fieldOf(s).z); f.y = y; if (inStadt(s)) raus(f); };
   place(d, path(k.d, t, [0, c.dy, 0])); place(a, path(k.a, t, [c.sa, c.ay, c.ss]));
   if (M) { // neben dem Angreifer her, am Anfang weich vom eigenen Platz dorthin
     const [u, y, v] = path(k.a, t, [c.sa, c.ay, c.ss]), g = Math.min(1, t / 22), e = g * (2 - g); place(M, [u, y, v + c.ms * TEAM.side]); M.x = c.mx + (M.x - c.mx) * e; M.y = c.my + (M.y - c.my) * e; M.z = c.mz + (M.z - c.mz) * e;
@@ -604,7 +605,7 @@ function cineStep(s, c) {
   };
   if (k.hits.includes(t)) hurt(C.hitDmg, 7);
   if (t === C.slam) { d.y = 0; disarm(s, c.to); hurt(C.slamDmg, 16, true); s.events.push({ type: 'slam', who: c.who, to: c.to, mate: c.mate, x: d.x, z: d.z, id: c.id, id2: c.id2, level: c.level, art: c.art }); if (d.hp <= 0) s.events.push({ type: 'kodown', who: c.to }); }
-  if (t >= C.end) { if (crowd(s)) { s.cines = s.cines.filter(q => q !== c); a.buf = d.buf = null; for (const f of [a, M]) if (f) { f.buf = null; f.safe = Math.max(f.safe, LOCK.own); } } else { s.cine = null; for (const f of s.f) f.buf = null; } a.y = d.y = 0; set(a, 'idle'); if (M) { M.y = 0; set(M, 'idle'); } set(d, d.hp <= 0 ? 'ko' : 'down'); if (d.bag) { d.x = clamp(d.x, FIELD.x - 1); d.z = clamp(d.z, FIELD.z - 1); } }
+  if (t >= C.end) { if (crowd(s)) { s.cines = s.cines.filter(q => q !== c); a.buf = d.buf = null; for (const f of [a, M]) if (f) { f.buf = null; f.safe = Math.max(f.safe, LOCK.own); } } else { s.cine = null; for (const f of s.f) f.buf = null; } a.y = d.y = 0; set(a, 'idle'); if (M) { M.y = 0; set(M, 'idle'); } set(d, d.hp <= 0 ? 'ko' : 'down'); if (d.bag) { d.x = clamp(d.x, fieldOf(s).x - 1); d.z = clamp(d.z, fieldOf(s).z - 1); } }
 }
 
 // ---- Strahlenduell: wer schneller tippt, gewinnt. Der Sieger bekommt seine Szene. ----
@@ -618,7 +619,7 @@ function duelStep(s, q) {
   const P = q.who.map(n => s.f[n]), [a, b] = P, end = () => { if (crowd(s)) s.duels = s.duels.filter(d => d !== q); else s.duel = null; };
   if (crowd(s) && s.phase !== 'fight') { end(); for (const f of P) set(f, 'idle'); return; } // Runde ist schon vorbei
   q.t++; a.sf = b.sf = q.t; a.buf = b.buf = null; a.safeT = b.safeT = 0;
-  const d = distance(a, b), gap = 3.1 - d; if (gap > .02) { const v = Math.min(.05, gap / 2); a.x -= a.fx * v; a.z -= a.fz * v; b.x -= b.fx * v; b.z -= b.fz * v; for (const f of P) { f.x = clamp(f.x, FIELD.x); f.z = clamp(f.z, FIELD.z); } }
+  const d = distance(a, b), gap = 3.1 - d; if (gap > .02) { const v = Math.min(.05, gap / 2); a.x -= a.fx * v; a.z -= a.fz * v; b.x -= b.fx * v; b.z -= b.fz * v; for (const f of P) { f.x = clamp(f.x, fieldOf(s).x); f.z = clamp(f.z, fieldOf(s).z); } }
   if (q.t <= DUEL.start) { a.mash = b.mash = 0; return; }
   q.n[0] = a.mash; q.n[1] = b.mash; const lead = q.n[0] - q.n[1];
   if (Math.abs(lead) < DUEL.lead && q.t < DUEL.end) return;
@@ -658,6 +659,7 @@ export function shove(s, h) { // Treffer eines Mitspielers einstecken, ohne Scha
 }
 
 function separate(s) {
+  const F = fieldOf(s), stadt = inStadt(s);
   const lying = f => f.shell && f.hp <= 0 || bound(s, f) || f.state === 'down' || f.state === 'ko' || f.state === 'held' && s.f.length > 2, pairs = []; s.f.forEach((a, i) => { for (let k = i + 1; k < s.f.length; k++) { const b = s.f[k]; if (still(a) && still(b)) continue; if (Math.abs(a.y - b.y) < 1.1 && !lying(a) && !lying(b)) pairs.push([a, b]); } });
   const apart = (a, b, wa, wb) => {
     let dx = b.x - a.x, dz = b.z - a.z, d = Math.sqrt(dx * dx + dz * dz); if (d >= MIN_DIST) return;
@@ -667,15 +669,16 @@ function separate(s) {
   };
   const wall = i => {
     const f = s.f[i]; let hit = false;
-    for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) if (Math.abs(f[p]) > FIELD[p]) { f[p] = clamp(f[p], FIELD[p]); if (Math.abs(f[v]) > .03) hit = true; if (f.state === 'airhit') f[v] *= -.35; hit && (hit = p); }
+    for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) if (Math.abs(f[p]) > F[p]) { f[p] = clamp(f[p], F[p]); if (Math.abs(f[v]) > .03) hit = true; if (f.state === 'airhit') f[v] *= -.35; hit && (hit = p); }
+    if (stadt) { const p = raus(f), v = p && 'v' + p; if (p) { if (Math.abs(f[v]) > .03) hit = p; if (f.state === 'airhit') f[v] *= -.35; } } // Häuser und Autos
     if (hit && f.state === 'airhit') s.events.push({ type: 'fence', who: i, x: f.x, y: f.y + .8, z: f.z });
     return hit;
   };
   for (const [a, b] of pairs) if (b.bag) apart(a, b, 1, 0); else apart(a, b, .5, .5); // Säcke stehen immer hinten in der Liste
-  s.f.forEach((f, i) => bound(s, f) || wall(i));
+  s.f.forEach((f, i) => bound(s, f) || f.out || wall(i));
   // Wer am Zaun steht, wird nicht hineingeschoben: der andere weicht zurück.
-  const edge = f => Math.abs(f.x) >= FIELD.x || Math.abs(f.z) >= FIELD.z; for (const [a, b] of pairs) if (edge(b)) apart(a, b, 1, 0); else if (edge(a)) apart(a, b, 0, 1);
-  for (const f of s.f) { f.x = clamp(f.x, FIELD.x); f.z = clamp(f.z, FIELD.z); }
+  const edge = f => Math.abs(f.x) >= F.x || Math.abs(f.z) >= F.z; for (const [a, b] of pairs) if (edge(b)) apart(a, b, 1, 0); else if (edge(a)) apart(a, b, 0, 1);
+  for (const f of s.f) if (!f.out) { f.x = clamp(f.x, F.x); f.z = clamp(f.z, F.z); if (stadt) raus(f); }
 }
 
 export function step(s, ...ins) {
@@ -692,7 +695,7 @@ export function step(s, ...ins) {
   for (let i = 0; i < s.f.length; i++) { if (bound(s, s.f[i])) continue; s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
   for (let i = 0; i < s.f.length; i++) if (!bound(s, s.f[i])) move(s, i);
   separate(s);
-  if (live) { itemStep(s); armStep(s); } shotStep(s); if (s.q) missionStep(s);
+  if (live) { itemStep(s); armStep(s); } shotStep(s); if (s.q) (s.q.welt ? weltStep : missionStep)(s);
   // Treffen zwei im selben Augenblick, gewinnt mal der eine, mal der andere. Fest nach Plätzen gerechnet wäre Platz 1 im Vorteil.
   for (let n = 0; n < s.f.length && !s.cine && !s.duel; n++) attack(s, s.frame & 1 ? s.f.length - 1 - n : n);
   for (let i = 0; i < s.f.length; i++) {

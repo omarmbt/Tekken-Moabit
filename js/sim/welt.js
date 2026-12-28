@@ -1,0 +1,112 @@
+// Regeln der offenen Welt „Schattentore“. Ohne Grafik, genauso berechenbar wie fight.js, darum auch online nutzbar.
+// Baut auf dem Straßenkampf auf: s.q mit n Freunden auf den Plätzen 0 bis n-1, dahinter Gegnerplätze (out = leer). s.q.welt kennzeichnet die Welt.
+// q.tor = -1: in der Stadt (s.field = STADT), sonst Nummer des Tors (normales Kampffeld).
+// q.phase: start | fight | fade | lost. q.xp = Erfahrung je Freund, q.neu = in dieser Runde gesammeltes Licht, q.rudel = { n: wer noch da ist (Bits), t: Schritte bis sie wiederkommen }
+import { createState, distance, newFighter, set, LOCK, POWER } from './fight.js';
+import { MISSION, SLOTS, SCALE } from './mission.js';
+import { STADT, HAEUSER, DINGE, LAGER, ANFANG, RUDEL, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
+
+export const WELT = { sehen: 26, weg: 38, wach: 7.5, wieder: 60 * 70, sprint: 1.5, tor: 1.5, warten: 50, heim: 90, start: 70 };
+const WAND = [...HAEUSER, ...DINGE], R = .36;
+export const inStadt = s => !!s.q?.welt && s.q.tor < 0;
+// Aus Häusern und Autos hinausschieben. Liefert die Achse der Wand oder null.
+export function raus(f, r = R) {
+  let hit = null; for (const w of WAND) { if (w.h === undefined && f.y > 2.4) continue; const a = f.x - (w.x0 - r), b = w.x1 + r - f.x, c = f.z - (w.z0 - r), d = w.z1 + r - f.z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) continue; const m = Math.min(a, b, c, d); if (m === a) { f.x -= a; hit = 'x'; } else if (m === b) { f.x += b; hit = 'x'; } else if (m === c) { f.z -= c; hit = 'z'; } else { f.z += d; hit = 'z'; } } return hit;
+}
+export const inWand = (x, y, z) => WAND.some(w => (w.h ?? 1.3) > y && x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
+
+// Level und Punkte wirken lassen. Leben steigt anteilig mit.
+export function wachsen(f, xp, pkt) {
+  const { lv } = levelOf(xp), hp = Math.round(1000 * (1 + GRUND.hp * lv + KOENNEN.leben[2] * pkt.leben)), voll = f.maxHp ? f.hp / f.maxHp : 1;
+  f.wl = lv; f.maxHp = hp; f.hp = f.hp > 0 ? Math.max(1, Math.round(hp * voll)) : f.hp; f.mDmg = 1 + GRUND.dmg * lv + KOENNEN.kraft[2] * pkt.kraft; f.mSpeed = 1 + KOENNEN.tempo[2] * pkt.tempo; f.mEnergy = 1 + KOENNEN.energie[2] * pkt.energie;
+}
+// team: [{ id, el, weapon, xp, pkt }], welt: { stufe, licht } = Stand der gemeinsamen Welt, ort: { x, z } = wo man weitermacht
+export function createWelt({ team, welt = {}, ort = null, seed = 1 }) {
+  const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1], s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
+  s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'air', weapon: 'faust' }, 1, 2, [0, 0]));
+  s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
+  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: RUDEL.map(r => ({ n: (1 << r.wer.length) - 1, t: 0 })), platz: Array(m).fill(null), reihe: [], beute: [], bid: 0, steht: 0 };
+  for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); s.events = []; return s;
+}
+const go = (q, phase) => { q.phase = phase; q.t = 0; };
+function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
+function weg(s, i) { const f = s.f[i]; f.out = true; f.hp = 0; f.x = 0; f.z = 500; f.y = f.vx = f.vy = f.vz = 0; f.energy = f.power = f.rage = 0; f.move = null; f.wach = false; f.chief = false; s.q.platz[i - s.q.n] = null; set(f, 'ko'); }
+function stadt(s, p) { // in der Stadt ankommen, rund um p
+  const q = s.q; q.tor = -1; q.lives = 0; s.field = { ...STADT }; leer(s); s.f.slice(0, q.n).forEach((f, i) => { f.x = p.x + [0, 1.3, -1.3, 2.6][i]; f.z = p.z + [1.6, 1.8, 1.8, 2.2][i]; f.fx = 0; f.fz = 1; f.tg = q.n; f.safe = LOCK.safe; raus(f); });
+}
+function hinein(s, t) { // durch ein Tor
+  const q = s.q; q.tor = t; q.lives = q.n === 1 ? 1 : 0; s.field = null; leer(s); q.reihe = [...TORE[t].folge]; if (q.n > 1) q.reihe.push(...TORE[t].folge.slice(0, q.n - 1)); q.reihe.push(TORE[t].chef); s.events.push({ type: 'torauf', n: t });
+  s.f.slice(0, q.n).forEach((f, i) => { f.x = -5 - (i > 1 ? 1.1 : 0); f.z = q.n < 2 ? 0 : (i % 2 ? 1 : -1) * 1.2; f.fx = 1; f.fz = 0; f.tg = q.n; if (f.hp <= 0) f.hp = Math.round(f.maxHp * .5); f.raged = false; });
+}
+// Einen Schatten auf Platz i stellen
+function stell(s, i, id, lv, x, z, chef) {
+  const q = s.q, T = SCHATTEN[id], viele = chef ? 1 + (q.n - 1) * .6 : SCALE[q.n - 1], g = newFighter({ id, el: T.el, weapon: T.waffe, bulk: T.hp * (1 + .07 * lv) * viele }, 1, 2, [x, z]);
+  Object.assign(s.f[i], g, { mDmg: T.dmg * (1 + .05 * lv), raged: !chef, out: false, chief: !!chef, tg: 0, help: 0, wl: lv, ai: T.level, wach: q.tor >= 0, tot: false, safe: LOCK.rise }); if (q.tor < 0) raus(s.f[i]); s.events.push({ type: 'arrive', who: i, boss: !!chef });
+}
+const frei = s => s.f.findIndex((f, i) => i >= s.q.n && f.out);
+// Nächste Stufe der Geschichte. Schon Erreichtes (Licht) zählt sofort.
+function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; s.events.push({ type: 'stufe', n: q.stufe }); }
+export const torOffen = (q, t) => { const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t); return q.stufe >= k; };
+export const torDran = q => { const S = STUFEN[q.stufe]; return S.art === 'tor' ? S.tor : -1; };
+// Wo geht es weiter? Für Zeiger und Karte
+export function zielOrt(s) {
+  const q = s.q, S = STUFEN[q.stufe], a = s.f[0]; if (S.art === 'geh') return { x: LAGER.x, z: LAGER.z }; if (S.art === 'tor') return TORE[S.tor];
+  if (S.art !== 'jagd') return null; let best = null, d = 1e9; RUDEL.forEach((r, k) => { const v = Math.abs(r.x - a.x) + Math.abs(r.z - a.z) + r.lv * 14; if (q.rudel[k].n && v < d) { d = v; best = r; } }); return best;
+}
+
+function lohn(s, i) { // Schatten auf Platz i besiegt: Erfahrung für alle, ein Funken Licht, manchmal Beute
+  const q = s.q, f = s.f[i], T = SCHATTEN[f.id]; f.tot = true; q.kills++; q.neu += f.chief ? 10 : 1; q.licht += f.chief ? 10 : 1;
+  for (let k = 0; k < q.n; k++) erfahrung(s, k, T.xp * (1 + .15 * f.wl) * (s.f[k].wl > f.wl + 4 ? .4 : 1)); if (STUFEN[q.stufe].art === 'jagd' && q.tor < 0) { q.zahl++; if (q.zahl >= STUFEN[q.stufe].n) weiter(s); }
+  s.events.push({ type: 'funke', who: i, x: f.x, z: f.z, n: f.chief ? 10 : 1 }); s.rng = s.rng * 48271 % 2147483647; const z = s.rng / 2147483647; if (!f.chief && z < (q.n === 1 && q.tor >= 0 ? .8 : .5)) q.beute.push({ id: ++q.bid, art: z < .13 ? 'dose' : 'herz', x: f.x, z: f.z, t: 0 });
+}
+function erfahrung(s, k, n) { const q = s.q, f = s.f[k], old = f.wl; q.xp[k] = Math.min(XP_MAX, q.xp[k] + Math.round(n)); if (levelOf(q.xp[k]).lv === old) return; wachsen(f, q.xp[k], q.pkt[k]); if (f.hp > 0) f.hp = f.maxHp; s.events.push({ type: 'wlevel', who: k, n: f.wl }); }
+
+function streifen(s, team) { // Rudel tauchen auf, wenn jemand in die Nähe kommt, und verschwinden wieder, wenn alle weg sind
+  const q = s.q, nah = (x, z) => team.reduce((m, f) => f.hp > 0 ? Math.min(m, Math.abs(f.x - x) + Math.abs(f.z - z)) : m, 1e9);
+  q.rudel.forEach((Q, k) => { if (Q.t > 0 && --Q.t === 0) Q.n = (1 << RUDEL[k].wer.length) - 1; });
+  if (s.frame % 12 === 0) for (const { r, k, d } of RUDEL.map((r, k) => ({ r, k, d: q.rudel[k].n ? nah(r.x, r.z) : 1e9 })).filter(o => o.d < WELT.sehen).sort((a, b) => a.d - b.d || a.k - b.k)) r.wer.forEach((id, b) => {
+    if (!(q.rudel[k].n >> b & 1) || q.platz.some(p => p && p[0] === k && p[1] === b)) return; let i = frei(s);
+    if (i < 0) { let m = d + 4; s.f.forEach((f, n) => { if (n < q.n || f.wach || f.hp <= 0) return; const v = nah(f.x, f.z); if (v > m) { m = v; i = n; } }); if (i < 0) return; weg(s, i); } // kein Platz: ein weiter entfernter Schatten, der noch schläft, macht Platz
+    stell(s, i, id, r.lv, r.x + (b ? 1.3 : -.4), r.z + (b ? .9 : 0)); q.platz[i - q.n] = [k, b];
+  });
+  for (let i = q.n; i < s.f.length; i++) {
+    const f = s.f[i], p = q.platz[i - q.n]; if (f.out || !p) continue; const d = nah(f.x, f.z);
+    if (f.hp > 0) { if (!f.wach && (d < WELT.wach || f.hp < f.maxHp)) { s.f.forEach((g, k) => { if (k >= q.n && q.platz[k - q.n]?.[0] === p[0]) g.wach = true; }); s.events.push({ type: 'wach', who: i }); } if (d > WELT.weg && !['cineD', 'cineA', 'duel'].includes(f.state)) weg(s, i); }
+    else if (f.state === 'ko' && f.sf >= MISSION.out) { const Q = q.rudel[p[0]]; Q.n &= ~(1 << p[1]); if (!Q.n) Q.t = WELT.wieder; weg(s, i); }
+  }
+}
+function aufheben(s, team) { const q = s.q; for (const b of q.beute) { b.t++; if (b.t < 25) continue; const k = team.findIndex(f => f.hp > 0 && f.y < 1.2 && distance(f, b) < .85); if (k < 0) continue; const f = team[k]; b.t = 1e9; if (b.art === 'herz') f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * .25)); else f.power = POWER.time; s.events.push(b.art === 'herz' ? { type: 'herz', who: k } : { type: 'power', who: k, x: b.x, z: b.z }); } q.beute = q.beute.filter(b => b.t < 60 * 40); }
+
+export function weltStep(s) { // einmal je Schritt, nach dem Kampf
+  const q = s.q, team = s.f.slice(0, q.n); q.t++; q.time++; if (s.frame === 2 || q.time === 2) s.events.push({ type: 'stufe', n: q.stufe, erst: true });
+  if (q.phase === 'fade') { if (q.t < MISSION.fade) return; const t = q.ziel; if (t >= 0) hinein(s, t); else stadt(s, q.heim || LAGER); q.heim = null; go(q, 'start'); return; }
+  if (q.phase === 'lost') { if (q.t < WELT.heim) return; for (const f of team) { f.hp = Math.round(f.maxHp * .7); f.raged = false; } q.heim = q.tor >= 0 ? draussen(q.tor) : LAGER; q.ziel = -1; go(q, 'fade'); return; }
+  if (q.phase === 'start') { if (q.t >= (q.tor < 0 ? 20 : WELT.start)) { go(q, 'fight'); if (q.tor >= 0) s.events.push({ type: 'go' }); } return; }
+  for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && !s.f[i].tot) lohn(s, i);
+  aufheben(s, team); hilfe(s, team); if (q.phase !== 'fight') return;
+  if (q.tor >= 0) { imTor(s); return; }
+  streifen(s, team); const ruhe = i => !s.f.some((f, k) => k >= q.n && !f.out && f.hp > 0 && f.wach && distance(f, s.f[i]) < 11);
+  team.forEach((f, i) => {
+    const still = ruhe(i); f.sprint = still && f.state === 'run' && f.sf > 24 ? WELT.sprint : 1; if (f.hp <= 0 || !still) return;
+    const heim = distance(f, LAGER) < LAGER.r; if (f.hp < f.maxHp && s.frame % 6 === 0) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * (heim ? .02 : .003)));
+  });
+  const S = STUFEN[q.stufe]; if (S.art === 'geh' && team.some(f => f.hp > 0 && distance(f, LAGER) < 4)) weiter(s); if (S.art === 'licht' && q.licht >= S.n) weiter(s);
+  // Durch ein Tor: kurz davor stehen bleiben, alle gehen zusammen hinein
+  const t = TORE.findIndex((T, k) => torOffen(q, k) && team.some((f, i) => f.hp > 0 && f.y <= 0 && distance(f, T) < WELT.tor && ruhe(i))); if (t < 0) { q.steht = 0; return; }
+  if (++q.steht >= WELT.warten) { q.steht = 0; q.ziel = t; go(q, 'fade'); }
+}
+const draussen = t => ({ x: TORE[t].x, z: TORE[t].z + 2.2 });
+function imTor(s) {
+  const q = s.q, T = TORE[q.tor]; for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && s.f[i].state === 'ko' && s.f[i].sf >= MISSION.out) weg(s, i);
+  const da = s.f.filter((f, i) => i >= q.n && !f.out).length; if (q.reihe.length && s.frame % 20 === 0) { const chef = q.reihe.length === 1, i = frei(s); if (i >= 0 && da < (q.n === 1 ? s.f[0].wl > T.lv + 1 ? 2 : 1 : s.f.length - q.n) && !(chef && da)) { const k = i - q.n; stell(s, i, q.reihe.shift(), chef ? T.lv + 1 : T.lv, 8.4, [0, -2.4, 2.4][k % 3], chef); } }
+  if (q.reihe.length || da) return;
+  const neu = torDran(q) === q.tor; for (let k = 0; k < q.n; k++) { erfahrung(s, k, (40 + 20 * T.lv) * (neu ? 1 : .5)); if (s.f[k].hp <= 0) { s.f[k].hp = 1; set(s.f[k], 'getup'); } s.f[k].hp = Math.max(s.f[k].hp, Math.round(s.f[k].maxHp * .6)); } q.licht += 15; q.neu += 15;
+  s.events.push({ type: 'torzu', n: q.tor, neu }); if (neu) weiter(s); q.heim = draussen(q.tor); q.ziel = -1; q.phase = 'sieg'; q.t = 0;
+}
+function hilfe(s, team) { // Aufhelfen wie im Straßenkampf. Liegen alle, geht es zurück ins Licht, Erfahrung bleibt.
+  const q = s.q; if (q.phase === 'sieg') { if (q.t >= 130) go(q, 'fade'); return; } let up = 0; team.forEach((f, i) => {
+    if (f.hp > 0) { up++; return; } if (f.state !== 'ko') { up++; return; } const near = team.some((o, k) => k !== i && o.hp > 0 && o.y <= 0 && ['idle', 'walk', 'block'].includes(o.state) && distance(o, f) < MISSION.near); f.help = near ? f.help + 1 : Math.max(0, f.help - 1); const selbst = q.lives > 0 && f.sf >= 100; if (selbst) q.lives--; else if (f.help < MISSION.help) return; // allein steht man je Tor einmal von selbst wieder auf
+    f.hp = Math.round(f.maxHp * (selbst ? .6 : MISSION.back)); f.help = 0; f.raged = false; f.guard = 100; set(f, 'getup'); f.safe = LOCK.safe; up++; s.events.push({ type: 'helped', who: i });
+  });
+  if (!up && !q.lives && team.every(f => f.sf >= 60)) { go(q, 'lost'); s.events.push({ type: 'beaten' }); }
+}

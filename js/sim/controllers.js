@@ -18,16 +18,18 @@ export const LEVELS = {
 // Gemeinsam gegen den Computer: Gegner greifen nie alle zugleich an, Helfer richten Gefallene wieder auf.
 export function missionController(seed, helper = 'medium') {
   const L = {}, by = k => L[k] ||= npcController(k, seed), to = (f, o) => { const x = o.x - f.x, z = o.z - f.z, d = Math.sqrt(x * x + z * z) || 1; return dirBits(x / d, z / d); };
+  // Offene Welt: schlafende Schatten bleiben stehen, Helfer ohne Gegner laufen dem Ersten hinterher. -1 = normal kämpfen
+  const welt = (s, i) => { const q = s.q, f = s.f[i]; if (i >= q.n) return f.wach ? -1 : 0; if (!s.f[f.tg].out && s.f[f.tg].hp > 0 && distance(f, s.f[f.tg]) < 9) return -1; const o = s.f.find((g, k) => k < q.n && k !== i && g.hp > 0); return o && distance(f, o) > 2.4 ? to(f, o) : 0; };
   return {
     read(s, i) {
-      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'clear'].includes(q.phase)) return 0;
+      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'clear'].includes(q.phase)) return 0; if (q.welt) { const r = welt(s, i); if (r >= 0) return r; }
       if (i < q.n) {
         const hurt = s.f.find((o, k) => k < q.n && k !== i && o.hp <= 0 && o.state === 'ko'), gap = s.f.reduce((m, o, k) => k >= q.n && o.hp > 0 ? Math.min(m, distance(f, o)) : m, 99);
         if (hurt && quiet && gap > 1.7) return distance(f, hurt) > .9 ? to(f, hurt) : 0; if (q.phase === 'clear') return quiet && f.x < 6 ? dirBits(1, 0) : 0; return by(helper).read(s, i);
       }
-      const S = s.q.level?.[f.chief ? 1 : 0] || 'medium', o = s.f[f.tg], d = distance(f, o); if (o.hp <= 0) return 0;
+      const S = f.ai || s.q.level?.[f.chief ? 1 : 0] || 'medium', o = s.f[f.tg], d = distance(f, o); if (o.hp <= 0) return 0;
       const ahead = s.f.filter((g, k) => k >= q.n && k !== i && g.hp > 0 && g.tg === f.tg && (distance(g, o) < d - .05)).length;
-      if (ahead >= (q.stage && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.1 ? dirBits(-x, -z) : d > 3 ? dirBits(x, z) : dirBits(-z * a, x * a); }
+      if (ahead >= ((q.stage || f.wl > 5) && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.1 ? dirBits(-x, -z) : d > 3 ? dirBits(x, z) : dirBits(-z * a, x * a); }
       return by(S).read(s, i);
     },
   };

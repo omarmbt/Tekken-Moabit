@@ -13,6 +13,7 @@ const SIZE = [[.42, .06], [.8, .13], [1.25, .23], [1.95, .34], [2.35, .4]];
 // Je Arena: Schichten von der Kante bis zur Mitte, Oberseite und Bruchkante der Schollen, Holz splittert statt zu brechen
 const LOOK = {
   platz: { rings: ['#8f93a8', '#5d6072', '#6a5344', '#4a382e', '#2c2220'], top: '#2a62b4', side: '#74788c' },
+  stadt: { rings: ['#6a6878', '#4a4858', '#5a463a', '#3e3028', '#241d1e'], top: '#4c4a5c', side: '#6c6a7a' },
   ubahn: { rings: ['#c2b8a4', '#8f8778', '#6c665c', '#4a4540', '#2a2726'], top: '#b4ab9a', side: '#8a8274' },
   dach: { rings: ['#7d7a90', '#5a5668', '#6e4a42', '#4a3432', '#241d24'], top: '#54516a', side: '#7a6a70' },
   spree: { rings: ['#b98a56', '#7a5634', '#4c3420', '#22343c', '#12262e'], top: '#a87c4e', side: '#d0a468', wood: true },
