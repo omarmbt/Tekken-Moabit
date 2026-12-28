@@ -150,6 +150,7 @@ export class FighterView {
     const T = this.trail, e = EDGE[this.weapon], on = e && (f.state === 'attack' && (f.move.includes('_') || MOVES[f.move].cost) && f.sf > 2 || f.state === 'cineA' && !!this.loc.fin), still = on && t === T.at; T.at = t; T.on = on ? 1 : Math.max(0, T.on - dt * 7);
     if (!e || T.on <= 0 || dt <= 0) { if (T.pts.length && T.on <= 0) T.pts.length = 0; this.trailMesh.visible = false; return; }
     if (!still) T.pts.unshift([v1.set(e[0], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray(), v2.set(e[1], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray()]); T.pts.length = Math.min(T.pts.length, 9);
+    if (!T.pts.length) { this.trailMesh.visible = false; return; }
     const P = this.trailMesh.geometry.attributes.position, C = this.trailMesh.geometry.attributes.color, c = this.trailCol;
     // Zwischen den gemerkten Punkten rund verbinden (Catmull-Rom)
     const M = T.pts.length, pt = i => T.pts[Math.max(0, Math.min(M - 1, i))], cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
