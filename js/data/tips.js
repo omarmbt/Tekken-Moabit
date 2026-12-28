@@ -26,6 +26,7 @@ export const TIPS = [
   { k: ['special+auf'], t: 'Drück Spezial und zieh hoch: Du schießt nach vorn auf den Gegner.' },
   { k: ['special+seit'], t: 'Drück Spezial und zieh zur Seite: Sprung zurück, dann ein Geschoss.' },
   { k: ['special+ab'], t: 'Drück Spezial und zieh runter: Die Druckwelle trifft alle um dich.' },
+  { k: ['special+ab'], t: 'Kiez-Rumble: Steht ihr dicht zusammen, räumt die Druckwelle auf.' },
   { k: ['jump'], t: 'Kommt eine Druckwelle, spring drüber. Block hilft auch.' },
   { k: ['special'], t: 'Dose geholt? Tipp Spezial: So kommt der stärkste Angriff deiner Waffe.' },
   { k: ['jump+auf'], t: 'Im Flug: Zieh den Daumen auf Sprung hoch oder runter für die Höhe.' },

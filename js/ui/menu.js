@@ -3,6 +3,7 @@ import { FIGHTERS, FIXED, SLOTS, TYPES } from '../data/fighters.js';
 import { WEAPONS, OPTIONS } from '../data/looks.js';
 import { ELEMENTS, BEATS, weakTo, effect } from '../data/elements.js';
 import { RULES, cleanRules, cleanGym, ACTS } from '../sim/fight.js';
+import { cleanRumble } from '../sim/rumble.js';
 import { ARENAS } from '../render/arena.js';
 import { ARCADE, TASK_REWARD, ALL_REWARD } from '../data/extras.js';
 import { OPT, SIZES, opt, setOpt } from './settings.js';
@@ -30,7 +31,7 @@ const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -65,7 +66,7 @@ export class Menu {
     for (const [v, t, , i] of ARMS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.i = i; b.dataset.v = v; b.onclick = () => setR({ arms: v }); $('rarmsel').append(b); }
     $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start();
     // Einstellungen
-    const O = $('opts'); for (const [k, [name, , icon]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
+    const O = $('opts'); for (const [k, [name, , icon]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); if (k === 'gun') b.id = 'optgun'; O.append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
     $('edit').onclick = () => this.edit(this.s.p1.id); $('fdel').onclick = () => this.askDelete(this.s.p1.id); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('sureno').onclick = () => { $('sure').hidden = true; }; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('sure').hidden = true; } }; $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);

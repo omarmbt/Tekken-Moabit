@@ -1,20 +1,42 @@
 // Bereich „Minispiele“: Auswahl und Sandsack-Rekord mit eigener Rangliste. Die Regeln stehen in sim/sandsack.js.
 import { wallet } from '../data/profile.js';
 import { STREETS } from '../sim/mission.js';
+import { RING, cleanRumble } from '../sim/rumble.js';
+import { LEVELS } from '../sim/controllers.js';
+import { ARENAS } from '../render/arena.js';
+import { ARMS, FACE } from './menu.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const clock = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, hits = n => n === 1 ? '1 Treffer' : n + ' Treffer';
 
 export class Minis {
-  // o: konto, start() startet den Sandsack-Rekord, join() führt zum Mitmachen, street() Straßenkampf allein, friends() mit Freunden, room() zurück in den Raum
+  // o: cfg und keep() Einstellungen, fight() Rumble allein, melee() Rumble mit Freunden, konto, start() startet den Sandsack-Rekord, join() führt zum Mitmachen, street() Straßenkampf allein, friends() mit Freunden, room() zurück in den Raum
   constructor(o) {
     this.o = o; this.all = false; this.screen = ''; this.result = this.run = null; $('tgo').onclick = () => { const r = this.run; this.run = null; if (r?.online) o.room(); else o.street(); }; $('tfriends').onclick = () => o.friends(); $('tback').onclick = () => document.querySelector('[data-go=mini]').click(); $('sgo').onclick = () => o.start(); $('sjoin').onclick = () => o.join();
+    this.host = this.score = null; $('kgo').onclick = () => { const h = this.host, r = this.score; if (h) { this.host = null; o.lobby(); return; } this.score = null; if (r?.online) o.room(); else o.fight(); }; $('kfriends').onclick = () => o.melee(); $('kset').onclick = () => { this.score = null; this.draw(); }; $('kback').onclick = () => document.querySelector('[data-go=mini]').click();
+    const step = (k, L) => { const q = this.rules, i = L.indexOf(q[k]), v = { ...q, [k]: L[(i + 1) % L.length] }; if (k === 'total' && q.ring === q.total) v.ring = Math.min(8, v.total); const c = cleanRumble(v); if (this.host) this.host.set(c); else { o.cfg.rumble = { ...c, arena: v.arena }; o.keep(); } this.draw(); };
+    for (const [k, L] of [['total', RING.total], ['ring', RING.ring], ['level', RING.level], ['rounds', RING.rounds], ['tempo', RING.tempo], ['hp', RING.hp], ['arms', [0, 1, 2]], ['items', [true, false]], ['arena', ['zufall', ...Object.keys(ARENAS)]]]) $('k' + k).onclick = () => step(k, k === 'ring' ? L.filter(v => v <= this.rules.total) : L);
     for (const [id, all] of [['sfriends', false], ['sall', true]]) $(id).onclick = () => { this.all = all; this.draw(); };
   }
-  show(screen) { if (screen !== 'sack') this.result = null; if (screen !== 'strasse') this.run = null; this.screen = screen; if (screen === 'sack' && wallet.sack) this.o.konto.sack(wallet.sack); this.draw(); }
+  show(screen) { if (screen !== 'sack') this.result = null; if (screen !== 'strasse') this.run = null; if (screen !== 'rumble') this.score = this.host = null; this.screen = screen; if (screen === 'sack' && wallet.sack) this.o.konto.sack(wallet.sack); this.draw(); }
   // Ergebnis eines Durchgangs: { n, fresh, coins }
   end(r) { this.result = r; }
   // Ergebnis im Straßenkampf: { won, done, kills, time, coins, fresh, online, watch }
   street(r) { this.run = r; }
+  // Ergebnis im Rumble: { place, coins, online, list: [{ name, me, man, pts, ko, wins }] }
+  rumble(r) { this.score = r; }
+  get rules() { return this.host ? this.host.get() : this.o.cfg.rumble; }
+  drawRumble() {
+    const r = this.score, q = this.rules, host = !!this.host, show = (id, on) => { $(id).hidden = !on; }, tile = (k, i, t, v) => { $('k' + k).dataset.i = i; $('k' + k).replaceChildren(el('small', '', t), el('b', '', v)); };
+    $('ktitle').textContent = !r ? 'Kiez-Rumble' : !r.place ? 'Der Rumble ist vorbei' : r.place === 1 ? 'Du bist der König vom Kiez!' : `Du bist auf Platz ${r.place}`;
+    show('ksets', !r); show('klist', !!r); show('kset', !!r && !r.online); show('kfriends', !r && !host); show('kback', !host && !r?.online); show('karena', !host); show('kfight', !r && !host);
+    $('ktext').textContent = r ? `Punkte: 1 je K.o., 3 für den Sieg in der Runde.${r.place ? ` +${r.coins} Taler.` : ''}${r.rito ? ` Rito hat eingesteckt und hat jetzt Kampfkraft ${r.rito}.` : ''}` : 'Jeder gegen jeden, der Letzte gewinnt die Runde. Ein K.o. bringt 1 Punkt und etwas Leben, der Rundensieg 3 Punkte. Nach einer Weile wird der Ring enger, draußen brennt es.';
+    $('kgo').textContent = host ? 'Fertig' : r?.online ? 'Zurück zum Raum' : r ? 'Noch einmal' : 'Los geht es'; $('kgo').dataset.i = host ? '✅' : '▶️';
+    if (r) { $('klist').replaceChildren(...r.list.map((b, i) => { const li = el('li', b.me ? 'me' : ''), s = el('small', '', `${b.ko} K.o. · ${b.wins} ${b.wins === 1 ? 'Sieg' : 'Siege'}`); li.append(el('i', i < 3 ? 'top' + (i + 1) : '', i + 1), el('b', '', b.name), s, el('strong', '', b.pts)); return li; })); return; }
+    const more = q.total - q.ring, min = Math.max(1, Math.round(q.rounds * (q.total / q.ring > 1 ? q.total * .18 : 1.1 + (q.tempo - 1) * .3)));
+    tile('total', '👥', 'Kämpfer', `${q.total} je Runde`); tile('ring', '⭕', 'Zugleich im Ring', q.ring === q.total ? 'Alle' : `${q.ring}, ${more} rücken nach`); tile('level', q.level === 'mix' ? '🎲' : FACE[q.level], 'Computer', q.level === 'mix' ? 'Gemischt' : LEVELS[q.level].name); tile('rounds', '🏆', 'Länge', `${q.rounds} ${q.rounds === 1 ? 'Runde' : 'Runden'}`);
+    tile('tempo', '🔥', 'Ring wird enger', ['Nach 15 s', 'Nach 30 s', 'Nach 50 s'][q.tempo]); tile('hp', '❤️', 'Leben', `${q.hp} %`); tile('arms', ARMS[q.arms][3], 'Waffen', ['Nur Fäuste', 'In der Arena', 'Eigene'][q.arms]); tile('items', '🥤', 'Dosen', q.items ? 'An' : 'Aus'); if (!host) tile('arena', '📍', 'Arena', ARENAS[q.arena] || 'Zufall');
+    $('kinfo').textContent = `Dauert etwa ${min} ${min === 1 ? 'Minute' : 'Minuten'}.${q.ring === 8 ? ' Acht zugleich brauchen ein flottes Handy.' : ''}`;
+  }
   drawStreet() {
     const r = this.run, N = STREETS.length; $('ttitle').textContent = !r ? 'Straßenkampf Moabit' : r.won ? 'Moabit gehört euch!'.replace('euch', r.online ? 'euch' : 'dir') : `Auf Straße ${r.done + 1} war Schluss`;
     $('tnums').replaceChildren(...(r ? [[`${r.done}/${N}`, 'Straßen'], [r.kills, 'Gegner besiegt'], [clock(r.time), 'Zeit'], ...(r.watch ? [] : [[r.coins, 'Taler', 'gold']])] : []).map(([v, t, c]) => { const d = el('div', c || ''); d.append(el('b', '', v), el('span', '', t)); return d; }));
@@ -23,7 +45,7 @@ export class Minis {
   }
   draw() {
     if (this.screen === 'title' || this.screen === 'mini') $('miniinfo').textContent = $('sackinfo').textContent = wallet.sack ? `Sandsack-Rekord: ${wallet.sack}` : '30 Sekunden, die längste Kombo zählt';
-    $('streetinfo').textContent = wallet.streetT ? `Bestzeit ${clock(wallet.streetT)}` : wallet.street ? `Bis Straße ${wallet.street} geschafft` : 'Allein oder mit Freunden gegen die Bande'; if (this.screen === 'strasse') this.drawStreet();
+    $('streetinfo').textContent = wallet.streetT ? `Bestzeit ${clock(wallet.streetT)}` : wallet.street ? `Bis Straße ${wallet.street} geschafft` : 'Allein oder mit Freunden gegen die Bande'; if (this.screen === 'strasse') this.drawStreet(); $('rumbleinfo').textContent = wallet.rumble ? `${wallet.rumble}-mal gewonnen` : 'Jeder gegen jeden, bis zu 20 Kämpfer'; if (this.screen === 'rumble') this.drawRumble();
     if (this.screen !== 'sack') return; const r = this.result, k = this.o.konto;
     $('stitle').textContent = !r ? 'Sandsack-Rekord' : r.fresh ? `Neuer Rekord: ${r.n}!` : `${hits(r.n)} am Stück`;
     $('stext').textContent = r ? `${r.fresh ? '' : `Dein Rekord: ${wallet.sack}. `}+${r.coins} Taler.` : 'Du hast 30 Sekunden. Triff den Sack so oft du kannst, ohne lange Pause. Wechsle ab: Ein Schlag zählt nur, wenn er nicht unter deinen letzten vier war. Spezial zum Schluss bringt 3 Treffer je Stufe.';

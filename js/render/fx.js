@@ -52,7 +52,7 @@ export class Effects {
       bolt: T(c => { const p = [[70, 0], [38, 58], [62, 56], [44, 128], [94, 44], [68, 48], [92, 0]]; const d = () => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); }; c.lineJoin = 'round'; d(); c.strokeStyle = '#7a4a00'; c.lineWidth = 9; c.stroke(); c.fillStyle = '#ffe21f'; c.fill(); c.translate(66, 60); c.scale(.55, .8); c.translate(-66, -60); d(); c.fillStyle = '#fff'; c.fill(); }),
       schnitt: T(c => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 48, 128, 64); c.quadraticCurveTo(64, 80, 0, 64); c.fill(); }), // weiß, wird je Element eingefärbt
       slash: T(c => { for (const [k, col] of [[1, '#1a0833'], [.72, '#8a3ff0'], [.34, '#f4e0ff']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 64 - 22 * k, 128, 64); c.quadraticCurveTo(64, 64 + 22 * k, 0, 64); c.fill(); } }),
-      hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), ko: word('PATSCH!', '#e5383b'), break: word('KNACK!', '#4fc3ff'), perfekt: word('PERFEKT!', '#ffffff'),
+      peng: word('PENG!', '#ffd21f'), hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), ko: word('PATSCH!', '#e5383b'), break: word('KNACK!', '#4fc3ff'), perfekt: word('PERFEKT!', '#ffffff'),
       dizzy: T((c, W) => { star(c, W, 5, .46, .2, '#ffd21f', INK); }),
       ...Object.fromEntries(Object.entries(ELEMENTS).map(([k, e]) => ['word_' + k, word(e.word, e.color)])),
     };
@@ -74,6 +74,7 @@ export class Effects {
   }
   // vr = Tempo nach rechts im Bild, vx/vz = Tempo in der Welt
   spawn(tex, o) {
+    if (this.mute && o.pop) return;
     const s = this.free[!!o.add].pop() || new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending })), m = s.material;
     m.map = this.tex[tex]; m.depthTest = !!o.depth; m.color.set(o.color || '#ffffff'); m.rotation = o.rot || 0; s.position.set(o.x, o.y, o.z); s.renderOrder = o.order ?? 5;
     this.scene.add(s);

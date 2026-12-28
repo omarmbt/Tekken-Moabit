@@ -34,6 +34,19 @@ export function missionController(seed, helper = 'medium') {
     },
   };
 }
+// Kiez-Rumble: jeder für sich. Computer bleiben im Ring, höchstens zwei greifen denselben an, und Spezialszenen häufen sich nicht.
+export function rumbleController(seed) {
+  const L = {}, by = k => L[k] ||= npcController(k, seed);
+  return {
+    read(s, i) {
+      const r = s.r, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.hp <= 0 || s.phase !== 'fight') return 0; const c = Math.sqrt(f.x * f.x + f.z * f.z);
+      if (quiet && c > Math.max(1.6, r.zone - .5)) return dirBits(-f.x / c, -f.z / c);
+      const o = s.f[f.tg], d = distance(f, o), n = s.f.filter((g, k) => k !== i && k !== f.tg && g.hp > 0 && g.tg === f.tg && distance(g, o) < d).length;
+      if (n >= 2 && quiet && o.hp > 0) { const a = (s.frame + i * 40) % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.2 ? dirBits(-x, -z) : d > 3.2 ? dirBits(x, z) : dirBits(-z * a, x * a); }
+      const v = by(r.board[r.who[i]].lv || 'medium').read(s, i); return s.cines.length ? v & ~IN.SPECIAL : v;
+    },
+  };
+}
 const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick', 'kick'], ['kick'], ['punch', 'punch'], ['kick', 'punch', 'kick'], ['punch', 'kick', 'punch'], ['punch', 'kick', 'kick'], ['kick', 'kick', 'jump', 'kick']];
 const BIT = { jump: IN.JUMP, punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
 

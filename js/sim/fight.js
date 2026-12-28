@@ -6,11 +6,12 @@ import { MOVES, SHOTS, warnOf, heavyOf, surgeOf, artOf, moveFor, armed, CINE, FI
 import { effect, effectMult } from '../data/elements.js';
 import { missionStep } from './mission.js';
 import { weltStep, raus, inWand, inStadt } from './welt.js';
+import { rumbleStep } from './rumble.js';
 
 const HP = 1000;
 
 // Eingabe = Tasten-Bits plus Laufrichtung (0 = keine, sonst 1 bis 32) in Weltkoordinaten
-export const IN = { PUNCH: 16, KICK: 32, BLOCK: 64, SPECIAL: 128, JUMP: 256, DODGE: 512, KI: 1024, SOFT: 1, RUSH: 2, FAR: 4, QUAKE: 8, UP: 1 << 17, DOWN: 1 << 18, RISE: 1 << 19, SINK: 1 << 20 }; // RUSH/FAR/QUAKE: Nebenfähigkeiten. RISE/SINK: im Flug höher oder tiefer. INPUT_MASK in rollback.js deckt alle Bits ab.
+export const IN = { PUNCH: 16, KICK: 32, BLOCK: 64, SPECIAL: 128, JUMP: 256, DODGE: 512, KI: 1024, SOFT: 1, RUSH: 2, FAR: 4, QUAKE: 8, UP: 1 << 17, DOWN: 1 << 18, RISE: 1 << 19, SINK: 1 << 20, GUN: 1 << 21 }; // RUSH/FAR/QUAKE: Nebenfähigkeiten. RISE/SINK: im Flug höher oder tiefer. INPUT_MASK in rollback.js deckt alle Bits ab.
 // UP/DOWN: Steuerkreuz zeigt im Bild nach oben oder unten. SOFT: Block ohne Chance auf den perfekten Block (nur Computergegner)
 const DIR_SHIFT = 11, NDIR = 32;
 const sq = v => v * v;
@@ -80,11 +81,15 @@ const TECH_TIME = 14, THROW_AT = 18, THROW_END = 36;
 // Schaden: beide Stufen zusammen, mal bonus, höchstens max. hit = Extra-Energie für beide, wenn sie denselben Gegner in einer Kombo treffen
 export const TEAM = { wait: 44, bonus: 1.1, max: 850, hit: 6, side: 1.25 };
 const LEVEL_DMG = [0, 180, 330, 520];
-export const teamOf = i => i & 1, mateOf = (s, i) => s.q ? s.q.n === 2 && i < 2 ? 1 - i : -1 : !s.free && (i ^ 2) < s.f.length ? i ^ 2 : -1, foeOf = (s, i) => s.f[s.f[i].tg];
-const foes = (s, i) => { const t = s.f[i].tg, o = t ^ 2; if (s.q) { const L = side(s, t) === side(s, i) ? [] : [t]; for (let k = 0; k < s.f.length; k++) if (k !== t && side(s, k) !== side(s, i)) L.push(k); return L; } if (s.free) { if (i) return [t]; const L = [t]; for (let k = 1; k < s.f.length; k++) if (k !== t) L.push(k); return L; } return o < s.f.length ? [t, o] : [t]; };
-export const side = (s, i) => s.q ? +(i >= s.q.n) : s.free ? +(i > 0) : teamOf(i); // im freien Training: ich gegen alle anderen
+export const teamOf = i => i & 1, mateOf = (s, i) => s.r ? -1 : s.q ? s.q.n === 2 && i < 2 ? 1 - i : -1 : !s.free && (i ^ 2) < s.f.length ? i ^ 2 : -1, foeOf = (s, i) => s.f[s.f[i].tg];
+const foes = (s, i) => { const t = s.f[i].tg, o = t ^ 2; if (s.r) { const L = [t]; for (let k = 0; k < s.f.length; k++) if (k !== t && k !== i) L.push(k); return L; } if (s.q) { const L = side(s, t) === side(s, i) ? [] : [t]; for (let k = 0; k < s.f.length; k++) if (k !== t && side(s, k) !== side(s, i)) L.push(k); return L; } if (s.free) { if (i) return [t]; const L = [t]; for (let k = 1; k < s.f.length; k++) if (k !== t) L.push(k); return L; } return o < s.f.length ? [t, o] : [t]; };
+export const side = (s, i) => s.r ? i : s.q ? +(i >= s.q.n) : s.free ? +(i > 0) : teamOf(i); // im freien Training: ich gegen alle anderen, im Rumble jeder für sich
 export const RAGE = { at: .2, time: 420, dmg: 1.18, energy: 100 };
 export const DUEL = { start: 24, end: 190, lead: 14 };
+// Geheime Pistole, ein Gag nur für den Besitzer (wer sie online ziehen darf, prüft net/pistole.js, hier zählt nur die Taste). Der ganze Kampf hält an, auch zu viert, getroffen wird nur das Ziel.
+// t = Schritte: Der Schütze weicht drei Angriffen aus (bis hop), zieht (draw), sagt seinen Spruch (say, say2) und schießt (shot). quick = ab hier geht es weiter, wenn er sie im selben Kampf noch einmal zieht.
+// Sie besiegt nie: left Leben bleiben, das sind zwei leichte Treffer.
+export const GAG = { hop: [104, 128], draw: 132, say: 156, skip: 160, say2: 296, shot: 388, end: 490, near: .62, far: 1.45, left: 40 };
 const PRICE = { rush: MOVES.rush.cost, quake: MOVES.quake.cost, far: SHOTS.blast.cost };
 const MASH = IN.PUNCH | IN.KICK | IN.SPECIAL | IN.KI | IN.JUMP | IN.DODGE | IN.BLOCK;
 
@@ -134,7 +139,7 @@ export function createState({ p1, p2, p3 = null, p4 = null, refill = true, items
   const R = rules ? cleanRules(rules) : { need: MATCH.need, time: MATCH.time / 60, hp: 100, arms: 2 }, big = q => { const p = R.arms === 2 ? q : { ...q, weapon: 'faust' }; return match ? { ...p, bulk: (p.bulk || 1) * R.hp / 100 } : p; };
   const who = p3 && p4 ? [p1, p2, p3, p4] : [p1, p2], n = who.length, combo = () => ({ hits: 0, dmg: 0, last: 0, t: 0 });
   const stat = () => ({ dmg: 0, hits: 0, best: 0, parry: 0, grab: 0, special: 0, ki: 0, took: 0 }); // took = eingesteckter Schaden
-  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: who.map(stat), duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, cines: [], duels: [], shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show && n === 2, both, soft, gym, limit, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: who.map((p, i) => newFighter(big(p), i, n)), combo: who.map(combo), events: [] };
+  return { match: !!match, phase: match ? 'intro' : 'fight', pt: 0, round: 1, need: R.need, time: R.time * 60, clock: R.time * 60, winner: -1, st: who.map(stat), duel: null, frame: 0, stop: 0, refill: refill && !match, cine: null, cines: [], duels: [], shots: [], shotId: 0, items, arms: R.arms, arm: null, armT: ARM.first, show: match && show && n === 2, both, soft, gym, limit, gag: null, gunQ: -1, gunP: 0, guns: 0, skip: [false, false], sk: [0, 0], item: null, itemT: ITEM.first, rng: seed % 2147483646 + 1, f: who.map((p, i) => newFighter(big(p), i, n)), combo: who.map(combo), events: [] };
 }
 
 export const distance = (a, b) => Math.sqrt(sq(a.x - b.x) + sq(a.z - b.z));
@@ -142,10 +147,12 @@ export function set(f, state) { f.state = state; f.sf = 0; }
 function face(f, o) { if (o.out && o.z > 99) return; /* offene Welt: gerade kein Gegner da */ const dx = o.x - f.x, dz = o.z - f.z, d = Math.sqrt(dx * dx + dz * dz); if (d > .05) { f.fx = dx / d; f.fz = dz / d; } }
 
 // 2 gegen 2: Ziel ist der nächste Gegner. Wer in Richtung eines Gegners lenkt, nimmt lieber den.
+// Im Rumble verteilen sich die Computer: nicht alle auf denselben. Wer brennend draußen steht, lohnt sich weniger.
+const rival = (s, i, k) => { let n = 0; if (s.f[i].cpu) for (let j = 0; j < s.f.length; j++) if (j !== i && j !== k && s.f[j].hp > 0 && s.f[j].tg === k) n++; return n * 1.3; };
 const FREE = new Set(['idle', 'walk', 'run', 'block', 'jump', 'fly', 'dash', 'flip', 'getup']);
 function aim(s, i, input) {
   const f = s.f[i]; if (s.f.length < 3 || s.free && i || !FREE.has(f.state)) return; const dir = dirOf(input); let best = -1, score = 1e9;
-  for (const k of foes(s, i)) { const o = s.f[k]; if (o.hp <= 0) continue; const d = distance(f, o) || 1, q = d - (k === f.tg ? .9 : 0) + (o.state === 'down' ? 1.2 : bound(s, o) ? 4 : 0) - (dir ? 1.6 * ((o.x - f.x) * dir[0] + (o.z - f.z) * dir[1]) / d : 0); if (q < score) { score = q; best = k; } }
+  for (const k of foes(s, i)) { const o = s.f[k]; if (o.hp <= 0) continue; const d = distance(f, o) || 1, q = d - (k === f.tg ? .9 : 0) + (o.state === 'down' ? 1.2 : bound(s, o) ? 4 : 0) + (s.r ? rival(s, i, k) : 0) - (dir ? 1.6 * ((o.x - f.x) * dir[0] + (o.z - f.z) * dir[1]) / d : 0); if (q < score) { score = q; best = k; } }
   if (best >= 0) f.tg = best;
 }
 // Szenen und Duelle: zu zweit gibt es höchstens eins (s.cine, s.duel) und alles andere wartet.
@@ -154,7 +161,7 @@ const crowd = s => s.f.length > 2, BOUND = new Set(['cineA', 'cineD', 'duel']), 
 export const sceneOf = (s, i) => s.cine || (i >= 0 && s.cines.find(c => c.who === i || c.to === i || c.mate === i)) || null;
 export const duelOf = (s, i) => s.duel || s.duels.find(q => q.who.includes(i)) || null;
 // Durch wessen Augen sieht man? Durch die eigenen, nach dem K.o. durch die des Partners. -1 = Zuschauer
-export const eyeOf = (s, me) => { if (s.q && me >= 0 && s.f[me].hp <= 0) { const k = s.f.findIndex((f, i) => i < s.q.n && f.hp > 0); return k < 0 ? me : k; } const m = me >= 0 ? mateOf(s, me) : -1; return m >= 0 && s.f[me].hp <= 0 && s.f[m].hp > 0 ? m : me; };
+export const eyeOf = (s, me) => { if (s.r && me >= 0 && s.f[me].hp <= 0 && s.f[me].sf > 50) { const b = s.f[s.f[me].by]; return b?.hp > 0 ? s.f[me].by : Math.max(0, s.f.findIndex(f => f.hp > 0)); } if (s.q && me >= 0 && s.f[me].hp <= 0) { const k = s.f.findIndex((f, i) => i < s.q.n && f.hp > 0); return k < 0 ? me : k; } const m = me >= 0 ? mateOf(s, me) : -1; return m >= 0 && s.f[me].hp <= 0 && s.f[m].hp > 0 ? m : me; };
 // Unberührbar: am Boden, gerade geschützt, oder in der Luft nach zu vielen Treffern (dann fällt er in Ruhe zu Boden)
 const rolling = d => d.state === 'flip' && d.sf < FLIP.free;
 const spared = (s, d) => rolling(d) || ['down', 'getup', 'ko'].includes(d.state) || d.hp <= 0 || d.safe > 0 || bound(s, d) || capped(s, d) && d.state === 'airhit' && (d.taken >= COMBO_MAX || d.lock >= LOCK.time);
@@ -184,7 +191,7 @@ export const MAD = 240;
 const anger = (s, d) => { if (s.free && !still(d)) d.mad = MAD; };
 // Kombo zählen. Trifft der Partner denselben Gegner weiter, läuft die Kombo gemeinsam und beide bekommen Energie.
 function chainHit(s, i, j) {
-  const d = s.f[j], c = s.combo[i], m = mateOf(s, i); if (!HURT.has(d.state)) { c.hits = 0; c.dmg = 0; }
+  const d = s.f[j], c = s.combo[i], m = mateOf(s, i); if (!HURT.has(d.state) || s.r && d.by !== i) { c.hits = 0; c.dmg = 0; }
   else if (m >= 0 && d.by === m) { const q = s.combo[m]; c.hits = q.hits; c.dmg = q.dmg; for (const k of [i, m]) if (s.f[k].hp > 0) s.f[k].energy = Math.min(MAX_ENERGY, s.f[k].energy + TEAM.hit); s.events.push({ type: 'assist', who: i, to: j, mate: m, hits: c.hits + 1 }); }
   used(s.f[i]); d.by = i; d.taken++; d.loose = 0; anger(s, d); return c;
 }
@@ -232,7 +239,7 @@ function shotStep(s) {
       p.dead = true; shotHit(s, p, k, j); break;
     }
   }
-  for (const a of s.shots) for (const b of s.shots) if (!a.dead && !b.dead && side(s, a.who) === 0 && side(s, b.who) === 1 && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) < .55) { a.dead = b.dead = true; s.events.push({ type: 'clash', who: 0, el: a.el, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }); }
+  for (const a of s.shots) for (const b of s.shots) if (!a.dead && !b.dead && side(s, a.who) < side(s, b.who) && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) < .55) { a.dead = b.dead = true; s.events.push({ type: 'clash', who: 0, el: a.el, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }); }
   s.shots = s.shots.filter(p => !p.dead);
 }
 function shotHit(s, p, k, j) {
@@ -268,9 +275,9 @@ function readInput(f, input) {
 function random(s) { s.rng = s.rng * 48271 % 2147483647; return s.rng / 2147483647; }
 // Faire Stelle in der Nähe: möglichst gleich weit von beiden Teams entfernt
 function fairSpot(s) {
-  const L = s.f.filter(f => f.hp > 0 || s.f.length < 3), mx = L.reduce((q, f) => q + f.x, 0) / L.length, mz = L.reduce((q, f) => q + f.z, 0) / L.length, near = (p, t) => s.f.reduce((m, f, i) => (s.q ? side(s, i) : teamOf(i)) === t && (f.hp > 0 || s.f.length < 3) ? Math.min(m, distance(p, f)) : m, 99); let best = null, score = 1e9;
+  const L = s.f.filter(f => f.hp > 0 || s.f.length < 3), mx = L.reduce((q, f) => q + f.x, 0) / L.length, mz = L.reduce((q, f) => q + f.z, 0) / L.length, wide = s.r ? Math.min(12, s.r.zone * 1.3) : 7, near = (p, t) => s.r ? L.map(f => distance(p, f)).sort((a, b) => a - b)[Math.min(t, L.length - 1)] : s.f.reduce((m, f, i) => (s.q ? side(s, i) : teamOf(i)) === t && (f.hp > 0 || s.f.length < 3) ? Math.min(m, distance(p, f)) : m, 99); let best = null, score = 1e9;
   for (let k = 0; k < 14; k++) {
-    const p = { x: clamp(mx + (random(s) - .5) * 7, FIELD.x - .6), z: clamp(mz + (random(s) - .5) * 7, FIELD.z - .6) };
+    const p = { x: clamp(mx + (random(s) - .5) * wide, fieldOf(s).x - .6), z: clamp(mz + (random(s) - .5) * wide, fieldOf(s).z - .6) };
     const da = near(p, 0), db = near(p, 1), q = Math.abs(da - db) + (Math.min(da, db) < 1.5 ? 5 : 0); if (q < score) { score = q; best = p; }
   }
   return best;
@@ -419,7 +426,7 @@ function control(s, i, input, tap) {
     if (f.sf >= 26) { set(f, 'idle'); calm(f); if (s.limit) f.safe = LOCK.rise; }
   } else if (f.state === 'ko') {
     f.vx *= .8; f.vz *= .8;
-    if (f.sf >= KO_TIME && !s.match && !s.q) {
+    if (f.sf >= KO_TIME && !s.match && !s.q && !s.r) {
       f.raged = false;
       f.hp = f.maxHp; if (!s.refill) o.hp = o.maxHp;
       set(f, 'getup'); s.events.push({ type: 'revive', who: i });
@@ -448,14 +455,14 @@ function hurtBox(f) {
   if (f.state === 'airhit') return [f.y - .15, f.y + 1.35];
   return [f.y, f.y + 1.8];
 }
-function koScore(s, loser) { if (s.phase !== 'fight' || s.q) return; const t = 1 - teamOf(loser); if (s.match && s.f.some((f, i) => teamOf(i) !== t && f.hp > 0)) return; score(s, t); if (s.match) { s.phase = 'over'; s.pt = 0; s.winner = t; } }
+function koScore(s, loser) { if (s.phase !== 'fight' || s.q || s.r) return; const t = 1 - teamOf(loser); if (s.match && s.f.some((f, i) => teamOf(i) !== t && f.hp > 0)) return; score(s, t); if (s.match) { s.phase = 'over'; s.pt = 0; s.winner = t; } }
 const score = (s, t) => s.f.forEach((f, i) => { if (teamOf(i) === t) f.wins++; }); // jeder im Team zählt mit
 const canGrab = o => !still(o) && (NEUTRAL.has(o.state) && o.y <= 0 || o.state === 'dash' || o.state === 'flip');
 const mult = f => (f.power > 0 ? POWER.dmg : 1) * (f.rage > 0 ? RAGE.dmg : 1) * f.mDmg;
 // Waffe aus der Hand geschlagen: sie bleibt liegen, wer schneller ist, bekommt sie
 function disarm(s, i) {
   const f = s.f[i]; if (f.uses <= 0) return; const k = f.weapon;
-  if (!s.arm) s.arm = { kind: k, uses: f.uses, x: clamp(f.x - f.fz * 1.5, FIELD.x - .5), z: clamp(f.z + f.fx * 1.5, FIELD.z - .5), t: 30 };
+  if (!s.arm) s.arm = { kind: k, uses: f.uses, x: clamp(f.x - f.fz * 1.5, fieldOf(s).x - .5), z: clamp(f.z + f.fx * 1.5, fieldOf(s).z - .5), t: 30 };
   f.weapon = 'faust'; f.uses = -1; s.events.push({ type: 'disarm', who: i, kind: k, x: f.x, z: f.z });
 }
 function armStep(s) {
@@ -628,9 +635,26 @@ function duelStep(s, q) {
   s.events.push({ type: 'duelend', who: w }, { type: 'cine', who: w, to: j, id: f.el, level: f.level });
 }
 
+// ---- Pistole: gezogen wird, sobald keine Szene und kein Duell den Schützen oder das Ziel bindet ----
+function gunStart(s) {
+  const i = s.gunQ, f = s.f[i], busy = k => sceneOf(s, k) || duelOf(s, k), can = k => s.f[k].hp > 0 && !busy(k) && (!s.q?.welt || distance(f, s.f[k]) < 12); if (f.hp <= 0) { s.gunQ = -1; return; } if (busy(i)) return;
+  const to = [f.tg, ...foes(s, i)].find(can); if (to === undefined) return; const d = s.f[to]; s.gunQ = -1; f.tg = to; face(f, d); d.fx = -f.fx; d.fz = -f.fz;
+  for (const o of s.f) if (o === f || o === d || ['held', 'throwA'].includes(o.state)) { o.move = null; o.buf = null; o.flying = false; o.armor = o.surge = 0; o.vx = o.vy = o.vz = 0; calm(o); set(o, 'idle'); }
+  const m = p => clamp((f[p] + d[p]) / 2, fieldOf(s)[p] - 2); s.stop = 0; s.gag = { who: i, to, t: 0, quick: s.guns > 0, cx: m('x'), cz: m('z'), fx: f.fx, fz: f.fz, a: [f.x, f.y, f.z], d: [d.x, d.y, d.z] }; s.guns++; s.events.push({ type: 'gun', who: i, to });
+}
+function gunStep(s) {
+  const q = s.gag, f = s.f[q.who], d = s.f[q.to]; if (++q.t === GAG.skip && q.quick) q.t = GAG.say2; const t = q.t, soft = (a, b) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); }, k = soft(0, 18), gap = GAG.near + (GAG.far - GAG.near) * soft(...GAG.hop);
+  const put = (o, from, m) => { o.x = clamp(from[0] + (q.cx + q.fx * m - from[0]) * k, fieldOf(s).x); o.y = from[1] * (1 - k); o.z = clamp(from[2] + (q.cz + q.fz * m - from[2]) * k, fieldOf(s).z); }; put(f, q.a, -gap); f.sf = 0;
+  if (t < GAG.shot) { put(d, q.d, GAG.near + (gap - GAG.near) * .4); d.sf = 0; }
+  if (t === GAG.draw) s.events.push({ type: 'gundraw', who: q.who });
+  if (t === GAG.shot) { d.hp = Math.min(d.hp, GAG.left); d.hitLevel = 'high'; d.y = .001; d.vy = .125; d.vx = q.fx * .06; d.vz = q.fz * .06; set(d, 'airhit'); s.events.push({ type: 'gunshot', who: q.who, to: q.to, x: d.x, y: 1.25, z: d.z }); }
+  else if (t > GAG.shot) { d.sf++; if (d.y > 0) { d.x = clamp(d.x + d.vx, fieldOf(s).x); d.z = clamp(d.z + d.vz, fieldOf(s).z); d.y += d.vy; d.vy -= G; if (d.y <= 0) { d.y = d.vx = d.vy = d.vz = 0; set(d, 'down'); s.events.push({ type: 'land', who: q.to, hard: true }); } } }
+  if (t >= GAG.end) { s.gag = null; for (const o of s.f) o.buf = null; if (d.y <= 0) set(d, 'down'); }
+}
+
 // ---- Runden ----
 function newRound(s) {
-  s.round++; s.clock = s.time; s.phase = 'intro'; s.pt = 0; s.shots = []; s.arm = null; s.armT = ARM.first; s.item = null; s.itemT = ITEM.first; s.cine = s.duel = null; s.cines = []; s.duels = []; s.combo.forEach(c => { c.hits = c.dmg = c.last = c.t = 0; });
+  s.round++; s.clock = s.time; s.phase = 'intro'; s.pt = 0; s.shots = []; s.arm = null; s.armT = ARM.first; s.item = null; s.itemT = ITEM.first; s.cine = s.duel = null; s.cines = []; s.duels = []; s.gag = null; s.gunQ = -1; s.combo.forEach(c => { c.hits = c.dmg = c.last = c.t = 0; });
   s.f.forEach((f, i) => { const { id, el, w0: weapon, maxHp, mDmg, mSpeed, mEnergy, tal, energy, wins, raged } = f; Object.assign(f, newFighter({ id, el, weapon }, i, s.f.length), { maxHp, hp: maxHp, mDmg, mSpeed, mEnergy, tal, energy, wins, raged }); });
 }
 function phaseStep(s) {
@@ -685,21 +709,25 @@ export function step(s, ...ins) {
   s.events = [];
   if (s.show && s.phase === 'intro' && s.round === 1 && s.pt < SHOW.end) { ins.forEach((v, i) => { if (v & ~s.sk[i] & (MASH) && s.pt > 25) s.skip[i] = true; s.sk[i] = v; }); if (s.both ? s.skip[0] && s.skip[1] : s.skip[0] || s.skip[1]) s.pt = SHOW.end; }
   const live = s.phase === 'fight' && !(s.q && ['fade', 'won', 'lost'].includes(s.q.phase)), inputs = s.f.map((_, i) => live ? ins[i] | 0 : 0), taps = s.f.map((f, i) => readInput(f, inputs[i]));
+  if (s.match && !s.q) s.f.forEach((_, i) => { const on = inputs[i] & IN.GUN ? 1 : 0; if (on && !(s.gunP >> i & 1) && !s.gag) s.gunQ = i; s.gunP = s.gunP & ~(1 << i) | on << i; });
+  if (s.gag) { gunStep(s); return s; } // alles andere steht, auch die Uhr
   if (s.stop > 0) { s.stop = Math.max(0, s.stop - (crowd(s) && !s.free ? 2 : 1)); return s; } // zu viert kürzer, sonst stockt der Kampf der anderen
+  if (s.gunQ >= 0 && live) { gunStart(s); if (s.gag) return s; }
   s.frame++;
   if (s.match) phaseStep(s);
   if (s.duel) { duelStep(s, s.duel); return s; }
   if (s.cine) { cineStep(s, s.cine); return s; }
   if (s.free) { for (const f of s.f) if (still(f)) { f.energy = 0; if (f.bag) f.hp = f.maxHp; } if (s.fill) { const f = s.f[0]; f.energy = s.fill * LEVEL_ENERGY; f.fly = FLY.max; } }
+  const pause = s.f.map(f => s.r && f.hold > 0 && !!f.hold--); // Rumble: Treffer-Stopp nur für die Beteiligten
   for (const q of [...s.duels]) duelStep(s, q); for (const c of [...s.cines]) cineStep(s, c); // zu viert: der Rest kämpft weiter
-  for (let i = 0; i < s.f.length; i++) { if (bound(s, s.f[i])) continue; s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
-  for (let i = 0; i < s.f.length; i++) if (!bound(s, s.f[i])) move(s, i);
+  for (let i = 0; i < s.f.length; i++) { if (pause[i] || bound(s, s.f[i])) continue; s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
+  for (let i = 0; i < s.f.length; i++) if (!pause[i] && !bound(s, s.f[i])) move(s, i);
   separate(s);
   if (live) { itemStep(s); armStep(s); } shotStep(s); if (s.q) (s.q.welt ? weltStep : missionStep)(s);
   // Treffen zwei im selben Augenblick, gewinnt mal der eine, mal der andere. Fest nach Plätzen gerechnet wäre Platz 1 im Vorteil.
-  for (let n = 0; n < s.f.length && !s.cine && !s.duel; n++) attack(s, s.frame & 1 ? s.f.length - 1 - n : n);
+  for (let n = 0; n < s.f.length && !s.cine && !s.duel; n++) { const i = s.r ? (n + s.frame) % s.f.length : s.frame & 1 ? s.f.length - 1 - n : n; if (!pause[i]) attack(s, i); }
   for (let i = 0; i < s.f.length; i++) {
-    const f = s.f[i]; if (bound(s, f)) continue;
+    const f = s.f[i]; if (pause[i] || bound(s, f)) continue;
     if (f.bufT > 0 && --f.bufT === 0) f.buf = null;
     if (f.y <= 0) f.fly = Math.min(FLY.max, f.fly + 2.5);
     f.stam = Math.min(STAM.max, f.stam + STAM.refill); if (f.tired && f.stam > STAM.max * .4) f.tired = false;
@@ -717,5 +745,6 @@ export function step(s, ...ins) {
       else if (++f.safeT > REFILL_DELAY) f.hp = Math.min(f.maxHp, f.hp + 12);
     }
   }
+  if (s.r) rumbleStep(s);
   return s;
 }
