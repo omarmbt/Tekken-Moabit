@@ -35,6 +35,18 @@ for o in H:
     if o['h'] is None:
         L = sorted(H[i]['h'] for i in mitte.query(o['g'].centroid, 'dwithin', 70) if H[i]['h'] and H[i]['g'].area > 90); m = L[len(L) // 2] if L else 17
         o['neu'] = 2.8 if o['g'].area < 45 else min(m, 7) if o['g'].area < 90 else m
+# Amtliche Höhen (hoehen.py) gehen vor: Traufe für die Wand, flach = Dach ohne Schräge
+amt = f'{ORT}/hoehen_{ID}.json'
+if os.path.exists(amt):
+    A = [(t, f, shapely.make_valid(Polygon(r))) for t, f, r in json.load(open(amt)) if len(r) > 3]; netz = STRtree([a[2] for a in A]); quelle = collections.Counter(); ab = []
+    for o in H:
+        L = sorted((A[i][0], A[i][1], A[i][2].intersection(o['g']).area) for i in netz.query(o['g'], 'intersects')); S = sum(l[2] for l in L); innen_ = o['g'].intersects(feld)
+        if S < o['g'].area * .35: quelle['ohne amtliche Höhe'] += innen_; continue
+        m = 0; t, f = next((t, f) for t, f, a in L if (m := m + a) >= S / 2); quelle['amtlich'] += innen_
+        if innen_: ab.append((round((o['h'] or o['neu']) - t, 1), bool(o['h']), round(t, 1), round(f, 1), name(o['r'])))
+        o['h'] = max(2.2, t); o['flach'] = f - t < 1.2
+    for w, b in (('aus Stockwerken', True), ('geschätzt', False)): V = sorted(abs(x[0]) for x in ab if x[1] is b); print('Abweichung bisher,', w, len(V), 'Mitte', V[len(V) // 2], 'm, 9 von 10 unter', V[len(V) * 9 // 10], 'm')
+    print('größte', sorted(ab, key=lambda x: -abs(x[0]))[:8], 'mit Namen', [x for x in ab if x[4]][:30])
 for o in H: o['h'] = K.get('hoehen', {}).get(name(o['r']), o['h'] or o['neu'])
 alle = unary_union([o['g'] for o in H]); block = alle.buffer(.6, join_style='mitre').buffer(-.6, join_style='mitre'); voll = unary_union([Polygon(p.exterior) for p in polys(block)]) # Höfe ohne Zugang zählen mit
 baum = STRtree([o['g'] for o in H]); print('Häuser', len(H), dict(quelle))
@@ -84,7 +96,7 @@ for o in H:
                     if not hit.is_empty: frei = LineString([(m.x + nx * .4, m.y + nz * .4), hit.interpolate(0) if hit.geom_type == 'LineString' else Point(shapely.get_coordinates(hit)[0])]); vorn = 0 if any(H[i]['g'].intersects(frei) for i in baum.query(frei)) else 1
                 walls.append([l, 0, vorn])
     stil = 1 if o['r']['class'] in ziegel or name(o['r']) in K.get('ziegel', []) else 2 if o['r']['class'] in ('commercial', 'office', 'retail', 'hospital') or o['r']['roof_shape'] == 'flat' and (o['r']['num_floors'] or 0) > 5 else 3 if o['h'] < 5 else 0
-    W.append([d(o['h']), stil, [n for l, y, v in walls for n in (*flach([l.coords[0], l.coords[-1]]), d(y) * 2 + v)]])
+    W.append([d(o['h']), stil, [n for l, y, v in walls for n in (*flach([l.coords[0], l.coords[-1]]), d(y) * 2 + v)]] + [1] * bool(o.get('flach')))
 
 # ---- Wo man nicht durchkommt: Häuserblöcke (Lücken unter einem Meter zu, Höfe ohne Zugang voll), Wasser ----
 fb = feld.buffer(6)
@@ -139,7 +151,7 @@ for r, g in auto:
 
 # ---- Läden: nur die Art, nie echte Namen. An der nächsten Wand zur Straße ----
 ART = {'DÖNER': ['doner', 'kebab', 'turkish'], 'PIZZA': ['pizza', 'italian'], 'APOTHEKE': ['pharmacy', 'drugstore'], 'BÄCKER': ['bakery'], 'FRISEUR': ['hair', 'barber', 'beauty', 'nail'], 'SPÄTI': ['convenience', 'liquor', 'tobacco', 'kiosk'], 'CAFÉ': ['cafe', 'coffee', 'tea'], 'BAR': ['bar', 'pub', 'lounge'], 'GEMÜSE': ['grocery', 'supermarket', 'fruit'], 'BLUMEN': ['florist', 'flower'], 'HANDY': ['mobile_phone', 'electronics', 'computer'], 'IMBISS': ['restaurant', 'fast_food', 'food'], 'WASCHSALON': ['laund', 'dry_clean'], 'FAHRRAD': ['bicycle', 'bike'], 'BUCHLADEN': ['book'], 'SHISHA': ['hookah', 'smoke'], 'MODE': ['clothing', 'fashion', 'shoe']}
-LAD = []; fronten = [(LineString([(w[i] / 10, w[i + 1] / 10), (w[i + 2] / 10, w[i + 3] / 10)])) for _, st, w in W if st in (0, 2) for i in range(0, len(w), 5) if w[i + 4] == 1]; FT = STRtree(fronten); arten = list(ART)
+LAD = []; fronten = [(LineString([(w[i] / 10, w[i + 1] / 10), (w[i + 2] / 10, w[i + 3] / 10)])) for ho, st, w, *_ in W if st in (0, 2) and ho >= 50 for i in range(0, len(w), 5) if w[i + 4] == 1]; FT = STRtree(fronten); arten = list(ART)
 for r, g in lade('place'):
     c = ' '.join([str((r.get('categories') or {}).get('primary') or ''), str(r.get('basic_category') or '')]); k = next((a for a in arten if any(q in c for q in ART[a])), None)
     if not k or not feld.buffer(20).contains(g): continue
