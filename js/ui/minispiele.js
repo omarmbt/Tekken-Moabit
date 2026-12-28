@@ -2,7 +2,7 @@
 import { wallet } from '../data/profile.js';
 import { STREETS } from '../sim/mission.js';
 import { Streckenkarte } from './streckenkarte.js';
-import { BOSSE } from '../sim/boss.js';
+import { BOSSE, STUFE, cleanStufe } from '../sim/boss.js';
 import { ELEMENTS } from '../data/elements.js';
 import { RING, cleanRumble } from '../sim/rumble.js';
 import { LEVELS } from '../sim/controllers.js';
@@ -31,10 +31,11 @@ export class Minis {
   boss(r) { this.fall = r; }
   get riese() { return Object.hasOwn(BOSSE, this.o.cfg.boss || '') ? this.o.cfg.boss : 'beton'; }
   drawBoss() {
-    const r = this.fall, T = wallet.boss, id = r ? r.id : this.riese, B = BOSSE[id]; $('btitle').textContent = !r ? 'Boss-Kampf' : r.won ? `${B.name} ist besiegt!` : `${B.name} war zu stark`;
+    const r = this.fall, S = r ? r.stufe : cleanStufe(this.o.cfg.stufe), T = S ? Object.fromEntries(Object.entries(wallet.boss2).map(([k, v]) => [k, v[S - 1]])) : wallet.boss, id = r ? r.id : this.riese, B = BOSSE[id]; $('btitle').textContent = !r ? 'Boss-Kampf' : r.won ? `${B.name} ist besiegt!` : `${B.name} war zu stark`;
     $('bnums').replaceChildren(...(r ? [[clock(r.time), 'Zeit'], r.won ? null : [r.left + ' %', 'Leben übrig'], ...(r.watch ? [] : [[r.dmg.toLocaleString('de-DE'), 'dein Schaden'], [r.coins, 'Taler', 'gold']])].filter(Boolean) : []).map(([v, t, c]) => { const d = el('div', c || ''); d.append(el('b', '', v), el('span', '', t)); return d; }));
     $('bwahl').replaceChildren(...(r ? [] : Object.entries(BOSSE).map(([k, q]) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--c', ELEMENTS[q.el].color); b.setAttribute('aria-pressed', k === id); b.append(el('b', '', q.name), el('span', '', q.titel), el('small', '', T[k] ? `Besiegt in ${clock(T[k])}` : 'Noch nicht besiegt')); b.onclick = () => { this.o.cfg.boss = k; this.o.keep(); this.draw(); }; return b; })));
-    $('btext').textContent = r ? r.fresh ? 'Neue Bestzeit!' : r.won ? `Deine Bestzeit: ${clock(T[id])}` : 'Tipp: ' + B.tipp : `Rot am Boden heißt: gleich kracht es. ${B.tipp} Ist seine Standkraft leer, taumelt er und steckt mehr ein. Allein hilft dir ein Computer, liegt einer von euch, stell dich kurz daneben.`;
+    $('bstufe').hidden = !!r; $('bstufe').replaceChildren(...STUFE.map((q, k) => { const b = el('button', '', q.name); b.type = 'button'; b.setAttribute('aria-pressed', k === S); b.onclick = () => { this.o.cfg.stufe = k; this.o.keep(); this.draw(); }; return b; }));
+    $('btext').textContent = !r && S ? ['', 'Schwer: Er hält mehr aus, trifft härter und holt kürzer aus. Dafür gibt es mehr Taler.', 'Albtraum: Er tobt von Anfang an. Nur für Leute, die ausweichen und kontern können.'][S] : r ? r.fresh ? 'Neue Bestzeit!' : r.won ? `Deine Bestzeit: ${clock(T[id])}` : 'Tipp: ' + B.tipp : `Rot am Boden heißt: gleich kracht es. ${B.tipp} Taumelt er, geh nah ran und tipp Schlag: Dann klettert ihr zusammen hoch. Allein hilft dir ein Computer, liegt einer von euch, stell dich kurz daneben.`;
     $('bgo').textContent = r?.online ? 'Zurück zum Raum' : r ? 'Noch einmal' : 'Zum Kampf'; $('bwechsel').hidden = !r || r.online; for (const k of ['bfriends', 'bback']) $(k).hidden = !!r?.online; document.querySelector('[data-fighter=boss]').hidden = !!r;
   }
   // Ergebnis im Rumble: { place, coins, online, list: [{ name, me, man, pts, ko, wins }] }

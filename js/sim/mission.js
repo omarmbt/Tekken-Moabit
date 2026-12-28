@@ -3,7 +3,7 @@
 // s.q: n = Freunde, stage = Etappe, left = Gegner, die noch kommen, phase = start | weg | jagd | fight | won | lost, t = Schritte in der Phase
 import { cleanLook } from '../data/looks.js';
 import { konterOf } from './konter.js';
-import { createState, distance, newFighter, set, sceneOf, duelOf, LOCK } from './fight.js';
+import { createState, distance, newFighter, set, sceneOf, duelOf, LOCK, MAX_ENERGY } from './fight.js';
 import { FELD, raus } from './karte.js';
 import { aufRoute, aufDerRoute, halten, punkt } from './route.js';
 
@@ -45,7 +45,7 @@ export function streetOf(s) { // Etappe mit ihrer Aufgabe in diesem Lauf
   if (!E) FERTIG.set(key, E = { ...S, art, ...(S.boss ? {} : TASKS[art]), who, dieb: jagd ? S.dieb : null, ...(art === 'chef' ? { boss: { hp: S.hp * CHEF.hp, dmg: S.dmg * CHEF.dmg, level: S.level } } : {}) }); return E;
 }
 export const zeitDa = s => { const S = streetOf(s); return EILE.zeit + EILE.je * (S.count + (s.q.n - 1) * 2) - s.q.t; }; // eile: Schritte, bis Verstärkung kommt
-export const MISSION = { start: 80, out: 70, fade: 40, arrive: 24, wait: 60 * 7, near: 1.15, help: 80, back: .4, lift: .35, solo: 2, sprint: 2.3 };
+export const MISSION = { dank: 30, start: 80, out: 70, fade: 40, arrive: 24, wait: 60 * 7, near: 1.15, help: 80, back: .4, lift: .35, solo: 2, sprint: 2.3 };
 export const PAKET = { n: 5, near: .95, t: 40 }, KREIS = { r: 3.2, t: 60 * 25 }, DIEB = { fang: 2, start: 2.05, lahm: .0005, lohn: 2 };
 export const SLOTS = [2, 3, 3, 2], SCALE = [1, 1, 1.15, 1.6]; // Gegner gleichzeitig und Leben der Gegner je nach Zahl der Freunde
 
@@ -120,9 +120,9 @@ export function missionStep(s) { // einmal je Schritt, nach dem Kampf
 export function aufhelfen(s) {
   const q = s.q, team = s.f.slice(0, q.n); let up = 0; team.forEach((f, i) => {
     if (f.hp > 0) { up++; return; } if (f.state !== 'ko') { up += f.state === 'cineD' || f.state === 'kontD'; return; }
-    const near = team.some((o, k) => k !== i && o.hp > 0 && o.y <= 0 && ['idle', 'walk', 'block', 'crouch'].includes(o.state) && distance(o, f) < MISSION.near); f.help = near ? f.help + 1 : Math.max(0, f.help - 1);
+    const near = team.filter((o, k) => k !== i && o.hp > 0 && o.y <= 0 && ['idle', 'walk', 'block', 'crouch'].includes(o.state) && distance(o, f) < MISSION.near); f.help = near.length ? f.help + near.length : Math.max(0, f.help - 1); // zu zweit geht es doppelt so schnell
     const self = q.lives > 0 && f.sf >= 100 && (!q.solo || !i); if (self) q.lives--; else if (f.help < MISSION.help) return;
-    f.hp = Math.round(f.maxHp * (self ? .6 : MISSION.back)); f.help = 0; f.raged = false; f.guard = 100; set(f, 'getup'); f.safe = LOCK.safe; up++; s.events.push({ type: 'helped', who: i });
+    f.hp = Math.round(f.maxHp * (self ? .6 : MISSION.back)); f.help = 0; f.raged = false; f.guard = 100; set(f, 'getup'); f.safe = LOCK.safe; up++; if (!self) for (const o of near) { o.energy = Math.min(MAX_ENERGY, o.energy + MISSION.dank); o.safe = Math.max(o.safe, 40); } s.events.push({ type: 'helped', who: i, by: self ? -1 : s.f.indexOf(near[0]) }); // wer hilft, bekommt Energie und ist kurz geschützt
   });
   return up > 0 || !team.every(f => f.state === 'ko' && f.sf >= 60);
 }

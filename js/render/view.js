@@ -134,6 +134,12 @@ export class View {
   mend() { this.craters.clear(); this.arena.reset(); this.blow.length = 0; for (const v of this.views || []) if (v) v.wear = 0; }
   // Sparsame Grafik: einfache Auflösung, keine Schatten
   // Ruhiger Modus: kein Wackeln, sanftere Lichter, kein Blinken, kein Blitzlicht
+  // Liegt ein Freund am Boden, pulsiert ein grüner Kreis um ihn (so nah muss man sein). Ist er nicht im Bild, zeigt der Pfeil am Rand zu ihm
+  freunde(s, dt) {
+    const q = s.q, me = Math.max(0, this.me ?? 0); if (!q || q.train || q.n < 2 || this.menu || !['fight', 'weg', 'jagd'].includes(q.phase)) return; this.puls = (this.puls || 0) - dt; const da = this.puls <= 0; if (da) this.puls = .7; let ziel = null, weit = 1e9;
+    for (let i = 0; i < q.n; i++) { const f = s.f[i]; if (f.hp > 0 || f.out || f.state !== 'ko') continue; if (da) this.fx.ring(f.x, f.z, f.help > 0 ? '#ffffff' : '#7dffb0', .25, 1.5, .65); const d = Math.hypot(f.x - s.f[me].x, f.z - s.f[me].z); if (i !== me && d < weit) { weit = d; ziel = f; } }
+    if (ziel && weit > 3 && s.f[me].hp > 0) { this.mark.on = false; this.pointer(ziel); if (this.mark.on) this.mark.hilf = true; }
+  }
   setCalm(on) { this.calm = this.fx.calm = on; this.arena.env.calm = on; }
   setEco(on) { if (this.eco === on) return; this.eco = on; this.stufe = 0; this.fx.k = on ? .5 : 1; this.lite = on; this.arena.eco(on); this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.shadows(!on); this.resize(); }
   resize() {
@@ -207,7 +213,7 @@ export class View {
     if (e.type === 'bahn') { const v = this.views[e.who]; if (v) v.first = true; if (e.who === this.me) { this.cx = f.x; this.cz = f.z; this.yaw = this.freiYaw(f, 0); this.arena.fahrt?.(null); } return; }
     if (e.type === 'roller') { this.fx.dust(f.x, f.z, 3); return; }
     if (['stufe', 'torauf'].includes(e.type)) return;
-    if (e.type === 'helped') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.glow(f.x, 1, f.z, 3, '#7dffb0', .35); return; } if (e.type === 'arrive') { this.fx.dust(f.x, f.z, e.boss ? 9 : 5); if (e.boss) { this.fx.ring(f.x, f.z, el.light, .4, 10, .6); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); this.shake = .12; } return; }
+    if (e.type === 'helped') { if (s.f[e.by]) { const h = s.f[e.by]; this.fx.glow(h.x, 1, h.z, 2.4, '#ffd21f', .35); this.fx.ring(h.x, h.z, '#ffd21f', .3, 5, .5); } this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.glow(f.x, 1, f.z, 3, '#7dffb0', .35); return; } if (e.type === 'arrive') { this.fx.dust(f.x, f.z, e.boss ? 9 : 5); if (e.boss) { this.fx.ring(f.x, f.z, el.light, .4, 10, .6); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); this.shake = .12; } return; }
     if (e.type === 'abhau') { this.fx.dust(e.x, e.z, 8); return; } if (e.type === 'paket') { this.fx.ring(e.x, e.z, '#7dffb0', .25, 5, .5); this.fx.glow(e.x, .8, e.z, 2.6, '#ffd98a', .35); return; } if (e.type === 'dieb') { this.fx.dust(f.x, f.z, 5); return; } if (e.type === 'erwischt') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.dust(f.x, f.z, 7); return; } if (['street', 'cleared', 'entkommen', 'spaet'].includes(e.type)) return;
     if (e.type === 'tech') { this.fx.block({ ...e, y: 1.2 }); return; }
     if (e.type === 'rage') { this.fx.glow(f.x, 1, f.z, 4, '#ff3b2f', .4); this.fx.ring(f.x, f.z, '#ff3b2f', .3, 9, .5); this.fx.ring(f.x, f.z, '#ffb21f', .2, 5, .7); this.shake = Math.max(this.shake, .1); this.zoom = 1; return; }
@@ -515,7 +521,7 @@ export class View {
     if (this.flicker > 0) { this.flicker -= dt; const q = this.flicker > 0 && Math.sin(this.time * 47) * Math.sin(this.time * 13) > .2; this.r.toneMappingExposure = 1; this.lights.dimTo(q ? .45 : 1); }
     // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.
     const hot = Math.max(s.cine || s.duel || s.cines.length || s.duels.length ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), Q || s.phase === 'over' || s.phase === 'done' || !four && s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = E ? 1 : this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
-    const env = this.arena.env; env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
+    this.freunde(s, dt); const env = this.arena.env; env.wende = !!(s.q?.boss && s.q.halb && !this.menu); env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })), this.crew?.live ? this.crew.people : []);
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
     this.flaechen.update(s, alpha, this.time, animDt, this.fx, !!this.menu); this.showItem(s, dt); this.showArm(s, dt); this.welt(s, dt); this.scooter(s, pos); this.zone_(s); this.marks(s, pos); this.way(s, pos);

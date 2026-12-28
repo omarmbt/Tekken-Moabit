@@ -30,9 +30,9 @@ export class Sound {
   sleep(on) { if (this.ctx) (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); }
   // mood: 'menu', 'fight', 'hot' (wenig Leben: einen Halbton höher und schneller), '' = aus. Wird bei jedem Bild aufgerufen.
   beat(mood) {
-    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, t = c.currentTime, on = this.on && opt.music && mood, want = on ? { menu: .26, fight: .36, hot: .41 }[mood] : 0; if (this.vol !== want) { this.vol = want; this.music.gain.setTargetAtTime(want, t, .2); this.idle = t; }
+    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, t = c.currentTime, on = this.on && opt.music && mood, want = on ? { menu: .26, fight: .36, hot: .41, riese: .36, riese2: .42 }[mood] : 0; if (this.vol !== want) { this.vol = want; this.music.gain.setTargetAtTime(want, t, .2); this.idle = t; }
     if (!on) { if (this.song && t - this.idle > 1.5) { this.song.s.stop(); this.song = null; } return; }
-    const name = mood === 'menu' ? 'menu' : 'fight', B = this.bufs[name]; this.need(name); if (this.soon) this.need('fight'); if (B && this.song?.name !== name) { const g = c.createGain(), s = c.createBufferSource(), old = this.song; if (old) { old.g.gain.setTargetAtTime(0, t, .12); old.s.stop(t + .9); } s.buffer = B; s.loop = true; s.connect(g).connect(this.music); s.start(); this.song = { name, s, g, rate: 1 }; }
+    const name = mood === 'menu' ? 'menu' : mood === 'riese2' && this.bufs.riese ? 'riese' : 'fight', B = this.bufs[name]; this.need(mood.startsWith('riese') ? 'riese' : name); if (this.soon) this.need('fight'); if (B && this.song?.name !== name) { const g = c.createGain(), s = c.createBufferSource(), old = this.song; if (old) { old.g.gain.setTargetAtTime(0, t, .12); old.s.stop(t + .9); } s.buffer = B; s.loop = true; s.connect(g).connect(this.music); s.start(); this.song = { name, s, g, rate: 1 }; }
     const rate = mood === 'hot' ? 1.0595 : 1; if (this.song && this.song.rate !== rate && this.song.name === 'fight') { this.song.rate = rate; this.song.s.playbackRate.setTargetAtTime(rate, t, .15); }
   }
   // Musik kurz leiser: so schlagen harte Treffer durch
@@ -73,6 +73,7 @@ export class Sound {
       case 'bzug': if (e.move === 'b_roar') break; this.loud(() => { this.tone(.5, .5, 'sawtooth', 52 * r, 118); this.noise(.3, .45, 'bandpass', 180, 900); }); break;
       case 'bkrach': { const k = e.fall ? .5 : 1; if (!e.fall) this.duck(.5, .2); this.loud(() => this.noise(.8 * k, .3 + .4 * k, 'lowpass', 2000 * r, 50)); this.tone(k, .3 + .4 * k, 'sine', 84 * r, 22); break; }
       case 'bwand': this.duck(.6, .3); this.loud(() => { this.noise(1, .6, 'lowpass', 3000, 60); this.tone(1, .6, 'sine', 90, 22); }); [523, 731, 988].forEach((f, i) => this.tone(.14, .4, 'triangle', f * .7, f * .6, i * .03)); break;
+      case 'gemeinsam': [392, 523, 784].forEach((f, i) => this.tone(.3, .6, 'sawtooth', f, f * 1.01, i * .05)); break;
       case 'taumel': this.duck(.7, .5); [660, 880, 1320, 1760].forEach((f, i) => this.tone(.18, .5, 'triangle', f, f, i * .06)); this.tone(1, .6, 'sine', 120, 26); this.loud(() => this.noise(.8, .5, 'lowpass', 2400, 80)); break;
       case 'quakehit': this.loud(() => this.noise(.7, .4, 'lowpass', 2200, 60)); this.tone(.9, .5, 'sine', 100, 26); break;
       case 'poor': this.tone(.12, .09, 'square', 180, 120); break;
@@ -87,7 +88,7 @@ export class Sound {
       case 'grab': this.loud(() => { this.noise(.6, .13, 'lowpass', 1500, 250); this.tone(.6, .13, 'sine', 160, 55); }); break;
       case 'free': this.noise(.5, .22, 'bandpass', 500, 2600); this.tone(.3, .2, 'sine', 180, 520); break;
       case 'tech': this.noise(.4, .12, 'bandpass', 1200, 2400); this.tone(.2, .1, 'square', 400, 240); break;
-      case 'rage': this.duck(.6, .6); this.loud(() => { this.tone(.8, 1, 'sawtooth', 55, 230); this.tone(.4, 1, 'sawtooth', 82, 346); this.noise(.7, 1, 'bandpass', 220, 2600); }); break;
+      case 'halbzeit': case 'rage': this.duck(.6, .6); this.loud(() => { this.tone(.8, 1, 'sawtooth', 55, 230); this.tone(.4, 1, 'sawtooth', 82, 346); this.noise(.7, 1, 'bandpass', 220, 2600); }); break;
       case 'duel': this.duck(.4, .8); this.loud(() => { this.noise(.7, 1.2, 'bandpass', 400, 3800); this.tone(.5, 1.1, 'sawtooth', 80, 520); }); break;
       case 'duelend': this.duck(.7, .4); this.loud(() => { this.noise(1, .8, 'lowpass', 3200, 60); this.tone(1, .7, 'sine', 160, 26); }); break;
       case 'round': this.bell(); this.bell(.2); break;
