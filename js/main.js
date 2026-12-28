@@ -24,6 +24,7 @@ import { MOVES } from './data/moves.js';
 import { GYM_STATES, placeOf, moveOf } from './net/room.js';
 import { ARCADE, today } from './data/extras.js';
 import { opt, buzz } from './ui/settings.js';
+import { spruehen } from './ui/spruehen.js';
 import { Replay, canRecord, record, shareFile } from './ui/replay.js';
 import { Shop } from './ui/shop.js';
 import { Minis } from './ui/minispiele.js';
@@ -457,7 +458,7 @@ async function start() {
   welt = new Schattentore({ konto, view, sound, hud, toast, state: () => s, me: () => net ? net.local : 0, online: () => !!net, name: () => konto.me?.name || FIGHTERS[cfg.p1.id].name, fighter: () => ({ look: FIGHTERS[cfg.p1.id].look, el: cfg.p1.el }), start() { sound.unlock(); wide(); weltStart(); }, weiter: () => resume(), roller: () => input.roller(),
     friends() { lobby.want = 'welt'; if (lobby.active) { lobby.wish(); menu.show('lobby'); } else { $('oinfo').textContent = 'Öffne einen Raum und schick deinen Freunden den Link. Bis zu vier gehen zusammen in die Welt.'; menu.show('online'); } }, join() { social.want = 'welt'; social.rename = false; $('jname').value = FIGHTERS[cfg.p1.id].name; menu.show('mitmachen'); } });
   view.onSmash = () => sound.play({ type: 'crate' }); view.onNature = k => { if (playing) { naturTon(sound, k); if (opt.crew && view.crew?.live) talk.nature(k); } }; menu.show('start');
-  $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
+  $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: opt.calm ? 'ui' : 'spray' }); menu.show('title'); };
   $('gshare').onclick = () => { $('gshare').blur(); lobby.share(); }; $('gstart').onclick = () => { $('gstart').blur(); lobby.room?.start(); };
   function pause() { if (!playing) return; if (gym && !gym.solo && !gym.boss) { gymOut(); return; } setPlaying(false); view.menu = null; menu.screen = ''; menu.show('pause'); }
   function resume() { view.menu = null; setPlaying(true); document.activeElement?.blur(); }
@@ -479,7 +480,7 @@ async function start() {
   const befriend = () => { const m = /#freund=([\w]{8})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (lobby.active) return; if (playing) pause(); social.add = m[1].toUpperCase(); menu.show('freunde'); };
   addEventListener('hashchange', invite); invite(); addEventListener('hashchange', befriend); befriend();
   if (/#profil=/.test(location.hash)) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); menu.show('profile'); menu.restore(code); }
-  hud.warm(() => s); frame(0); if (TEST) await view.loading; document.body.classList.add('ready'); Promise.resolve(view.loading).then(() => setTimeout(() => view.setCrew(opt.crew && !opt.eco), 500));
+  hud.warm(() => s); frame(0); if (TEST) await view.loading; document.body.classList.add('ready'); const geladen = Promise.resolve(view.loading); Promise.race([geladen, new Promise(r => setTimeout(r, 4000))]).then(() => TEST ? $('m-start').classList.remove('skizze') : spruehen($('m-start'))).then(() => geladen).then(() => setTimeout(() => view.setCrew(opt.crew && !opt.eco), 500));
   if (TEST) window.__game = { pruefen, get probe() { return probe; }, baum, get s() { return s; }, F: FIGHTERS, view, talk, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, joke, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, start: gymStart, street: streetStart, boss: bossStart, welt, weltStart, rumble: rumbleStart, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
 }
 start().catch(err => { console.error(err); $('error').hidden = false; });
