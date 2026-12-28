@@ -2,7 +2,7 @@
 // Zwei Kämpfer oder vier: gerade Plätze (0 und 2) sind Team 0, ungerade (1 und 3) Team 1. Jeder hat ein Ziel (tg).
 // Der ganze Zustand ist ein einfaches Objekt (JSON-fähig) und das Ergebnis hängt nur von den Eingaben ab.
 // Darauf kann später der Online-Modus aufbauen. Deshalb hier: kein Math.random, kein Date, kein sin/cos im Ablauf.
-import { MOVES, SHOTS, warnOf, heavyOf, surgeOf, artOf, moveFor, armed, CINE, FINALE, sceneFor } from '../data/moves.js';
+import { MOVES, SHOTS, warnOf, heavyOf, surgeOf, artOf, moveFor, armed, CINE, FINALE, sceneFor, ART_NAMES } from '../data/moves.js';
 import { effect, effectMult } from '../data/elements.js';
 import { missionStep } from './mission.js';
 import { weltStep, raus, inWand, inStadt } from './welt.js';
@@ -123,13 +123,19 @@ export const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1 }, 
 // Säcke und Hülle (still) rechnen kaum mit: Sie werden nicht weggestoßen, gehen nie K.o. und lassen sich endlos treffen.
 export const BAGS = [[5.4, -2.6], [-5.4, -2.6], [5.4, 2.6], [-5.4, 2.6]], ACTS = ['fight', 'calm', 'block', 'still', 'bag'], BAG_STUN = 48, BAG_DOWN = [60, 104]; // Sekundenbruchteile, in denen die Kombo weiterläuft | liegt am Boden, dann hängt ein neuer
 const CREW = [[1.1, 0], [.5, -2.3], [.5, 2.3]], still = f => !!(f.bag || f.shell);
-export const cleanGym = o => ({ crew: [0, 1, 2, 3].includes(o?.crew) ? o.crew : 0, act: ACTS.includes(o?.act) ? o.act : 'fight', fill: [0, 1, 2, 3].includes(o?.fill) ? o.fill : 3, hurt: !!o?.hurt, limit: !!o?.limit, arms: ARMS_MODE.includes(o?.arms) ? o.arms : 0 });
-// o: { crew: [{ id, el, weapon, stats }], act, mates, fill (0 = Energie wie im Kampf, sonst immer diese Stufe), hurt, limit, arms }
-export function createGym({ me, crew = [], mates = false, seed = 1, ...o }) {
+export const TEMPO = [1, .5, .25], BOSS_ACTS = ['fight', 'still', 'drill'], BOSS_MOVES = ['b_smash', 'b_sweep', 'b_stomp', 'b_leap', 'b_charge', 'b_rain', 'b_ring'];
+const word = v => typeof v === 'string' && /^\w{1,24}$/.test(v) ? v : '';
+export const cleanGym = o => ({ crew: [0, 1, 2, 3].includes(o?.crew) ? o.crew : 0, act: ACTS.includes(o?.act) ? o.act : 'fight', fill: [0, 1, 2, 3].includes(o?.fill) ? o.fill : 3, hurt: !!o?.hurt, limit: !!o?.limit, arms: ARMS_MODE.includes(o?.arms) ? o.arms : 0,
+  // Kreativmodus: foe = Gegner (Schlüssel aus FIGHTERS, leer = der aus dem Kampf), el = sein Element, weap = meine Waffe bei arms 2 (leer = die eigene), aura = immer an, tempo = Zeitlupe
+  foe: word(o?.foe), el: word(o?.el), arena: word(o?.arena) || 'gym', weap: Object.hasOwn(ART_NAMES, String(o?.weap)) ? o.weap : '', aura: !!o?.aura, tempo: TEMPO.includes(o?.tempo) ? o.tempo : 1,
+  // gegen einen Riesen: bact = was er tut, bmove = Angriff zum Üben, help = Computer, die mir helfen
+  bact: BOSS_ACTS.includes(o?.bact) ? o.bact : 'fight', bmove: BOSS_MOVES.includes(o?.bmove) ? o.bmove : 'b_smash', help: [0, 1, 2, 3].includes(o?.help) ? o.help : 0 });
+// o: { crew: [{ id, el, weapon, stats }], act, mates, fill (0 = Energie wie im Kampf, sonst immer diese Stufe), hurt, limit, arms, aura, bags = mit Säcken, fuss = Säcke am Ständer (dort, wo keine Decke ist) }
+export function createGym({ me, crew = [], mates = false, seed = 1, bags = true, fuss = false, ...o }) {
   const q = cleanGym({ ...o, crew: 0 }), dress = p => q.arms === 2 ? p : { ...p, weapon: 'faust' }, s = createState({ p1: dress(me), p2: { id: 'riko', el: me.el, weapon: 'faust' }, rules: { arms: q.arms }, soft: !q.hurt, limit: q.limit, seed });
   const put = (p, at, more) => { const f = Object.assign(newFighter(p, 1, 2, at), { tg: 0 }, more); s.f.push(f); return f; }; s.f.length = 1; if (mates) put({ id: 'riko', el: me.el, weapon: 'faust' }, [0, 0], { shell: true, hp: 0 });
-  const first = mates ? 2 : 1 + crew.length; crew.forEach((p, k) => { const [x, z] = BAGS[k]; put(dress(p), q.act === 'bag' ? [x - Math.sign(x) * 1.1, z] : CREW[k], q.act === 'bag' ? { tg: first + k, home: first + k } : {}); }); BAGS.forEach(at => put({ id: 'riko', el: me.el, weapon: 'faust' }, at, { bag: true, hx: at[0], hz: at[1] }));
-  s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); return Object.assign(s, { free: true, gym: mates, fill: q.fill });
+  const first = mates ? 2 : 1 + crew.length; crew.forEach((p, k) => { const [x, z] = BAGS[k]; put(dress(p), q.act === 'bag' ? [x - Math.sign(x) * 1.1, z] : CREW[k], q.act === 'bag' ? { tg: first + k, home: first + k } : {}); }); if (bags) BAGS.forEach(at => put({ id: 'riko', el: me.el, weapon: 'faust' }, at, { bag: true, fuss, hx: at[0], hz: at[1] }));
+  s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); return Object.assign(s, { free: true, gym: mates, fill: q.fill, aura: q.aura });
 }
 function hang(f) { // ein Schritt für Sack oder Hülle
   f.vx = f.vy = f.vz = f.y = 0; f.buf = null; if (f.state === 'hit' && f.sf >= f.stun) set(f, 'idle'); if (f.state !== 'down') return;
@@ -725,7 +731,8 @@ export function step(s, ...ins) {
   if (s.match) phaseStep(s);
   if (s.duel) { duelStep(s, s.duel); return s; }
   if (s.cine) { cineStep(s, s.cine); return s; }
-  if (s.free) { for (const f of s.f) if (still(f)) { f.energy = 0; if (f.bag) f.hp = f.maxHp; } if (s.fill) { const f = s.f[0]; f.energy = s.fill * LEVEL_ENERGY; f.fly = FLY.max; } }
+  if (s.free) { for (const f of s.f) if (still(f)) { f.energy = 0; if (f.bag) f.hp = f.maxHp; } }
+  if (s.fill) { const f = s.f[0]; f.energy = s.fill * LEVEL_ENERGY; f.fly = FLY.max; } if (s.aura && s.f[0].hp > 0) s.f[0].power = Math.max(s.f[0].power, POWER.time / 2); // Kreativmodus
   const pause = s.f.map(f => s.r && f.hold > 0 && !!f.hold--); // Rumble: Treffer-Stopp nur für die Beteiligten
   for (const q of [...s.duels]) duelStep(s, q); for (const c of [...s.cines]) cineStep(s, c); // zu viert: der Rest kämpft weiter
   for (let i = 0; i < s.f.length; i++) { if (pause[i] || bound(s, s.f[i])) continue; s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
@@ -746,7 +753,7 @@ export function step(s, ...ins) {
     if (!f.raged && f.hp > 0 && f.hp <= f.maxHp * RAGE.at && live && !s.refill) { f.raged = true; f.rage = RAGE.time; f.energy = Math.min(MAX_ENERGY, f.energy + RAGE.energy); const heal = TALENT.leben * f.tal.leben; f.hp = Math.min(f.maxHp, f.hp + heal); s.events.push({ type: 'rage', who: i, heal }); }
     if (f.state === 'block') { f.guardT = Math.min(f.guardT, GUARD_WAIT / 2); if (f.blockT > TIRE.hold && f.guard > TIRE.low) f.guard = Math.max(TIRE.low, f.guard - TIRE.drain); }
     else if (f.state !== 'broken' && ++f.guardT > GUARD_WAIT) f.guard = Math.min(MAX_GUARD, f.guard + GUARD_REFILL);
-    if (s.soft && f.hp < f.maxHp && f.hp > 0 && !still(f)) f.hp = f.maxHp; // Sparring: tut nicht weh
+    if (s.soft && f.hp < f.maxHp && f.hp > 0 && !still(f) && !f.big) f.hp = f.maxHp; // Sparring: tut nicht weh
     if (HURT.has(foeOf(s, i).state)) s.combo[i].t = 0; else s.combo[i].t++;
     if (s.refill) {
       if (HURT.has(f.state) || f.hp <= 0) f.safeT = 0;

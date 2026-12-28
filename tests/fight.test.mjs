@@ -800,3 +800,8 @@ test('Rumble online: drei Geräte rechnen dasselbe, der Gastgeber bündelt die T
   for (let t = 0; t < 1500; t++) { S.forEach((q, i) => { q.tick(p => p > 2 ? bots[p - 3].read(q.s, p) : (t + i * 7) % 50 < 6 ? IN.PUNCH : dirBits(-q.s.f[i].x, -q.s.f[i].z)); if (t % 2 === 0) rooms[i].sendAll([...q.own].map(p => q.packet(p))); }); while (post.length > 5) { const [to, m, from] = post.shift(); if (to) rooms[to].fromHost(m); else rooms[0].fromGuest({ id: from }, m); } }
   assert.ok(S.every(q => q.cur > 1300), S.map(q => q.cur).join()); assert.ok(sent <= 1600, 'Pakete ' + sent); const upto = Math.min(...S.map(q => q.safe)), sums = S.map(q => { const s = mk(); for (let f = 0; f < upto; f++) step(s, ...q.inputs.map(I => I[f])); return q.sum(s); }); assert.equal(new Set(sums).size, 1, sums.join());
 });
+test('Kreativmodus: neue Einstellungen werden geprüft, Aura bleibt an, Boxsäcke lassen sich weglassen', () => {
+  assert.deepEqual(cleanGym({ foe: '<b>', el: 7, arena: null, weap: 'panzer', tempo: 9, bact: 'x', bmove: 'jab', help: 8, aura: 0 }), cleanGym(null)); assert.equal(cleanGym({ weap: 'toString' }).weap, '');
+  const g = cleanGym({ foe: 'boss_glut', el: 'ice', arena: 'dach', weap: 'bogen', tempo: .25, bact: 'drill', bmove: 'b_ring', help: 3, aura: true }); assert.deepEqual([g.foe, g.arena, g.weap, g.tempo, g.bact, g.bmove, g.help, g.aura], ['boss_glut', 'dach', 'bogen', .25, 'drill', 'b_ring', 3, true]);
+  const s = createGym({ me: ich, crew: gegner(1), act: 'still', aura: true, bags: false }); assert.equal(s.f.length, 2); for (let t = 0; t < 900; t++) { step(s, t % 9 === 0 ? IN.PUNCH : 0); assert.ok(s.f[0].power > 0); } assert.ok(!(s.f[1].power > 0));
+});

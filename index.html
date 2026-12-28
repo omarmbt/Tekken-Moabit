@@ -115,7 +115,7 @@
 </div>
 
 <div id="coach" hidden><div class="ctop"><b id="cname"></b><span id="cprog"></span></div><div id="ckeys"></div><p id="ctext"></p><button id="cdemo" type="button">Zeig es mir</button><button id="cnext" type="button">Nächste Übung</button></div>
-<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button><p id="gtip" class="tip" hidden></p></div>
+<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gslow" data-i="🐢" aria-label="Zeitlupe" hidden></button><button type="button" id="greset" data-i="🔄" aria-label="Alles zurücksetzen" hidden></button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button><p id="gtip" class="tip" hidden></p></div>
 <div id="mission"><b id="mname"></b><span id="minfo"></span><div id="wep2"><span id="wlv"></span><i><u id="wxp"></u></i></div></div>
   <canvas id="wmap" width="280" height="184" aria-hidden="true"></canvas>
   <button type="button" id="talk" hidden><b id="twho"></b><span id="tsay"></span></button>
@@ -192,10 +192,15 @@
 
   <section class="screen" id="m-gym" hidden>
     <h2>Freies Training</h2>
-    <p class="hint">Mach im Box-Gym, was du willst. Tippe auf eine Kachel, um sie umzuschalten.</p>
-    <div class="sets"><button type="button" id="ycrew"></button><button type="button" id="yfriends"></button><button type="button" id="yact"></button><button type="button" id="ylevel"></button><button type="button" id="yfill"></button><button type="button" id="ylimit"></button><button type="button" id="yhurt"></button><button type="button" id="yarms"></button></div>
+    <div class="sets"><button type="button" id="yme"></button><button type="button" id="yfoe"></button><button type="button" id="yarena"></button><button type="button" id="yarms"></button><button type="button" id="ycrew"></button><button type="button" id="yfriends"></button><button type="button" id="yact"></button><button type="button" id="ymove"></button><button type="button" id="ylevel"></button><button type="button" id="yfill"></button><button type="button" id="ylimit"></button><button type="button" id="yhurt"></button><button type="button" id="yaura"></button><button type="button" id="ytempo"></button></div>
     <p class="hint" id="yinfo"></p>
-    <div class="row"><button class="big" type="button" id="ygo" data-i="▶️"></button><button type="button" class="back" id="yback">Zurück</button></div>
+    <div class="row"><button class="big" type="button" id="ygo" data-i="▶️"></button><button type="button" id="yfein" data-i="🎛️">Feinheiten</button><button type="button" class="back" id="yback">Zurück</button></div>
+  </section>
+
+  <section class="screen" id="m-gwahl" hidden>
+    <div class="head"><h2 id="gwtitle"></h2><button type="button" class="big" id="gwback">Fertig</button></div>
+    <div class="chips" id="gwel"></div>
+    <div id="gwlist"></div>
   </section>
 
   <section class="screen" id="m-mini" hidden>
