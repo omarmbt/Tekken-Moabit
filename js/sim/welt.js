@@ -2,6 +2,7 @@
 // Baut auf dem Straßenkampf auf: s.q mit n Freunden auf den Plätzen 0 bis n-1, dahinter Gegnerplätze (out = leer). s.q.welt kennzeichnet die Welt.
 // q.tor = -1: in der Stadt (s.field = STADT), sonst Nummer des Tors (normales Kampffeld).
 // q.phase: start | fight | fade | lost. q.xp = Erfahrung je Freund, q.neu = in dieser Runde gesammeltes Licht, q.rudel = { n: wer noch da ist (Bits), t: Schritte bis sie wiederkommen }
+import { beuteVon } from '../data/beute.js';
 import { createState, distance, newFighter, set, LOCK, POWER } from './fight.js';
 import { MISSION, SLOTS, SCALE } from './mission.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
@@ -26,7 +27,7 @@ export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null
   s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'bolt', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
   s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0, auf: -1 /* Tor, das gerade aufgeht */, wer: -1 /* wer es öffnet */, knopf: false };
-  for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; s.f[i].umstieg = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
+  for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].beute = beuteVon(team[i]); s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; s.f[i].umstieg = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
 }
 // ---- Dazukommen: Wer in eine laufende Welt will, für den fangen alle im selben Augenblick mit demselben Stand neu an ----
 // Passt es gerade? Nie im Tor, in der U-Bahn, in einer Szene oder solange jemand am Boden liegt. eilig = wache Schatten stören nicht mehr
