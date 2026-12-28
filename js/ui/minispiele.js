@@ -1,5 +1,8 @@
 // Bereich „Minispiele“: Auswahl und Sandsack-Rekord mit eigener Rangliste. Die Regeln stehen in sim/sandsack.js.
-import { wallet } from '../data/profile.js';
+import { BEUTE, TEILE } from '../data/beute.js';
+import { cleanLook } from '../data/looks.js';
+import { wallet, store } from '../data/profile.js';
+import { FIGHTERS, SLOTS } from '../data/fighters.js';
 import { STREETS } from '../sim/mission.js';
 import { Streckenkarte } from './streckenkarte.js';
 import { BOSSE, STUFE, cleanStufe } from '../sim/boss.js';
@@ -36,7 +39,15 @@ export class Minis {
     $('bwahl').replaceChildren(...(r ? [] : Object.entries(BOSSE).map(([k, q]) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--c', ELEMENTS[q.el].color); b.setAttribute('aria-pressed', k === id); b.append(el('b', '', q.name), el('span', '', q.titel), el('small', '', T[k] ? `Besiegt in ${clock(T[k])}` : 'Noch nicht besiegt')); b.onclick = () => { this.o.cfg.boss = k; this.o.keep(); this.draw(); }; return b; })));
     $('bstufe').hidden = !!r; $('bstufe').replaceChildren(...STUFE.map((q, k) => { const b = el('button', '', q.name); b.type = 'button'; b.setAttribute('aria-pressed', k === S); b.onclick = () => { this.o.cfg.stufe = k; this.o.keep(); this.draw(); }; return b; }));
     $('btext').textContent = !r && S ? ['', 'Schwer: Er hält mehr aus, trifft härter und holt kürzer aus. Dafür gibt es mehr Taler.', 'Albtraum: Er tobt von Anfang an. Nur für Leute, die ausweichen und kontern können.'][S] : r ? r.fresh ? 'Neue Bestzeit!' : r.won ? `Deine Bestzeit: ${clock(T[id])}` : 'Tipp: ' + B.tipp : `Rot am Boden heißt: gleich kracht es. ${B.tipp} Taumelt er, geh nah ran und tipp Schlag: Dann klettert ihr zusammen hoch. Allein hilft dir ein Computer, liegt einer von euch, stell dich kurz daneben.`;
+    this.beute(id, r);
     $('bgo').textContent = r?.online ? 'Zurück zum Raum' : r ? 'Noch einmal' : 'Zum Kampf'; $('bwechsel').hidden = !r || r.online; for (const k of ['bfriends', 'bback']) $(k).hidden = !!r?.online; document.querySelector('[data-fighter=boss]').hidden = !!r;
+  }
+  // Riesenwaffe: vier Felder für die Teile, neue leuchten auf. Ist sie fertig, kann der eigene Kämpfer sie anlegen
+  beute(id, r) {
+    const Q = BEUTE[id], hat = wallet.beute[id], neu = r?.won && r.beute ? r.beute.neu.length : 0, box = $('bbeute'), F = FIGHTERS[this.o.cfg.p1.id], eigen = SLOTS.includes(this.o.cfg.p1.id), an = F?.look.beute === id; box.style.setProperty('--c', Q.farbe); box.hidden = !!(r && (!r.won || r.watch)); if (box.hidden) return;
+    const t = el('p'), z = el('div', 'teile'); t.append(el('b', '', Q.name), el('span', '', neu ? `Du bekommst: ${r.beute.neu.join(' und ')}` : hat < TEILE ? `Seine Waffe, ${hat} von ${TEILE} Teilen` : r?.beute?.taler ? `Schon fertig, dafür ${r.beute.taler} Taler extra` : an ? 'Du trägst sie. Stärker gegen Riesen und in den Schattentoren' : eigen ? 'Fertig! Stärker gegen Riesen und in den Schattentoren' : 'Fertig! Tragen können sie nur deine eigenen Kämpfer'));
+    Q.teile.forEach((n, i) => { const q = el('i', i < hat ? i >= hat - neu ? 'da neu' : 'da' : ''); q.title = n; z.append(q); }); box.replaceChildren(z, t);
+    if (hat >= TEILE && eigen) { const b = el('button', '', an ? 'Ablegen' : 'Anlegen'); z.after(t, b); b.type = 'button'; b.onclick = () => { F.look = cleanLook(an ? { ...F.look, beute: '' } : { ...F.look, weapon: Q.art, beute: id }); store(); this.o.waffe?.(); this.draw(); }; }
   }
   // Ergebnis im Rumble: { place, coins, online, list: [{ name, me, man, pts, ko, wins }] }
   rumble(r) { this.score = r; }

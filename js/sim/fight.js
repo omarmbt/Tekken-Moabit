@@ -2,6 +2,7 @@
 // Zwei Kämpfer oder vier: gerade Plätze (0 und 2) sind Team 0, ungerade (1 und 3) Team 1. Jeder hat ein Ziel (tg).
 // Der ganze Zustand ist ein einfaches Objekt (JSON-fähig) und das Ergebnis hängt nur von den Eingaben ab.
 // Darauf kann später der Online-Modus aufbauen. Deshalb hier: kein Math.random, kein Date, kein sin/cos im Ablauf.
+import { PLUS } from '../data/beute.js';
 import { MOVES, SHOTS, warnOf, heavyOf, surgeOf, artOf, moveFor, armed, CINE, FINALE, sceneFor, ART_NAMES } from '../data/moves.js';
 import { effect, effectMult, elOf } from '../data/elements.js';
 import { ROLLE, STIL, stilOf, FORM, SCHWUR, cleanSchwur } from '../data/rollen.js';
@@ -512,10 +513,10 @@ export function disarm(s, i) {
 function armStep(s) {
   if (s.arms !== 1) return; const A = s.arm;
   if (!A) {
-    if (s.f.every(f => f.uses > 0 || f.big || still(f)) || --s.armT > 0) return; const p = fairSpot(s), kind = DROPS[Math.floor(random(s) * DROPS.length)];
+    if (s.f.every(f => f.uses > 0 || f.beute || f.big || still(f)) || --s.armT > 0) return; const p = fairSpot(s), kind = DROPS[Math.floor(random(s) * DROPS.length)];
     s.arm = { kind, uses: ARM.uses[kind], ...p, t: 0 }; s.events.push({ type: 'arm', kind, ...p }); return;
   }
-  A.t++; const take = A.t > 24 ? s.f.findIndex(f => !still(f) && !f.big && f.uses < 0 && f.y < .9 && f.hp > 0 && !HURT.has(f.state) && !bound(s, f) && !['getup', 'broken', 'attack', 'shoot', 'throwA', 'duel'].includes(f.state) && distance(f, A) < ARM.near) : -1;
+  A.t++; const take = A.t > 24 ? s.f.findIndex(f => !still(f) && !f.big && !f.beute && f.uses < 0 && f.y < .9 && f.hp > 0 && !HURT.has(f.state) && !bound(s, f) && !['getup', 'broken', 'attack', 'shoot', 'throwA', 'duel'].includes(f.state) && distance(f, A) < ARM.near) : -1;
   if (take >= 0) { const f = s.f[take]; f.weapon = A.kind; f.uses = Math.round(A.uses * (f.stil === 'schwert' ? STIL.uses : 1)); s.events.push({ type: 'armed', who: take, kind: A.kind, x: A.x, z: A.z }); }
   if (take >= 0 || A.t > ARM.stay) { s.arm = null; s.armT = ARM.wait[0] + Math.floor(random(s) * (ARM.wait[1] - ARM.wait[0])); }
 }
@@ -578,7 +579,7 @@ function strike(s, i, j) {
   const keep = { move: d.move, sf: d.sf, connected: d.connected }; if (d.state !== 'attack') d.armor = 0;
   const c = chainHit(s, i, j), soft = still(d);
   // Lange Kombos: jeder weitere Treffer macht etwas weniger Schaden.
-  const strafe = d.offen > 0 && !m.cine; d.offen = 0; if (strafe) at.strafe = true; const boost = Math.min(Math.max(MULT_MAX, mult(a)), mult(a) + (strafe ? PARRY.extra : 0)), elem = a.power > 0 && !m.cine || !!m.cost, dmg = Math.round((m.dmg + (a.surge ? SURGE.dmg : 0)) * boost * (elem ? effectMult(a.el, d.el) : 1) * stilMult(a, m.cost || m.cine ? 'element' : 'schlag', m.weapon) * zaeh(d) * Math.max(.4, 1 - (kann(a, 'fluss') ? .07 : .1) * c.hits));
+  const strafe = d.offen > 0 && !m.cine; d.offen = 0; if (strafe) at.strafe = true; const boost = Math.min(Math.max(MULT_MAX, mult(a)), mult(a) + (strafe ? PARRY.extra : 0)), elem = a.power > 0 && !m.cine || !!m.cost, dmg = Math.round((m.dmg + (a.surge ? SURGE.dmg : 0)) * boost * (a.beute ? PLUS : 1) * (elem ? effectMult(a.el, d.el) : 1) * stilMult(a, m.cost || m.cine ? 'element' : 'schlag', m.weapon) * zaeh(d) * Math.max(.4, 1 - (kann(a, 'fluss') ? .07 : .1) * c.hits));
   c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0; laden(a, FORM.hit); laden(d, FORM.hurt); if (elem) elementar(s, i, j);
   d.hp = Math.max(soft ? 1 : 0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null; d.flying = false;
   // Energie gibt es nur für Treffer, und je länger die Kombo, desto mehr.

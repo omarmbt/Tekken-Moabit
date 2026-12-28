@@ -1,4 +1,5 @@
 // Editor für die eigenen Kämpfer: Aussehen, Waffe und Werte. Jede Änderung ist sofort an der Figur zu sehen.
+import { BEUTE, TEILE } from '../data/beute.js';
 import { OPTIONS, WEAPONS, COLORS, SLIDERS, DEFAULT_LOOK, cleanLook, fitsSex, waren } from '../data/looks.js';
 import { TEMPLATES, FIGHTERS } from '../data/fighters.js';
 import { EXTRAS } from '../data/extras.js';
@@ -29,6 +30,11 @@ export class Editor {
   chips(label, list, k) {
     const w = el('div', 'op'), c = el('div', 'chips'); if (label) w.append(el('span', '', label));
     for (const [v, t] of list) { if (!fitsSex(k, v, this.f.look.sex)) continue; const key = waren(k, v), x = EXTRAS[key], lock = !owns(key), b = el('button', lock ? 'lock' : '', lock ? `${t} (${x.gate ? x.info : x.price + ' Taler'})` : t); b.setAttribute('aria-pressed', this.f.look[k] === v); b.onclick = () => { if (lock) { this.offer(key, k, v); return; } this.set(k, v); c.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (['sex', 'weapon', 'outfit', 'hose', 'schuhe', 'muster', 'stoff'].includes(k)) this.draw(); }; c.append(b); } w.append(c); return w;
+  }
+  // Waffen der Riesen: nur aus dem Boss-Kampf, fertig ab vier Teilen
+  riesen(L) {
+    const w = el('div', 'op'), c = el('div', 'chips'); w.append(el('span', '', 'Waffen der Riesen')); for (const k in BEUTE) { const q = BEUTE[k], n = wallet.beute[k], ok = n >= TEILE, an = L.beute === k, b = el('button', ok ? '' : 'lock', ok ? q.name : `${q.name} (${n} von ${TEILE} Teilen)`); b.setAttribute('aria-pressed', an); b.onclick = () => { if (!ok) { c.nextSibling.textContent = `${q.info}. Die Teile bekommst du im Boss-Kampf, jeder Sieg bringt sicher welche.`; return; } this.f.look = cleanLook({ ...L, weapon: q.art, beute: an ? '' : k }); store(); this.on.change('weapon'); this.draw(); }; c.append(b); }
+    w.append(c, el('p', 'hint', L.beute ? `${BEUTE[L.beute].info}. Stärker gegen Riesen und in den Schattentoren, gegen Freunde so stark wie jede andere.` : 'Es gibt sie nur im Boss-Kampf.')); return w;
   }
   // Gesperrtes Teil: Preis zeigen, Kauf bestätigen lassen. Taler gibt es nur im Spiel, nie für Geld.
   offer(key, k, v) {
@@ -80,7 +86,7 @@ export class Editor {
     else if (this.tab === 'haare') B.append(this.chips('Frisur', OPTIONS.style, 'style'), this.swatch('Haarfarbe', 'hair'), ...(['hijab', 'niqab', 'turbanhelm', 'federhelm'].includes(L.hat) ? [el('p', 'hint', 'Die Haare sind gerade bedeckt. Kopfbedeckungen findest du unter „Outfit“.')] : []));
     else if (this.tab === 'outfit') this.outfit(B);
     else if (this.tab === 'sieg') B.append(this.chips('Dein Einlauf', OPTIONS.auftritt, 'auftritt'), this.spruch(), this.chips('Siegerpose', OPTIONS.pose, 'pose'), this.chips('Farbe der Item-Aura', OPTIONS.aura, 'aura'), this.chips('Trefferfunken', OPTIONS.spark, 'spark'), el('p', 'hint', `Du hast ${wallet.coins} Taler. Freigeschaltet wird nur Aussehen, nichts davon macht stärker.`));
-    else if (this.tab === 'waffe') { B.append(this.chips('Kampfkunst', OPTIONS.art, 'art'), el('p', 'hint', 'Die Kampfkunst ändert Haltung, Schläge, Kicks und deinen Auftritt. Alle sind gleich stark.'), this.chips('Eigene Waffe', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '. Sie zählt nur bei der Regel „Eigene Waffe“.')); }
+    else if (this.tab === 'waffe') { B.append(this.chips('Kampfkunst', OPTIONS.art, 'art'), el('p', 'hint', 'Die Kampfkunst ändert Haltung, Schläge, Kicks und deinen Auftritt. Alle sind gleich stark.'), this.chips('Eigene Waffe', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '. Sie zählt nur bei der Regel „Eigene Waffe“.'), this.riesen(L)); }
     else {
       const free = points(this.f), full = this.f.level >= LEVEL_MAX, bar = el('div', 'xp'), i = el('i'); i.style.transform = `scaleX(${full ? 1 : this.f.xp / need(this.f.level)})`; bar.append(i);
       const kk = el('div', 'kk'); kk.append(badge(this.f)); B.append(kk);

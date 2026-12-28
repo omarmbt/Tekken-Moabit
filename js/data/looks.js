@@ -1,3 +1,4 @@
+import { beuteVon } from './beute.js';
 import { cleanSpruch } from './auftritt.js';
 // Der Figuren-Baukasten: was man im Editor wählen kann. Die Teile liegen in assets/figuren (gebaut mit tools/figuren).
 const OUTFITS = [['berserker', 'Berserker'], ['jagd', 'Jagdleder'], ['kampfanzug', 'Kampfanzug'], ['pirat', 'Strohhut-Pirat'], ['funken', 'Funken-Ninja'], ['nachtfalke', 'Nachtfalkin'], ['damaskus', 'Löwe von Damaskus'], ['sultan', 'Sultansgarde']];
@@ -57,6 +58,6 @@ export function cleanLook(o) {
   r.spruch = cleanSpruch(o.spruch); if (/^[a-z]{2,10}$/.test(o.titel)) r.titel = o.titel; // Titel aus karriere.js, Unbekanntes wird nicht angezeigt
   for (const k of ['hose', 'schuhe']) if (r[k] === r.outfit) r[k] = '';
   if (o.figur === 'boxer') r.figur = 'boxer';
-  if (WEAPONS[o.weapon]) r.weapon = o.weapon; if (r.sex === 'f') r.beard = ''; for (const k in WOMEN) if (!fitsSex(k, r[k], r.sex)) r[k] = d[k];
+  if (WEAPONS[o.weapon]) r.weapon = o.weapon; const riese = beuteVon({ beute: o.beute, weapon: r.weapon }); if (riese) r.beute = riese; /* Riesenwaffe, data/beute.js */ if (r.sex === 'f') r.beard = ''; for (const k in WOMEN) if (!fitsSex(k, r[k], r.sex)) r[k] = d[k];
   return r;
 }

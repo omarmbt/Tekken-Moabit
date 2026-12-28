@@ -1,3 +1,4 @@
+import { beuteVon } from './beute.js';
 // Welche Bauteile (Dateien) eine Figur braucht. Reine Daten, ohne Grafik
 // Hose endet bei / Schuh reicht bis (Meter in der Grundhaltung). Klafft eine Lücke, kommen Strümpfe darunter
 const SAUM = { pirat: .585, kampfanzug: .3, funken: .2, nachtfalke: .17, sultan: .335 }, SCHAFT = { berserker: .43, jagd: .45, kampfanzug: .275, pirat: .66, funken: .2, nachtfalke: .36, damaskus: .43, sultan: .4 };
@@ -15,5 +16,5 @@ export function partsOf(L, weapon = L.weapon) {
   }
   if (L.hat) p.push(L.hat); if (L.sex === 'm') { if (L.beard === 'kurz') p.push('bart_kurz'); if (L.beard === 'voll') p.push('bart_voll'); if (L.beard === 'schnurrbart') p.push('schnurrbart'); }
   if (weapon === 'bogen') p.push('koecher');
-  const list = p.map(q => `${L.sex}/${q}.bin`); if (weapon !== 'box' && weapon !== 'faust') list.push(`w/${weapon}.bin`); return list;
+  const list = p.map(q => `${L.sex}/${q}.bin`); if (weapon !== 'box' && weapon !== 'faust' && !beuteVon(L, weapon)) list.push(`w/${weapon}.bin`); return list;
 }
