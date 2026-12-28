@@ -67,6 +67,8 @@ export class Sound {
         if (k > .6) { this.noise(.45, .32, 'lowpass', 900, 90, .02); this.tone(.55 * k, .42, 'sine', 78, 28, .015); } if (e.ko) { this.tone(.9, .9, 'sine', 62, 22, .03); this.noise(.6, .8, 'lowpass', 1400, 60, .03); } break; }
       case 'item': [784, 1047, 1319].forEach((f, i) => this.tone(.12, .18, 'triangle', f, f, i * .08)); break;
       case 'power': [262, 392, 523, 784].forEach((f, i) => this.tone(.2, .35, 'sawtooth', f, f * 1.5, i * .06)); this.noise(.5, .7, 'bandpass', 400, 3000); break;
+      case 'surge': this.tone(.2, .24, 'sawtooth', 130, 620); this.noise(.25, .24, 'bandpass', 500, 2800); break;
+      case 'wave': this.noise(.7, .3, 'lowpass', 2800, 160); this.tone(.5, .26, 'sine', 210, 48); break;
       case 'parry': [1568, 2093, 3136].forEach((f, i) => this.tone(.2, .4, 'triangle', f, f, i * .025)); this.noise(.5, .12, 'highpass', 2600, 1800); break;
       case 'grab': this.noise(.45, .14, 'lowpass', 1300, 300); this.tone(.4, .12, 'sine', 150, 70); break;
       case 'free': this.noise(.5, .22, 'bandpass', 500, 2600); this.tone(.3, .2, 'sine', 180, 520); break;

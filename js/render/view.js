@@ -9,7 +9,7 @@ import { BLOOD, loadWeapon } from './model.js';
 import { BagView } from './bag.js';
 import { buildArena, buildLights } from './arena.js';
 import { Effects } from './fx.js';
-import { sceneFx, shotFx, shotBurst, flyFx, auraFx, strikeFx } from './scenes.js';
+import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx } from './scenes.js';
 import { CAGE } from './arena.js';
 import { contact } from './impact.js';
 import { Craters, GROUND } from './crater.js';
@@ -128,13 +128,15 @@ export class View {
     if (e.type === 'slam') this.smash(e.x, e.z, [0, 1.6, 2.4, 4][e.level]); else if (e.type === 'fence') this.smash(e.x, e.z, 1.25); else if (e.type === 'fizzle') this.smash(e.x, e.z, .9); else if (e.type === 'land' && e.hard) this.smash(f.x, f.z, .9);
     if (e.type === 'parry') { this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .7, grow: 3, life: .2 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 2.4, '#fff3c0', .2); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
     if (e.type === 'free') { this.fx.ring(f.x, f.z, '#ffffff', .4, 10, .4); this.fx.ring(f.x, f.z, el.light, .3, 6, .5); this.fx.glow(f.x, 1.1, f.z, 2.6, '#dff1ff', .22); this.fx.dust(f.x, f.z, 8); this.shake = Math.max(this.shake, .06); return; }
+    if (e.type === 'surge') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.glow(f.x, 1.2, f.z, 2.4, el.color, .2); return; }
+    if (e.type === 'wave') { waveFx(this.fx, f.el, el, e.x, e.y, e.z, e.fx, e.fz); if ([e.who, f.tg].includes(eyeOf(s, this.me ?? 0))) this.shake = Math.max(this.shake, .07); return; }
     if (e.type === 'tech') { this.fx.block({ ...e, y: 1.2 }); return; }
     if (e.type === 'rage') { this.fx.glow(f.x, 1, f.z, 4, '#ff3b2f', .4); this.fx.ring(f.x, f.z, '#ff3b2f', .3, 9, .5); this.fx.ring(f.x, f.z, '#ffb21f', .2, 5, .7); this.shake = Math.max(this.shake, .1); this.zoom = 1; return; }
     if (e.type === 'duel') { this.shake = .16; this.fx.glow(f.x, 1.2, f.z, 5, '#ffffff', .3); return; }
     if (e.type === 'round') return;
     if (e.kind === 'ki' && ['hit', 'block', 'break'].includes(e.type)) shotBurst(this.fx, f.el, el, e.x, e.y, e.z, 1);
-    if (e.type === 'hit') { this.blow[to] = e.power + (e.ko ? 4 : 0); if (f.power > 0 && !e.kind && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); const T = s.f[to]; if (T.bag || T.shell || s.gym) { // Sack oder Mitspieler: Staub statt Funken und Blut
-        if (T.bag) this.views[to].push(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, e.power >= 9 ? 4 : 1); this.fx.glow(e.x, e.y, e.z, e.power >= 9 ? 2 : 1.2, '#ffd9a0', .1); if (e.combo >= 6) this.fx.ring(T.x, T.z, el.light, .2, 5, .3); this.shake = Math.max(this.shake, e.power * .004); if (e.move === 'special') this.zoom = 1; return; } this.fx.hit(e, f, el, this.views[e.who].look.spark); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.move === 'special' || e.ko) this.zoom = 1; }
+    if (e.type === 'hit') { this.blow[to] = e.power + (e.ko ? 4 : 0); if (f.power > 0 && !e.kind && !e.surge && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); const T = s.f[to]; if (T.bag || T.shell || s.gym) { // Sack oder Mitspieler: Staub statt Funken und Blut
+        if (T.bag) this.views[to].push(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, e.power >= 9 ? 4 : 1); this.fx.glow(e.x, e.y, e.z, e.power >= 9 ? 2 : 1.2, '#ffd9a0', .1); if (e.combo >= 6) this.fx.ring(T.x, T.z, el.light, .2, 5, .3); this.shake = Math.max(this.shake, e.power * .004); if (e.move === 'special') this.zoom = 1; return; } this.fx.hit(e, f, el, this.views[e.who].look.spark); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.surge && !e.ko) this.dent(e.x, e.z, 0); if (e.move === 'special' || e.ko || e.surge) this.zoom = 1; }
     else if (e.type === 'slam') {
       this.fx.glow(e.x, .6, e.z, 5, el.light, .4); this.fx.ring(e.x, e.z, el.light, .5, 9, .5); this.fx.ring(e.x, e.z, el.color, .2, 6, .6);
       this.shake = [0, .16, .3, .3][e.level]; this.dent(e.x, e.z, e.level === 3 && e.id2 ? 4 : e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level).slam(this.context({ id: e.id, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[to], 0, -1), e.x, e.z);
@@ -318,7 +320,7 @@ export class View {
     if (puff) s.f.forEach((f, i) => { if (f.flying && f.y > .1 && !this.menu) for (const n of ['al', 'ar']) { const p = this.views[i].nodes[n].getWorldPosition(this.v); flyFx(this.fx, f.el, ELEMENTS[f.el], p.x, p.y - .06, p.z, i + n); } });
     if (puff) for (const q of s.duel ? [s.duel] : s.duels) this.beams(s, q);
     if (puff) s.f.forEach((f, i) => { if (f.rage > 0 && f.hp > 0 && !this.menu) { const p = this.views[i].root.position, a = Math.random() * 6.3; this.fx.spawn('fire', { x: p.x + Math.cos(a) * .3, y: f.y + .1 + Math.random() * 1.2, z: p.z + Math.sin(a) * .3, vy: 1.6, size: .3, grow: -.4, life: .32, aspect: .7, depth: true, order: 3, color: '#ff6a5a' }); } });
-    if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(), E = { schwert: [.2, 1.1], hammer: [.5, .9], stab: [-.95, .95], bogen: [-.7, .7] }[f.weapon], at = x => new THREE.Vector3(x, 0, 0).applyMatrix4(V.nodes.wp.matrixWorld); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], E && [at(E[0]), at(E[1])], f.state === 'attack' && f.sf > 3 && f.sf < 22); } });
+    if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(), E = { schwert: [.2, 1.1], hammer: [.5, .9], stab: [-.95, .95], bogen: [-.7, .7] }[f.weapon], at = x => new THREE.Vector3(x, 0, 0).applyMatrix4(V.nodes.wp.matrixWorld); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], E && [at(E[0]), at(E[1])], f.state === 'attack' && f.sf > 3 && f.sf < 22, f.state === 'attack' && f.surge > 0 && f.sf < MOVES[f.move].start + 8); } });
     if (!this.menu && !mine && s.stop <= 0 && (this.skidT += animDt) > .05) { this.skidT = 0; for (const f of s.f) if (['hit', 'bstun'].includes(f.state) && f.y <= 0 && Math.hypot(f.vx, f.vz) > .022) this.fx.skid(f.x, f.z, f.vx, f.vz); }
     this.ground_(s, pos);
     this.cinema(s, pos, dt, alpha, mine); this.fx.update(dt, this.cam, s.stop > 0);

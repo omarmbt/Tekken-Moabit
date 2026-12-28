@@ -148,9 +148,22 @@ export function shotFx(fx, p, x, y, z, el, time) {
 export function shotBurst(fx, id, el, x, y, z, big = 1) { const c = { id, fx, el }; fx.glow(x, y, z, 1.7 * big, el.light, .16); fx.en.burst('sb' + uid++, id, x, y, z, .62 * big, .26); for (let i = 0; i < 4 * big; i++) { const q = R() * TAU, h = rr(-1, 1), k = Math.sqrt(1 - h * h), v = rr(1.5, 4) * big; emit(c, x, y, z, Math.cos(q) * k * v, h * v + .6, Math.sin(q) * k * v, .18 * big, .32); } if (id === 'bolt') for (let i = 0; i < 3; i++) fx.en.bolt(P3(x, y, z), P3(x + rr(-.8, .8) * big, y + rr(-.6, .8) * big, z + rr(-.8, .8) * big), .04 * big, .1, { ...BOLT, arms: 0 }); }
 export function flyFx(fx, id, el, x, y, z, key) { fx.en.beam('flug' + key, id, P3(x, y + .04, z), P3(x, y - .55, z), .085, .02, { open: true }); fx.glow(x, y, z, .75, el.color, .08, 2); }
 // Aura an Händen und Waffe, solange die Dose wirkt. big = gerade im Schlag
-export function auraFx(fx, id, el, key, hands, blade, big) {
+export function auraFx(fx, id, el, key, hands, blade, big, surge) {
+  if (surge && blade) { fx.en.beam(key + 's', id, blade[0], blade[1], .2, .17, { tear: 1.05, alpha: .7, order: 4 }); fx.glow(blade[1].x, blade[1].y, blade[1].z, .7, el.color, .05, 2); }
   hands.forEach((p, n) => { fx.en.ball(key + 'h' + n, id, p.x, p.y, p.z, big ? .19 : .125, { tear: .95 }); if (big) fx.glow(p.x, p.y, p.z, .9, el.color, .05, 2); }); if (blade) fx.en.beam(key + 'w', id, blade[0], blade[1], big ? .12 : .075, big ? .09 : .04, { tear: .85, alpha: .85 });
   if (id === 'bolt' && (big || R() < .3)) { const p = hands[1], q = blade ? blade[1] : hands[0]; fx.en.bolt(p, P3(q.x + rr(-.35, .35), q.y + rr(-.35, .35), q.z + rr(-.35, .35)), big ? .05 : .03, .06, { ...BOLT, arms: 1, wild: 1.5 }); } if (id === 'dark' && R() < .35) fx.fog(hands[1].x, hands[1].y, hands[1].z, .5, '#2a0d52', { life: .4, vy: .5 });
+}
+// Aura + Waffe: der große Schlag schickt sein Element ein Stück nach vorn, je Element anders. Sparsam für Handys: höchstens vier Formen und eine Handvoll Teilchen.
+export function waveFx(fx, id, el, x, y, z, dx, dz) {
+  const E = fx.en, c = { id, fx, el }, k = 'hieb' + uid++, at = (v, s = 0, h = 0) => P3(x + dx * v - dz * s, y + h, z + dz * v + dx * s), p = at(1.25, 0, .9);
+  if (id === 'fire') { for (const s of [-1, 0, 1]) E.beam(k + s, id, at(.45, s * .15, .85), at(1.95, s * .75, 1 + (s ? 0 : .25)), .12, .3, { ttl: .16, open: true }); burst(c, p.x, p.y, p.z, 7, 4, .26, .4); }
+  else if (id === 'water') { const w = at(1.7); E.wave(k, id, w.x, y, w.z, dx, dz, .95, .6, { ttl: .22 }); burst(c, p.x, p.y, p.z, 8, 4, .2, .45); }
+  else if (id === 'earth') { for (const [v, s] of [[.9, 0], [1.35, .3], [1.75, -.25]]) { const q = at(v, s); fx.rock(q.x, -.1, q.z, dx * 1.2, rr(4, 6), dz * 1.2, rr(.6, 1), .8); } const q = at(1.3); E.dome(k, id, q.x, q.z, 1.3, .35); fx.dust(q.x, q.z, 7, '#c79a6a', 4); }
+  else if (id === 'air') { for (const [v, s] of [[1, .35], [1.6, -.3]]) { const q = at(v, s); E.column(k + s, id, q.x, y, q.z, 2.1, .16, .55, { ttl: .24 }); } burst(c, p.x, p.y, p.z, 5, 4, .22, .4); }
+  else if (id === 'bolt') { const q = at(1.4); sky(c, q.x, q.z, .15, .16); for (const s of [-.5, .5]) E.bolt(at(.5, 0, 1), at(2, s, .7), .07, .14, { ...BOLT, arms: 1 }); fx.ring(q.x, q.z, el.light, .2, 6, .3); }
+  else if (id === 'ghost') { E.ball(k, id, p.x, p.y, p.z, .45, { ttl: .2, tear: 1.1 }); for (const s of [-.4, 0, .4]) { const q = at(.8, s, .9 + s * .3); fx.spawn('ghost', { x: q.x, y: q.y, z: q.z, vx: dx * 4.5 - dz * s * 3, vy: .5, vz: dz * 4.5 + dx * s * 3, size: .55, grow: .4, life: .42, alpha: .85, depth: true, order: 4 }); } }
+  else { const q = at(1.3); E.dome(k, id, q.x, q.z, 1.25, .4); E.beam(k + 'k', id, at(.45, 0, .9), at(2, 0, .9), .1, .34, { ttl: .16, open: true }); for (let i = 0; i < 3; i++) fx.fog(q.x + rr(-.4, .4), .3 + i * .3, q.z + rr(-.4, .4), .7, '#2a0d52', { life: .45, vy: .5 }); }
+  fx.glow(p.x, p.y, p.z, 1.3, el.color, .1);
 }
 export function strikeFx(fx, id, el, x, y, z, dx, dz, power) { // Treffer mit Aura: das Element schlägt mit ein
   const k = .7 + power * .05; shotBurst(fx, id, el, x, y, z, k); fx.en.beam('stoss' + uid++, id, P3(x - dx * .1, y, z - dz * .1), P3(x + dx * 1.1 * k, y + .1, z + dz * 1.1 * k), .1, .34 * k, { ttl: .09, open: true }); if (id === 'bolt') sky({ fx }, x, z, .1, .1);

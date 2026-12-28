@@ -2,7 +2,7 @@
 // Zwei Kämpfer oder vier: gerade Plätze (0 und 2) sind Team 0, ungerade (1 und 3) Team 1. Jeder hat ein Ziel (tg).
 // Der ganze Zustand ist ein einfaches Objekt (JSON-fähig) und das Ergebnis hängt nur von den Eingaben ab.
 // Darauf kann später der Online-Modus aufbauen. Deshalb hier: kein Math.random, kein Date, kein sin/cos im Ablauf.
-import { MOVES, SHOTS, warnOf, heavyOf, moveFor, armed, CINE, sceneFor } from '../data/moves.js';
+import { MOVES, SHOTS, warnOf, heavyOf, surgeOf, moveFor, armed, CINE, sceneFor } from '../data/moves.js';
 import { effect, effectMult } from '../data/elements.js';
 
 const HP = 1000;
@@ -31,6 +31,9 @@ const GUARD_COST = m => m.energy ? 60 : (12 + m.dmg * .15) * (m.crush || 1), GUA
 
 // Item: Wer die Dose einsammelt, hat für kurze Zeit die Aura seines Elements und ist in allem besser.
 export const POWER = { time: 480, speed: 1.3, dmg: 1.25, energy: 1.6, guard: .5, jump: 1.1 };
+// Aura + Waffe: ein großer Waffenschlag entlädt einen Teil der Aura (surge 1 = holt aus, 2 = entladen). Er kostet cost Schritte Aura, auch wenn er danebengeht oder geblockt wird,
+// also höchstens fünf je Dose. dmg ist für alle Waffen und Elemente gleich viel dazu, sonst würde der Hammer davonziehen. Block, Ausweichen und perfekter Block helfen wie immer.
+export const SURGE = { cost: 80, dmg: 45, reach: .3, guard: 15 };
 const ITEM = { first: 480, wait: [780, 1260], stay: 660, near: .62 };
 
 // Fliegen: Sprung gedrückt halten. Die Flugkraft reicht einige Sekunden und lädt am Boden nach.
@@ -90,7 +93,7 @@ const START = { 2: [[-1.1, 0], [1.1, 0]], 4: [[-1.6, -1.3], [1.6, -1.3], [-1.6, 
 const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1 }, i, n, at = START[n][i]) => ({
   tg: i ^ 1, by: -1, id, el, weapon, maxHp: Math.round(HP * bulk * (1 + .025 * (q.leben || 0))), mDmg: 1 + .02 * (q.kraft || 0), mSpeed: 1 + .015 * (q.tempo || 0), mEnergy: 1 + .03 * (q.energie || 0), x: at[0], y: 0, z: at[1], vx: 0, vy: 0, vz: 0, fx: i & 1 ? -1 : 1, fz: 0, hp: Math.round(HP * bulk * (1 + .025 * (q.leben || 0))), energy: 0, level: 0,
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
-  prev: 0, buf: null, bufT: 0, bufDir: 0, bufV: 0, str: 0, flow: false, w0: weapon, uses: -1, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, armor: 0, wins: 0, blockT: 0, offT: 99, mash: 0, rage: 0, raged: false, away: 0, stam: STAM.max, tired: false, taken: 0, lock: 0, loose: 0, safe: 0, crack: false, evade: false, tell: 0, lag: 0,
+  prev: 0, buf: null, bufT: 0, bufDir: 0, bufV: 0, str: 0, flow: false, w0: weapon, uses: -1, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, armor: 0, wins: 0, blockT: 0, offT: 99, mash: 0, rage: 0, raged: false, away: 0, stam: STAM.max, tired: false, taken: 0, lock: 0, loose: 0, safe: 0, crack: false, evade: false, tell: 0, lag: 0, surge: 0,
 });
 
 // ---- Freies Training: Platz 0 bin ich, dann kommen Computer-Kämpfer (crew) oder die Hülle für Mitspieler (mates), dann die Boxsäcke ----
@@ -168,6 +171,7 @@ function startMove(s, i, id, chained) {
   if (MOVES[id].energy) f.flow = !!chained && f.str >= 2;
   if (MOVES[id].hop) { f.y = .001; f.vy = .098; const d = distance(f, foeOf(s, i)), v = d > 1 ? .035 : 0; f.vx = f.fx * v; f.vz = f.fz * v; f.jumps = 2; }
   f.armor = MOVES[id].armor || 0;
+  f.surge = f.power > SURGE.cost && surgeOf(MOVES[id]) ? 1 : 0; if (f.surge) { f.power -= SURGE.cost; s.events.push({ type: 'surge', who: i }); }
   set(f, 'attack'); f.lag = 0; f.tell = chained ? 0 : MOVES[id].tell || 0; f.sf = -f.tell; if (f.tell) s.events.push({ type: 'tell', who: i, warn: warnOf(MOVES[id]) });
   s.events.push({ type: MOVES[id].fx ? 'special' : 'whoosh', who: i });
 }
@@ -356,6 +360,7 @@ function control(s, i, input, tap) {
     if (f.sf >= BROKEN_TIME) { f.guard = MAX_GUARD; set(f, 'idle'); }
   } else if (f.state === 'attack') {
     const m = MOVES[f.move], whiff = !f.connected && heavyOf(m) && f.sf >= m.start + m.active, end = m.start + m.active + m.rec + f.lag + (whiff ? WHIFF : 0);
+    if (f.surge === 1 && f.sf >= m.start) { f.surge = 2; s.events.push({ type: 'wave', who: i, x: f.x, y: f.y, z: f.z, fx: f.fx, fz: f.fz }); }
     if (!m.air) {
       if (f.sf < m.start * .4) face(f, o); // nur am Anfang nachdrehen, danach kann man ausweichen
       if (f.sf < m.start) { const v = f.sf >= 0 && dist > .8 ? m.lunge : 0; f.vx = f.fx * v; f.vz = f.fz * v; } else { f.vx *= .7; f.vz *= .7; }
@@ -451,7 +456,7 @@ function strike(s, i, j) {
   if (a.sf < m.start || a.sf >= m.start + m.active) return;
   const roll = rolling(d); if (!roll && spared(s, d)) return;
   const dx = d.x - a.x, dz = d.z - a.z, ahead = dx * a.fx + dz * a.fz, aside = Math.abs(dx * a.fz - dz * a.fx);
-  const miss = ahead < -.2 || ahead > m.reach + .06 || aside > (m.wide || .42);
+  const miss = ahead < -.2 || ahead > m.reach + .06 + (a.surge ? SURGE.reach : 0) || aside > (m.wide || .42);
   if (d.state === 'flip' && (roll || miss)) { if (!d.evade && ahead > -.4 && ahead < m.reach + 1.3 && aside < 1.5 && Math.abs(a.y - d.y) < 1.2) { const perfect = roll && d.sf <= FLIP.sharp; d.evade = true; if (perfect) { d.vx *= .3; d.vz *= .3; a.lag = COUNTER; } s.events.push({ type: 'evade', who: j, to: i, perfect, x: d.x, y: 1, z: d.z }); } return; }
   if (miss) return;
   const [lo, hi] = hurtBox(d);
@@ -465,7 +470,7 @@ function strike(s, i, j) {
   const facingIt = -dx * d.fx - dz * d.fz >= 0;
   const blocked = inBlock(d) && d.y <= 0 && facingIt;
   const hy = Math.max(.15, Math.min(hi - .12, a.y + (m.y[0] + m.y[1]) / 2));
-  const at = { who: i, to: j, x: d.x - a.fx * .16, y: hy, z: d.z - a.fz * .16, move: a.move, power: m.stop, limb: m.limb };
+  const at = { who: i, to: j, x: d.x - a.fx * .16, y: hy, z: d.z - a.fz * .16, move: a.move, power: m.stop, limb: m.limb, surge: a.surge > 0 };
   const push = v => { d.vx = a.fx * v; d.vz = a.fz * v; };
   if (a.uses > 0 && m.weapon === a.weapon && --a.uses === 0) { a.weapon = 'faust'; a.uses = -1; s.events.push({ type: 'wbreak', who: i, x: at.x, y: at.y, z: at.z }); }
 
@@ -473,7 +478,7 @@ function strike(s, i, j) {
   // Zwei Spezialangriffe prallen aufeinander: Duell
   if (m.cine && d.state === 'attack' && MOVES[d.move].cine && d.y <= 0 && a.y <= 0) { startDuel(s, i, j); return; }
   if (blocked) {
-    d.guard = Math.max(0, d.guard - GUARD_COST(m) * (d.power > 0 ? POWER.guard : 1) * (a.power > 0 ? POWER.dmg : 1)); d.guardT = 0;
+    d.guard = Math.max(0, d.guard - GUARD_COST(m) * (d.power > 0 ? POWER.guard : 1) * (a.power > 0 ? POWER.dmg : 1) - (a.surge ? SURGE.guard : 0)); d.guardT = 0;
     const broken = d.guard <= 0;
     s.stop = broken ? 14 : 4; d.stun = m.bstun; push(m.push * 1.2); a.vx -= a.fx * .03; a.vz -= a.fz * .03;
     set(d, broken ? 'broken' : 'bstun'); if (broken) d.buf = null;
@@ -486,7 +491,7 @@ function strike(s, i, j) {
   const keep = { move: d.move, sf: d.sf, connected: d.connected }; if (d.state !== 'attack') d.armor = 0;
   const c = chainHit(s, i, j), soft = still(d);
   // Lange Kombos: jeder weitere Treffer macht etwas weniger Schaden.
-  const boost = mult(a), dmg = Math.round(m.dmg * boost * (a.power > 0 && !m.energy ? effectMult(a.el, d.el) : 1) * Math.max(.4, 1 - .1 * c.hits));
+  const boost = mult(a), dmg = Math.round((m.dmg + (a.surge ? SURGE.dmg : 0)) * boost * (a.power > 0 && !m.energy ? effectMult(a.el, d.el) : 1) * Math.max(.4, 1 - .1 * c.hits));
   c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0;
   d.hp = Math.max(soft ? 1 : 0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null; d.flying = false;
   // Energie gibt es nur für Treffer, und je länger die Kombo, desto mehr.

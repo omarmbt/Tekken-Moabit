@@ -42,6 +42,8 @@ MOVES.throw = { name: 'Griff', start: 6, active: 3, rec: 20, dmg: 120, reach: 1.
 // Warnzeichen beim Ausholen: 'dodge' = leuchtet rot, Block hilft kaum, also ausweichen. 'block' = blitzt weiß, Block reicht. Schnelle Schläge haben keins.
 // Starker Angriff: geht er daneben, steht man danach kurz offen (WHIFF in fight.js)
 export const heavyOf = m => !m.air && !!(m.knock || m.launch || m.crush || m.grab);
+// Aura + Waffe: diese großen Waffenschläge entladen die Element-Aura (SURGE in fight.js). Bloße Fäuste zählen nicht, Boxhandschuhe schon.
+export const surgeOf = m => !!m.weapon && m.weapon !== 'faust' && !m.air && !!(m.knock || m.launch || m.crush);
 export const warnOf = m => m.crush || m.grab || m.cine ? 'dodge' : !m.air && (m.start >= 10 || m.knock || m.launch) ? 'block' : null;
 const ARMED = {
   faust:   { jab: { start: 6, rec: 12, dmg: 24, reach: 1.05 }, cross: { start: 7, rec: 15, dmg: 35, reach: 1.11 }, hook: { start: 10, rec: 23, dmg: 64, reach: 1.05 }, upper: { start: 9, dmg: 62, reach: 1.08 }, apunch: { dmg: 56 } },

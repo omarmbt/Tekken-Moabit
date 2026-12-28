@@ -1,7 +1,7 @@
 // Start: node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, step, IN, FIELD, FLY, FLIP, TIRE, dirBits } from '../js/sim/fight.js';
+import { createState, step, IN, FIELD, FLY, FLIP, TIRE, SURGE, dirBits } from '../js/sim/fight.js';
 import { npcController, LEVELS } from '../js/sim/controllers.js';
 import { FIGHTERS } from '../js/data/fighters.js';
 import { cleanLook } from '../js/data/looks.js';
@@ -569,4 +569,23 @@ test('Regel 3: wer nur blockt, wird müde, bleibt aber bis zum Treffer gedeckt',
 test('Regel 4: starker Schlag daneben macht länger offen, schneller nicht', () => {
   const free = (k, gap) => { const s = fresh(gap); s.f[0].fx = 1; let t = 0; step(s, k, 0); do { step(s, 0, 0); t++; } while (s.f[0].state === 'attack'); return t; }; const m = MOVES.bkick, j = MOVES.jab;
   assert.ok(heavyOf(m) && !heavyOf(j)); assert.ok(free(IN.KICK | LEFT, 2.5) > m.tell + m.start + m.active + m.rec + 10); assert.ok(free(IN.PUNCH, 2.5) <= j.start + j.active + j.rec + 1);
+});
+const glow = (weapon, el = 'fire') => { const s = createState({ p1: { id: 'riko', el, weapon }, p2: { id: 'bobo', el } }); s.f[0].x = -.45; s.f[1].x = .45; s.f[0].power = 480; return s; };
+const BIG = [[2, IN.PUNCH | IN.UP | DEEP]];
+test('Aura + Waffe: großer Schlag entlädt das Element, kostet Aura und trifft härter', () => {
+  for (const w of ['schwert', 'hammer', 'stab', 'bogen', 'box']) {
+    const a = glow(w), ev = run(a, 60, BIG), hit = ev.find(e => e.type === 'hit'), b = glow(w); b.f[0].power = SURGE.cost; const plain = run(b, 60, BIG).find(e => e.type === 'hit');
+    assert.ok(hit?.surge, w); assert.equal(ev.filter(e => e.type === 'wave').length, 1, w); assert.ok(a.f[0].power <= 480 - SURGE.cost - 20, w); assert.ok(!plain.surge, w); assert.ok(hit.dmg - plain.dmg >= SURGE.dmg, w + ' ' + hit.dmg + ' ' + plain.dmg);
+  }
+});
+test('Aura + Waffe: Fäuste, Tritte und schnelle Schläge entladen nichts', () => {
+  for (const [w, sc] of [['faust', BIG], ['schwert', [[2, IN.PUNCH]]], ['schwert', [[2, IN.KICK | LEFT]]]]) assert.ok(!run(glow(w), 60, sc).some(e => e.type === 'surge'), w);
+});
+test('Aura + Waffe: alle Elemente gleich stark, höchstens fünf je Dose, auch daneben kostet es', () => {
+  const dmg = ['fire', 'water', 'earth', 'air', 'bolt', 'dark', 'ghost'].map(el => run(glow('schwert', el), 60, BIG).find(e => e.type === 'hit').dmg); assert.equal(new Set(dmg).size, 1, dmg.join());
+  const s = glow('schwert'); let n = 0; for (let k = 0; k < 9; k++) { s.f[0].x = -.45; s.f[1].x = .45; s.f[1].safe = 99; n += run(s, 58, [[2, IN.PUNCH | IN.UP | DEEP]]).filter(e => e.type === 'surge').length; } assert.ok(n >= 2 && n <= 5, String(n));
+});
+test('Aura + Waffe: Block und Ausweichen helfen, niemand wird festgehalten', () => {
+  for (const w of ['schwert', 'hammer', 'stab', 'box']) { const s = glow(w), ev = run(s, 60, BIG, [[0, IN.BLOCK, 60]]); assert.equal(s.f[1].hp, 1000, w); assert.ok(ev.some(e => e.type === 'block'), w); }
+  const s = glow('schwert'), at = MOVES.schwert_upunch.start + 2 - 2; const ev = run(s, 60, BIG, [[at, IN.DODGE]]); assert.equal(s.f[1].hp, 1000); assert.ok(ev.some(e => e.type === 'evade'));
 });
