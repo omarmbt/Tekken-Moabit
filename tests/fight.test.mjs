@@ -492,6 +492,11 @@ test('Freunde: anfragen, annehmen, einladen, entfernen, ablehnen, umziehen', asy
     c.ask(a.pub); await until(() => a.state(c.pub) === 'anfrage', 'zweite Anfrage'); a.drop(c.pub); assert.equal(a.state(c.pub), ''); await until(() => c.state(a.pub) === '', 'abgelehnt');
     a.drop(b.pub); assert.equal(a.friends().length, 0); await until(() => b.friends().length === 0 && b.state(a.pub) === '', 'entfernt auf beiden Seiten');
     b.ask(a.pub); a.ask(b.pub); await until(() => a.isFriend(b.pub) && b.isFriend(a.pub), 'wieder befreundet');
+    // Freundes-Geist: kommt an, auch wenn der Freund gerade nicht da ist, und nur er kann ihn lesen
+    const kerl = { name: 'WOLF', look: FIGHTERS.nala.look, el: 'water', stats: { kraft: 7, leben: 99 }, level: 20, kann: [] }; b.close(); a.geist(kerl); await until(() => a.post.to.includes(b.pub), 'Geist verschickt'); await until(() => [...R.store.values()].some(e => e.tags[0][1].endsWith(':geist:' + b.pub)), 'Geist liegt bereit'); const brief = [...R.store.values()].find(e => e.tags[0][1].includes(':geist:')); assert.ok(!brief.content.includes('WOLF') && brief.content.length < 1900, 'verschlüsselt und klein genug: ' + brief.content.length); a.pool.close();
+    b.connect(); await until(() => b.geister()[0]?.who, 'Geist kommt an'); const g = b.geister()[0]; assert.equal(g.name, 'ALI'); assert.equal(g.who.name, 'ALI'); assert.equal(g.who.el, 'water'); assert.equal(g.who.stats.kraft, 7); assert.ok(g.who.stats.leben <= 10, 'Werte begrenzt'); assert.deepEqual(g.who.look, FIGHTERS.nala.look); assert.equal(c.geister().length, 0);
+    a.close(); a.connect(); await until(() => a.healed && !a.working, 'wieder da'); const n = brief.id; a.geist(kerl); await new Promise(r => setTimeout(r, 200)); assert.equal([...R.store.values()].find(e => e.tags[0][1].endsWith(':geist:' + b.pub)).id, n, 'Unverändertes geht nicht noch einmal raus');
+    a.geist({ ...kerl, el: 'fire' }); await until(() => b.geister()[0]?.who?.el === 'fire', 'neuer Kämpfer'); b.drop(a.pub); assert.equal(b.geister().length, 0);
   } finally { all.forEach(k => k.close()); globalThis.WebSocket = old; }
 });
 test('Spielerkonto: Unsinn wird abgewiesen oder begrenzt', () => {

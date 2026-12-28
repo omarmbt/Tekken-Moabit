@@ -1,13 +1,16 @@
 // Bildschirme für Rangliste und Freunde, dazu Einladungen in den Raum. Die Daten kommen aus net/konto.js.
 import { cleanFriendCode, codeOf } from '../net/konto.js';
+import { mini } from './staerke.js';
+import { ELEMENTS } from '../data/elements.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const button = (text, cls, fn, label) => { const b = el('button', cls, text); if (label) b.setAttribute('aria-label', label); b.onclick = () => fn(b); return b; };
-const OWN = ['rang', 'freunde'];
+const OWN = ['rang', 'freunde', 'geist'];
 
 export class Social {
+  // geist(g) startet den Kampf gegen den Geist, level(weiter) -> Name der Computer-Stärke, portrait(look) -> Bild
   // o: konto, show(screen), toast(text), name() -> Vorschlag für den Spitznamen, join(code), free() -> true, wenn eine Einladung gezeigt werden darf
   constructor(o) {
-    this.o = o; this.k = o.konto; this.all = false; this.want = 'rang'; this.screen = ''; this.sent = new Map(); this.call = null; this.add = '';
+    this.o = o; this.k = o.konto; this.all = false; this.want = 'rang'; this.screen = ''; this.sent = new Map(); this.call = null; this.add = ''; this.pics = {}; $('glevel').onclick = () => { o.level(true); this.geister(); };
     $('jgo').onclick = () => { this.k.create($('jname').value || o.name()); o.show(this.want); }; $('jname').onkeydown = $('fcode').onkeydown = e => e.stopPropagation();
     $('fcode').oninput = () => { $('fcode').value = cleanFriendCode($('fcode').value); }; $('fadd').onclick = () => this.search($('fcode').value); $('fshare').onclick = () => this.share(); $('fqr').onclick = () => o.qr('Mein Freundescode', 'Dein Freund öffnet die Kamera, hält sie auf den Code und kann dich gleich anfragen.', location.origin + location.pathname + '#freund=' + this.k.code); $('fname').onclick = () => { $('jname').value = this.k.me.name; this.rename = true; o.show('mitmachen'); };
     for (const [id, all] of [['rfriends', false], ['rall', true]]) $(id).onclick = () => { this.all = all; this.draw(); };
@@ -23,7 +26,7 @@ export class Social {
   }
   draw() {
     const k = this.k, n = k.list('anfrage').length; for (const b of document.querySelectorAll('.badge')) { b.textContent = n; b.hidden = !n; } this.ring(); if (!k.active) return;
-    if (this.screen === 'rang') this.ranking(); if (this.screen === 'freunde') this.friends(); if (this.screen === 'lobby') this.lobby();
+    if (this.screen === 'rang') this.ranking(); if (this.screen === 'freunde') this.friends(); if (this.screen === 'lobby') this.lobby(); if (this.screen === 'geist') this.geister();
   }
   status() { return this.k.online ? '' : 'Keine Verbindung. Du siehst den letzten Stand.'; }
 
@@ -41,6 +44,12 @@ export class Social {
       ...group('Von dir angefragt', k.list('gesendet'), f => [button('Zurückziehen', '', () => { k.relate(f.pub, 'x', f.name); })]));
     if (this.sure) { const i = F.findIndex(f => f.pub === this.sure); if (i >= 0) { const b = [...$('flist').children].filter(e => e.tagName === 'LI')[k.list('anfrage').slice(0, 50).length + i].querySelector('button'); b.textContent = 'Wirklich entfernen?'; b.className = 'no'; } }
     if (!$('flist').children.length) $('flist').append(el('li', 'none', 'Noch leer. Schick deinen Code an einen Freund oder gib seinen ein.')); if (!k.online) $('finfo').textContent = this.status(); else if ($('finfo').textContent === this.status() || $('finfo').textContent.startsWith('Keine Verbindung')) $('finfo').textContent = '';
+  }
+  // Freundes-Geist: der Kämpfer eines Freundes, gespielt vom Computer
+  geister() {
+    const all = this.k.geister(), L = all.filter(g => g.who), fehlt = all.filter(g => !g.who).map(g => g.name); $('glevel').textContent = 'Stärke: ' + this.o.level();
+    $('gcards').replaceChildren(...L.map(g => { const key = JSON.stringify(g.who.look), b = button('', '', () => this.o.geist(g), `Gegen den Geist von ${g.name} kämpfen, Element ${ELEMENTS[g.who.el].name}`), img = el('img'), E = ELEMENTS[g.who.el]; img.alt = ''; b.append(img, mini(g.who), el('em', '', E.icon), el('span', '', g.name)); const da = src => { this.pics[key] = src; img.src = src; img.style.visibility = ''; }; if (this.pics[key]) da(this.pics[key]); else { img.style.visibility = 'hidden'; this.o.portrait(g.who.look).then(da).catch(() => {}); } return b; }));
+    $('geinfo').textContent = [!all.length ? 'Du hast noch keine Freunde in der Liste. Füge zuerst einen hinzu.' : L.length ? 'Tippe auf einen Freund. Der Computer spielt seinen Kämpfer, auch wenn er gerade nicht da ist. Das zählt nicht für die Rangliste.' : '', fehlt.length ? `Noch kein Geist da: ${fehlt.slice(0, 5).join(', ')}${fehlt.length > 5 ? ' und andere' : ''}. Dafür muss das Spiel dort einmal mit der neuen Version geöffnet werden.` : '', this.status()].filter(Boolean).join(' ');
   }
   ask(pub, name) { const was = this.k.state(pub); if (!this.k.ask(pub, name)) { this.o.toast(this.k.full ? 'Deine Freundesliste ist voll' : 'Das geht gerade nicht'); return false; } this.o.toast(was === 'anfrage' ? `${name} ist jetzt dein Freund` : `Anfrage an ${name} gesendet`); return true; }
   async search(code) {
