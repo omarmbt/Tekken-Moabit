@@ -7,6 +7,7 @@ import { cleanName, cleanStats } from '../data/profile.js';
 import { cleanPoints } from './konto.js';
 import { cleanRules, FIELD, teamOf } from '../sim/fight.js';
 import { SLOTS } from '../sim/mission.js';
+import { BOSSE } from '../sim/boss.js';
 import { cleanWelt } from '../data/welt.js';
 import { cleanRumble, rumbleSeats } from '../sim/rumble.js';
 import { TEMPLATES, FIXED, statsOf } from '../data/fighters.js';
