@@ -1,4 +1,5 @@
 // Zuschauer mit wehenden Flaggen. Nur Optik: sie jubeln lauter und höher, wenn viel passiert (excite 0 bis 1).
+import { hole } from './datei.js';
 import * as THREE from 'three';
 import { merge, cyl, toon, canvasTexture } from './build.js';
 
@@ -24,7 +25,7 @@ let atlas = null; const flagMap = () => atlas ||= canvasTexture(768, 256, c => {
 
 const SKIN = ['#f0c6a2', '#d9a676', '#c08a5c', '#94603e', '#6a4530'], HAIR = ['#120e0c', '#1c1411', '#2c1c14', '#4a3020', '#7a5a34'], TOP = ['#34373f', '#50545e', '#34496a', '#6a2c30', '#4c5a40', '#8a8074', '#b4b0a6', '#7a583a', '#24262c', '#983a32', '#3f6488'], LEG = ['#1f2229', '#2a3448', '#3a3f47', '#4a4034', '#17181c'], SCARF = ['#2f3b4c', '#7c6a5c', '#5a2f38', '#8f8a80', '#24262c', '#46594e'];
 // Leute aus tools/figuren/leute.py: fertige Haltungen, jeder bekommt eigene Farben
-let people = null; const load = () => people ||= fetch(new URL('../../assets/figuren/leute.bin', import.meta.url).href + new URL(import.meta.url).search).then(r => { if (!r.ok) throw new Error('leute ' + r.status); return r.arrayBuffer(); }).then(b => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; return H.map(h => { const q = { ...h, pos: new Int16Array(b, o, h.n * 4), nor: new Int8Array(b, o + h.n * 8, h.n * 4), col: new Uint8Array(b, o + h.n * 12, h.n * 4), tri: new Uint16Array(b, o + h.n * 16, h.t * 3) }; o += h.n * 16 + Math.ceil(h.t * 6 / 4) * 4; return q; }); }).catch(() => { people = null; return []; });
+let people = null; const load = () => people ||= hole(new URL('../../assets/figuren/leute.bin', import.meta.url).href + new URL(import.meta.url).search).then(b => { const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); let o = 4 + n; return H.map(h => { const q = { ...h, pos: new Int16Array(b, o, h.n * 4), nor: new Int8Array(b, o + h.n * 8, h.n * 4), col: new Uint8Array(b, o + h.n * 12, h.n * 4), tri: new Uint16Array(b, o + h.n * 16, h.t * 3) }; o += h.n * 16 + Math.ceil(h.t * 6 / 4) * 4; return q; }); }).catch(() => { people = null; return []; });
 export class Crowd {
   constructor() { this.t = { value: 0 }; this.e = { value: 0 }; this.flag = 0; this.people = null; this.cloth = null; }
   materials() {

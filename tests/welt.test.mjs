@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { step, dirBits, distance, IN } from '../js/sim/fight.js';
 import { missionController } from '../js/sim/controllers.js';
-import { innen, inWand, sicht, strasseBei, VIELECKE } from '../js/sim/karte.js';
-import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt, passt, standVon, cleanStand } from '../js/sim/welt.js';
+import { innen, inWand, sicht, strasseBei, VIELECKE, wegfeld, weg as wegVon, voraus } from '../js/sim/karte.js';
+import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt, passt, standVon, cleanStand, laeuferVon, laeuferOrt, gefahr, WELT } from '../js/sim/welt.js';
 import { Room } from '../js/net/room.js';
-import { STADT, BAHN, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
+import { Session } from '../js/net/rollback.js';
+import { STADT, BAHN, RUDEL, LAEUFER, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
 
 const held = (xp = 0) => ({ id: 'riko', el: 'fire', weapon: 'faust', xp, pkt: {} }), run = (s, n, f = () => 0) => { const ev = []; for (let k = 0; k < n; k++) { step(s, ...s.f.map((_, i) => i < s.q.n ? f(s, i) : 0)); ev.push(...s.events); } return ev; };
 
@@ -101,4 +102,24 @@ test('Raum: in eine laufende Welt kommt man dazu, in einen Kampf nicht', () => {
   const { r, seen, sent } = mk('welt'); assert.deepEqual(r.run, [0, 1]); r.accept('c', { t: 'hi', v: 'x', who: { name: 'C' } }); assert.equal(sent.at(-1)[1].t, 'lobby'); assert.deepEqual(r.wartet, []); r.accept('c', { t: 'me', who: { name: 'CC', welt: { licht: 9, stufe: 2 } } }); r.accept('c', { t: 'ready', v: true }); assert.deepEqual(r.wartet.map(p => p.name), ['CC']);
   r.lost(1); let L = null; const licht = []; const los = () => r.einlass(l => { L = l; return { licht: 10, stufe: 1, p: l.map(() => null) }; }, n => { licht.push(n.map(p => p.name)); return n.length * 9; }); los(); assert.deepEqual(L, [0, -1]); assert.deepEqual(seen.at(-1).p.map(p => p.name), ['A', 'CC']); assert.equal(seen.at(-1).stand.licht, 19); assert.equal(seen.at(-1).stand.stufe, 2); assert.equal(seen.at(-1).no, 2); assert.deepEqual(r.run, [0, 2]); assert.deepEqual(licht, [['CC']]);
   r.accept('b', { t: 'ready', v: true }); los(); assert.deepEqual(L, [0, 1, -1]); assert.deepEqual(licht[1], [], 'wer schon da war, bringt sein Licht nicht zweimal mit'); for (const x of ['d', 'e']) { r.accept(x, { t: 'hi', v: 'x', who: { name: x } }); r.accept(x, { t: 'ready', v: true }); } assert.equal(r.wartet.length, 1, 'höchstens vier'); los(); assert.equal(r.live.p.length, 4); assert.equal(r.wartet.length, 0);
+});
+test('Starke Läufer: von weitem da, laufen ihre Runde, sehen einen, jagen und verlieren einen wieder', () => {
+  const s = createWelt({ team: [held()], welt: { stufe: 2 }, seed: 3 }), L = s.f.length - 1, C = missionController(4), geh = (n, los) => { const ev = []; for (let k = 0; k < n; k++) { step(s, los ? los() : 0, ...s.f.slice(1).map((_, i) => i + 1 === L ? C.read(s, L) : 0)); ev.push(...s.events.map(e => e.type)); } return ev; };
+  RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); const o = LAEUFER[0], a = s.f[0], p = laeuferOrt(s.q, o); a.x = p.x + 60; a.z = p.z; raus(a); assert.ok(geh(60).includes('laeufer')); const f = s.f[L]; assert.equal(laeuferVon(s), o); assert.equal(gefahr(s, 0, L), 3, 'für einen Neuling zu stark'); assert.ok(!f.wach);
+  const x = f.x, z = f.z; geh(900); assert.ok(Math.hypot(f.x - x, f.z - z) > 8, 'läuft nicht'); assert.ok(distance(f, laeuferOrt(s.q, o)) < 6, 'bleibt nicht auf der Runde'); assert.ok(!f.wach);
+  a.x = f.x + 3; a.z = f.z; raus(a); assert.ok(geh(30).includes('wach')); a.x = f.x + 40; assert.ok(geh(10).includes('verloren')); assert.ok(!f.wach);
+  f.hp = 0; f.state = 'ko'; f.sf = 0; assert.ok(geh(5).includes('funke')); geh(400); assert.ok(s.q.tot[0] > 0 && !laeuferVon(s)); assert.deepEqual(cleanStand(JSON.parse(JSON.stringify(standVon(s, [0]))), 1).tot, s.q.tot);
+  for (const o of LAEUFER) for (let m = 0; m < o.sum; m += 3) { const p = laeuferOrt({ time: m / WELT.gang }, o), r = { ...p, y: 0 }; raus(r); assert.ok(distance(r, p) < 1.5, `${o.id} steckt bei ${m} in einer Wand`); }
+});
+test('Läufer: Wer wirklich wegläuft, entkommt', () => {
+  let weg = 0; for (let n = 0; n < 6; n++) {
+    const s = createWelt({ team: [held(200)], welt: { stufe: 2 }, seed: n + 1 }), L = s.f.length - 1, C = missionController(n + 4); RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); const p = laeuferOrt(s.q, LAEUFER[0]), a = s.f[0]; a.x = p.x + 50; a.z = p.z; for (let k = 0; k < 60; k++) step(s); const f = s.f[L]; a.x = f.x + 5; a.z = f.z; raus(a); a.hp = a.maxHp; let los = false; const F = wegfeld(-60, -66, s.q.offen);
+    for (let k = 0; k < 1500 && a.hp > 0 && !los; k++) { const w = wegVon(F, a.x, a.z), q = w ? voraus(w.p, 14) : { x: -60, z: -66 }, d = distance(a, q) || 1; step(s, dirBits((q.x - a.x) / d, (q.z - a.z) / d), ...s.f.slice(1).map((_, i) => i + 1 === L ? C.read(s, L) : 0)); los = s.events.some(e => e.type === 'verloren'); } if (los) weg++;
+  } assert.ok(weg >= 5, `nur ${weg} von 6 entkommen`);
+});
+test('Läufer online: zwei Geräte mit langsamer Leitung rechnen dieselbe Jagd', () => {
+  const mk = () => { const s = createWelt({ team: [held(3000), held(3000)], welt: { stufe: 2 }, seed: 8 }), p = laeuferOrt(s.q, LAEUFER[0]); RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); s.f.slice(0, 2).forEach((f, i) => { f.x = p.x + 28; f.z = p.z + i; raus(f); }); return s; };
+  const bots = [...mk().f.keys()].slice(2), S = [new Session(mk(), 0, bots), new Session(mk(), 1)], C = missionController(3), post = [], H = [{}, {}]; let gesehen = false;
+  for (let t = 0; t < 1500; t++) { S.forEach((a, i) => { const ev = a.tick(p => p >= 2 ? C.read(a.s, p) : t % 400 < 260 ? (() => { const f = a.s.f[p], o = a.s.f.at(-1), d = distance(f, o) || 1; return o.out ? 0 : d > 1.4 ? dirBits((o.x - f.x) / d, (o.z - f.z) / d) : t % 9 ? 0 : IN.PUNCH; })() : dirBits(1, 0)); if (ev?.some(e => e.type === 'wach')) gesehen = true; for (const p of a.own) post.push([t + 3 + (t * 7 + p) % 5, 1 - i, a.packet(p)]); }); for (const m of post.filter(m => m[0] === t)) S[m[1]].onPacket(m[2].p, structuredClone(m[2])); if (t % 50 === 0) post.splice(0, post.length, ...post.filter(m => m[0] > t)); S.forEach((a, i) => { if (a.dirty === Infinity) for (const [k, s] of a.saved) if (k <= a.safe) H[i][k] = a.sum(s); }); }
+  const K = Object.keys(H[0]).filter(k => H[1][k] !== undefined); assert.ok(gesehen); assert.ok(K.length > 800, `nur ${K.length} Schritte verglichen`); assert.deepEqual(K.filter(k => H[0][k] !== H[1][k]), []);
 });

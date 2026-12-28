@@ -23,13 +23,16 @@ export class Sound {
   }
   // Tonspur für die Aufnahme eines Clips
   stream() { if (!this.ctx?.createMediaStreamDestination) return null; if (!this.rec) { this.rec = this.ctx.createMediaStreamDestination(); this.end.connect(this.rec); } return this.rec.stream; }
-  // Musik im Hintergrund fertig rechnen: erst das Menü, dann den Kampf. Bis ein Stück fertig ist, läuft das andere weiter.
-  async compose() { try { for (const n in STABS) this.bufs[n] = await stab(n); for (const n of ['menu', 'fight']) this.bufs[n] = await track(this.ctx, n); } catch (e) { console.warn('Musik', e); } }
+  // Die harten Akkorde gleich, ein Musikstück erst, wenn es gebraucht wird (beat, need). Bis es fertig ist, läuft das andere weiter. Ohne Musik wird keines gerechnet.
+  async compose() { this.busy = true; try { for (const n in STABS) this.bufs[n] = await stab(n); } catch (e) { console.warn('Musik', e); } this.busy = false; }
+  need(n) { if (this.busy || this.bufs[n] !== undefined || !this.ctx || !this.on || !opt.music) return; this.busy = true; track(this.ctx, n).then(b => { this.bufs[n] = b; }, e => { this.bufs[n] = null; console.warn('Musik', e); }).finally(() => { this.busy = false; }); }
+  // Handy gesperrt oder anderes Programm vorn: Der Ton rechnet nichts mehr
+  sleep(on) { if (this.ctx) (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); }
   // mood: 'menu', 'fight', 'hot' (wenig Leben: einen Halbton höher und schneller), '' = aus. Wird bei jedem Bild aufgerufen.
   beat(mood) {
     if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, t = c.currentTime, on = this.on && opt.music && mood, want = on ? { menu: .26, fight: .36, hot: .41 }[mood] : 0; if (this.vol !== want) { this.vol = want; this.music.gain.setTargetAtTime(want, t, .2); this.idle = t; }
     if (!on) { if (this.song && t - this.idle > 1.5) { this.song.s.stop(); this.song = null; } return; }
-    const name = mood === 'menu' ? 'menu' : 'fight', B = this.bufs[name]; if (B && this.song?.name !== name) { const g = c.createGain(), s = c.createBufferSource(), old = this.song; if (old) { old.g.gain.setTargetAtTime(0, t, .12); old.s.stop(t + .9); } s.buffer = B; s.loop = true; s.connect(g).connect(this.music); s.start(); this.song = { name, s, g, rate: 1 }; }
+    const name = mood === 'menu' ? 'menu' : 'fight', B = this.bufs[name]; this.need(name); if (this.soon) this.need('fight'); if (B && this.song?.name !== name) { const g = c.createGain(), s = c.createBufferSource(), old = this.song; if (old) { old.g.gain.setTargetAtTime(0, t, .12); old.s.stop(t + .9); } s.buffer = B; s.loop = true; s.connect(g).connect(this.music); s.start(); this.song = { name, s, g, rate: 1 }; }
     const rate = mood === 'hot' ? 1.0595 : 1; if (this.song && this.song.rate !== rate && this.song.name === 'fight') { this.song.rate = rate; this.song.s.playbackRate.setTargetAtTime(rate, t, .15); }
   }
   // Musik kurz leiser: so schlagen harte Treffer durch

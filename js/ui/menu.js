@@ -31,10 +31,12 @@ export function placeCards(box, pick) {
 }
 const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
+// Zuletzt gespielt, für „Weiterspielen“: m = Spielart, id = Riese
+const MODI = ['npc', 'arcade', 'tutorial', 'training', 'gym', 'sack', 'strasse', 'welt', 'boss', 'rumble', 'online'], cleanLast = o => MODI.includes(o?.m) ? { m: o.m, ...(RIESEN['boss_' + o.id] ? { id: o.id } : {}) } : null;
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
-  return { p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), last: cleanLast(o.last), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -67,9 +69,9 @@ export class Menu {
     for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.i = PRESET_ICON[n]; b.dataset.preset = n; b.onclick = () => { this.ruleGet = this.ruleSet = null; setR(p); }; $('rpreset').append(b); }
     for (const [k, name] of [['need', v => v === 1 ? '1 Sieg' : v + ' Siege'], ['time', v => v ? v + ' s' : 'Ohne Uhr'], ['hp', v => v + ' %']]) for (const v of RULES[k]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name(v); b.dataset.v = v; b.onclick = () => setR({ [k]: v }); $('r' + k).append(b); }
     for (const [v, t, , i] of ARMS) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.dataset.i = i; b.dataset.v = v; b.onclick = () => setR({ arms: v }); $('rarmsel').append(b); }
-    $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start();
+    $('rulesback').onclick = () => this.show(this.ruleBack); $('quick').onclick = () => this.on.start(); $('weiter').onclick = () => this.on.weiter(this.last()); $('kbauf').onclick = () => this.show('tasten');
     // Einstellungen
-    const O = $('opts'); for (const [k, [name, , icon]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); if (k === 'gun') b.id = 'optgun'; O.append(b); }
+    for (const [k, [name, , icon, group]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); if (k === 'gun') b.id = 'optgun'; $('opts-' + group).append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
     $('edit').onclick = () => this.edit(this.s.p1.id); $('fdel').onclick = () => this.askDelete(this.s.p1.id); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('sureno').onclick = () => { $('sure').hidden = true; }; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('sure').hidden = true; } }; $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
@@ -142,10 +144,17 @@ export class Menu {
     }), n = cards.findIndex(b => b.className === 'riese'); box.replaceChildren(sack, ...cards.slice(n), ...cards.slice(0, n)); $('m-gwahl').scrollTop = top;
     if (now && !B) for (const [id, q] of [['', { icon: '', name: 'Sein Element' }], ...Object.entries(ELEMENTS)]) { const b = el('button', '', q.name); b.type = 'button'; if (q.icon) b.dataset.i = q.icon; if (q.color) b.style.setProperty('--c', q.color); b.setAttribute('aria-pressed', g.el === id); b.onclick = () => { this.setGym({ el: id }); this.drawPick(); }; X.append(b); }
   }
+  // Weiterspielen: Wer neu ist, landet im Tutorial
+  last() { return this.s.last || { m: wallet.learned.length || wallet.fights ? 'npc' : 'tutorial' }; }
+  played(m, id) { this.s.last = { m, ...(id ? { id } : {}) }; this.keep(); }
+  lastText() {
+    const { m, id } = this.last(), n = Math.min(wallet.arcade, ARCADE.length - 1); return { npc: `Schnelles Spiel, ${FIGHTERS[this.s.p1.id].name} gegen ${FIGHTERS[this.s.p2.id].name}`, arcade: `Arcade, Kampf ${n + 1} von ${ARCADE.length}`, tutorial: 'Tutorial, kurze Übungen', training: 'Training, Folgen üben', gym: 'Freies Training', sack: 'Sandsack-Rekord', strasse: wallet.lauf ? `Straßenkampf, Etappe ${wallet.lauf.stage + 1} von 5` : 'Straßenkampf Moabit', welt: 'Schattentore', boss: `Boss-Kampf${id ? ', ' + RIESEN['boss_' + id].name : ''}`, rumble: 'Kiez-Rumble', online: 'Mit Freunden' }[m];
+  }
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {
     const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? `Hier anfangen: ${LESSONS.length} kurze Übungen` : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
-    $('arcinfo').textContent = wallet.arcade >= ARCADE.length ? 'Durchgespielt' : wallet.arcade ? `${wallet.arcade} von ${ARCADE.length} besiegt` : 'Acht Gegner bis zum Endboss'; document.querySelector('.t1').classList.toggle('first', t === 0);
+    $('weitertext').textContent = this.s.last ? 'Weiterspielen' : 'Los geht es'; $('weiterinfo').textContent = this.lastText(); const f = FIGHTERS[this.s.p1.id]; $('ichinfo').textContent = f.name + (f.level ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ''); $('kampfinfo').textContent = 'Allein gegen den Computer';
+    $('arcinfo').textContent = wallet.arcade >= ARCADE.length ? 'Durchgespielt' : wallet.arcade ? `${wallet.arcade} von ${ARCADE.length} besiegt` : 'Acht Gegner bis zum Endboss'; document.querySelector('#m-kampf .t1').classList.toggle('first', t === 0);
   }
   drills(box, list, go, keys) { $(box).replaceChildren(...list.map((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('div'); b.type = 'button'; n.textContent = (keys ? '' : i + 1 + '. ') + q.name; if (wallet.learned.includes(q.id)) b.className = 'ok'; b.append(n); if (keys) { k.append(...keyChips(q.keys)); b.append(k); } b.onclick = () => go(i); return b; })); }
   tutorial() { const n = LESSONS.findIndex(q => !wallet.learned.includes(q.id)), all = n < 0; $('tutlead').textContent = all ? 'Alles gelernt! Du kannst jede Übung wiederholen. Mehr Folgen gibt es im Training.' : `${LESSONS.length} kurze Übungen, zusammen etwa sieben Minuten. Am Ende gibt es 60 Taler.`; $('tutgo').textContent = all ? 'Von vorn' : n ? 'Weitermachen' : 'Los geht es'; $('tutgo').onclick = () => this.on.lesson(all ? 0 : n); this.drills('tutlist', LESSONS, i => this.on.lesson(i)); }
@@ -170,8 +179,8 @@ export class Menu {
     this.pending = null; apply(slots); if (slots.konto) this.on.konto(slots.konto); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
   }
   show(screen) {
-    if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
-    if (screen === 'kraft') this.on.baum(); if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'gwahl') this.drawPick(); if (screen === 'training') this.fein = false; if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
+    if (screen === 'title' || screen === 'kampf') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
+    if (screen === 'kraft') this.on.baum(); if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title' || screen === 'kampf') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'gwahl') this.drawPick(); if (screen === 'training') this.fein = false; if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); if (screen === 'kraft') $('m-kraft').scrollTop = 0; this.on.show(screen);
   }
 }

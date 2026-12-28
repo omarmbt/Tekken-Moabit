@@ -909,3 +909,21 @@ test('Techniken wirken: Zeitfenster und Griff', () => {
 test('Gute Taten: jede bringt einen Satz, Belohnung höchstens einige Male am Tag', () => {
   const g = cleanGut(null), L = []; for (let k = 0; k < 8; k++) L.push(guteTat(g, '2026-12-28')); assert.equal(new Set(L.map(q => q.satz)).size, 8); assert.equal(L.filter(q => q.lohn).length, GUTES.proTag); assert.ok(guteTat(g, '2026-12-29').lohn); assert.equal(new Set(WEISHEITEN).size, WEISHEITEN.length);
 });
+// ---- 5.45: schlanker und einfacher ----
+import { fehlen, AB } from '../js/ui/knoepfe.js';
+import { cleanLay } from '../js/ui/settings.js';
+import { qr } from '../js/ui/qr.js';
+import { fromCode as ausCode, toCode as inCode } from '../js/data/profile.js';
+test('Knöpfe: Anfänger sehen höchstens fünf, Spezial und Ki nur mit Energie, im Training immer alle', () => {
+  const f = { energy: 100, power: 0, weapon: 'faust' }, leer = { ...f, energy: 0 };
+  assert.deepEqual(fehlen(f, 0, { few: true }).sort(), ['jump', 'ki']); assert.deepEqual(fehlen(leer, AB.ki, { few: true }).sort(), ['ki', 'special']); assert.deepEqual(fehlen(f, AB.ki, { few: true }), []);
+  assert.deepEqual(fehlen(leer, 0, { few: true, all: true }), []); assert.deepEqual(fehlen(leer, 0, { few: false }), []); assert.deepEqual(fehlen(f, 0, { few: true, frei: true }), []);
+});
+test('Knöpfe: eigene Anordnung wird geprüft', () => { assert.deepEqual(cleanLay({ links: 1, p: { punch: [1, 2, 9], kick: ['x', 0, 1], fremd: [0, 0, 1] } }), { links: false, p: { punch: [1, 2, 1.5] } }); assert.deepEqual(cleanLay(null), { links: false, p: {} }); });
+test('QR-Code: Größe passt, Ecken sitzen, zu langer Text wird abgelehnt', () => { const Q = qr('https://omarmbt.github.io/Tekken-Moabit/#raum=ABC123'); assert.equal(Q.length, 29); for (const [y, x] of [[0, 0], [0, 22], [22, 0]]) assert.equal(Q[y].slice(x, x + 7).join(''), '1111111'); assert.equal(qr('x'.repeat(107)), null); });
+test('Alte Spielstände: wer schon gespielt hat, behält alle Knöpfe, ein kaputter Zwischenstand fällt weg', () => {
+  const alt = btoa(JSON.stringify({ s: [{ name: 'OMI', level: 3 }], w: { coins: 50, lauf: { stage: 'x' } } })).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_'), w = ausCode(alt).wallet; assert.equal(w.fights, 99); assert.equal(w.coins, 50); assert.equal(w.lauf, null); assert.ok(inCode());
+});
+test('Straßenkampf: Ein angefangener Lauf geht an der nächsten Etappe weiter, mit denselben Aufgaben', () => {
+  for (const stage of [1, 2, 3, 4]) { const a = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 77 }), b = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 77, lauf: { stage, time: 600, kills: 5 } }), d = aufRoute(b.f[0].x, b.f[0].z).d; assert.deepEqual(b.q.plan, a.q.plan); assert.equal(b.q.stage, stage); assert.equal(b.q.time, 600); assert.ok(d > STREETS[stage - 1].d && d < STREETS[stage].d); for (let k = 0; k < 200; k++) step(b, IN.RIGHT || 0, 0, 0); assert.equal(b.q.stage, stage); }
+});

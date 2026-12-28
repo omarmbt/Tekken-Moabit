@@ -9,7 +9,7 @@ export class Social {
   constructor(o) {
     this.o = o; this.k = o.konto; this.all = false; this.want = 'rang'; this.screen = ''; this.sent = new Map(); this.call = null; this.add = '';
     $('jgo').onclick = () => { this.k.create($('jname').value || o.name()); o.show(this.want); }; $('jname').onkeydown = $('fcode').onkeydown = e => e.stopPropagation();
-    $('fcode').oninput = () => { $('fcode').value = cleanFriendCode($('fcode').value); }; $('fadd').onclick = () => this.search($('fcode').value); $('fshare').onclick = () => this.share(); $('fname').onclick = () => { $('jname').value = this.k.me.name; this.rename = true; o.show('mitmachen'); };
+    $('fcode').oninput = () => { $('fcode').value = cleanFriendCode($('fcode').value); }; $('fadd').onclick = () => this.search($('fcode').value); $('fshare').onclick = () => this.share(); $('fqr').onclick = () => o.qr('Mein Freundescode', 'Dein Freund öffnet die Kamera, hält sie auf den Code und kann dich gleich anfragen.', location.origin + location.pathname + '#freund=' + this.k.code); $('fname').onclick = () => { $('jname').value = this.k.me.name; this.rename = true; o.show('mitmachen'); };
     for (const [id, all] of [['rfriends', false], ['rall', true]]) $(id).onclick = () => { this.all = all; this.draw(); };
     $('ringyes').onclick = () => { const c = this.call; this.call = null; this.ring(); if (c) o.join(c.code); }; $('ringno').onclick = () => { this.call = null; this.ring(); };
     setInterval(() => { if (this.call) this.ring(); }, 1000);

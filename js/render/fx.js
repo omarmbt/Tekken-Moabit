@@ -118,7 +118,7 @@ export class Effects {
   // Sterne kreisen um den Kopf, solange man taumelt
   dizzy(p, time) { for (let i = 0; i < 3; i++) { const a = time * 5 + i * 2.1; this.spawn('dizzy', { x: p.x + Math.cos(a) * .3, y: p.y + .3 + Math.sin(a * 2) * .03, z: p.z + Math.sin(a) * .3, size: .17, life: .06, depth: true, order: 4 }); } }
   dust(x, z, n = 5, color = '#c9d6f2', spread = 3) { for (let i = 0; i < n; i++) { const a = R() * 6.3, v = spread * (.4 + R() * .6) * .6; this.spawn('puff', { x: x + Math.cos(a) * .2, y: .08, z: z + Math.sin(a) * .2, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + R() * .5, size: .2 + R() * .2, grow: .9, life: .36 + R() * .2, alpha: .55, rot: R() * 6, color, depth: true, order: 4 }); } }
-  glow(x, y, z, size, color, life = .16, order = 6) { this.spawn('glow', { x, y, z, size, grow: -size * 1.5, life, color, add: true, order, depth: order < 5 }); }
+  glow(x, y, z, size, color, life = .16, order = 6) { if (this.calm) size *= .6; this.spawn('glow', { x, y, z, size, grow: -size * 1.5, life, color, add: true, order, depth: order < 5 }); }
 
   update(dt, cam, hold) {
     this.en.update(dt, cam, hold);

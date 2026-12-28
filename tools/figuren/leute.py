@@ -1,5 +1,6 @@
 # Zuschauer: acht sparsame Leute in fertiger Haltung, x = seitlich, y = oben, z = vorn. Ergebnis: assets/figuren/leute.bin
 # Farbplätze: 0 fest, 1 Haut, 2 Oberteil, 3 Hose, 4 Haar, 5 Akzent (Tuch, Mütze). aufruf: python3 tools/figuren/leute.py
+import gzip
 import json, os, struct
 import numpy as np
 from sdf import *
@@ -69,4 +70,4 @@ for kw, flag in LEUTE:
     for p in P: t.append(p[5][:, ::-1] + b); b += len(p[0])
     t = np.concatenate(t); V = np.zeros((n, 4), np.int16); V[:, :3] = np.round(v * 10000); V[:, 3] = np.round(ar * 1000); N = np.zeros((n, 4), np.int8); N[:, :3] = np.round(nn * 127); C = np.zeros((n, 4), np.uint8); C[:, :3] = c; C[:, 3] = sl
     T = t.astype(np.uint16).tobytes(); T += b'\0' * (-len(T) % 4); out.append({'n': n, 't': len(t), 'flag': flag, 'fem': int(kw.get('fem', False))}); blob += V.tobytes() + N.tobytes() + C.tobytes() + T; print(kw['hair'], n, len(t))
-h = json.dumps(out).encode(); h += b' ' * (-len(h) % 4); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/figuren/leute.bin'), 'wb').write(struct.pack('<I', len(h)) + h + blob); print(len(blob))
+h = json.dumps(out).encode(); h += b' ' * (-len(h) % 4); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/figuren/leute.bin'), 'wb').write(gzip.compress(struct.pack('<I', len(h)) + h + blob, 9, mtime=0)); print(len(blob))
