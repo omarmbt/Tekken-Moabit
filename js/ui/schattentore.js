@@ -3,10 +3,13 @@ import { wallet, store } from '../data/profile.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { TITEL, STADT, KIEZE, LAGER, NURI, TORE, STUFEN, KOENNEN, PUNKT_MAX, SCHATTEN, SPAETI, cleanWelt, zusammen, freiePunkte, levelOf, rangOf } from '../data/welt.js';
+import { bezirkVon } from '../data/berlin.js';
 import { KARTE, STRASSEN, strasseBei, wegfeld, weg, voraus } from '../sim/karte.js';
 import { torOffen, torDran, zielOrt, inStadt, wachsen } from '../sim/welt.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', energie: '🔋' }, LOHN = { neu: 40, alt: 10, level: 5 }; // Taler
+
+const wo = K => K.name === K.teil ? K.name : `${K.name} in ${K.teil}`;
 
 export class Schattentore {
   // o: konto, view, sound, hud, toast, state() -> laufender Zustand, me(), online(), start(), friends(), join(), weiter(), name()
@@ -88,7 +91,7 @@ export class Schattentore {
     s.f.slice(0, q.n).forEach((g, i) => { if (i !== me) dot(g.x, g.z, 5, '#7dffb0', '#17121f', true); }); c.save(); c.translate(X(f.x), Z(f.z)); c.rotate(Math.atan2(f.fz, f.fx)); c.beginPath(); c.moveTo(10, 0); c.lineTo(-7, 6.5); c.lineTo(-3.5, 0); c.lineTo(-7, -6.5); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17121f'; c.stroke(); c.restore();
     const hier = strasseBei(f.x, f.z); if (hier) this.hier = hier; c.fillStyle = 'rgba(23,18,31,.82)'; c.fillRect(0, H - 34, W, 34); c.fillStyle = '#ffffff'; c.font = '700 26px "Barlow Condensed", sans-serif'; c.fillText(this.hier || 'Moabit', W / 2, H - 16, W - 12);
     // Am Rand des Kiezes: sagen, was dahinter liegt
-    const r = f.x > STADT.x - 1.5 ? 'o' : f.x < -STADT.x + 1.5 ? 'w' : f.z > STADT.z - 1.5 ? 's' : f.z < -STADT.z + 1.5 ? 'n' : ''; if (r && r !== this.rand) this.o.hud.note(`Hinter dem Nebel liegt: ${KIEZE.find(K => K.richtung === r).name}. Kommt später dazu.`, true, true); this.rand = r;
+    const r = f.x > STADT.x - 1.5 ? 'o' : f.x < -STADT.x + 1.5 ? 'w' : f.z > STADT.z - 1.5 ? 's' : f.z < -STADT.z + 1.5 ? 'n' : ''; if (r && r !== this.rand) this.o.hud.note(`Hinter dem Nebel liegt: ${wo(KIEZE.find(K => K.richtung === r))}. Kommt später dazu.`, true, true); this.rand = r;
   }
 
   // ---- Bildschirm ----
@@ -97,7 +100,7 @@ export class Schattentore {
   redraw() {
     if (this.screen !== 'welt') return; const w = wallet.welt, W = this.welt(), L = levelOf(w.xp), frei = freiePunkte(w), k = this.o.konto, S = STUFEN[W.stufe], zu = STUFEN.filter((q, i) => q.art === 'tor' && i < W.stufe).length;
     $('wtitle').textContent = TITEL; $('wlevel').textContent = `Level ${L.lv} · ${rangOf(L.lv)}`; $('wep').textContent = `${L.rest} von ${L.ziel} Erfahrung`; $('wbar').style.transform = `scaleX(${L.rest / L.ziel})`;
-    $('wziel').textContent = w.xp || W.stufe ? `Eure Welt: ${zu} von ${TORE.length} Toren zu, ${W.licht} Licht. Nächstes Ziel: ${S.ziel}.` : 'Moabit, 3 Uhr nachts: Alle Laternen sind aus, auf den Straßen stehen leuchtende Tore. Jeder fängt bei Level 0 an. Die Welt ist für dich und deine Freunde dieselbe, und sie bleibt, wie ihr sie verlasst.';
+    $('wziel').textContent = w.xp || W.stufe ? `Eure Welt: ${zu} von ${TORE.length} Toren zu, ${W.licht} Licht. Nächstes Ziel: ${S.ziel}. Ihr seid hier: ${wo(KIEZE.find(K => K.offen))}, Bezirk ${bezirkVon(KIEZE.find(K => K.offen).teil).name}.` : 'Moabit, 3 Uhr nachts: Alle Laternen sind aus, auf den Straßen stehen leuchtende Tore. Jeder fängt bei Level 0 an. Die Welt ist für dich und deine Freunde dieselbe, und sie bleibt, wie ihr sie verlasst.';
     $('wpkt').textContent = frei ? `${frei} ${frei === 1 ? 'Punkt' : 'Punkte'} zu verteilen` : 'Deine Punkte'; $('wreset').hidden = !Object.values(w.pkt).some(Boolean); const on = this.live && this.o.online();
     $('wstats').replaceChildren(...Object.entries(KOENNEN).map(([n, [name, text]]) => { const b = el('button'), t = el('b', '', name); t.dataset.i = ICON[n]; b.append(t, el('span', '', String(w.pkt[n])), el('small', '', text)); b.disabled = !frei || w.pkt[n] >= PUNKT_MAX; b.onclick = () => { w.pkt[n]++; this.o.sound.play({ type: 'coin' }); this.punkte(); }; return b; }));
     $('whint').textContent = on ? 'Mit Freunden wirken neue Punkte, sobald ihr die Welt das nächste Mal betretet.' : '';

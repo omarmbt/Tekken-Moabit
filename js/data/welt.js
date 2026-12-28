@@ -8,7 +8,7 @@ export const TITEL = 'Schattentore'; // hier umbenennen genügt
 export const STADT = { x: KIEZ.halb[0], z: KIEZ.halb[1] };
 export const SPAETI = { x: -20, z: -30.3 }, LAGER = { x: -20, z: -26, r: 7 }, ANFANG = { x: -80, z: -178 }; // Lager vor der Heilandskirche: hier heilt man und ist sicher. Anfang an der Arminiusmarkthalle: hier beginnt die Geschichte
 // Die Kieze von Berlin: offen = spielbar, die anderen sieht man auf der großen Karte schon als Namen. richtung = wo sie an diesen Kiez grenzen
-export const KIEZE = [{ id: 'turmstrasse', name: 'Turmstraße', offen: true }, { id: 'beussel', name: 'Beusselkiez', richtung: 'w' }, { id: 'birken', name: 'Birkenstraße', richtung: 'n' }, { id: 'hauptbahnhof', name: 'Lehrter Straße', richtung: 'o' }, { id: 'hansa', name: 'Hansaviertel', richtung: 's' }];
+export const KIEZE = [{ id: 'turmstrasse', name: 'Turmstraße', teil: 'Moabit', offen: true }, { id: 'beussel', name: 'Beusselkiez', teil: 'Moabit', richtung: 'w' }, { id: 'birken', name: 'Birkenstraße', teil: 'Moabit', richtung: 'n' }, { id: 'hauptbahnhof', name: 'Lehrter Straße', teil: 'Moabit', richtung: 'o' }, { id: 'hansa', name: 'Hansaviertel', teil: 'Hansaviertel', richtung: 's' }];
 
 // ---- Die Schatten: Leben und Schaden im Vergleich zu einem Spieler auf Level 0, level = Können des Computers ----
 const nacht = (skin, eye, o) => cleanLook({ skin, eye, hair: '#15100f', smile: 0, aura: 'gift', main: '#1d1830', second: '#3a2a66', ...o });
