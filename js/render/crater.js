@@ -72,6 +72,7 @@ export class Craters {
     });
     this.n = 0; GROUND.at = (x, z) => this.at(x, z);
   }
+  get look() { return LOOK[this.id]; }
   set(id) { return this.sets[id] ||= [0, 1].map(() => ({ hole: bowl(LOOK[id]), edge: rim(LOOK[id]) })); }
   use(id) { if (this.id === id) return; this.id = id; const S = this.set(id); this.list.forEach((c, i) => { c.hole.geometry = S[i % 2].hole; c.edge.geometry = S[i % 2].edge; }); this.clear(); }
   clear() { for (const c of this.list) this.drop(c); }

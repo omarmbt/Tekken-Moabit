@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import { J, SIZE, OX, RY } from './poses.js';
 import { MOVES } from '../data/moves.js';
+import { GROUND } from './crater.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0), V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const STAND = new Set(['idle', 'walk', 'block', 'bstun', 'hit', 'attack', 'broken', 'shoot', 'duel', 'throwA', 'hero', 'win', 'crew', 'crouchidle']);
 const LOOK = { idle: .6, walk: .6, block: .4, attack: .3, shoot: .5, run: .5, duel: .6, throwA: .4 };
 const h = V(), k = V(), a = V(), t = V(), dir = V(), pole = V(), nk = V(), o1 = V(), o2 = V(), q0 = Q(), q1 = Q(), q2 = Q(), q3 = Q(), qa = Q(), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), one = V();
-const LOOKQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -.17, .03)), smooth = u => u * u * (3 - 2 * u);
+const LOOKQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -.17, .03)), smooth = u => u * u * (3 - 2 * u), ONE = Q();
 
 export class Motion {
   constructor() { this.off = new Float32Array(SIZE); this.vel = new Float32Array(SIZE); this.prev = new Float32Array(SIZE); this.pt = new Float32Array(SIZE); this.w = 9; this.foot = [0, 1].map(() => ({ x: 0, z: 0, w: 0, u: 1, dur: .15, fx: 0, fz: 0, up: 0 })); this.drop = 0; this.sx = 0; this.sz = 0; this.px = null; this.vx = this.vz = 0; this.bend = [0, 0]; this.twist = [0, 0]; this.lean = [0, 0]; this.roll = [0, 0]; }
@@ -37,7 +38,7 @@ export class Motion {
   legs(view, f, p, dt) {
     const { thigh: THIGH, shin: SHIN } = view.len, REACH = THIGH + SHIN - .008, N = view.nodes, root = view.root, big = dt > .2, d = Math.max(dt, 1e-5), tall = view.tall, G_ = view.look.big || 1; /* Riesen machen große, langsamere Schritte */ inv.copy(root.matrixWorld).invert();
     if (this.px !== null && dt > 0 && !big) { const e = 1 - Math.exp(-dt * 18); this.vx += ((p.x - this.px) / d - this.vx) * e; this.vz += ((p.z - this.pz) / d - this.vz) * e; } if (big) this.vx = this.vz = 0; this.px = p.x; this.pz = p.z;
-    const speed = Math.hypot(this.vx, this.vz), stand = p.y < .02 && STAND.has(f.state), M = f.state === 'attack' ? MOVES[f.move] : null, end = M ? M.start + M.active + 7 : 0, air = p.y > .3;
+    const speed = Math.hypot(this.vx, this.vz), stand = p.y < .02 && STAND.has(f.state) && !f.tilt && !f.salto && !f.sprung, M = f.state === 'attack' ? MOVES[f.move] : null, end = M ? M.start + M.active + 7 : 0, air = p.y > .3;
     const legs = [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']], fk = [];
     for (let i = 0; i < 2; i++) {
       const F = this.foot[i], A = N[legs[i][2]].getWorldPosition(V()), kicks = M && M.limb === 'footR' && i === 1 && f.sf < end, want = stand && !kicks ? 1 : 0; fk.push(A);
@@ -50,9 +51,9 @@ export class Motion {
       if (F.u < 1) { F.u = Math.min(1, F.u + dt / F.dur); const lead = F.dur * (1 - F.u) + (speed > .4 ? F.dur * .55 : 0), s = smooth(F.u); F.x = F.fx + (A.x + this.vx * lead - F.fx) * s; F.z = F.fz + (A.z + this.vz * lead - F.fz) * s; F.up = Math.sin(Math.PI * F.u) * (.035 + .11 * Math.min(1, F.err * 1.6)) * G_; }
     }
     // Hüfte so weit senken, dass beide Füße den Boden erreichen
-    let need = 0; const T = [];
-    for (let i = 0; i < 2; i++) { const F = this.foot[i]; a.copy(fk[i]).applyMatrix4(inv); t.set(F.x, fk[i].y + F.up, F.z).applyMatrix4(inv); T.push(t.clone().sub(a).multiplyScalar(F.w).add(a)); h.setFromMatrixPosition(m.multiplyMatrices(inv, N[legs[i][0]].matrixWorld)); const dx = T[i].x - h.x, dz = T[i].z - h.z, flat = Math.min(REACH * .97, Math.hypot(dx, dz)); need = Math.max(need, (h.y - T[i].y - Math.sqrt(REACH * REACH - flat * flat)) * F.w); }
-    this.drop += (Math.min(.26, Math.max(0, need)) - this.drop) * (big ? 1 : 1 - Math.exp(-dt * 24)); const both = Math.min(this.foot[0].w, this.foot[1].w);
+    let need = 0; const T = [], here = GROUND.at(p.x, p.z); // am Hang eines Kraters steht jeder Fuß auf seiner eigenen Höhe
+    for (let i = 0; i < 2; i++) { const F = this.foot[i]; a.copy(fk[i]).applyMatrix4(inv); F.low = Math.max(-.3, Math.min(.3, GROUND.at(F.x, F.z) - here)); t.set(F.x, fk[i].y + F.up - F.low, F.z).applyMatrix4(inv); T.push(t.clone().sub(a).multiplyScalar(F.w).add(a)); h.setFromMatrixPosition(m.multiplyMatrices(inv, N[legs[i][0]].matrixWorld)); const dx = T[i].x - h.x, dz = T[i].z - h.z, flat = Math.min(REACH * .97, Math.hypot(dx, dz)); need = Math.max(need, (h.y - T[i].y - Math.sqrt(REACH * REACH - flat * flat)) * F.w); }
+    this.drop += (Math.min(.26 + Math.max(0, this.foot[0].low, this.foot[1].low) * .5, Math.max(0, need)) - this.drop) * (big ? 1 : 1 - Math.exp(-dt * 24)); const both = Math.min(this.foot[0].w, this.foot[1].w);
     const mx = ((T[0].x + T[1].x) / 2 - (o1.copy(fk[0]).applyMatrix4(inv).x + o2.copy(fk[1]).applyMatrix4(inv).x) / 2) * both, mz = ((T[0].z + T[1].z) / 2 - (o1.z + o2.z) / 2) * both, e = big ? 1 : 1 - Math.exp(-dt * 12); this.sx += (mx * .3 - this.sx) * e; this.sz += (mz * .3 - this.sz) * e;
     view.body.position.set(this.sx, view.body.position.y - this.drop, this.sz); root.updateMatrixWorld(true);
     if (this.foot[0].w + this.foot[1].w < .02) return;
@@ -65,7 +66,7 @@ export class Motion {
       const c = Math.max(-1, Math.min(1, (THIGH * THIGH + len * len - SHIN * SHIN) / (2 * THIGH * len))); nk.copy(h).addScaledVector(dir, THIGH * c).addScaledVector(pole, THIGH * Math.sqrt(1 - c * c));
       o1.copy(DOWN).applyQuaternion(q1); o2.copy(nk).sub(h).normalize(); q1.premultiply(q3.setFromUnitVectors(o1, o2)); H.quaternion.copy(pq).multiply(q1);
       o1.copy(DOWN).applyQuaternion(q2); o2.copy(t).sub(nk).normalize(); q2.premultiply(q3.setFromUnitVectors(o1, o2)); K.quaternion.copy(q1).invert().multiply(q2);
-      if (F.up > 0) qa.multiply(q3.setFromAxisAngle(o1.set(0, 0, 1), -Math.sin(Math.PI * F.u) * .45 + (F.u > .6 ? Math.sin((F.u - .6) / .4 * Math.PI) * .22 : 0))); A.quaternion.copy(q2).invert().multiply(qa);
+      if (F.up > 0) qa.multiply(q3.setFromAxisAngle(o1.set(0, 0, 1), -Math.sin(Math.PI * F.u) * .45 + (F.u > .6 ? Math.sin((F.u - .6) / .4 * Math.PI) * .22 : 0))); const gx = GROUND.at(F.x + .06, F.z) - GROUND.at(F.x - .06, F.z), gz = GROUND.at(F.x, F.z + .06) - GROUND.at(F.x, F.z - .06); if (gx || gz) { o1.set(Math.max(-.6, Math.min(.6, gx / .12)), 1, Math.max(-.6, Math.min(.6, gz / .12))).transformDirection(inv); qa.premultiply(q3.setFromUnitVectors(o2.set(0, 1, 0), o1).slerp(ONE, 1 - F.w)); } /* Sohle liegt am Hang an */ A.quaternion.copy(q2).invert().multiply(qa);
     }
     root.updateMatrixWorld(true);
   }

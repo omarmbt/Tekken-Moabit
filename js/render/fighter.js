@@ -5,6 +5,7 @@ import { poseFor, poseTime, flipLift, sideLift, blendTime, gripFor, runLift, SIZ
 import { Motion } from './motion.js';
 import { Ragdoll } from './ragdoll.js';
 import { Strike, reactionOf } from './impact.js';
+import { Spiegel } from './spiegel.js';
 import { FINALES, MOVES, SHOTS } from '../data/moves.js';
 import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial, stilen } from './model.js';
 
@@ -16,7 +17,7 @@ export const DECK = .17, ROLLT = new Set(['idle', 'walk', 'run', 'land']); // E-
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'cineD', 'fly', 'hero', 'crew', 'stunt', 'roller']);
 // Wo greift die zweite Hand (Meter entlang der Waffe)? Klinge von wo bis wo (für die Schlagspur)?
 const GRIP = { hammer: -.3, stab: .46 }, EDGE = { schwert: [.35, 1.1], hammer: [.5, .86], stab: [.45, .98], bogen: [.2, .72], box: null };
-const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4();
+const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4(), m3 = new THREE.Matrix3();
 
 const LEN = { up: UP, fore: FORE, thigh: .42, shin: .41, ankle: .095 }; // Knochenlängen, der Boxer hat eigene
 // Wirft nur Schatten, gezeichnet wird nichts
@@ -48,7 +49,7 @@ export class FighterView {
     const skeleton = new THREE.Skeleton(a.names.map(n => this.nodes[n]), a.inverses); const old = this.meshes, was = this.lod; this.meshes = [];
     for (const [mat, main] of [[this.mat, true], [this.auraMat, false], [this.inkMat, false]]) { const m = new THREE.SkinnedMesh(a.geometry, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = main; if (mat === this.auraMat) { m.visible = !!this.auraOn; m.renderOrder = 2; } if (mat === this.inkMat) m.visible = this.ink !== false; this.root.add(m); this.meshes.push(m); }
     if (a.map) { const m = new THREE.SkinnedMesh(a.hairGeo, this.hairMat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); if (this.hairMesh) { this.root.remove(this.hairMesh); this.hairMesh.geometry.dispose(); } this.hairMesh = m; if (first) m.visible = false; if (!['faust', 'box'].includes(this.weapon) && !this.kit) { const w = this.weapon; this.prepare([w]).then(() => { this.held = null; this.arm(w); }).catch(() => {}); } }
-    const sm = this.shade = new THREE.SkinnedMesh(a.low, SHADE); sm.bind(skeleton, new THREE.Matrix4()); sm.frustumCulled = false; sm.castShadow = true; this.root.add(sm); this.meshes.push(sm); this.lod = [a.geometry, a.far];
+    const sm = this.shade = new THREE.SkinnedMesh(a.low, SHADE); sm.bind(skeleton, new THREE.Matrix4()); sm.frustumCulled = false; sm.castShadow = true; this.root.add(sm); this.meshes.push(sm); this.lod = [a.geometry, a.far]; if (this.mirror) this.root.remove(this.mirror); this.root.add(this.mirror = Spiegel.mesh(a.far, skeleton));
     for (const m of old) { this.root.remove(m); } if (old[0]) { for (const g of was) g.dispose(); old[3].geometry.dispose(); old[0].skeleton.dispose(); } if (first) { this.first = this.fresh = true; this.meshes[0].visible = this.meshes[2].visible = this.shade.visible = false; }
   }
   // Aufgehobene Waffe in die Hand geben oder wegnehmen. Die Formen werden vorab gebaut, damit es im Kampf nicht ruckelt.
@@ -103,10 +104,16 @@ export class FighterView {
     this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : sideLift(f, f.sf + sub)), 0); this.tilt = (this.tilt || 0) + ((f.tilt || 0) - (this.tilt || 0)) * (1 - Math.exp(-dt * 16)); if (this.tilt > .5) { const w = this.tilt * RAD, b = this.body; b.rotation.z = w; b.position.set(min / this.tall * Math.sin(w), (p.y - min * Math.cos(w)) / this.tall, 0); } /* läuft an einem Riesen hoch */ if (f.sprung) this.body.position.y += f.sprung / this.tall; if (f.salto) { const w = f.salto * RAD, b = this.body, h = .95; b.rotation.z = w; b.position.x += h * Math.sin(w); b.position.y += h * (1 - Math.cos(w)); } /* Schlusshieb */ this.root.updateMatrixWorld(true);
     const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub);
     if (this.fresh) { this.fresh = false; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
-    this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
+    this.wehen(dt); this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
 
     this.mat.userData.dmg.value += (this.wear - this.mat.userData.dmg.value) * (dt > .5 ? 1 : 1 - Math.exp(-dt * 8)); this.mimic(f, sub, time, dt);
     this.flash = Math.max(0, this.flash - dt * 6.5); this.mat.userData.flash.value = this.flash; this.mat.userData.pulse.value = .85 + Math.sin(time * 3.4) * .2 + (f.energy >= 100 ? .5 : 0) + (f.power > 0 ? .8 : 0);
+  }
+  // Stoff schwingt der Hüfte hinterher: drei Federn, Ergebnis geht als eine Zahl je Achse an den Grafikchip
+  wehen(dt) {
+    const W = this.weh ||= { s: [[0, 0], [0, 0], [0, 0]], p: new THREE.Vector3(), z: 0 }, U = this.mat.userData.weh.value, E = this.nodes.pel.matrixWorld.elements; v1.set(E[12], E[13], E[14]); if (dt <= 0) return; v2.copy(W.p).sub(v1).divideScalar(dt); W.p.copy(v1); const v = v2.length(); if (dt > .2 || v > 14) { for (const s of W.s) s[0] = s[1] = 0; U.set(0, 0, 0, 0); return; } // Sprung im Bild: nichts nachziehen
+    v2.multiplyScalar(Math.min(1, 5 / (v || 1)) * .02).applyMatrix3(m3.setFromMatrix4(m1.copy(this.root.matrixWorld).invert()));
+    const S = this.motion; U.x = S.spring(W.s[0], v2.x, 13, .24, dt); U.y = S.spring(W.s[1], v2.y * .7, 13, .3, dt); U.z = S.spring(W.s[2], v2.z, 13, .24, dt); U.w = W.z = (W.z + dt * (6 + Math.min(8, v * 2.5))) % 628.318;
   }
   // Mimik: böser Blick im Kampf, Schreien beim Schlag, verzerrtes Gesicht bei Treffern
   mimic(f, sub, time, dt) {
