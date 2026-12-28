@@ -37,16 +37,27 @@ export const MOVES = {
   special:{ name: 'Spezialangriff', start: 18, active: 5, rec: 28, dmg: 60, reach: 1.35, y: [0.5, 1.7], level: 'mid', stun: 34, bstun: 22, push: .2, stop: 18, lunge: .125, limb: 'handR', knock: true, energy: 100, fx: true, cine: true },
 };
 
+// Nebenfähigkeiten: Spezial drücken und ziehen (hoch, seitlich, runter). Kosten cost Energie, geben keine zurück, für jede Waffe und jedes Element gleich stark, nur das Bild ist anders.
+// dash = schießt bis zum Treffer nach vorn (lunge Meter je Schritt, range = so weit kommt er), round = trifft alle im Umkreis (drüberspringen hilft). Den Fernangriff macht SHOTS.blast.
+export const SIDE_COST = 30;
+Object.assign(MOVES, {
+  rush:   { name: 'Sturmangriff', start: 12, active: 9, rec: 21, dmg: 85, reach: 1.15, y: [.5, 1.6],   level: 'mid',  stun: 28, bstun: 19, push: .14,  stop: 12, lunge: .15, limb: 'handR', knock: true, tell: 7, cost: SIDE_COST, dash: true, range: 3.4 },
+  quake:  { name: 'Druckwelle',   start: 17, active: 3, rec: 24, dmg: 55, reach: 2.3,  y: [0, .5],     level: 'low',  stun: 26, bstun: 18, push: .17,  stop: 9,  lunge: 0,   limb: 'handR', knock: true, tell: 8, cost: SIDE_COST, round: 2.3 },
+});
+// Waffen-Spezial: nur solange die Aura läuft (ART_MIN Schritte müssen übrig sein), verbraucht die ganze Aura. Trifft es, spielt eine eigene Szene je Waffe (FINALES), das Element färbt sie ein.
+export const ART_MIN = 45, ART_NAMES = { faust: 'Faustgewitter', box: 'Gongschlag', schwert: 'Klingentanz', hammer: 'Weltenbrecher', stab: 'Himmelsrad', bogen: 'Pfeilregen' };
+export const artOf = f => f.power > ART_MIN && f.weapon in ART_NAMES ? 'art_' + f.weapon : null;
+
 // Waffen ersetzen die Schläge. Nicht genannte Werte kommen vom Faustschlag.
 MOVES.throw = { name: 'Griff', start: 6, active: 3, rec: 20, dmg: 120, reach: 1.2, y: [.5, 1.6], level: 'mid', stun: 0, bstun: 0, push: .07, stop: 6, lunge: .05, limb: 'handR', grab: true, tell: 12 };
 // Warnzeichen beim Ausholen: 'dodge' = leuchtet rot, Block hilft kaum, also ausweichen. 'block' = blitzt weiß, Block reicht. Schnelle Schläge haben keins.
 // Starker Angriff: geht er daneben, steht man danach kurz offen (WHIFF in fight.js)
 export const heavyOf = m => !m.air && !!(m.knock || m.launch || m.crush || m.grab);
 // Aura + Waffe: diese großen Waffenschläge entladen die Element-Aura (SURGE in fight.js). Bloße Fäuste zählen nicht, Boxhandschuhe schon.
-export const surgeOf = m => !!m.weapon && m.weapon !== 'faust' && !m.air && !!(m.knock || m.launch || m.crush);
+export const surgeOf = m => !!m.weapon && m.weapon !== 'faust' && !m.air && !m.cine && !!(m.knock || m.launch || m.crush);
 export const warnOf = m => m.crush || m.grab || m.cine ? 'dodge' : !m.air && (m.start >= 10 || m.knock || m.launch) ? 'block' : null;
 const ARMED = {
-  faust:   { jab: { start: 6, rec: 12, dmg: 24, reach: 1.05 }, cross: { start: 7, rec: 15, dmg: 35, reach: 1.11 }, hook: { start: 10, rec: 23, dmg: 64, reach: 1.05 }, upper: { start: 9, dmg: 62, reach: 1.08 }, apunch: { dmg: 56 } },
+  faust:   { jab: { start: 5, rec: 12, dmg: 25, reach: 1.06 }, cross: { start: 7, rec: 15, dmg: 37, reach: 1.12 }, hook: { start: 10, rec: 22, dmg: 68, reach: 1.07 }, upper: { start: 9, dmg: 65, reach: 1.1 }, apunch: { dmg: 58 } },
   schwert: { jab: { name: 'Hieb', start: 6, rec: 10, dmg: 46, reach: 1.55, stun: 23, stop: 6 }, cross: { name: 'Aufwärtsschnitt', start: 8, dmg: 60, reach: 1.6, stun: 27, stop: 7 }, hook: { name: 'Spaltschlag', start: 13, dmg: 102, reach: 1.7, stun: 28 }, upper: { name: 'Steigende Klinge', start: 10, dmg: 85, reach: 1.5 }, apunch: { name: 'Sturzhieb', reach: 1.45, dmg: 65 } },
   hammer:  { jab: { name: 'Hammerstoß', start: 8, rec: 14, dmg: 74, reach: 1.7, stun: 29, stop: 9, push: .06 }, cross: { name: 'Hammerschwung', start: 11, rec: 18, dmg: 88, reach: 1.75, stun: 35, stop: 11, push: .07, wide: .6, armor: 1 }, hook: { name: 'Erdspalter', start: 19, rec: 26, dmg: 152, reach: 1.65, stop: 17, push: .16, wide: .6, armor: 1 }, upper: { name: 'Himmelsschlag', start: 13, rec: 26, dmg: 110, reach: 1.45, stop: 13, launch: .165, armor: 1 }, apunch: { name: 'Fallhammer', start: 10, dmg: 92, reach: 1.35, stop: 11 } },
   stab:    { jab: { name: 'Stabstoß', start: 6, rec: 10, dmg: 42, reach: 1.85, stun: 23 }, cross: { name: 'Stabschwung', start: 8, dmg: 53, reach: 1.75, stun: 28, wide: .8 }, hook: { name: 'Wirbelstab', start: 14, dmg: 95, reach: 1.75, wide: 1.1, active: 5 }, upper: { name: 'Hebestoß', start: 10, dmg: 78, reach: 1.6 }, apunch: { name: 'Luftwirbel', reach: 1.6, dmg: 60, wide: .7 } },
@@ -60,10 +71,12 @@ for (const [w, set] of Object.entries(ARMED)) {
   for (const id of WEAPON_MOVES) MOVES[w + '_' + id] = { ...MOVES[id], ...set[id], base: id, weapon: w };
   for (const [id, like] of Object.entries(TURNED)) { const m = MOVES[id], a = MOVES[like], b = MOVES[w + '_' + like]; MOVES[w + '_' + id] = { ...m, base: id, weapon: w, pose: like, start: m.start + b.start - a.start, dmg: Math.round(m.dmg * b.dmg / a.dmg), reach: Math.max(m.reach + (b.reach - a.reach), b.reach), wide: Math.max(m.wide || .42, b.wide || .42), stop: Math.max(m.stop, b.stop), limb: b.limb, ...(w === 'faust' || w === 'box' ? {} : { name: { fpunch: 'Vorstoß', upunch: 'Überkopfhieb', bpunch: 'Rundumschlag' }[id] }) }; }
 }
+for (const [w, name] of Object.entries(ART_NAMES)) MOVES['art_' + w] = { ...MOVES.special, name, start: 17, active: 6, reach: 1.55, lunge: .13, energy: 0, tell: 8, base: 'art', weapon: w, art: w };
 // Geschosse: Ki-Bomben kosten etwas Energie, Pfeile nichts, sind dafür langsamer nachgeladen.
 export const SHOTS = {
   ki:    { name: 'Ki-Bombe', cost: 12, at: 6, next: 10, end: 17, dmg: 26, speed: .17, stun: 13, bstun: 8, push: .035, guard: 6, r: .5, home: .03, life: 95 },
   arrow: { name: 'Pfeil', cost: 0, at: 17, next: 24, end: 34, dmg: 48, speed: .3, stun: 18, bstun: 11, push: .05, guard: 11, r: .42, home: .006, life: 60 },
+  blast: { name: 'Fernangriff', cost: SIDE_COST, at: 19, next: 99, end: 38, dmg: 72, speed: .155, stun: 26, bstun: 17, push: .09, guard: 22, r: .56, home: .022, life: 95, hop: .062 },
 };
 
 // Szenen, die ein getroffener Spezialangriff auslöst, eine je Element.
@@ -80,7 +93,23 @@ export const CINE = {
 const QUICK = { hits: [34], a: [[152, 'S']], d: [[14, 0, 0, 0], [33, .1, .25, 0, 'o'], [52, 3.0, 1.0, 0, 'o'], [64, 4.0, 0, 0, 'i']] };
 const ULTRA = { hits: [54, 66, 78, 90, 102], a: [[22, 'S'], [48, -2.3, 3.2, 0, 'o'], [160, -2.3, 3.4, 0, 'l'], [182, -2.0, 0, 0, 'i']],
   d: [[12, 0, 0, 0], [44, 0, 1.3, 0, 'o'], [128, 0, 1.7, 0, 'l'], [138, 0, 1.6, 0], [148, .5, 0, 0, 'i']] };
-export const sceneFor = (id, level) => level === 1 ? QUICK : level === 3 ? ULTRA : CINES[id];
+export const sceneFor = (id, level, art) => art ? FINALES[art] : level === 1 ? QUICK : level === 3 ? ULTRA : CINES[id];
+// Waffen-Spezial: gleicher Takt wie Stufe 2 (Kamera, Aufprall), eigener Weg je Waffe. Zwischentreffer machen zusammen immer FINALE.sum, egal wie viele es sind.
+export const FINALE = { sum: 120, slam: 111, slamDmg: 130, end: 152 };
+export const FINALES = {
+  faust: { hits: [26, 32, 38, 44, 50, 56, 62, 82], a: [[18, 'S'], [25, -.75, 0, 0, 'o'], [64, -.65, 0, 0], [80, -.55, 2.3, 0, 'o'], [100, -.45, 3.2, 0, 'o'], [104, -.45, 3.2, 0], [111, -.35, .3, 0, 'i'], [126, -1, 0, 0, 'o'], [152, -1, 0, 0]],
+    d: [[24, 0, 0, 0], [64, .2, .25, 0, 'l'], [84, .15, 2.4, 0, 'o'], [103, .2, 2.7, 0, 'o'], [111, .4, 0, 0, 'i']] },
+  box: { hits: [28, 40, 54, 84], a: [[16, 'S'], [26, -.8, 0, -.35, 'o'], [32, -.8, 0, -.35], [39, -.8, 0, .35, 'o'], [46, -.75, 0, .2], [56, -.6, .5, 0, 'o'], [70, -1.9, 1.5, 0, 'o'], [88, -.6, 3.0, 0, 'o'], [103, -.5, 3.3, 0], [111, -.35, .3, 0, 'i'], [126, -1, 0, 0, 'o'], [152, -1, 0, 0]],
+    d: [[26, 0, 0, 0], [50, .1, .1, 0, 'l'], [84, .1, 2.5, 0, 'o'], [103, .15, 2.7, 0], [111, .4, 0, 0, 'i']] },
+  schwert: { hits: [30, 46, 62, 84], a: [[20, 'S'], [31, 2.0, .1, .1, 'o'], [38, 2.0, .1, .1], [48, -1.9, .8, -.1, 'o'], [54, -1.9, .8, -.1], [64, 1.8, 1.7, .1, 'o'], [84, -.5, 3.2, 0, 'o'], [103, -.5, 3.4, 0], [111, -.4, .3, 0, 'i'], [126, -1.1, 0, 0, 'o'], [152, -1.1, 0, 0]],
+    d: [[20, 0, 0, 0], [31, 0, .3, 0, 'o'], [47, 0, 1.0, 0, 'o'], [63, 0, 1.8, 0, 'o'], [84, .1, 2.5, 0, 'o'], [103, .15, 2.7, 0], [111, .5, 0, 0, 'i']] },
+  hammer: { hits: [30, 42, 56, 86], a: [[16, 'S'], [28, -1.25, 0, 0, 'o'], [58, -1.15, 0, 0], [82, -.7, 3.4, 0, 'o'], [104, -.6, 3.6, 0], [111, -.55, .4, 0, 'i'], [128, -1.1, 0, 0, 'o'], [152, -1.1, 0, 0]],
+    d: [[28, 0, 0, 0], [54, .1, .35, 0, 'o'], [80, .15, 2.7, 0, 'o'], [104, .2, 2.8, 0], [111, .4, 0, 0, 'i']] },
+  stab: { hits: [34, 52, 64, 76, 88], a: [[14, 'S'], [22, -1.3, 0, 0, 'o'], [35, -.2, 1.5, 0, 'o'], [47, 1.35, .7, 0, 'l'], [78, 1.3, 1.9, 0, 'l'], [92, .5, 3.4, 0, 'o'], [103, .5, 3.4, 0], [111, .55, .35, 0, 'i'], [126, 1.15, 0, 0, 'o'], [152, 1.15, 0, 0]],
+    d: [[32, 0, 0, 0], [50, .1, .8, 0, 'o'], [78, .1, 2.0, 0, 'l'], [92, .1, 2.6, 0, 'o'], [103, .1, 2.6, 0], [111, -.2, 0, 0, 'i']] },
+  bogen: { hits: [44, 58, 70, 82, 94], a: [[14, 'S'], [36, -2.8, 1.7, 0, 'o'], [54, -3.2, 2.3, .4, 'l'], [66, -3.2, 2.7, -.4, 'l'], [78, -3.1, 3.0, .3, 'l'], [104, -2.9, 3.3, 0, 'l'], [128, -2.6, 0, 0, 'i'], [152, -2.6, 0, 0]],
+    d: [[40, 0, 0, 0], [58, .2, .9, 0, 'o'], [94, .5, 2.2, 0, 'l'], [103, .5, 2.2, 0], [111, .7, 0, 0, 'i']] },
+};
 export const CINES = {
   fire:  { hits: [62, 72, 82, 100], a: [[38, 'S'], [58, -.32, 3.05, 0, 'o'], [108, -.32, 3.05, 0], [130, -.32, 0, 0, 'i']],
     d: [[10, 0, 0, 0], [52, .5, 3.2, 0, 'o'], [101, .5, 3.2, 0], [111, 1.2, 0, 0, 'i']] },
@@ -100,12 +129,12 @@ export const CINES = {
 
 // Welche Taste löst in welcher Haltung oder Richtung welchen Angriff aus?
 const MOVE_FOR = {
-  stand:  { punch: 'jab',    kick: 'kick',  special: 'special' },
-  fwd:    { punch: 'fpunch', kick: 'fkick', special: 'special' },
-  up:     { punch: 'upunch', kick: 'ukick', special: 'special' },
-  back:   { punch: 'bpunch', kick: 'bkick', special: 'special' },
-  down:   { punch: 'upper',  kick: 'sweep', special: 'special' },
-  air:    { punch: 'apunch', kick: 'akick' },
+  stand:  { punch: 'jab',    kick: 'kick',  special: 'special', rush: 'rush', quake: 'quake' },
+  fwd:    { punch: 'fpunch', kick: 'fkick', special: 'special', rush: 'rush', quake: 'quake' },
+  up:     { punch: 'upunch', kick: 'ukick', special: 'special', rush: 'rush', quake: 'quake' },
+  back:   { punch: 'bpunch', kick: 'bkick', special: 'special', rush: 'rush', quake: 'quake' },
+  down:   { punch: 'upper',  kick: 'sweep', special: 'special', rush: 'rush', quake: 'quake' },
+  air:    { punch: 'apunch', kick: 'akick', rush: 'rush', quake: 'quake' },
 };
 export const moveFor = (weapon, stance, button) => { const id = MOVE_FOR[stance][button]; return id && armed(weapon, id); };
 

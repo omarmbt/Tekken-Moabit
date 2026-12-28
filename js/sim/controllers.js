@@ -1,7 +1,7 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
 import { IN, FLIP, dirBits, distance, levelOf, side as teamSide, sceneOf, duelOf } from './fight.js';
-import { MOVES, SHOTS, warnOf } from '../data/moves.js';
+import { MOVES, SHOTS, SIDE_COST, artOf, warnOf } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
 
@@ -75,11 +75,11 @@ export function npcController(level, seed = 7) {
         climb--; if (f.state === 'fly' || (f.y <= 0 && climb < 40)) climb = 0; else return IN.JUMP | (dist > .9 ? go(1, 0) : 0);
       }
       if (f.state === 'fly') {
-        if (!flier && f.y < 1) return IN.DODGE;
+        if (!flier) return IN.SINK; // unten geht es weiter
         if (rest > 0) rest -= 1;
         const near = dist < 1.2 && Math.abs(dy) < .75; if (near && rest <= 0) { rest = between(L.rest) * .7; return press(rnd() < .55 ? IN.PUNCH : IN.KICK); }
         // auf gleiche Höhe steuern und dranbleiben, sonst leicht umkreisen
-        return (near ? go(.15, side) : go(1, dist < 2 ? side * .3 : 0)) | (dy > .2 ? IN.JUMP : dy < -.2 ? IN.DODGE : 0);
+        return (near ? go(.15, side) : go(1, dist < 2 ? side * .3 : 0)) | (dy > .3 ? IN.RISE : dy < -.3 ? IN.SINK : 0);
       }
       if (flier && f.y <= 0 && ['idle', 'walk', 'run', 'block'].includes(f.state) && guard <= 0 && above > L.chase) {
         if (f.fly > 160 && (dy > 1.3 || o.state === 'fly')) { climb = 60; return 0; }
@@ -95,7 +95,7 @@ export function npcController(level, seed = 7) {
       // Laufende Kombo
       if (f.state === 'attack') {
         const m = MOVES[f.move];
-        if (f.connected && ready && !m.energy && rnd() < L.special * .3) return press(IN.SPECIAL);
+        if (f.connected && (ready || artOf(f)) && !m.cine && !m.cost && rnd() < L.special * .3) return press(IN.SPECIAL);
         if (string && at < string.length && (f.connected || m.hop) && f.sf >= m.start + 2) { if (rnd() < L.combo) return press(BIT[string[at++]]); string = null; }
         return 0;
       }
@@ -104,7 +104,7 @@ export function npcController(level, seed = 7) {
       if (o.state !== 'airhit') air = 0;
 
       // Verteidigung: einmal pro Angriff entscheiden
-      if (o.state === 'attack' && Math.abs(dy) < 1.6 && dist < MOVES[o.move].reach + .7) {
+      if (o.state === 'attack' && Math.abs(dy) < 1.6 && dist < (MOVES[o.move].range || MOVES[o.move].reach) + .7) {
         const id = s.frame - o.sf;
         if (seen !== id && o.sf >= Math.min(L.late, MOVES[o.move].start - 2)) {
           // Rot leuchtende Angriffe zerren am Block oder packen zu: denen weichen gute Gegner lieber aus
@@ -126,7 +126,14 @@ export function npcController(level, seed = 7) {
       if (s.arm && f.uses < 0 && s.arm.t > 10 && L.item > .15 && (dist > 1.4 || o.state !== 'attack')) { const dx = s.arm.x - f.x, dz = s.arm.z - f.z, k = Math.sqrt(dx * dx + dz * dz) || 1; if (k < distance(o, s.arm) + .8 + L.smart) return dirBits(dx / k, dz / k); }
       if (rest > 0) rest -= f.power > 0 ? 2 : 1;
       if (--sideT < 0) { sideT = 40 + rnd() * 80; side = rnd() < .5 ? 1 : -1; if (rnd() < .4) side = 0; }
+      // Nebenfähigkeiten: Sturm über mittlere Strecke, Fernangriff von weit weg, Druckwelle wenn es eng wird. Wer kurz vor einer Stufe steht, spart lieber.
+      if (rest <= 0 && f.energy >= SIDE_COST && f.energy % 100 < 100 - 25 * L.smart && o.state !== 'flip') {
+        const near = s.f.filter((q, k) => k !== i && q.hp > 0 && !q.bag && !q.out && teamSide(s, k) !== teamSide(s, i) && distance(f, q) < 2.1).length, q = rnd();
+        if (dist > 1.7 && dist < 3 && q < L.ki * .02) { rest = between(L.rest); return press(IN.RUSH); } if (dist > 3.4 && q < L.ki * .015) { rest = between(L.rest) * .5; return press(IN.FAR); }
+        if (dist < 1.9 && q < L.ki * (near > 1 ? .12 : .02)) { rest = between(L.rest); return press(IN.QUAKE); }
+      }
       if (rest <= 0) {
+        if (artOf(f) && dist < 1.9 && rnd() < L.special * .3) { rest = between(L.rest); return press(IN.SPECIAL); }
         if (ready && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
         if (dist > 1.15) { if (dist > 1.9 && dist < 2.6 && rnd() < .004) return IN.JUMP | go(1, 0); return go(1, side * .25); }
         if (dy > 1.2) return go(.3, side || 1); // noch zu hoch, abwarten

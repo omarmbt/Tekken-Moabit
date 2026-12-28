@@ -1,10 +1,11 @@
 // Zeigt eine Figur und bewegt ihre Gelenke. Liest den Kampfzustand nur, verändert ihn nie.
 import * as THREE from 'three';
 import { outlineMaterial } from './build.js';
-import { poseFor, poseTime, flipLift, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
+import { poseFor, poseTime, flipLift, sideLift, blendTime, gripFor, runLift, SIZE, J, OX, RY } from './poses.js';
 import { Motion } from './motion.js';
 import { Ragdoll } from './ragdoll.js';
 import { Strike, reactionOf } from './impact.js';
+import { FINALES, MOVES, SHOTS } from '../data/moves.js';
 import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
@@ -72,8 +73,9 @@ export class FighterView {
 
   // f = Zustand, p = zwischen zwei Schritten geglättete Position, dt = Sekunden, shake = Zittern beim Trefferstopp
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
-  update(f, p, sub, time, dt, shake, camYaw, el, level = 2) {
-    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.pose = this.look.pose; L.art = this.look.art;
+  // fin = Waffe, deren Waffen-Spezial gerade als Szene läuft, sonst null
+  update(f, p, sub, time, dt, shake, camYaw, el, level = 2, fin = null) {
+    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.fin = fin; L.pose = this.look.pose; L.art = this.look.art;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;
@@ -94,7 +96,7 @@ export class FighterView {
 
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(off[0], n[0] === 'a' ? -this.len.ankle : off[1], off[2]).applyMatrix4(this.nodes[n].matrixWorld).y - r);
-    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : 0), 0); this.root.updateMatrixWorld(true);
+    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : sideLift(f, f.sf + sub)), 0); this.root.updateMatrixWorld(true);
     const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub);
     if (this.fresh) { this.fresh = false; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
@@ -116,13 +118,13 @@ export class FighterView {
   }
   // Zweite Hand an die Waffe legen (zwei Gelenke, Lösung über den Kosinussatz), beim Bogen die Sehne ziehen
   secondHand(f, dt) {
-    const { up: UP, fore: FORE } = this.len, w = this.weapon, bow = w === 'bogen', want = (bow || GRIP[w] !== undefined) ? gripFor(f) : 0, N = this.nodes; this.ik += (want - this.ik) * (1 - Math.exp(-dt * 22)); if (dt > .5) this.ik = want;
+    const { up: UP, fore: FORE } = this.len, w = this.weapon, bow = w === 'bogen', fin = f.state === 'cineA' && this.loc.fin, want = (bow || GRIP[w] !== undefined) ? fin && !bow ? 1 : gripFor(f) : 0, shotAt = fin && bow ? FINALES.bogen.hits.find(h => f.sf >= h - 9 && f.sf < h) ?? (f.sf >= 100 && f.sf < 110 ? 110 : 0) : 0, N = this.nodes; this.ik += (want - this.ik) * (1 - Math.exp(-dt * 22)); if (dt > .5) this.ik = want;
     if (bow) {
-      const pulling = (f.state === 'shoot' && f.shot === 'arrow' && f.sf < 17) || (f.state === 'attack' && MOVES_HOOK(f) && f.sf < 13), goal = pulling ? Math.min(1, f.sf / 11) : 0; this.draw = pulling ? goal : Math.max(0, this.draw - dt * 14);
+      const pulling = (f.state === 'shoot' && f.shot === 'arrow' && f.sf < 17) || (f.state === 'attack' && MOVES_HOOK(f) && f.sf < 13) || f.state === 'shoot' && f.shot === 'blast' && f.sf > 9 && f.sf < SHOTS.blast.at || shotAt > 0, goal = pulling ? Math.min(1, (shotAt ? f.sf - shotAt + 9 : f.shot === 'blast' && f.state === 'shoot' ? f.sf - 9 : f.sf) / (shotAt || f.state === 'shoot' && f.shot === 'blast' ? 7 : 11)) : 0; this.draw = pulling ? goal : Math.max(0, this.draw - dt * 14);
       const P = this.string.geometry.attributes.position; v1.set(.735, .125, 0).applyMatrix4(N.wp.matrixWorld).toArray(P.array, 0); v2.set(0, .15 + this.draw * .42, 0).applyMatrix4(N.wp.matrixWorld).toArray(P.array, 3); v1.set(-.735, .125, 0).applyMatrix4(N.wp.matrixWorld).toArray(P.array, 6); P.needsUpdate = true;
       this.nock.visible = pulling && this.root.visible; if (pulling) { this.nock.position.copy(v2); v3.set(0, -.2, 0).applyMatrix4(N.wp.matrixWorld).sub(v2).normalize(); this.nock.quaternion.setFromUnitVectors(v4.set(1, 0, 0), v3); }
     }
-    const amount = bow ? this.ik * Math.min(1, this.draw * 3) : this.ik; if (amount < .02) return;
+    const amount = bow ? Math.max(this.ik, shotAt ? 1 : 0) * Math.min(1, this.draw * 3) : this.ik; if (amount < .02) return;
     const [S, E, H] = bow ? [N.sr, N.er, N.handR] : [N.sl, N.el, N.handL], inv = m1.copy(N.ch.matrixWorld).invert();
     const grip = (bow ? v1.set(0, .15 + this.draw * .42, 0) : v1.set(GRIP[w], 0, 0)).applyMatrix4(N.wp.matrixWorld).applyMatrix4(inv), axis = v2.set(1, 0, 0).transformDirection(m2.multiplyMatrices(inv, N.wp.matrixWorld)), from = v3.copy(S.position);
     const dir = v4.copy(grip).sub(from), full = dir.length(); dir.normalize(); const d = Math.min(UP + FORE - .004, Math.max(.12, full - HAND * .8));
@@ -144,7 +146,7 @@ export class FighterView {
     A.needsUpdate = C.needsUpdate = true; this.trailMesh.visible = this.root.visible;
   }
   weaponTrail(f, dt, t) {
-    const T = this.trail, e = EDGE[this.weapon], on = e && f.state === 'attack' && f.move.includes('_') && f.sf > 2, still = on && t === T.at; T.at = t; T.on = on ? 1 : Math.max(0, T.on - dt * 7);
+    const T = this.trail, e = EDGE[this.weapon], on = e && (f.state === 'attack' && (f.move.includes('_') || MOVES[f.move].cost) && f.sf > 2 || f.state === 'cineA' && !!this.loc.fin), still = on && t === T.at; T.at = t; T.on = on ? 1 : Math.max(0, T.on - dt * 7);
     if (!e || T.on <= 0 || dt <= 0) { if (T.pts.length && T.on <= 0) T.pts.length = 0; this.trailMesh.visible = false; return; }
     if (!still) T.pts.unshift([v1.set(e[0], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray(), v2.set(e[1], 0, 0).applyMatrix4(this.nodes.wp.matrixWorld).toArray()]); T.pts.length = Math.min(T.pts.length, 9);
     const P = this.trailMesh.geometry.attributes.position, C = this.trailMesh.geometry.attributes.color, c = this.trailCol;

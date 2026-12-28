@@ -9,7 +9,7 @@ const baseOf = m => m.pose || m.base;
 const HITS = {
   jab: ['hd', .08, 'kopf', .25], cross: ['hd', .07, 'kopf', -.55], hook: ['hd', .06, 'dreh', 1], upper: ['hd', .0, 'hoch', -.3], fpunch: ['hd', .04, 'dreh', -1], upunch: ['hd', .16, 'runter', -.2], bpunch: ['hd', .08, 'dreh', -1],
   kick: ['sp', .08, 'bauch', -.5], kick2: ['ch', .06, 'dreh', -.7], high: ['hd', .08, 'dreh', -1], spin: ['ch', .1, 'dreh', -1], fkick: ['sp', .1, 'bauch', 0], ukick: ['hd', .14, 'runter', 0], bkick: ['sp', .1, 'bauch', 0], knee: ['sp', .04, 'bauch', 0],
-  sweep: ['kl', -.2, 'bauch', -.6], apunch: ['hd', .05, 'runter', -.3], akick: ['ch', .1, 'kopf', -.3], tornado: ['ch', .12, 'dreh', -1], throw: ['ch', 0, 'bauch', 0],
+  sweep: ['kl', -.2, 'bauch', -.6], apunch: ['hd', .05, 'runter', -.3], akick: ['ch', .1, 'kopf', -.3], tornado: ['ch', .12, 'dreh', -1], throw: ['ch', 0, 'bauch', 0], rush: ['ch', .1, 'bauch', -.3], quake: ['kl', -.1, 'bauch', 0], art: ['ch', .1, 'hoch', -.4],
 };
 const infoOf = id => { const m = MOVES[id]; return m && (HITS[m.weapon ? baseOf(m) : id] || HITS[m.base]); };
 export const reactionOf = id => { const h = infoOf(id); return h ? { kind: h[2], turn: h[3] } : { kind: 'kopf', turn: 0 }; };
@@ -40,7 +40,7 @@ export class Strike {
   // Läuft nach allen anderen Bewegungen. foe = Figur des Gegners oder null
   update(view, f, foe, time) {
     const N = view.nodes; if (this.scaled) { N[this.scaled].scale.setScalar(1); this.scaled = null; } this.limb = null;
-    if (f.state !== 'attack') { this.hold = this.arm = null; return; } const m = MOVES[f.move], free = !m.weapon || m.weapon === 'faust' || m.weapon === 'box'; if (this.move !== f.move || time < this.lastT) { this.hold = null; this.arm = null; } this.move = f.move; this.lastT = time; if (!free || m.fx || m.hop || m.grab || !m.limb) return;
+    if (f.state !== 'attack') { this.hold = this.arm = null; return; } const m = MOVES[f.move], free = !m.weapon || m.weapon === 'faust' || m.weapon === 'box'; if (this.move !== f.move || time < this.lastT) { this.hold = null; this.arm = null; } this.move = f.move; this.lastT = time; if (!free || (m.cost || m.art) && !['faust', 'box'].includes(f.weapon) || m.round || m.fx || m.hop || m.grab || !m.limb) return;
     const id = m.weapon ? m.base : f.move, end = m.start + m.active, power = m.knock || m.launch ? 1 : .6;
     // Je nach Kampfstil schlägt mal die eine, mal die andere Hand: im Moment des Treffers zählt die, die näher am Ziel ist
     const key = (view.look?.art || '') + f.move; if (m.limb !== 'footR') this.arm ||= USED.get(key); else this.arm = m.limb; if (!this.arm && time < m.start - .8) return;

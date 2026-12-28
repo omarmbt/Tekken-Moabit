@@ -1,11 +1,12 @@
 // Anzeige über dem Spiel. Ändert die Seite nur, wenn sich ein Wert geändert hat.
 import { ELEMENTS, mixName } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
-import { MOVES } from '../data/moves.js';
-import { SHOTS } from '../data/moves.js';
+import { MOVES, SHOTS, SIDE_COST, ART_NAMES, artOf } from '../data/moves.js';
 import { STREETS } from '../sim/mission.js';
 import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
+// Name eines Spezialangriffs: Stufe des Elements oder Waffen-Spezial
+export const cineName = e => e.art ? `${ELEMENTS[e.id].name}-${ART_NAMES[e.art]}` : ELEMENTS[e.id].moves[e.level - 1];
 
 export class Hud {
   constructor(s) {
@@ -17,13 +18,13 @@ export class Hud {
   event(e, s) {
     // Zu viert: Spezialangriffe der anderen nur als kleine Zeile, das große Banner gehört den Beteiligten
     const me = this.me, out = this.n > 2 && ['cine', 'team', 'duel'].includes(e.type) && ![e.who, e.to, e.mate].includes(this.watch ? -1 : eyeOf(s, me));
-    if (out) { const n = i => (FIGHTERS[s.f[i].id] || FIGHTERS.riko).name; this.note(e.type === 'duel' ? `Strahlenduell: ${n(e.who)} gegen ${n(e.to)}` : `${n(e.who)}: ${e.type === 'team' ? mixName(e.id, e.id2) : ELEMENTS[e.id].moves[e.level - 1]}`, side(s, e.who) === side(s, me), true); return; }
+    if (out) { const n = i => (FIGHTERS[s.f[i].id] || FIGHTERS.riko).name; this.note(e.type === 'duel' ? `Strahlenduell: ${n(e.who)} gegen ${n(e.to)}` : `${n(e.who)}: ${e.type === 'team' ? mixName(e.id, e.id2) : cineName(e)}`, side(s, e.who) === side(s, me), true); return; }
     if (e.type === 'street') this.banner(STREETS[e.n].name, '#ffd21f'); if (e.type === 'cleared' && !e.last) this.banner('Weiter nach rechts!', '#7dffb0'); if (e.type === 'cleared' && e.last) this.banner('Moabit gehört euch!', '#7dffb0'); if (e.type === 'arrive' && e.boss) this.banner(FIGHTERS[s.f[e.who].id].name + '!', '#ff6a4a');
     if (e.type === 'helped') this.note(e.who === me ? 'Weiter geht es!' : `${(FIGHTERS[s.f[e.who].id] || FIGHTERS.riko).name} steht wieder`, true); if (e.type === 'beaten') this.banner('Geschlagen!', '#ff6a4a');
-    if (e.type === 'cine' || (e.type === 'power' && e.who === me)) { const el = ELEMENTS[e.id || this.el]; this.banner(e.id ? el.moves[e.level - 1] : el.name + '-Aura!', el.light); }
+    if (e.type === 'cine' || (e.type === 'power' && e.who === me)) { const el = ELEMENTS[e.id || this.el]; this.banner(e.id ? cineName(e) : el.name + '-Aura!', el.light); }
     if (e.type === 'round') this.banner(e.last ? 'Letzte Runde' : 'Runde ' + e.n); if (e.type === 'go') { this.banner('Kampf!', '#ff6a4a'); $('ko').classList.remove('show'); this.koT = 0; } if (e.type === 'time') this.banner(e.who < 0 ? 'Unentschieden' : 'Zeit um!');
     if (e.type === 'rage') this.banner(e.who === me ? 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech') this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'duel') this.banner('Strahlenduell!', '#ffffff');
-    if (e.type === 'cine' && e.who === me) this.special = ELEMENTS[e.id].moves[e.level - 1];
+    if (e.type === 'cine' && e.who === me) this.special = cineName(e); if (e.type === 'poor' && e.who === me && !this.watch) this.note(`Zu wenig Energie, du brauchst ${SIDE_COST}`);
     if (e.type === 'hit' && e.who === me) {
       $('move').textContent = e.move === 'special' ? this.special : (e.surge ? ELEMENTS[this.el].name + ' + ' : '') + (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); c.dataset.heat = e.combo >= 6 ? 2 : e.combo >= 3 ? 1 : 0;
@@ -44,8 +45,8 @@ export class Hud {
     const B = document.body.classList, btn = $('btnSpecial'), all = q => [...document.querySelectorAll(q)], bars = all('#hud .bar'), guards = all('#hud .guard'), keys = all('#controls .btn'), cls = (L, c, on) => L.forEach(e => e.classList.toggle(c, on)), level = (n, fill) => { btn.dataset.level = n; btn.style.setProperty('--fill', fill); }, size = k => { for (const id of ['hp0', 'hp1', 'gh0', 'gh1', 'en0', 'en1', 'gd0', 'gd1', 'flyfill']) $(id).style.transform = `scaleX(${k})`; };
     const steps = [
       () => { level(0, '0deg'); size(1); cls(guards, 'show', true); cls([$('combo'), $('last'), $('flybar')], 'show', true); $('hits').textContent = '1234567890'; this.banner('Runde 1'); },
-      () => { level(1, '120deg'); size(.6); cls(bars, 'hard', true); cls([$('combo')], 'bump', true); cls(keys, 'on', true); $('gh0').style.transform = $('gh1').style.transform = 'scaleX(.8)'; },
-      () => { level(2, '240deg'); size(.2); cls(bars, 'hard', false); cls(bars, 'ouch', true); cls(guards, 'low', true); cls(keys, 'on', false); $('duel').hidden = $('mark').hidden = false; $('eff').className = 'show good'; },
+      () => { level(1, '120deg'); size(.6); cls(bars, 'hard', true); cls([$('combo')], 'bump', true); cls(keys, 'on', true); btn.classList.add('art', 'side'); B.add('flying'); $('controls').dataset.pull = 'x'; $('gh0').style.transform = $('gh1').style.transform = 'scaleX(.8)'; },
+      () => { level(2, '240deg'); size(.2); cls(bars, 'hard', false); cls(bars, 'ouch', true); cls(guards, 'low', true); cls(keys, 'on', false); btn.classList.remove('art', 'side'); B.remove('flying'); $('controls').dataset.pull = ''; $('duel').hidden = $('mark').hidden = false; $('eff').className = 'show good'; },
       () => { level(3, '360deg'); size(.01); cls(bars, 'ouch', false); $('ko').classList.add('show'); this.banner('Kampf!', '#ff6a4a'); },
       () => { size(0); level(0, '40deg'); },
     ];
@@ -97,8 +98,9 @@ export class Hud {
     const ammo = Math.floor(me.energy / SHOTS.ki.cost); if (this.last.am !== ammo) { this.last.am = ammo; $('kin').textContent = ammo; $('btnKi').classList.toggle('empty', !ammo); }
     const lv = levelOf(me), fill = (lv === 3 ? 360 : me.energy % LEVEL_ENERGY / LEVEL_ENERGY * 360).toFixed(0) + 'deg';
     if (this.last.fill !== fill) { this.last.fill = fill; $('btnSpecial').style.setProperty('--fill', fill); }
+    const art = !!artOf(me), side = me.energy >= SIDE_COST, up = !!me.flying; if (this.last.art !== art) { this.last.art = art; $('btnSpecial').classList.toggle('art', art); this.last.lv = -1; } if (this.last.side !== side) { this.last.side = side; $('btnSpecial').classList.toggle('side', side); } if (this.last.up !== up) { this.last.up = up; document.body.classList.toggle('flying', up); }
     const cine = !!sceneOf(s, eye); if (this.last.cine !== cine) { this.last.cine = cine; document.body.classList.toggle('cine', cine); }
-    if (this.last.lv !== lv) { this.last.lv = lv; $('btnSpecial').dataset.level = lv; $('speclv').textContent = lv ? 'Stufe ' + lv : ''; }
+    if (this.last.lv !== lv) { this.last.lv = lv; $('btnSpecial').dataset.level = lv; $('speclv').textContent = art ? 'Waffe!' : lv ? 'Stufe ' + lv : ''; }
     S.forEach((n, i) => { const l = levelOf(s.f[n]); if (this.last['l' + i] !== l) { this.last['l' + i] = l; $('en' + i).parentNode.dataset.level = l; $('lv' + i).textContent = l || ''; } });
     if (this.koT > 0 && (this.koT -= dt) <= 0) $('ko').classList.remove('show');
   }
