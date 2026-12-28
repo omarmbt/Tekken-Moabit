@@ -165,7 +165,7 @@ export class View {
   impact(e, s) {
     const f = s.f[e.who], to = e.to ?? 1 - e.who, A = this.views[e.who], D = this.views[to]; if (!f || !A || !D) return e; const block = e.type !== 'hit', body = !e.kind && e.move !== 'special' && e.move !== 'throw'; let at = e;
     if (body) { const p = contact(e.move, A, D, new THREE.Vector3()); if (p && Math.hypot(p.x - e.x, p.z - e.z) < .7 && Math.abs(p.y - e.y) < 1) { if (block) p.lerp(new THREE.Vector3(e.x, e.y, e.z), .35); at = { ...e, x: p.x, y: p.y, z: p.z }; A.landed(p, e.power); } }
-    if (!block) D.struck(e.kind ? 'jab' : e.move, e.power, A);
+    if (!block) D.struck(e.kind || e.riese ? 'jab' : e.move, e.riese ? 1 : e.power, A);
     if (this.shakeOn && body) { const k = Math.min(16, e.power) * (block ? .35 : 1), side = Math.sign(f.fx * this.fx.rx + f.fz * this.fx.rz) || 1; this.kick.x += f.fx * k * .0055; this.kick.z += f.fz * k * .0055; this.kick.y -= k * .0016; if (k >= 9) this.roll = -side * k * .0014; }
     if (!block && e.power >= 9) this.zoom = Math.max(this.zoom, Math.min(1, e.power / 15)); return at;
   }
@@ -184,7 +184,7 @@ export class View {
     if (['hit', 'block', 'break'].includes(e.type)) e = this.impact(e, s); if (e.type === 'hit' && e.ko && !sceneOf(s, eyeOf(s, this.me ?? 0)) && !s.free && !s.q && !s.r && s.f.every((q, i) => (i ^ (e.to ?? 1 - e.who)) & 1 || q.hp <= 0)) this.koT = 1.5; // erst wenn das ganze Team liegt
     const f = s.f[e.who], to = e.to ?? 1 - e.who, el = f && ELEMENTS[f.el]; // Item-Ereignisse gehören zu keinem Kämpfer
     if (e.type === 'slam') this.smash(e.x, e.z, [0, 1.6, 2.4, 4][e.level]); else if (e.type === 'fence') this.smash(e.x, e.z, 1.25); else if (e.type === 'fizzle') this.smash(e.x, e.z, .9); else if (e.type === 'land' && e.hard) this.smash(f.x, f.z, .9);
-    if (e.type === 'parry') { this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .7, grow: 3, life: .2 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 2.4, '#fff3c0', .2); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
+    if (e.type === 'parry') { this.fx.klirr(e); this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .55, grow: 2, life: .16 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 1.3, '#fff3c0', .16); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
     if (e.type === 'free') { this.fx.ring(f.x, f.z, '#ffffff', .4, 10, .4); this.fx.ring(f.x, f.z, el.light, .3, 6, .5); this.fx.glow(f.x, 1.1, f.z, 2.6, '#dff1ff', .22); this.fx.dust(f.x, f.z, 8); this.shake = Math.max(this.shake, .06); return; }
     if (e.type === 'quakehit') { const mine = [e.who, f.tg].includes(eyeOf(s, this.me ?? 0)); quakeFx(this.fx, f.el, el, e.x, e.z, MOVES.quake.round); this.dent(e.x, e.z, 0, f.el); if (mine) this.shake = Math.max(this.shake, .11); return; }
     if (e.type === 'rush' || e.type === 'quake') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.dust(f.x, f.z, 5); return; }
@@ -254,6 +254,10 @@ export class View {
   warn(i, f) {
     const m = MOVES[f.move], w = warnOf(m); if (!w || f.tell === undefined) return; const u = (f.sf + f.tell) / (m.start + f.tell), red = w === 'dodge', V = this.views[i];
     if (!red && u < .25) return; for (const n of m.grab ? ['handL', 'handR'] : [m.limb === 'footR' ? 'ar' : m.limb]) { const p = V.limbPosition(n, this.v); this.fx.glow(p.x, p.y, p.z, red ? .75 + u * .55 : .5 * Math.sin(Math.PI * Math.min(1, u)) + .15, red ? '#ff1e10' : '#e8f4ff', .05, 5); if (red) this.fx.glow(p.x, p.y, p.z, .3 + u * .2, '#ff6a50', .05, 5); }
+  }
+  // Glanzpunkt: läuft kurz vor dem Treffer an der Klinge entlang bis zur Spitze. Ist er vorn, ist der Moment für den perfekten Block
+  glanz(i, f) {
+    const m = MOVES[f.move], u = (f.sf - m.start + 16) / 11, B = u >= 0 && u <= 1.25 && !m.riese && warnOf(m) !== 'dodge' && this.blade(i, f.weapon); if (!B) return; const k = Math.min(1, u), p = this.v.copy(B[0]).lerp(B[1], k); this.fx.glow(p.x, p.y, p.z, .22 + .3 * k, '#f4fbff', .05, 6); if (u > .8 && !this.calm) this.fx.spawn('ray', { x: p.x, y: p.y, z: p.z, size: .05, grow: .1, aspect: 9, life: .07, rot: .5, color: '#ffffff', add: true });
   }
   // Aura-Teilchen rund um den Körper, passend zum Element
   power(i, f, k = 1) {
@@ -453,7 +457,7 @@ export class View {
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose === 'sign' ? 'sign' : this.menu.pose ? 'win' : 'hero', sf: this.menu.pose === 'sign' ? (this.time - (this.menu.t0 ??= this.time)) * 60 % 170 : this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || Kp || f, pos[i], Kp || s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
       if (f.safe > 0 && !this.menu && !scene && (this.calm || f.safe % 12 > 5)) this.views[i].flash = Math.max(this.views[i].flash, this.calm ? .16 : .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show, f.form > 0);
-      if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);
+      if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) { this.warn(i, f); this.glanz(i, f); }
       if (f.state === 'broken') this.fx.dizzy(this.views[i].nodes.hd.localToWorld(this.v.set(0, .06, 0)), this.time);
       if (f.state === 'attack' && MOVES[f.move].fx && f.sf < MOVES[f.move].start + 8) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el]; this.fx.glow(p.x, p.y, p.z, f.sf > 12 ? .8 : .5, el.color); this.aura(i, f, 1.8); }
     });
@@ -479,6 +483,7 @@ export class View {
     const riese = !!s.q?.boss && !this.menu, weitest = riese ? 19 : 16.5, fit = Math.max(0, (weitest * tan * this.cam.aspect - 1.1) / Math.max(1, sep) - .5), four = s.f.length > 2 && !s.free, lean = this.me === 0 || this.me === 1 || four && this.me >= 0 ? Math.min(fit, .24 * Math.min(1, Math.max(0, sep - 1.2) / 2.5)) : 0, wa = .5 + (this.me === 1 && !four ? -lean : lean);
     let want = Math.min(weitest, Math.max(((riese ? 7.2 : 2.95) + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep * (1 + 2 * lean) + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))); const k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
     if (four && !this.menu) { let far = 0; if (!this.ruhig) s.f.forEach((f, i) => { if (f.hp > 0 && (!s.q?.welt || Math.hypot(pos[i].x - A.x, pos[i].z - A.z) < 7) && !(s.r && Math.hypot(pos[i].x - A.x, pos[i].z - A.z) > 5)) far = Math.max(far, Math.abs((pos[i].x - this.cx) * this.fx.rx + (pos[i].z - this.cz) * this.fx.rz)); }); want = Math.max(want, Math.min(riese ? 15 : 11.5, (2 * far + 1.4) / (2 * tan * this.cam.aspect))); if (!mine && s.cines.length) want = Math.min(12.5, want * 1.18); } // die anderen beiden möglichst mit ins Bild
+    if (K?.riese && !K.free) want *= K.p === 'wait' ? .88 : .7; // am Riesen hoch: nah heran
     if (this.low) want = want * 1.3; if (this.ruhig) want = 8.6; this.weitsicht = (this.weitsicht || 0) + ((this.ruhig ? 1 : 0) - (this.weitsicht || 0)) * (1 - Math.exp(-dt * 1.6)); // in Ruhe schaut die Kamera höher, damit man die Häuser sieht
     this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = this.calm ? 0 : Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);

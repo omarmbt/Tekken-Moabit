@@ -13,5 +13,11 @@ export const cleanGut = o => ({ n: int(o?.n, 99999), day: String(o?.day ?? '').s
 export const bekannt = g => Math.min(WEISHEITEN.length, g.n); // so viele Sätze hat man schon gesammelt
 // Gute Tat buchen. neu = der Sensei hat dazu einen neuen Satz, lohn = es gibt noch eine Belohnung
 export function guteTat(g, day) { if (g.day !== day) { g.day = day; g.heute = 0; } const neu = g.n < WEISHEITEN.length, lohn = g.heute < GUTES.proTag; g.n++; g.heute++; return { neu, lohn }; }
+// Kurzer Satz nach einer Niederlage (Ergebnis-Bildschirm): macht Mut oder gibt einen Rat, den man sofort ausprobieren kann
+export const TROST = [
+  'Verloren heißt: Du weißt jetzt mehr als vorher.', 'Warte auf seinen Schlag. Weich erst aus, wenn er fast da ist.', 'Einmal fallen ist kein Fehler. Liegen bleiben wäre einer.', 'Du warst schnell. Sei beim nächsten Mal ruhig.', 'Leuchtet seine Hand weiß, dann halte den Block bereit.', 'Auch ich habe öfter verloren als gewonnen.',
+  'Atme durch. Der nächste Kampf fängt bei null an.', 'Drück weniger und schau mehr hin.', 'Ein starker Gegner zeigt dir, woran du üben kannst.', 'Nimm dir eine Sache vor, nicht alle auf einmal.', 'Leuchtet es rot, spring zur Seite. Dann bist du dran.', 'Gib deinem Gegner Anerkennung, dann lernst du von ihm.',
+];
+export const trost = n => TROST[n % TROST.length];
 // Was der Sensei zur Prüfung sagt
 export const SPRUCH = { start: 'Zeig mir, was du geübt hast.', ja: 'Gut gemacht. Diese Technik gehört jetzt dir.', nein: 'Noch nicht. Atme durch und versuch es noch einmal.' };

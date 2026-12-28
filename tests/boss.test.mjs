@@ -69,3 +69,15 @@ test('Riesen-Training im Raum: Spezial und Aura gelten für alle Freunde, fremde
   for (const all of [true, false]) { const s = ueben({ fill: 2, aura: true, all }, 'nacht', 3); for (let t = 0; t < 200; t++) step(s); s.f.slice(0, 3).forEach((f, i) => { assert.equal(f.energy >= 200, all || !i); assert.equal(f.power > 0, all || !i); }); assert.ok(!(s.f[3].power > 0)); }
   const t = cleanTrain({ boss: 'toString', bact: 'x', bmove: 'jab', fill: 9, weap: '<b>', hurt: 1 }); assert.deepEqual([t.boss, t.bact, t.bmove, t.fill, t.weap, t.hurt], ['beton', 'fight', 'b_smash', 3, '', true]);
 });
+// ---- Am Riesen hoch (klettern.js) ----
+import { KLETTER } from '../js/sim/klettern.js';
+import { KONTER, konterOf } from '../js/sim/konter.js';
+const klettern = (every, o = {}) => { const s = live(o.n || 1, o.boss), k = s.q.n; s.f[0].weapon = o.w || 'faust'; s.f[k].x = s.f[0].x + 3; s.f[k].z = s.f[0].z; zone(s); const ev = []; let c = 0, top = 0; for (let t = 0; t < 500; t++) { const q = konterOf(s, 0); step(s, o.block ? t >= 26 && !q && t < 34 ? IN.BLOCK : q && q.t > KONTER.deaf - (q.p === 'wait' ? 0 : 99) && c++ % every === 0 ? IN.PUNCH : 0 : t === 22 ? IN.DODGE : q && q.t > KONTER.deaf - (q.p === 'wait' ? 0 : 99) && c++ % every === 0 ? IN.PUNCH : 0); ev.push(...s.events); top = Math.max(top, s.f[0].y); s.f[k].cool = 1e9; if (o.look) o.look(s, t); } return { s, ev, top, H: ev.filter(e => e.type === 'hit' && e.konter) }; };
+test('Am Riesen hoch: perfekt ausgewichen, hochgerannt, oben draufgeschlagen, sicher gelandet', () => {
+  const D = new Set(); for (const boss in BOSSE) for (const w of ['faust', 'hammer', 'bogen']) { const r = klettern(4, { boss, w }); assert.equal(r.ev.filter(e => e.type === 'konter').length, 1); assert.equal(r.H.length, KLETTER.max + 1); assert.ok(r.top > 2.5, String(r.top)); assert.equal(r.s.konter.length, 0); assert.equal(r.s.f[0].hp, 1000); assert.equal(r.s.f[0].y, 0); assert.notEqual(r.s.f[1].state, 'kontD'); D.add(r.H.reduce((n, e) => n + e.dmg, 0)); } assert.equal(D.size, 1, 'alle Waffen und Riesen gleich');
+  assert.equal(klettern(4, { block: true }).H.length, KLETTER.max + 1); assert.ok(klettern(40).H.length < KLETTER.max); const ohne = klettern(9999); assert.equal(ohne.s.konter.length, 0);
+});
+test('Am Riesen hoch: Freunde schlagen weiter, stirbt der Riese dabei, kommt der Kletterer heil herunter', () => {
+  let r = klettern(4, { n: 2, look: (s, t) => { if (t === 60) { assert.equal(s.f[2].state, 'kontD'); const h = s.f[2].hp; bossHurt(s, 1, 2, MOVES.jab, { who: 1, to: 2, x: 0, y: 1, z: 0 }, 1); assert.ok(s.f[2].hp < h); assert.equal(s.f[2].state, 'kontD'); } } }); assert.equal(r.H.length, KLETTER.max + 1);
+  r = klettern(4, { look: (s, t) => { if (t === 80) s.f[1].hp = 1; } }); assert.equal(r.s.konter.length, 0); assert.equal(r.s.f[0].y, 0); assert.ok(['won'].includes(r.s.q.phase), r.s.q.phase);
+});

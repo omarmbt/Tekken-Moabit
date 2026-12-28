@@ -73,7 +73,7 @@ export const ARMS_MODE = [0, 1, 2], DROPS = ['schwert', 'hammer', 'stab'];
 const ARM = { first: 260, wait: [520, 900], stay: 1100, near: .7, uses: { schwert: 12, hammer: 8, stab: 12 } };
 export const cleanRules = o => ({ arms: ARMS_MODE.includes(o?.arms) ? o.arms : 1, need: RULES.need.includes(o?.need) ? o.need : 2, time: RULES.time.includes(o?.time) ? o.time : 60, hp: RULES.hp.includes(o?.hp) ? o.hp : 100 });
 // Perfekter Block: Block höchstens so viele Schritte vor dem Treffer gedrückt, und nicht wild getippt
-const PARRY = { window: 7, gap: 14, stun: 36, energy: 25 };
+const PARRY = { window: 9, gap: 14, stun: 36, energy: 25, offen: 45, extra: .25 }; // window ist etwas größer, als es aussieht: ein knapp später Block zählt noch. Gibt es gerade keinen Konter-Moment (Pause), macht der erste Treffer in offen Schritten extra mehr Schaden
 // Ausweichen: Salto nach hinten, mit Richtung zur Seite ein Sprung. free = so viele Schritte unberührbar, danach kurz offen (bis time).
 // Ging dabei ein Angriff ins Leere (evade), darf er sofort wieder handeln. cost = Ausdauer, damit niemand nur noch springt.
 export const FLIP = { time: 27, free: 16, cost: 95, back: .085, side: .078, sharp: 10, turn: 7 };
@@ -122,7 +122,7 @@ export const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1, st
   tg: i ^ 1, by: -1, id, el, weapon, maxHp: Math.round(HP * bulk * (SCHWUR[cleanSchwur(schwur)].hp || 1) * (1 + PER_POINT.leben * (q.leben || 0))), mDmg: 1 + PER_POINT.kraft * (q.kraft || 0), mSpeed: 1 + PER_POINT.tempo * (q.tempo || 0), mEnergy: 1 + PER_POINT.energie * (q.energie || 0), tal: { kraft: talentOf(q.kraft), leben: talentOf(q.leben), tempo: talentOf(q.tempo), energie: talentOf(q.energie) }, mad: 0, home: -1, x: at[0], y: 0, z: at[1], vx: 0, vy: 0, vz: 0, fx: i & 1 ? -1 : 1, fz: 0, hp: Math.round(HP * bulk * (SCHWUR[cleanSchwur(schwur)].hp || 1) * (1 + PER_POINT.leben * (q.leben || 0))), energy: TALENT.energie * talentOf(q.energie), level: 0,
   stil: stilOf(stil, weapon), kann, ban: banOf(schwur), voll: 0, form: 0, brand: 0, // Kämpfertyp, Techniken aus dem Baum, vom Schwur gesperrte Tasten, Verwandlung (Ladung, Restzeit), brennt noch so lange
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
-  prev: 0, buf: null, bufT: 0, bufDir: 0, bufV: 0, str: 0, flow: false, w0: weapon, uses: -1, tapDir: 0, tapT: 0, safeT: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, armor: 0, wins: 0, blockT: 0, offT: 99, mash: 0, rage: 0, raged: false, away: 0, stam: STAM.max, tired: false, taken: 0, lock: 0, loose: 0, safe: 0, crack: false, evade: false, tell: 0, lag: 0, surge: 0, mask: 0, alt: 0, hand: 0, tip: 0, kont: 0, drop: false, poor: false,
+  prev: 0, buf: null, bufT: 0, bufDir: 0, bufV: 0, str: 0, flow: false, w0: weapon, uses: -1, tapDir: 0, tapT: 0, safeT: 0, offen: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, armor: 0, wins: 0, blockT: 0, offT: 99, mash: 0, rage: 0, raged: false, away: 0, stam: STAM.max, tired: false, taken: 0, lock: 0, loose: 0, safe: 0, crack: false, evade: false, tell: 0, lag: 0, surge: 0, mask: 0, alt: 0, hand: 0, tip: 0, kont: 0, drop: false, poor: false,
 });
 
 // ---- Freies Training: Platz 0 bin ich, dann kommen Computer-Kämpfer (crew) oder die Hülle für Mitspieler (mates), dann die Boxsäcke ----
@@ -190,7 +190,7 @@ function aim(s, i, input) {
 }
 // Szenen und Duelle: zu zweit gibt es höchstens eins (s.cine, s.duel) und alles andere wartet.
 // Zu viert laufen sie neben dem Kampf her (s.cines, s.duels): nur die Beteiligten sind gebunden, alle anderen kämpfen weiter.
-const crowd = s => s.f.length > 2, BOUND = new Set(['cineA', 'cineD', 'duel']), bound = (s, f) => crowd(s) && BOUND.has(f.state) || f.state === 'kontA' || f.state === 'kontD';
+const crowd = s => s.f.length > 2, BOUND = new Set(['cineA', 'cineD', 'duel']), bound = (s, f) => crowd(s) && BOUND.has(f.state) || f.state === 'kontA' || f.state === 'kontD' && !f.big; // einen Riesen dürfen die Freunde weiter schlagen, während einer an ihm hochklettert
 export const sceneOf = (s, i) => s.cine || (i >= 0 && s.cines.find(c => c.who === i || c.to === i || c.mate === i)) || null;
 export const duelOf = (s, i) => s.duel || s.duels.find(q => q.who.includes(i)) || null;
 // Durch wessen Augen sieht man? Durch die eigenen, nach dem K.o. durch die des Partners. -1 = Zuschauer
@@ -531,7 +531,7 @@ export const perfect = d => d.fresh && d.blockT > 0 && d.blockT <= PARRY.window 
 function parried(s, i, j, at) {
   const a = s.f[i], d = s.f[j]; a.by = j; s.stop = 12; d.energy = Math.min(MAX_ENERGY, d.energy + PARRY.energy); d.guard = Math.min(MAX_GUARD, d.guard + 25); d.buf = null; s.st[j].parry++; laden(d, FORM.sharp); set(d, 'idle');
   a.move = null; a.buf = null; a.flying = false; a.hitLevel = 'high'; a.stun = PARRY.stun; a.vx = -a.fx * .045; a.vz = -a.fz * .045; if (a.y > 0) { a.vy = .05; a.juggle = 1; set(a, 'airhit'); } else set(a, 'hit');
-  s.combo[j].hits = 0; s.combo[j].dmg = 0; const konter = konterStart(s, j, i, 'parry'); if (konter) s.stop = 4; s.events.push({ type: 'parry', ...at, who: j, to: i, konter });
+  s.combo[j].hits = 0; s.combo[j].dmg = 0; const konter = konterStart(s, j, i, 'parry'); if (konter) s.stop = 6; else a.offen = PARRY.offen; s.events.push({ type: 'parry', ...at, who: j, to: i, konter });
 }
 
 function attack(s, i) { if (!s.f[i].big) for (const j of foes(s, i)) strike(s, i, j); } // erst das eigene Ziel, dann wer sonst im Weg steht
@@ -578,7 +578,7 @@ function strike(s, i, j) {
   const keep = { move: d.move, sf: d.sf, connected: d.connected }; if (d.state !== 'attack') d.armor = 0;
   const c = chainHit(s, i, j), soft = still(d);
   // Lange Kombos: jeder weitere Treffer macht etwas weniger Schaden.
-  const boost = mult(a), elem = a.power > 0 && !m.cine || !!m.cost, dmg = Math.round((m.dmg + (a.surge ? SURGE.dmg : 0)) * boost * (elem ? effectMult(a.el, d.el) : 1) * stilMult(a, m.cost || m.cine ? 'element' : 'schlag', m.weapon) * zaeh(d) * Math.max(.4, 1 - (kann(a, 'fluss') ? .07 : .1) * c.hits));
+  const strafe = d.offen > 0 && !m.cine; d.offen = 0; if (strafe) at.strafe = true; const boost = Math.min(Math.max(MULT_MAX, mult(a)), mult(a) + (strafe ? PARRY.extra : 0)), elem = a.power > 0 && !m.cine || !!m.cost, dmg = Math.round((m.dmg + (a.surge ? SURGE.dmg : 0)) * boost * (elem ? effectMult(a.el, d.el) : 1) * stilMult(a, m.cost || m.cine ? 'element' : 'schlag', m.weapon) * zaeh(d) * Math.max(.4, 1 - (kann(a, 'fluss') ? .07 : .1) * c.hits));
   c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0; laden(a, FORM.hit); laden(d, FORM.hurt); if (elem) elementar(s, i, j);
   d.hp = Math.max(soft ? 1 : 0, d.hp - dmg); d.safeT = 0; d.move = null; d.buf = null; d.flying = false;
   // Energie gibt es nur für Treffer, und je länger die Kombo, desto mehr.
@@ -779,7 +779,7 @@ export function step(s, ...ins) {
     if (f.bufT > 0 && --f.bufT === 0) f.buf = null;
     if (f.y <= 0) f.fly = Math.min(FLY.max, f.fly + 2.5);
     f.stam = Math.min(STAM.max, f.stam + STAM.refill); if (f.tired && f.stam > STAM.max * .4) f.tired = false;
-    if (f.tapT > 0) f.tapT--; if (f.kont > 0) f.kont--;
+    if (f.tapT > 0) f.tapT--; if (f.kont > 0) f.kont--; if (f.offen > 0) f.offen--;
     if (f.rage > 0) f.rage--; typStep(s, i, live);
     if (f.safe > 0) f.safe--;
     if (['hit', 'airhit', 'held'].includes(f.state)) { f.lock++; f.loose = 0; } else if (['bstun', 'broken', 'down', 'getup'].includes(f.state)) f.loose = 0; else if (++f.loose > LOCK.loose) calm(f);
