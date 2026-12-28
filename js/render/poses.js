@@ -412,6 +412,10 @@ function poseBase(f, t, time, walk, loc) {
       tmp.set(P.guard); const ph = walk * 6.2; tmp[J.kl + 2] -= 8; tmp[J.kr + 2] -= 8; tmp[J.hl + 2] += 4; tmp[J.hr + 2] += 4;
       tmp[J.sl + 2] += s(ph) * 4; tmp[J.sr + 2] -= s(ph) * 4; tmp[J.sp + 1] += s(ph) * 6; tmp[J.ch + 1] -= s(ph) * 3; tmp[J.pel] += s(ph) * 2.5; tmp[J.el + 2] += s(ph * 2) * 3; tmp[J.er + 2] -= s(ph * 2) * 3; return tmp;
     }
+    case 'roller': { // auf dem E-Scooter: ein Fuß vorn, einer hinten, beide Hände am Lenker
+      tmp.set(REST); const w = s(time * 9) * Math.min(1, loc.f), k = loc.l * 7; tmp[J.pel] = k; tmp[J.pel + 2] = -6; tmp[J.sp + 2] = -5 + w * .6; tmp[J.hd + 2] = 8; tmp[J.hl + 2] = 24; tmp[J.kl + 2] = -30; tmp[J.al + 2] = 12; tmp[J.hr + 2] = -12; tmp[J.kr + 2] = -3; tmp[J.ar + 2] = 20;
+      tmp[J.sl] = 8; tmp[J.sr] = -8; tmp[J.sl + 2] = 24 + w; tmp[J.sr + 2] = 24 - w; tmp[J.el + 2] = 50; tmp[J.er + 2] = 50; return tmp;
+    }
     case 'run': {
       tmp.set(P.run1); const u = walk * .60, L = cyc(RUN_LEG, u), R = cyc(RUN_LEG, u + .5), q = Math.PI * 2 * u; // u = Umlauf, das linke Bein setzt bei 0 auf
       tmp[J.hl + 2] = L[0]; tmp[J.kl + 2] = L[1]; tmp[J.al + 2] = L[2]; tmp[J.hr + 2] = R[0]; tmp[J.kr + 2] = R[1]; tmp[J.ar + 2] = R[2]; tmp[J.pel] = Math.cos(q * 1) * -3;

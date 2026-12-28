@@ -4,7 +4,7 @@ import { step, dirBits, distance, IN } from '../js/sim/fight.js';
 import { missionController } from '../js/sim/controllers.js';
 import { innen, inWand, sicht, strasseBei, VIELECKE } from '../js/sim/karte.js';
 import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt } from '../js/sim/welt.js';
-import { STADT, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
+import { STADT, BAHN, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
 
 const held = (xp = 0) => ({ id: 'riko', el: 'fire', weapon: 'faust', xp, pkt: {} }), run = (s, n, f = () => 0) => { const ev = []; for (let k = 0; k < n; k++) { step(s, ...s.f.map((_, i) => i < s.q.n ? f(s, i) : 0)); ev.push(...s.events); } return ev; };
 
@@ -17,7 +17,7 @@ test('Welt: Orte liegen frei, kein Rudel und kein Tor steckt in einer Wand', () 
   assert.ok(RUDEL.length > 50); for (const t of TORE) for (const w of [...t.folge, t.chef]) assert.ok(SCHATTEN[w]); for (const r of RUDEL) for (const w of r.wer) assert.ok(SCHATTEN[w]);
 });
 test('Welt: durch Häuser geht niemand', () => {
-  for (const [dx, dz] of [[1, -1], [-1, 0], [1, 1], [0, 1]]) { const s = createWelt({ team: [held()], ort: { x: LAGER.x, z: LAGER.z } }); s.q.rudel.forEach(r => { r.n = 0; }); for (let k = 0; k < 60 * 15; k++) { run(s, 1, () => dirBits(dx, dz) | 0); const f = s.f[0]; assert.ok(!inWand(f.x, 0, f.z), `${f.x}/${f.z}`); assert.ok(Math.abs(f.x) <= STADT.x && Math.abs(f.z) <= STADT.z); } assert.ok(distance(s.f[0], LAGER) > 8); }
+  for (const [dx, dz] of [[1, -1], [-1, 0], [1, 1], [0, 1]]) { const s = createWelt({ team: [held()], ort: { x: LAGER.x, z: LAGER.z } }); RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); for (let k = 0; k < 60 * 15; k++) { run(s, 1, () => dirBits(dx, dz) | 0); const f = s.f[0]; assert.ok(!inWand(f.x, 0, f.z), `${f.x}/${f.z}`); assert.ok(Math.abs(f.x) <= STADT.x && Math.abs(f.z) <= STADT.z); } assert.ok(distance(s.f[0], LAGER) > 8); }
 });
 test('Karte: nie im Haus, nie in der Spree, die Sicht endet vor der Wand', () => {
   let n = 0; for (let k = 0; k < 6000; k++) { const f = { x: (k * 37 % 679) - 339, y: 0, z: (k * 53 % 709) - 354 }, war = inWand(f.x, 0, f.z); raus(f); assert.ok(!inWand(f.x, 0, f.z)); if (war) n++; for (const w of VIELECKE) if (w.art === 'wasser') assert.ok(!innen(w.p, f.x, f.z)); } assert.ok(n > 1500);
@@ -57,10 +57,31 @@ test('Wegweiser: Jedes Tor, Nuri und jeder Schatten ist zu Fuß erreichbar, der 
   }
 });
 
-test('Berlin: zwölf Bezirke, jeder Kiez liegt in einem Ortsteil, größere Ortsteile haben mehr Bosse', async () => {
-  const { BEZIRKE, bezirkVon, bosseIn, bosseImBezirk } = await import('../js/data/berlin.js'), { KIEZE } = await import('../js/data/welt.js');
+test('Berlin: zwölf Bezirke, jeder Kiez liegt in einem Ortsteil, Bosse je Kiez, Ortsteil und Bezirk', async () => {
+  const { BEZIRKE, bezirkVon, bosseImBezirk } = await import('../js/data/berlin.js'), { KIEZE } = await import('../js/data/welt.js');
   assert.equal(BEZIRKE.length, 12); assert.equal(BEZIRKE.reduce((n, b) => n + Object.keys(b.teile).length, 0), 97);
   for (const k of KIEZE) assert.equal(bezirkVon(k.teil).name, 'Mitte');
   const m = BEZIRKE[0]; assert.deepEqual(Object.keys(m.teile).sort(), ['Gesundbrunnen', 'Hansaviertel', 'Mitte', 'Moabit', 'Tiergarten', 'Wedding']);
-  assert.ok(BEZIRKE.every(b => Object.values(b.teile).every(k => k > .4))); assert.ok(bosseIn(m.teile.Moabit) > bosseIn(m.teile.Hansaviertel)); assert.equal(bosseImBezirk(m), 11);
+  assert.ok(BEZIRKE.every(b => Object.values(b.teile).every(k => k > .4))); assert.deepEqual(bosseImBezirk(m, KIEZE), { klein: KIEZE.length, stark: 6, gross: 1 });
+});
+
+test('Kieze: Birkenstraße geht erst nach Kapitel 1 auf, alte Spielstände bleiben gültig', () => {
+  for (let stufe = 0; stufe < STUFEN.length; stufe++) { const w = cleanWelt({ xp: 900, stufe, licht: 50 }); assert.equal(w.stufe, stufe); const s = createWelt({ team: [held(900)], welt: w }); assert.equal(s.q.offen, stufe >= 9 ? 3 : 1); run(s, 90); assert.ok(STUFEN[s.q.stufe].ziel); if (stufe && stufe < 9) assert.ok(s.f[0].z > -356); }
+  assert.equal(STUFEN[8].art, 'geh'); const s = createWelt({ team: [held(900)], welt: { stufe: 8 } }); run(s, 100); assert.equal(s.q.stufe, 9); assert.equal(s.q.offen, 3); // wer Kapitel 1 schon hatte, bekommt Kapitel 2 sofort bei Nuri
+  const nord = (offen, z) => { const f = { x: 114.5, y: 0, z }; raus(f, .36, offen); return f.z; }; assert.ok(nord(1, -356) >= -355); assert.equal(nord(3, -356), -356);
+});
+const amGleis = (s, k) => { s.f[0].x = BAHN[k].x; s.f[0].z = BAHN[k].z; };
+test('U-Bahn: kurz stehen bleiben, nur einer fährt, nur in offene Kieze', () => {
+  const a = createWelt({ team: [held(), held()], welt: { stufe: 3 } }); amGleis(a, 0); run(a, 300); assert.ok(!a.f[0].fahrt && a.f[0].z > -100);
+  const s = createWelt({ team: [held(), held()], welt: { stufe: 9 } }); run(s, 80); amGleis(s, 0); const ev = run(s, 260); assert.ok(ev.some(e => e.type === 'einsteigen' && e.who === 0 && e.n === 1) && ev.some(e => e.type === 'bahn' && e.who === 0)); assert.ok(distance(s.f[0], BAHN[1]) < 3); assert.ok(s.f[1].z > -100, 'der Freund bleibt'); assert.equal(s.q.stufe, 10);
+  run(s, 200); assert.ok(distance(s.f[0], BAHN[1]) < 3, 'fährt nicht sofort zurück'); s.f[0].x += 8; run(s, 5); amGleis(s, 1); run(s, 260); assert.ok(distance(s.f[0], BAHN[0]) < 3);
+});
+test('Scooter: deutlich schneller als Laufen, im Kampf steigt man ab', () => {
+  const weit = roll => { const s = createWelt({ team: [held()], welt: { stufe: 4 }, ort: { x: 0, z: -64 } }); RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); run(s, 80); s.f[0].x = -60; s.f[0].z = -57; if (roll) run(s, 1, () => IN.ROLL); run(s, 2); const x = s.f[0].x; run(s, 200, () => dirBits(1, 0)); return [Math.abs(s.f[0].x - x), s]; }, [zu] = weit(false), [mit, s] = weit(true); assert.ok(mit > zu * 1.3, `${mit} gegen ${zu}`); assert.equal(s.f[0].roll, 1);
+  run(s, 3, () => 0); run(s, 1, () => IN.PUNCH); const ev = run(s, 2); assert.equal(s.f[0].roll, 0); s.f[0].roll = 0; run(s, 60); run(s, 1, () => IN.ROLL); run(s, 1); assert.equal(s.f[0].roll, 1); run(s, 1, () => IN.ROLL); run(s, 1); assert.equal(s.f[0].roll, 0);
+});
+test('Karte: Was man sieht, passt zu jedem Kiez und deckt auch die Grenze ab', async () => {
+  const { KARTEN, STRASSEN } = await import('../js/sim/karte.js'), B = await Promise.all(KARTEN.map(k => import(`../js/data/karten/${k.id}_bild.js`).then(m => m.default)));
+  B.forEach((b, i) => { assert.equal(b.id, KARTEN[i].id); for (const n of ['haeuser', 'boden', 'laternen', 'baeume', 'schilder', 'laeden']) assert.ok(b[n].length, n); });
+  const boden = B.flatMap(b => b.boden), da = (x, z) => boden.some(([, , , a]) => innen(a, x * 10, z * 10)); for (const S of STRASSEN) for (const l of S.linien) for (let i = 0; i < l.length; i += 2) { const k = KARTEN[S.kiez]; if (l[i] > k.x0 + 1 && l[i] < k.x1 - 1 && l[i + 1] > k.z0 + 1 && l[i + 1] < k.z1 - 1) assert.ok(da(l[i], l[i + 1]) || da(l[i] + .4, l[i + 1] + .3), `Loch im Boden bei ${S.name} ${l[i]}/${l[i + 1]}`); }
 });

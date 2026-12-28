@@ -1,15 +1,23 @@
 // Schattentore: die offene Welt als reine Daten. Karte, Schatten, Tore und Geschichte. Regeln in sim/welt.js, Grafik in render/stadt.js, Bildschirm in ui/schattentore.js.
 // Name, Figuren und Geschichte sind frei erfunden.
 import { cleanLook } from './looks.js';
-import KIEZ from './karten/turmstrasse.js';
+import { KARTEN, FELD, kiezBei, raus } from '../sim/karte.js';
 
 export const TITEL = 'Schattentore'; // hier umbenennen genügt
-// Karte: die echten Straßen rund um die Turmstraße, siehe data/karten und sim/karte.js. In Metern, Mitte = 0/0, x nach Osten, z nach Süden. Im Südosten fließt die Spree.
-export const STADT = { x: KIEZ.halb[0], z: KIEZ.halb[1] };
+// Karte: echte Straßen, siehe data/karten und sim/karte.js. In Metern, Mitte der Turmstraße = 0/0, x nach Osten, z nach Süden. Alle Kieze liegen auf derselben Karte.
+export const STADT = FELD;
 export const SPAETI = { x: -20, z: -30.3 }, LAGER = { x: -20, z: -26, r: 7 }, ANFANG = { x: -80, z: -178 }; // Lager vor der Heilandskirche: hier heilt man und ist sicher. Anfang an der Arminiusmarkthalle: hier beginnt die Geschichte
-// Die Kieze von Berlin: offen = spielbar, die anderen sieht man auf der großen Karte schon als Namen. richtung = wo sie an diesen Kiez grenzen
-export const KIEZE = [{ id: 'turmstrasse', name: 'Turmstraße', teil: 'Moabit', offen: true }, { id: 'beussel', name: 'Beusselkiez', teil: 'Moabit', richtung: 'w' }, { id: 'birken', name: 'Birkenstraße', teil: 'Moabit', richtung: 'n' }, { id: 'hauptbahnhof', name: 'Lehrter Straße', teil: 'Moabit', richtung: 'o' }, { id: 'hansa', name: 'Hansaviertel', teil: 'Hansaviertel', richtung: 's' }];
-
+// Die Kieze von Berlin. karte = Nummer in KARTEN, ab = Stufe der Geschichte, mit der er aufgeht. Ohne karte: noch nicht gebaut, steht nur als Name am Rand (an = grenzt an diesen Kiez, richtung = wo).
+export const KIEZE = [
+  { id: 'turmstrasse', name: 'Turmstraße', teil: 'Moabit', karte: 0, ab: 0 }, { id: 'birkenstrasse', name: 'Birkenstraße', teil: 'Moabit', karte: 1, ab: 9 },
+  { id: 'beussel', name: 'Beusselkiez', teil: 'Moabit', an: 0, richtung: 'w' }, { id: 'hauptbahnhof', name: 'Lehrter Straße', teil: 'Moabit', an: 0, richtung: 'o' }, { id: 'hansa', name: 'Hansaviertel', teil: 'Hansaviertel', an: 0, richtung: 's' },
+  { id: 'hutten', name: 'Huttenkiez', teil: 'Moabit', an: 1, richtung: 'w' }, { id: 'stephan', name: 'Stephankiez', teil: 'Moabit', an: 1, richtung: 'o' }, { id: 'westhafen', name: 'Westhafen', teil: 'Moabit', an: 1, richtung: 'n' },
+];
+export const offenBei = stufe => KIEZE.reduce((n, k) => k.karte >= 0 && stufe >= k.ab ? n | 1 << k.karte : n, 0); // offene Kieze als Bits, steht in s.q.offen
+export const kiezVon = karte => KIEZE.find(k => k.karte === karte);
+// U-Bahnhöfe der U9 an ihren echten Plätzen. Kurz davor stehen bleiben, dann fährt man zum nächsten offenen Bahnhof.
+export const BAHN = [{ name: 'Turmstraße', x: 110, z: -39, kiez: 0 }, { name: 'Birkenstraße', x: 113, z: -732, kiez: 1 }];
+export const LICHTER = [LAGER, { x: 113, z: -726, r: 6 }]; // je Kiez ein sicherer Platz zum Heilen
 // ---- Die Schatten: Leben und Schaden im Vergleich zu einem Spieler auf Level 0, level = Können des Computers ----
 const nacht = (skin, eye, o) => cleanLook({ skin, eye, hair: '#15100f', smile: 0, aura: 'gift', main: '#1d1830', second: '#3a2a66', ...o });
 export const SCHATTEN = {
@@ -22,6 +30,8 @@ export const SCHATTEN = {
   asche: { name: 'ASCHE', el: 'fire', waffe: 'hammer', hp: 1.15, dmg: .85, level: 'medium', xp: 130, look: nacht('#6a4038', '#ffd21f', { tall: 1, muscle: 1, broad: .9, style: 'fade', hair: '#e9e2d6', outfit: 'berserker', main: '#6b1c14', second: '#e07a1f', art: 'boxen' }) },
   krallensturm: { name: 'BÖE', el: 'bolt', waffe: 'schwert', hp: 1.25, dmg: .9, level: 'strong', xp: 170, look: nacht('#46608a', '#fff27a', { sex: 'f', tall: .9, muscle: .7, broad: .5, style: 'lang', hair: '#e9e2d6', outfit: 'jagd', main: '#26335c', second: '#8fd0ff', art: 'taekwondo' }) },
   tuersteher: { name: 'TÜRSTEHER', el: 'dark', waffe: 'faust', hp: 1.9, dmg: 1, level: 'strong', xp: 300, look: nacht('#3b2f5c', '#ff3b5a', { tall: 1, muscle: 1, broad: 1, fat: .3, style: 'glatze', beard: 'kurz', hat: 'brille', outfit: 'kampfanzug', main: '#14121c', second: '#14121c', art: 'boxen' }) },
+  reif: { name: 'REIF', el: 'water', waffe: 'stab', hp: 1.45, dmg: 1, level: 'strong', xp: 330, look: nacht('#7fa6c4', '#e8fbff', { sex: 'f', tall: .8, muscle: .6, broad: .45, style: 'dutt', hair: '#dff2ff', outfit: 'jagd', main: '#2b4a6a', second: '#bfe6ff', art: 'karate' }) },
+  echo: { name: 'ECHO', el: 'air', waffe: 'schwert', hp: 1.6, dmg: 1.05, level: 'strong', xp: 380, look: nacht('#6a5a3a', '#ffe9a0', { tall: .9, muscle: .75, broad: .7, style: 'lang', hair: '#d8c48a', beard: 'kurz', outfit: 'kampfanzug', main: '#5a4418', second: '#ffd76a', art: 'capoeira' }) },
 };
 // Nuri vom Späti erzählt die Geschichte
 export const NURI = { name: 'NURI', el: 'water', look: cleanLook({ sex: 'f', tall: .35, muscle: .3, broad: .3, fat: .35, skin: '#c98d63', hair: '#3a2418', style: 'dutt', outfit: 'jagd', main: '#12857a', second: '#e6dfd2', smile: 1 }) };
@@ -32,18 +42,20 @@ export const TORE = [
   { id: 'asche', name: 'Aschetor', ort: 'Kleiner Tiergarten', x: 300, z: -12, arena: 'vulkan', farbe: '#ff8a3a', lv: 6, folge: ['glut', 'huscher', 'glut', 'klinge', 'brocken'], chef: 'asche' },
   { id: 'sturm', name: 'Sturmtor', ort: 'Bundesratufer', x: 80, z: 300, arena: 'sturm', farbe: '#7ad0ff', lv: 9, folge: ['klinge', 'klinge', 'huscher', 'glut', 'klinge', 'brocken'], chef: 'krallensturm' },
   { id: 'nacht', name: 'Nachttor', ort: 'Park hinter der Markthalle', x: -60, z: -318, arena: 'loewen', farbe: '#c07aff', lv: 12, folge: ['brocken', 'klinge', 'glut', 'brocken', 'klinge', 'glut'], chef: 'tuersteher' },
-];
+  { id: 'eis', name: 'Frosttor', ort: 'Unionpark', x: -131, z: -655, arena: 'dach', farbe: '#bff4ff', lv: 15, folge: ['klinge', 'huscher', 'glut', 'klinge', 'brocken', 'klinge'], chef: 'reif' },
+  { id: 'echo', name: 'Echotor', ort: 'Stadtgarten', x: -219, z: -913, arena: 'dojo', farbe: '#ffd76a', lv: 18, folge: ['glut', 'brocken', 'klinge', 'glut', 'brocken', 'klinge', 'brocken'], chef: 'echo' },
+].map(t => ({ ...t, kiez: kiezBei(t.x, t.z) }));
 
 // Wo Schatten herumstreifen: alle rund 50 m auf den echten Straßen. Je weiter vom Lager weg, desto stärker (lv). Nach einer Weile kommen sie wieder.
 const BANDEN = [[['huscher'], ['huscher', 'huscher']], [['huscher', 'huscher'], ['klinge']], [['klinge', 'huscher'], ['glut', 'huscher']], [['glut', 'klinge'], ['brocken'], ['klinge', 'klinge']], [['brocken', 'klinge'], ['glut', 'glut'], ['brocken', 'glut']]];
 export const RUDEL = (() => {
-  const L = [[-38, -138], [-60, -66], [45, -66], [-90, -20], [62, -4]].map(([x, z]) => ({ x, z })), weit = (p, o) => Math.hypot(p.x - o.x, p.z - o.z);
-  for (const [, ...linien] of KIEZ.strassen) for (const l of linien) for (let i = 2; i < l.length; i += 2) { const [a, b, c, d] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(c - a, d - b); for (let k = 0; k < n; k += 6) { const p = { x: Math.round(a + (c - a) * k / n), z: Math.round(b + (d - b) * k / n) }; if (Math.abs(p.x) < STADT.x - 8 && Math.abs(p.z) < STADT.z - 8 && weit(p, LAGER) > 26 && weit(p, ANFANG) > 24 && TORE.every(t => weit(p, t) > 16) && L.every(o => weit(p, o) > 52)) L.push(p); } }
-  return L.map((p, i) => { const lv = weit(p, ANFANG) < 75 ? 0 : Math.min(9, Math.max(0, Math.floor((weit(p, LAGER) - 40) / 36))), B = BANDEN[Math.floor(lv / 2)]; return { ...p, lv, wer: B[i % B.length] }; });
+  const L = [[-38, -138], [-60, -66], [45, -66], [-90, -20], [62, -4]].map(([x, z]) => ({ x, z, kiez: 0 })), weit = (p, o) => Math.hypot(p.x - o.x, p.z - o.z);
+  KARTEN.forEach((K, kiez) => { for (const [, ...linien] of K.strassen) for (const l of linien) for (let i = 2; i < l.length; i += 2) { const [a, b, c, d] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(c - a, d - b); for (let k = 0; k < n; k += 6) { const p = { x: Math.round(a + (c - a) * k / n), z: Math.round(b + (d - b) * k / n), kiez }; if (p.x > K.x0 + 8 && p.x < K.x1 - 8 && p.z > K.z0 + 8 && p.z < K.z1 - 8 && LICHTER.every(o => weit(p, o) > 26) && BAHN.every(o => weit(p, o) > 20) && weit(p, ANFANG) > 24 && TORE.every(t => weit(p, t) > 16) && L.every(o => weit(p, o) > 52) && !raus({ ...p, y: 0 }, .5)) L.push(p); } } });
+  return L.map((p, i) => { const lv = p.kiez ? 11 + Math.min(6, Math.floor(weit(p, LICHTER[p.kiez]) / 70)) : weit(p, ANFANG) < 75 ? 0 : Math.min(9, Math.max(0, Math.floor((weit(p, LAGER) - 40) / 36))), B = BANDEN[Math.min(4, Math.floor(lv / 2))]; return { ...p, lv, wer: B[i % B.length] }; });
 })();
 
 // ---- Geschichte, Kapitel 1. Jede Stufe hat ein Ziel. sagt = was Nuri (oder wer sonst) sagt, wenn die Stufe beginnt. ----
-// art: geh (zum Lager), jagd (n Schatten vertreiben), tor (Tor nr schließen), licht (n Licht zusammen gesammelt), ende
+// art: geh (zum Lager), kiez (jemand kommt in diesem Kiez an), jagd (n Schatten vertreiben), tor (Tor nr schließen), licht (n Licht zusammen gesammelt), ende
 export const STUFEN = [
   { art: 'geh', ziel: 'Geh zu Nuri am Späti', sagt: [['', 'Moabit, 3 Uhr nachts. Auf einen Schlag gehen alle Laternen aus.'], ['', 'Mitten auf den Straßen stehen auf einmal leuchtende Tore. Und aus ihnen kommt etwas heraus.']] },
   { art: 'jagd', n: 4, ziel: 'Vertreibe Schatten', sagt: [['NURI', 'Endlich ein Mensch! Ich bin Nuri. Mein Späti ist das letzte Licht im Kiez.'], ['NURI', 'Diese Schatten haben Angst vor Licht. Schlägst du sie, bleibt ein Funken Licht übrig.'], ['NURI', 'Fang klein an. Lauf in die Straßen rundherum und vertreib vier von ihnen.']] },
@@ -53,7 +65,13 @@ export const STUFEN = [
   { art: 'tor', tor: 2, ziel: 'Schließ das Sturmtor am Bundesratufer', sagt: [['NURI', 'Zwei zu! Drüben in der Turmstraße geht schon wieder eine Laterne an.'], ['NURI', 'Aber an der Spree zieht ein Sturm auf. Das ist kein Wetter.']] },
   { art: 'licht', n: 110, ziel: 'Sammelt zusammen Licht', sagt: [['NURI', 'Hinter der Arminiusmarkthalle ist ein viertes Tor aufgegangen, das größte. Es lässt niemanden hinein.'], ['NURI', 'Wir brauchen das Licht von allen. Was deine Freunde sammeln, zählt mit, auch wenn sie gerade nicht da sind.']] },
   { art: 'tor', tor: 3, ziel: 'Schließ das Nachttor hinter der Markthalle', sagt: [['NURI', 'Es ist hell genug! Das Nachttor ist offen.'], ['TÜRSTEHER', 'Heute nicht. Steht nicht auf der Liste.'], ['NURI', 'Geh da rein und sag ihm, wem Moabit gehört.']] },
-  { art: 'ende', ziel: 'Kapitel 1 geschafft. Halte den Kiez hell', sagt: [['TÜRSTEHER', 'Gut … ihr seid drauf. Aber ich war nur die Tür.'], ['TÜRSTEHER', 'Was dahinter wohnt, hat euch jetzt gesehen.'], ['NURI', 'Die Laternen brennen wieder! Ruh dich aus. Und dann werde stärker, das war erst der Anfang.'], ['', 'Ende von Kapitel 1. Die Tore flackern weiter: Du kannst sie immer wieder schließen und Level sammeln.']] },
+  { art: 'geh', ziel: 'Kapitel 1 geschafft! Geh zu Nuri', sagt: [['TÜRSTEHER', 'Gut … ihr seid drauf. Aber ich war nur die Tür.'], ['TÜRSTEHER', 'Was dahinter wohnt, hat euch jetzt gesehen.'], ['NURI', 'Die Laternen an der Turmstraße brennen wieder! Komm zu mir, es gibt Neuigkeiten.']] },
+  // Kapitel 2: Der Kiez rund um die Birkenstraße geht auf. Der Kiez-Boss folgt, sobald er mit dem Besitzer besprochen ist.
+  { art: 'kiez', kiez: 1, ziel: 'Fahr mit der U-Bahn zur Birkenstraße', sagt: [['NURI', 'Hörst du das? Die U-Bahn fährt wieder! Und der Nebel im Norden ist weg.'], ['NURI', 'Dahinter liegt der Kiez rund um die Birkenstraße. Dort ist es noch stockdunkel.'], ['NURI', 'Stell dich an den Eingang vom U-Bahnhof Turmstraße. Oder nimm den Scooter, der Weg ist jetzt frei.']] },
+  { art: 'jagd', n: 6, kiez: 1, ziel: 'Vertreibe Schatten an der Birkenstraße', sagt: [['', 'Kapitel 2. Birkenstraße, immer noch 3 Uhr nachts.'], ['NURI', 'Ich hab dir ein Licht an den Bahnhof gestellt. Dort heilst du, genau wie bei mir.'], ['NURI', 'Vorsicht, die Schatten hier sind stärker als bei uns.']] },
+  { art: 'tor', tor: 4, ziel: 'Schließ das Frosttor im Unionpark', sagt: [['NURI', 'Im Unionpark liegt Reif auf der Wiese. Mitten in der Nacht, einfach so. Da steht ein Tor.']] },
+  { art: 'tor', tor: 5, ziel: 'Schließ das Echotor im Stadtgarten', sagt: [['REIF', 'Du … bist … laut. Er mag keine lauten Gäste.'], ['NURI', 'Schon wieder „Er“. Im Stadtgarten, oben am alten Güterbahnhof, hört man Schritte. Aber da geht niemand.']] },
+  { art: 'ende', ziel: 'Kapitel 2 geschafft. Halte beide Kieze hell', sagt: [['ECHO', 'Halt … halt … halt. Er kommt … kommt … kommt.'], ['NURI', 'Beide Kieze leuchten wieder! Aber irgendwas Großes läuft jetzt durch die Straßen hier.'], ['', 'Ende von Kapitel 2. Der Boss vom Kiez kommt mit einem der nächsten Updates. Die Tore flackern weiter, du kannst sie immer wieder schließen.']] },
 ];
 // Titel je Level, eigene Namen
 export const RAENGE = [[0, 'Neuling'], [3, 'Nachtgänger'], [6, 'Laternenwache'], [10, 'Schattenjäger'], [15, 'Torwächter'], [20, 'Licht von Moabit'], [30, 'Legende']];

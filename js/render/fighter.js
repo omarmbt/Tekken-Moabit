@@ -12,7 +12,8 @@ const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
 const NODES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
 // Punkte, die nicht unter den Boden dürfen: [Teil, Versatz, Radius]
 const GROUND = [['al', [-.06, -.095, 0], 0], ['al', [.19, -.095, 0], 0], ['ar', [-.06, -.095, 0], 0], ['ar', [.19, -.095, 0], 0], ['kl', [0, 0, 0], .07], ['kr', [0, 0, 0], .07], ['pel', [0, 0, 0], .13], ['ch', [0, .1, 0], .15], ['hd', [0, .13, 0], .11]];
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'cineD', 'fly', 'hero', 'crew', 'stunt']);
+export const DECK = .17, ROLLT = new Set(['idle', 'walk', 'run', 'land']); // E-Scooter der offenen Welt: Höhe des Trittbretts
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'cineD', 'fly', 'hero', 'crew', 'stunt', 'roller']);
 // Wo greift die zweite Hand (Meter entlang der Waffe)? Klinge von wo bis wo (für die Schlagspur)?
 const GRIP = { hammer: -.3, stab: .46 }, EDGE = { schwert: [.35, 1.1], hammer: [.5, .86], stab: [.45, .98], bogen: [.2, .72], box: null };
 const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4();
@@ -75,6 +76,7 @@ export class FighterView {
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
   // fin = Waffe, deren Waffen-Spezial gerade als Szene läuft, sonst null
   update(f, p, sub, time, dt, shake, camYaw, el, level = 2, fin = null) {
+    if (f.roll && ROLLT.has(f.state)) { f = { ...f, state: 'roller' }; p = { x: p.x, y: p.y + DECK, z: p.z }; } const weg = f.state === 'roller' ? .001 : 1; if (this.nodes.wp.scale.x !== weg) this.nodes.wp.scale.setScalar(weg); // Waffe steckt weg, solange beide Hände am Lenker sind
     const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.fin = fin; L.pose = this.look.pose; L.art = this.look.art; L.crew = this.look.crew;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;

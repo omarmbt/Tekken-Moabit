@@ -4,7 +4,7 @@ import io, json, math, os, sys, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 
 ORT, ID = sys.argv[1], sys.argv[2]; K = json.load(open(f'{os.path.dirname(os.path.abspath(__file__))}/kieze.json'))[ID]
-LON, LAT = K['mitte']; HX, HZ = K['halb']; RAND = 130; KX, KY = 111320 * math.cos(math.radians(LAT)), 111195
+LON, LAT = K['mitte']; HX, HZ = K['halb']; LX, LZ = K['lage']; RAND = 130; KX, KY = 111320 * math.cos(math.radians(LAT)), 111195
 BASIS = 'https://gdi.berlin.de/data/a_lod2/atom/'; G = '{http://www.opengis.net/gml}'; B = '{http://www.opengis.net/citygml/building/1.0}'
 
 
@@ -23,7 +23,7 @@ def ringe(el):
 def flaeche(p): return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:]))) / 2
 
 
-ecken = [utm(LON + x / KX, LAT - z / KY) for x in (-HX - RAND, HX + RAND) for z in (-HZ - RAND, HZ + RAND)]; aus = []
+ecken = [utm(LON + x / KX, LAT - z / KY) for x in (LX - HX - RAND, LX + HX + RAND) for z in (LZ - HZ - RAND, LZ + HZ + RAND)]; aus = []
 for e in range(int(min(p[0] for p in ecken) // 1000), int(max(p[0] for p in ecken) // 1000) + 1):
     for n in range(int(min(p[1] for p in ecken) // 1000), int(max(p[1] for p in ecken) // 1000) + 1):
         datei = f'{ORT}/lod2/LoD2_{e}_{n}.zip'; os.makedirs(f'{ORT}/lod2', exist_ok=True)

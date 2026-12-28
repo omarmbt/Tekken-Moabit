@@ -13,7 +13,6 @@ export const BEZIRKE = [
   {"name": "Lichtenberg", "teile": {"Alt-Hohenschönhausen": 9.3, "Lichtenberg": 7.2, "Wartenberg": 6.9, "Karlshorst": 6.5, "Friedrichsfelde": 5.8, "Neu-Hohenschönhausen": 5.1, "Rummelsburg": 4.4, "Falkenberg": 3.0, "Fennpfuhl": 2.1, "Malchow": 1.5}},
   {"name": "Reinickendorf", "teile": {"Tegel": 33.6, "Heiligensee": 10.7, "Reinickendorf": 10.5, "Frohnau": 7.8, "Hermsdorf": 6.0, "Wittenau": 5.9, "Lübars": 5.0, "Märkisches Viertel": 3.2, "Waidmannslust": 2.2, "Konradshöhe": 2.2, "Borsigwalde": 2.0}}
 ];
-// Große Ortsteile haben mehr Bosse: etwa einer je 4 km², höchstens drei. Dazu ein Großboss für den ganzen Bezirk, sobald alle anderen besiegt sind.
-export const bosseIn = km2 => Math.max(1, Math.min(3, Math.round(km2 / 4)));
+// Bosse (mit dem Besitzer vereinbart): je Kiez ein kleiner, je Ortsteil ein starker, je Bezirk ein Großboss, der erst kommt, wenn alle Ortsteile geschafft sind. Große Ortsteile haben mehr Kieze und damit mehr Bosse. Die Bosse selbst gibt es noch nicht.
 export const bezirkVon = teil => BEZIRKE.find(b => teil in b.teile);
-export const bosseImBezirk = b => Object.values(b.teile).reduce((n, km2) => n + bosseIn(km2), 0);
+export const bosseImBezirk = (b, kieze) => ({ klein: kieze.filter(k => k.teil in b.teile).length, stark: Object.keys(b.teile).length, gross: 1 }); // kieze = KIEZE aus welt.js

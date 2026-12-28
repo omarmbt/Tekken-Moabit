@@ -1,7 +1,7 @@
 // Tastatur und Touch. Beides ergibt dieselben Eingabe-Bits. yaw = Blickrichtung der Kamera, damit "hoch" immer ins Bild hinein führt.
 import { IN, dirBits } from '../sim/fight.js';
 
-const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, KeyU: IN.KI, Space: IN.JUMP, KeyC: IN.DODGE, ShiftLeft: IN.DODGE, KeyQ: IN.RUSH, KeyE: IN.FAR, KeyX: IN.QUAKE, KeyT: IN.RISE, KeyG: IN.SINK };
+const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, KeyU: IN.KI, Space: IN.JUMP, KeyC: IN.DODGE, ShiftLeft: IN.DODGE, KeyQ: IN.RUSH, KeyE: IN.FAR, KeyX: IN.QUAKE, KeyT: IN.RISE, KeyG: IN.SINK, KeyF: IN.ROLL };
 const MOVE = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
 const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, dodge: IN.DODGE, ki: IN.KI };
 
@@ -29,6 +29,7 @@ export class Input {
   }
   clear() { this.keys.clear(); this.pointers.clear(); this.latch = 0; this.draw(); }
   gun() { if (this.enabled) this.latch |= IN.GUN; } // Notfallknopf, siehe notfall.js
+  roller() { if (this.enabled) this.latch |= IN.ROLL; } // Scooter-Knopf in der offenen Welt, siehe schattentore.js
   // Ein kurzer Tipper zwischen zwei Schritten geht nicht verloren.
   read() {
     for (const p of this.pointers.values()) {
