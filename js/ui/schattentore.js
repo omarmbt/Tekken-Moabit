@@ -3,6 +3,8 @@ import { wallet, store } from '../data/profile.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { TITEL, KIEZE, LAGER, LICHTER, BAHN, kiezVon, offenBei, NURI, TORE, STUFEN, KOENNEN, PUNKT_MAX, SCHATTEN, SPAETI, cleanWelt, zusammen, freiePunkte, levelOf, rangOf } from '../data/welt.js';
+import { FARBEN, besitzer, fahneAus, weiterBei, nameBei } from '../data/fahne.js';
+import { malFahne } from '../render/fahne.js';
 import { bezirkVon } from '../data/berlin.js';
 import { KARTEN, STRASSEN, kiezBei, nachbar, strasseBei, wegfeld, weg, voraus } from '../sim/karte.js';
 import { BILD } from '../render/stadt.js';
@@ -10,6 +12,7 @@ import { torOffen, torDran, torBei, torBereit, torGrund, torZeit, zielOrt, inSta
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', energie: '🔋' }, LOHN = { neu: 40, alt: 10, level: 5, laeufer: 25 }; // Taler
 
+const liste = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' und ' + L.at(-1) : L[0] || '';
 const wo = K => K.name === K.teil ? K.name : `${K.name} in ${K.teil}`;
 
 export const NACHTS = ['huscher', 'klinge', 'glut', 'brocken'].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe })); // stehen als fertige Figuren bereit
@@ -19,14 +22,25 @@ export class Schattentore {
   constructor(o) {
     this.o = o; this.live = false; this.reden = []; this.satz = null; this.t = 0; this.n = 0; this.basis = null; this.sent = 0;
     $('wgo').onclick = () => this.live ? o.weiter() : o.start(); $('wfriends').onclick = () => o.friends(); $('wjoin').onclick = () => o.join(); $('wreset').onclick = () => { for (const k in KOENNEN) wallet.welt.pkt[k] = 0; this.punkte(); };
-    $('wstory').onclick = () => { const b = $('wbook'); b.hidden = !b.hidden; if (!b.hidden) { this.buch(); b.scrollIntoView({ block: 'nearest' }); } }; $('talk').onclick = () => { if (this.satz) this.satz.t = 1e9; };
+    $('wflag').onclick = () => { $('wbook').hidden = true; const b = $('wfahne'); b.hidden = !b.hidden; if (!b.hidden) { this.fahneMalen(); b.scrollIntoView({ block: 'nearest' }); } };
+    $('wstory').onclick = () => { $('wfahne').hidden = true; const b = $('wbook'); b.hidden = !b.hidden; if (!b.hidden) { this.buch(); b.scrollIntoView({ block: 'nearest' }); } }; $('talk').onclick = () => { if (this.satz) this.satz.t = 1e9; };
     for (const b of [$('wtor')]) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.o.roller(); }); this.map = $('wmap'); this.grund = {}; $('wroll').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.o.roller(); }); this.map.onclick = () => { this.gross = !this.gross; document.body.classList.toggle('grosskarte', this.gross); this.map.width = this.gross ? 720 : 280; this.map.height = this.gross ? 640 : 184; this.mapN = -9; };
   }
   // Die gemeinsame Welt: mein Eintrag und die der Freunde
   welt() { return zusammen(wallet.welt, this.o.konto.welten()); }
+  // Kiez-Fahnen: Wer ein Tor zuletzt geschlossen hat, dessen Fahne hängt dort bei allen Freunden
+  fahne() { return wallet.welt.fahne || fahneAus(this.o.name()); }
+  halter(t) { return besitzer(TORE[t].id, [{ name: this.o.name(), me: true, nr: wallet.welt.nr, fahne: this.fahne() }, ...this.o.konto.welten()]); }
+  hissen() { this.masten = TORE.map((_, t) => this.halter(t)); const A = this.o.view.arena; if (A.fahnen) this.masten.forEach((L, t) => A.fahnen(t, L.map(p => p.fahne))); }
+  haltNamen(t) { const L = this.masten?.[t] || []; return liste(L.map(p => p.me ? 'dir' : p.name)); }
+  fahneMalen() {
+    const f = this.fahne(), c = $('wfbild'); malFahne(c.getContext('2d'), c.width, c.height, f); const setz = n => { wallet.welt.fahne = { ...n, at: Math.floor(Date.now() / 1000) }; store(); this.o.sound.play({ type: 'ui' }); this.fahneMalen(); this.hissen(); clearTimeout(this.fahneT); this.fahneT = setTimeout(() => this.eintragen(), 2500); };
+    $('wfwahl').replaceChildren(...[['m', 'Muster'], ['a', 'Farbe'], ['b', 'Zweite Farbe'], ['z', 'Zeichen']].map(([k, n]) => { const b = el('button'); b.append(el('small', '', n), el('b', '', nameBei(f, k))); if (k === 'a' || k === 'b') b.style.borderColor = FARBEN[f[k]][1]; b.onclick = () => setz(weiterBei(f, k)); return b; }));
+    const meine = TORE.filter((_, t) => this.halter(t).some(p => p.me)).map(T => T.name); $('wftext').textContent = meine.length ? `Hängt gerade am: ${meine.join(', ')}.` : 'Schließ ein Tor, dann hängt sie dort und alle deine Freunde sehen sie.';
+  }
 
   // ---- Während man in der Welt ist ----
-  begin(s) { this.live = true; wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(NACHTS); }
+  begin(s) { this.live = true; wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(NACHTS); this.hissen(); const weg = TORE.findIndex((T, t) => wallet.welt.nr[T.id] && !this.masten[t].some(p => p.me)); if (weg >= 0) this.o.hud.note(`Am ${TORE[weg].name} hängt jetzt die Fahne von ${this.haltNamen(weg)}. Hol es dir zurück!`, true, true); }
   // Ein Freund kommt dazu: erst abrechnen, was bis hierher gesammelt ist (der Stand des Gastgebers gilt), dann ohne Unterbrechung weiter
   abrechnen(o) { const q = this.o.state().q, me = this.o.me(); q.neu = o.neu; q.kills = o.kills; q.stufe = Math.max(q.stufe, o.stufe); if (o.xp) q.xp[me] = o.xp; this.save(true); }
   weiter() { this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.gaeste = null; this.zuletzt = ''; this.wf = null; this.o.view.wegpunkt = null; }
@@ -53,7 +67,7 @@ export class Schattentore {
     else if (e.type === 'toran') { this.o.sound.play({ type: 'show' }); if (e.weit) h.note(e.who === me ? 'Deine Freunde sind weiter weg. Gleich kommen alle mit.' : `${this.name(s, e.who)} öffnet das ${TORE[e.n].name}. Gleich gehen alle mit hinein!`, true, true); }
     else if (e.type === 'torauf') { h.banner(TORE[e.n].name, TORE[e.n].farbe); this.o.sound.play({ type: 'show' }); }
     else if (e.type === 'torzu') {
-      const T = TORE[e.n]; h.banner(e.neu ? 'Tor geschlossen!' : 'Geschafft!', T.farbe); if (!wallet.welt.zu[T.id] && me >= 0) wallet.welt.zu[T.id] = { at: Math.floor(Date.now() / 1000), von: this.o.name() };
+      const T = TORE[e.n], vor = this.halter(e.n).filter(p => !p.me).map(p => p.name); if (me >= 0) { wallet.welt.nr[T.id] = Math.floor(Date.now() / 1000); this.hissen(); h.note(vor.length && !e.neu ? `Deine Fahne hängt jetzt am ${T.name} statt der von ${liste(vor)}!` : `Deine Kiez-Fahne hängt jetzt am ${T.name}!`, true, true); } h.banner(e.neu ? 'Tor geschlossen!' : 'Geschafft!', T.farbe); if (!wallet.welt.zu[T.id] && me >= 0) wallet.welt.zu[T.id] = { at: Math.floor(Date.now() / 1000), von: this.o.name() };
       if (me >= 0) { wallet.coins += e.neu ? LOHN.neu : LOHN.alt; this.o.toast(`+${e.neu ? LOHN.neu : LOHN.alt} Taler`); this.save(true); } this.o.sound.play({ type: 'level' });
     } else if (e.type === 'arrive' && e.boss && torDran(q) === 3 && q.tor === 3) this.sag([['TÜRSTEHER', 'Ich hab gesagt: heute nicht.']]);
     else if (e.type === 'roller') { if (e.who === me && e.an) this.o.sound.play({ type: 'ui' }); }
@@ -62,7 +76,7 @@ export class Schattentore {
     else if (e.type === 'beaten') this.sag([['NURI', 'Ich hab dich zurück ins Licht gezogen. Deine Erfahrung bleibt dir. Verteil deine Punkte und versuch es noch einmal!']]);
   }
   name(s, i) { return (FIGHTERS[s.f[i].id] || FIGHTERS.riko).name; }
-  step() { if (++this.n % 600 === 0) this.save(); } // einmal je Schritt
+  step() { if (++this.n % 600 === 0) this.save(); if (this.n % 300 === 0) this.hissen(); } // einmal je Schritt
 
   // Je Bild: Anzeige oben, Gespräch, Karte, Leute am Lager
   draw(s, dt) {
@@ -78,11 +92,11 @@ export class Schattentore {
   tor(s, me) {
     const q = s.q, f = s.f[me], t = q.auf >= 0 ? q.auf : torBei(f), T = TORE[t]; if (!T || !(q.offen >> T.kiez & 1) || q.phase !== 'fight' || f.hp <= 0 || f.fahrt) return false;
     const auf = q.auf >= 0, offen = torOffen(q, t), kann = torBereit(s, me) === t, lv = levelOf(q.xp[me]).lv, alle = q.n > 1 ? 'Ihr geht alle zusammen hinein' : '', pc = document.body.classList.contains('keyboard') ? 'Taste F. ' : '', B = $('wtor');
-    const [a, b, c] = auf ? [`${T.name} geht auf: ${Math.ceil((torZeit(s) - q.steht) / 60)}`, q.wer === me ? q.knopf ? 'Noch einmal tippen: abbrechen' : 'Aus dem Kreis gehen: abbrechen' : `${this.name(s, q.wer)} nimmt euch alle mit`, 'an'] : !offen ? [`${T.name} ist noch zu`, torGrund(q, t), 'zu'] : !kann ? [`${T.name} ist offen`, 'Besiege erst die Schatten in deiner Nähe', 'zu'] : [torDran(q) === t ? 'Tor betreten' : 'Noch einmal hinein', pc + (lv < T.lv ? `Schwer: empfohlen ab Level ${T.lv}, du bist ${lv}` : alle || `${T.name}, ab Level ${T.lv}`), lv < T.lv ? 'hart' : ''];
+    const [a, b, c] = auf ? [`${T.name} geht auf: ${Math.ceil((torZeit(s) - q.steht) / 60)}`, q.wer === me ? q.knopf ? 'Noch einmal tippen: abbrechen' : 'Aus dem Kreis gehen: abbrechen' : `${this.name(s, q.wer)} nimmt euch alle mit`, 'an'] : !offen ? [`${T.name} ist noch zu`, torGrund(q, t), 'zu'] : !kann ? [`${T.name} ist offen`, 'Besiege erst die Schatten in deiner Nähe', 'zu'] : [torDran(q) === t ? 'Tor betreten' : 'Noch einmal hinein', pc + (lv < T.lv ? `Schwer: empfohlen ab Level ${T.lv}, du bist ${lv}` : torDran(q) !== t ? this.masten?.[t].some(p => p.me) ? 'Hier hängt deine Fahne' : this.haltNamen(t) ? `Fahne von ${this.haltNamen(t)}. Hol dir das Tor!` : 'Schließ es, dann hängt deine Fahne hier' : alle || `${T.name}, ab Level ${T.lv}`), lv < T.lv ? 'hart' : ''];
     const x = [a, b, c].join('|'); if (this.torText !== x) { this.torText = x; B.className = c; B.firstElementChild.textContent = a; B.lastElementChild.textContent = b; } return true;
   }
   torSchilder(s, me) { // von weitem: Zustand über dem Tor
-    const q = s.q, f = s.f[me]; return TORE.flatMap((T, t) => { const d = Math.hypot(T.x - f.x, T.z - f.z); if (d < WELT.torNah || d > 70 || !(q.offen >> T.kiez & 1)) return []; const offen = torOffen(q, t), dran = torDran(q) === t; return [{ x: T.x, y: 2.9, z: T.z - .9, top: 146, cls: offen ? dran ? 'torauf' : 'tornoch' : 'torzu', text: offen ? `${T.name}: ${dran ? `offen, ab Level ${T.lv}` : 'geschafft'} · ${Math.round(d / 5) * 5} m` : `${T.name}: noch zu` }]; });
+    const q = s.q, f = s.f[me]; return TORE.flatMap((T, t) => { const d = Math.hypot(T.x - f.x, T.z - f.z); if (d < (torOffen(q, t) && torDran(q) !== t ? 14 : WELT.torNah) || d > 70 || !(q.offen >> T.kiez & 1)) return []; const offen = torOffen(q, t), dran = torDran(q) === t; return [{ x: T.x, y: 2.9, z: T.z - .9, top: 146, cls: offen ? dran ? 'torauf' : 'tornoch' : 'torzu', text: offen ? `${T.name}: ${dran ? `offen, ab Level ${T.lv}` : this.haltNamen(t) ? `gehört ${this.haltNamen(t)}` : 'geschafft'} · ${Math.round(d / 5) * 5} m` : `${T.name}: noch zu` }]; });
   }
   // Scooter-Knopf und Hinweis am Bahnhof
   knopf(s, me) {
@@ -126,7 +140,7 @@ export class Schattentore {
   }
 
   // ---- Bildschirm ----
-  show(screen) { this.screen = screen; if (screen === 'title') { const w = wallet.welt, { lv } = levelOf(w.xp); $('weltinfo').textContent = w.xp ? `Level ${lv}, ${rangOf(lv)}` : 'Offene Welt mit Geschichte'; } if (screen === 'welt') { if (this.live) this.save(); $('wbook').hidden = true; this.redraw(); } }
+  show(screen) { this.screen = screen; if (screen === 'title') { const w = wallet.welt, { lv } = levelOf(w.xp); $('weltinfo').textContent = w.xp ? `Level ${lv}, ${rangOf(lv)}` : 'Offene Welt mit Geschichte'; } if (screen === 'welt') { if (this.live) this.save(); $('wbook').hidden = $('wfahne').hidden = true; this.redraw(); } }
   punkte() { store(); const s = this.o.state(); if (this.live && !this.o.online() && s.q?.welt) { s.q.pkt[0] = { ...wallet.welt.pkt }; wachsen(s.f[0], s.q.xp[0], s.q.pkt[0]); } this.redraw(); }
   redraw() {
     if (this.screen !== 'welt') return; const w = wallet.welt, W = this.welt(), L = levelOf(w.xp), frei = freiePunkte(w), k = this.o.konto, S = STUFEN[W.stufe], zu = STUFEN.filter((q, i) => q.art === 'tor' && i < W.stufe).length;

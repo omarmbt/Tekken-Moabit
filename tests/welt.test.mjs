@@ -131,3 +131,9 @@ test('Tore: Kreis oder Knopf öffnet, Weggehen bricht ab, Freunde in der Ferne b
   const d = da(2, 1); d.f[1].x += 60; const e = lauf(d, WELT.warten + 60); assert.ok(e.some(x => x.type === 'toran' && x.weit)); assert.equal(d.q.tor, -1); lauf(d, WELT.holen); assert.equal(d.q.tor, 0);
   const z = da(1, 1); z.f[0].x = TORE[1].x; z.f[0].z = TORE[1].z + 1; lauf(z, 150, k => k === 0 ? IN.ROLL : 0); assert.equal(torBei(z.f[0]), 1); assert.equal(z.q.tor, -1); assert.equal(torGrund(z.q, 1), 'Erst das Wurzeltor schließen'); assert.equal(torGrund({ stufe: 6, licht: 70 }, 3), 'Sammelt noch 40 Licht');
 });
+test('Kiez-Fahne: es zählt, wer ein Tor zuletzt geschlossen hat, Gruppen hängen zusammen, Fremdes wird geprüft', async () => {
+  const { besitzer, cleanFahne, fahneAus, FARBEN, ZEICHEN, MUSTER } = await import('../js/data/fahne.js'), P = (name, at) => ({ name, nr: { wurzel: at }, fahne: null });
+  assert.deepEqual(besitzer('wurzel', [P('A', 100), P('B', 5000), P('C', 5100)]).map(p => p.name), ['C', 'B']); assert.deepEqual(besitzer('wurzel', []), []); assert.deepEqual(besitzer('asche', [P('A', 1)]), []);
+  for (const n of ['A', 'SPIELER', 'ÖZ', '']) { const f = fahneAus(n); assert.notEqual(f.a, f.b); assert.deepEqual(cleanFahne(f), f); } const f = cleanFahne({ m: 99, a: -3, b: 'x', z: 1e9, at: NaN, text: 'böse' }); assert.deepEqual(f, { m: MUSTER.length - 1, a: 0, b: 0, z: ZEICHEN.length - 1, at: 0 }); assert.equal(cleanFahne('x'), null); assert.ok(FARBEN.length);
+  const w = cleanWelt({ nr: { wurzel: 77, quatsch: 5 }, fahne: { m: 2, a: 3, b: 4, z: 5, at: 9 } }); assert.deepEqual(w.nr, { wurzel: 77 }); assert.deepEqual(cleanWelt(JSON.parse(JSON.stringify(w))), w);
+});

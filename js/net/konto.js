@@ -112,9 +112,9 @@ export class Konto {
 
   // ---- Schattentore: das gemeinsame Buch der Welt. Jeder schreibt nur seinen eigenen Eintrag, daraus rechnet jedes Gerät dieselbe Welt aus (zusammen in data/welt.js). ----
   // Die unterschriebenen Einträge der Freunde merkt sich das Gerät und reicht sie nach, falls die Weiterleiter sie vergessen haben. So hält jeder die Welt der anderen mit am Leben.
-  welt(w, look, el) { if (!this.me) return null; this.weltAt = Math.max(now(), (this.weltAt || 0) + 1); return this.send([['d', this.app + ':welt'], ['t', this.app + '-welt']], JSON.stringify({ n: this.me.name, x: w.xp, l: w.licht, s: w.stufe, z: w.zu, p: w.pkt, k: w.siege, a: look, e: el }), this.weltAt); }
+  welt(w, look, el) { if (!this.me) return null; this.weltAt = Math.max(now(), (this.weltAt || 0) + 1); return this.send([['d', this.app + ':welt'], ['t', this.app + '-welt']], JSON.stringify({ n: this.me.name, x: w.xp, l: w.licht, s: w.stufe, z: w.zu, p: w.pkt, k: w.siege, r: w.nr, f: w.fahne, a: look, e: el }), this.weltAt); }
   weltTake(e, mine) {
-    const o = JSON.parse(e.content), w = cleanWelt({ xp: o.x, licht: o.l, stufe: o.s, zu: o.z, pkt: o.p, siege: o.k }); if (mine) { this.found.add('welt'); this.weltAt = Math.max(this.weltAt || 0, e.created_at); this.on.welt?.(w); return; } // von meinem anderen Gerät
+    const o = JSON.parse(e.content), w = cleanWelt({ xp: o.x, licht: o.l, stufe: o.s, zu: o.z, pkt: o.p, siege: o.k, nr: o.r, fahne: o.f }); if (mine) { this.found.add('welt'); this.weltAt = Math.max(this.weltAt || 0, e.created_at); this.on.welt?.(w); return; } // von meinem anderen Gerät
     if (this.worlds.get(e.pubkey)?.at >= e.created_at) return; this.worlds.set(e.pubkey, { ...w, at: e.created_at, pub: e.pubkey, name: cleanName(o.n) || 'GAST', look: cleanLook(o.a), el: elOf(o.e), roh: e }); clearTimeout(this.weltT); this.weltT = setTimeout(() => this.weltKeep(), 1500);
   }
   weltKeep() { try { this.box.setItem('weltbuch', JSON.stringify(this.welten().slice(0, FRIENDS).map(w => w.roh))); } catch { /* voll oder privat */ } }

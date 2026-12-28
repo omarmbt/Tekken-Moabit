@@ -1,5 +1,6 @@
 // Schattentore: die offene Welt als reine Daten. Karte, Schatten, Tore und Geschichte. Regeln in sim/welt.js, Grafik in render/stadt.js, Bildschirm in ui/schattentore.js.
 // Name, Figuren und Geschichte sind frei erfunden.
+import { cleanFahne } from './fahne.js';
 import { cleanLook } from './looks.js';
 import { KARTEN, FELD, kiezBei, raus } from '../sim/karte.js';
 
@@ -100,7 +101,8 @@ const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)), 
 export function cleanWelt(o) {
   const xp = int(o?.xp, XP_MAX), zu = {}; let frei = levelOf(xp).lv; for (const t of TORE) { const q = o?.zu?.[t.id]; if (q && int(q.at, 4e9)) zu[t.id] = { at: int(q.at, 4e9), von: name(q.von) || 'GAST' }; }
   const pkt = {}; for (const k in KOENNEN) { pkt[k] = Math.min(frei, int(o?.pkt?.[k], PUNKT_MAX)); frei -= pkt[k]; }
-  return { xp, licht: int(o?.licht, 1e5), stufe: int(o?.stufe, STUFEN.length - 1), zu, pkt, siege: int(o?.siege, 1e5) };
+  const nr = {}; for (const t of TORE) if (int(o?.nr?.[t.id], 4e9)) nr[t.id] = int(o.nr[t.id], 4e9); // wann ich das Tor zuletzt geschlossen habe: danach richtet sich, wessen Kiez-Fahne dort hängt
+  return { nr, fahne: cleanFahne(o?.fahne), xp, licht: int(o?.licht, 1e5), stufe: int(o?.stufe, STUFEN.length - 1), zu, pkt, siege: int(o?.siege, 1e5) };
 }
 // Eine Welt für alle: Geschichte = so weit wie der Weiteste, Licht = von allen zusammen, Tore = wer zuerst da war.
 // Niemand kann so den Beitrag eines anderen löschen, und die Reihenfolge der Meldungen ist egal.
