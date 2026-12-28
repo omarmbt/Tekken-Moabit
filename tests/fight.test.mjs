@@ -907,7 +907,7 @@ test('Techniken wirken: Zeitfenster und Griff', () => {
   const dodge = kann => { let n = 0; for (let t = 0; t < 26; t++) { const s = duo({ weapon: 'schwert' }, { kann }, 1); run(s, 70, [[2, IN.PUNCH | IN.UP | LOW]], [[t, IN.DODGE]]).forEach(e => { n += e.type === 'evade' && !!e.perfect; }); } return n; }; assert.ok(dodge(['auge']) > dodge([]));
 });
 test('Gute Taten: jede bringt einen Satz, Belohnung höchstens einige Male am Tag', () => {
-  const g = cleanGut(null), L = []; for (let k = 0; k < 8; k++) L.push(guteTat(g, '2026-12-28')); assert.equal(new Set(L.map(q => q.satz)).size, 8); assert.equal(L.filter(q => q.lohn).length, GUTES.proTag); assert.ok(guteTat(g, '2026-12-29').lohn); assert.equal(new Set(WEISHEITEN).size, WEISHEITEN.length);
+  const g = cleanGut(null), L = []; for (let k = 0; k < 8; k++) L.push(guteTat(g, '2026-12-28')); assert.equal(L.every(q => q.neu), true); assert.equal(L.filter(q => q.lohn).length, GUTES.proTag); assert.ok(guteTat(g, '2026-12-29').lohn); assert.equal(guteTat({ n: WEISHEITEN.length, day: '', heute: 0 }, '2026-12-29').neu, false); assert.equal(new Set(WEISHEITEN).size, WEISHEITEN.length);
 });
 // ---- 5.45: schlanker und einfacher ----
 import { fehlen, AB } from '../js/ui/knoepfe.js';

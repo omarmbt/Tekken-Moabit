@@ -1,4 +1,4 @@
-// Der Fähigkeiten-Baum als Bildschirm (#m-kraft): Techniken, Werte, Waffen und Weisheiten auf vier Reitern. Daten und Regeln: data/baum.js, die Prüfungen startet main.js.
+// Der Fähigkeiten-Baum als Bildschirm (#m-kraft): Techniken, Werte, Waffen und Sensei auf vier Reitern. Daten und Regeln: data/baum.js, die Prüfungen startet main.js.
 import { TECHNIK, UEBUNG, MEISTER, FOLGE, stand, zielVon, testText } from '../data/baum.js';
 import { WEISHEITEN, GUTES, SENSEI, bekannt } from '../data/weisheit.js';
 import { WEAPONS } from '../data/looks.js';
@@ -7,7 +7,7 @@ import { powerOf } from '../data/power.js';
 import { icon, werte } from './staerke.js';
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 const bar = v => { const u = el('u'), i = el('i'); i.style.transform = `scaleX(${v.toFixed(3)})`; u.append(i); return u; };
-const TABS = { tech: 'Techniken', werte: 'Werte', waffen: 'Waffen', weise: 'Weisheiten' };
+const TABS = { tech: 'Techniken', werte: 'Werte', waffen: 'Waffen', weise: 'Sensei' };
 
 export class Baum {
   constructor(on) { // on.fighter() = gewählter Kämpfer, on.probe(technik) startet die Prüfung
@@ -34,8 +34,8 @@ export class Baum {
     const M = wallet.meister, W = el('div', 'tree'); for (const w in FOLGE) { const n = Math.min(MEISTER, M[w]), ok = n >= MEISTER, b = el('div', ok ? 'hat' : ''), h = el('b', '', WEAPONS[w].name); b.append(h, el('small', '', ok ? `✓ ${FOLGE[w]}: viermal Schlag` : `${n} von ${MEISTER} Treffern`)); if (!ok) b.append(bar(n / MEISTER)); W.append(b); }
     return [el('p', 'hint', `Triffst du ${MEISTER}-mal mit einer Waffe, bekommst du eine neue Folge damit: Schlag, Schlag, Schlag, Schlag. Das gilt für alle deine Kämpfer, nur nicht online gegen andere.`), W];
   }
-  weise() {
-    const n = bekannt(wallet.gut), L = el('div', 'sprueche'); for (const t of WEISHEITEN.slice(0, n)) L.append(el('p', '', t));
-    return [el('p', 'hint', `Hilf einem Freund auf oder reich nach einem Sieg gegen den Computer die Hand. Jede gute Tat bringt einen Satz, die ersten ${GUTES.proTag} am Tag dazu ${GUTES.taler} Taler und Erfahrung.`), el('p', 'way', `${wallet.gut.n} gute ${wallet.gut.n === 1 ? 'Tat' : 'Taten'}, ${n} von ${WEISHEITEN.length} Weisheiten`), L];
+  weise() { // hier spricht nur der Sensei: der neueste Satz groß, die älteren darunter
+    const n = bekannt(wallet.gut), L = el('div', 'sprueche'); for (const t of WEISHEITEN.slice(0, Math.max(0, n - 1)).reverse()) L.append(el('p', '', t));
+    return [this.rede(n ? WEISHEITEN[n - 1] : 'Hilf jemandem, dann komm wieder zu mir.'), el('p', 'hint', `Hilf einem Freund auf oder reich nach einem Sieg gegen den Computer die Hand. Dann sagt dir der Sensei etwas Neues. Die ersten ${GUTES.proTag} guten Taten am Tag bringen je ${GUTES.taler} Taler und Erfahrung.`), ...(n > 1 ? [el('p', 'way', 'Das hat er dir schon gesagt'), L] : [])];
   }
 }
