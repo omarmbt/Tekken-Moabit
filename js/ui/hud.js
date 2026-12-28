@@ -5,6 +5,7 @@ import { MOVES, SHOTS, SIDE_COST, ART_NAMES, artOf } from '../data/moves.js';
 import { STREETS, GANG, KREIS, DIEB, streetOf, zeitDa, paketeDa, foesLeft } from '../sim/mission.js';
 import { aufRoute } from '../sim/route.js';
 import { bossOf } from '../sim/boss.js';
+import { KONTER, konterOf, gapOf } from '../sim/konter.js';
 import { remaining, zoneWait, outside, RUMBLE } from '../sim/rumble.js';
 import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
@@ -28,12 +29,13 @@ export class Hud {
     if (e.type === 'helped') this.note(e.who === me ? 'Weiter geht es!' : `${(FIGHTERS[s.f[e.who].id] || FIGHTERS.riko).name} steht wieder`, true); if (e.type === 'beaten') this.banner('Geschlagen!', '#ff6a4a');
     if (e.type === 'cine' || (e.type === 'power' && e.who === me)) { const el = ELEMENTS[e.id || this.el]; this.banner(e.id ? cineName(e) : el.name + '-Aura!', el.light); }
     if (e.type === 'round') this.banner(e.last ? 'Letzte Runde' : 'Runde ' + e.n); if (e.type === 'go') { this.banner('Kampf!', '#ff6a4a'); $('ko').classList.remove('show'); this.koT = 0; } if (e.type === 'time') this.banner(e.who < 0 ? 'Unentschieden' : 'Zeit um!');
-    if (e.type === 'rage' && !(s.r && e.who !== me && s.f[me].tg !== e.who)) this.banner(e.who === me ? e.heal ? `Wut! +${e.heal} Leben` : 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech' && !(s.r && ![e.who, s.f[e.who].tg].includes(me))) this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'duel' && !(s.r && ![e.who, e.to].includes(me))) this.banner('Strahlenduell!', '#ffffff');
+    if (e.type === 'rage' && !(s.r && e.who !== me && s.f[me].tg !== e.who)) this.banner(e.who === me ? e.heal ? `Wut! +${e.heal} Leben` : 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech' && !(s.r && ![e.who, s.f[e.who].tg].includes(me))) this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch && !e.konter) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'konter' && e.to === me && !this.watch) this.note('Er weicht aus und kontert!'); if (e.type === 'duel' && !(s.r && ![e.who, e.to].includes(me))) this.banner('Strahlenduell!', '#ffffff');
     if (e.type === 'cine' && e.who === me) this.special = cineName(e); if (e.type === 'poor' && e.who === me && !this.watch) this.note(`Zu wenig Energie, du brauchst ${SIDE_COST}`);
     if (e.type === 'hit' && e.who === me) {
       $('move').textContent = e.move === 'special' ? this.special : (e.surge ? ELEMENTS[this.el].name + ' + ' : '') + (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); c.dataset.heat = e.combo >= 6 ? 2 : e.combo >= 3 ? 1 : 0;
     }
+    if (e.type === 'hit' && e.to === me && !this.watch && e.dmg >= 120 && !e.ko) this.note(`${e.dmg} Schaden: ${e.move === 'special' ? 'Spezialangriff' : (MOVES[e.move] || SHOTS[e.move])?.name || 'Treffer'}${s.f[e.who].power > 0 ? ' mit Aura' : ''}${s.f[e.who].rage > 0 ? ' in Wut' : ''}`); // große Treffer erklären sich: warum ist so viel Leben weg?
     if (e.type === 'offer' && e.who === me && !this.watch) this.note('Mitmachen! Drück Spezial', true, true);
     if (e.type === 'team') { const n = mixName(e.id, e.id2); this.banner(n + '!', ELEMENTS[e.id2].light); this.note('Teamangriff!', true); if (e.who === me || e.mate === me) this.special = n; }
     if (e.type === 'assist' && (e.who === me || e.mate === me)) this.assist = 1.2;
@@ -45,6 +47,11 @@ export class Hud {
       else if (e.ko && s.r) { if (e.who === me && !this.watch) { $('ko').classList.add('show'); this.koT = 1; } }
       else if (e.ko) { $('ko').classList.add('show'); this.koT = 1.5; if (e.to === me && !this.watch && s.f[mateOf(s, me)]?.hp > 0) this.banner('Dein Partner kämpft weiter'); }
     }
+  }
+  // Konter-Moment: Aufforderung mit Balken. Der Balken zeigt, wie viel Zeit bis zum nächsten Tipper bleibt
+  konter(s, eye) {
+    const q = this.watch ? null : konterOf(s, eye), on = !!q && q.who === eye && eye === this.me && q.p !== 'end', n = on ? q.p === 'wait' ? 0 : Math.max(1, q.n) : -1; if (this.last.kont !== n) { this.last.kont = n; $('kont').hidden = !on; document.body.classList.toggle('kontern', on); if (on) { $('kontt').textContent = n ? n >= KONTER.max ? 'Volle Kombo!' : 'Weiter tippen!' : 'Jetzt angreifen!'; $('konts').textContent = n ? `Treffer ${n} von ${KONTER.max}` : 'Schlag antippen, so schnell du kannst'; } }
+    if (on) this.set('kontb', 'transform', `scaleX(${Math.max(0, q.p === 'wait' ? 1 - q.t / KONTER.wait : q.p === 'slip' || q.t <= KONTER.blow ? 1 : 1 - (q.t - KONTER.blow) / gapOf(q.n)).toFixed(2)})`);
   }
   // Boss-Kampf: Ansagen zum Riesen. Bei den ersten Malen steht dabei, wie man dem Angriff entkommt
   boss(e, s) {
@@ -66,7 +73,7 @@ export class Hud {
     const steps = [
       () => { level(0, '0deg'); size(1); cls(guards, 'show', true); cls([$('combo'), $('last'), $('flybar')], 'show', true); $('hits').textContent = '1234567890'; this.banner('Runde 1'); },
       () => { level(1, '120deg'); size(.6); cls(bars, 'hard', true); cls([$('combo')], 'bump', true); cls(keys, 'on', true); btn.classList.add('art', 'side'); B.add('flying'); $('controls').dataset.pull = 'x'; $('gh0').style.transform = $('gh1').style.transform = 'scaleX(.8)'; },
-      () => { level(2, '240deg'); size(.2); cls(bars, 'hard', false); cls(bars, 'ouch', true); cls(guards, 'low', true); cls(keys, 'on', false); btn.classList.remove('art', 'side'); B.remove('flying'); $('controls').dataset.pull = ''; $('duel').hidden = $('mark').hidden = false; $('eff').className = 'show good'; },
+      () => { level(2, '240deg'); size(.2); cls(bars, 'hard', false); cls(bars, 'ouch', true); cls(guards, 'low', true); cls(keys, 'on', false); btn.classList.remove('art', 'side'); B.remove('flying'); $('controls').dataset.pull = ''; $('duel').hidden = $('mark').hidden = $('kont').hidden = false; $('eff').className = 'show good'; },
       () => { level(3, '360deg'); size(.01); cls(bars, 'ouch', false); $('ko').classList.add('show'); this.banner('Kampf!', '#ff6a4a'); },
       () => { size(0); level(0, '40deg'); },
     ];
@@ -129,7 +136,7 @@ export class Hud {
     const lv = levelOf(me), fill = (lv === 3 ? 360 : me.energy % LEVEL_ENERGY / LEVEL_ENERGY * 360).toFixed(0) + 'deg';
     if (this.last.fill !== fill) { this.last.fill = fill; $('btnSpecial').style.setProperty('--fill', fill); }
     const art = !!artOf(me), side = me.energy >= SIDE_COST, up = !!me.flying; if (this.last.art !== art) { this.last.art = art; $('btnSpecial').classList.toggle('art', art); this.last.lv = -1; } if (this.last.side !== side) { this.last.side = side; $('btnSpecial').classList.toggle('side', side); } if (this.last.up !== up) { this.last.up = up; document.body.classList.toggle('flying', up); }
-    const cine = !!sceneOf(s, eye); if (this.last.cine !== cine) { this.last.cine = cine; document.body.classList.toggle('cine', cine); }
+    this.konter(s, eye); const cine = !!sceneOf(s, eye); if (this.last.cine !== cine) { this.last.cine = cine; document.body.classList.toggle('cine', cine); }
     if (this.last.lv !== lv) { this.last.lv = lv; $('btnSpecial').dataset.level = lv; $('speclv').textContent = art ? 'Waffe!' : lv ? 'Stufe ' + lv : ''; }
     S.forEach((n, i) => { const l = levelOf(s.f[n]); if (this.last['l' + i] !== l) { this.last['l' + i] = l; $('en' + i).parentNode.dataset.level = l; $('lv' + i).textContent = l || ''; } });
     if (this.koT > 0 && (this.koT -= dt) <= 0) $('ko').classList.remove('show');

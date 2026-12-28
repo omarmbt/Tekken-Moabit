@@ -2,7 +2,7 @@
 // Alles, was von anderen kommt, wird geprüft.
 import { Link, randomId } from './link.js';
 import { cleanLook } from '../data/looks.js';
-import { ELEMENTS } from '../data/elements.js';
+import { ELEMENTS, elOf } from '../data/elements.js';
 import { cleanName, cleanStats } from '../data/profile.js';
 import { cleanPoints } from './konto.js';
 import { cleanRules, cleanGym, FIELD, teamOf } from '../sim/fight.js';
@@ -19,11 +19,11 @@ import { cleanSalt, cleanProof } from './pistole.js';
 import { createBracket, nextMatch, report } from './bracket.js';
 
 export const GYM_STATES = ['idle', 'walk', 'run', 'block', 'dash', 'jump', 'attack', 'hit', 'airhit', 'down', 'getup', 'bstun', 'fly', 'cineA', 'flip'];
-export const MAX_PLAYERS = 8, EMOTES = ['💪 Stark!', '😂 Haha!', '🤝 Respekt!', '😮 Ohaaa!', '😎 Zu einfach!', '🔁 Nochmal!'];
+export const MAX_PLAYERS = 8;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts), ...(o?.welt ? { welt: cleanWelt(o.welt), wid: String(o.wid ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 4) } : {}), salt: cleanSalt(o?.salt) });
+export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: elOf(o?.el), ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts), ...(o?.welt ? { welt: cleanWelt(o.welt), wid: String(o.wid ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 4) } : {}), salt: cleanSalt(o?.salt) });
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier), 'team' (2 gegen 2), 'street' (zusammen gegen die Bande), 'boss' (zusammen gegen einen Riesen, welcher steht in boss), 'welt' oder 'rumble' (jeder gegen jeden). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];
@@ -40,7 +40,7 @@ const myId = () => { try { let i = sessionStorage.getItem('geraet'); if (!/^[a-f
 const seatsOf = L => L.rumble ? rumbleSeats(L.p.length, L.opts.rumble) : L.p.length + (L.coop ? L.opts.mode === 'boss' ? 1 : SLOTS[L.p.length - 1] + (L.opts.mode === 'welt' ? 1 : 0) : 0); // Kämpfer im laufenden Spiel, auch die Gegnerplätze
 
 export class Room {
-  // on: update(), match(info), input(p, paket), feed(from, listen), emote(name, text), forfeit(winner), adopt(platz, name), out(), closed(text)
+  // on: update(), match(info), input(p, paket), feed(from, listen), forfeit(winner), adopt(platz, name), out(), closed(text)
   constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = cleanOpts({ arena: 'platz', items: true, fair: true }); this.sides = {}; this.bracket = null; this.live = null; this.ready = new Set(); this.places = new Map(); this.run = []; /* wer gerade in der offenen Welt ist, man kann dazukommen */ this.kennt = new Set(); this.me = 0; this.conns = new Map(); this.matchNo = 0; }
   get isHost() { return this.host === true; }
   get team() { return this.opts.mode === 'team'; }
@@ -91,7 +91,6 @@ export class Room {
     if (m.t === 'in' && p >= 0 && m.m === L.no) { if (m.p !== p) return; this.on.input(p, m); if (L.rumble) { this.box.set(p, m); return; } for (const o of L.p) if (o.id > 0 && o.id !== q.id) this.toOne(o.id, m, true); }
     else if (m.t === 'me' && (!L || L.train || L.opts.mode === 'welt' && p < 0) && !this.bracket) { const i = this.players.findIndex(x => x.id === q.id); if (i >= 0) { this.players[i] = { id: q.id, ...cleanWho(m.who) }; this.lobby(); } }
     else if (m.t === 'gun' && p >= 0 && m.m === L.no) this.gun(p, m, q.id);
-    else if (m.t === 'emote') this.emote(m.k, q.id);
     else if (m.t === 'quit' && p >= 0) { if (L.train) this.ready.delete(q.id); this.lost(p); if (L.train) this.lobby(); }
   }
   toOne(id, m, fast) { for (const [p, q] of this.conns) if (q.id === id) this.link_.send(p, m, fast); }
@@ -157,10 +156,6 @@ export class Room {
   // Nachweis für die Pistole (pistole.js): an alle weitergeben, prüfen muss ihn jeder selbst
   gun(p, o, from = this.me) { const L = this.live, q = cleanProof(o); if (!L || !q) return; const m = { t: 'gun', m: L.no, p, ...q }; if (!this.isHost) { this.up(m); return; } for (const [peer, c] of this.conns) if (c.id !== from) this.link_.send(peer, m); if (from !== this.me) this.on.gun(L.no, p, q); }
   quit() { if (this.isHost) { const p = this.seat(0); if (p >= 0) this.forfeit(this.live.coop || this.live.rumble ? 1 : 1 - teamOf(p)); } else this.up({ t: 'quit' }); }
-  emote(k, from = 0) {
-    k = Math.floor(k); if (!(k >= 0 && k < EMOTES.length)) return; if (!this.isHost) { this.up({ t: 'emote', k }); return; }
-    const p = this.players.find(x => x.id === from), now = Date.now(); this.lastEmote ||= {}; if (!p || now - (this.lastEmote[from] || 0) < 900) return; this.lastEmote[from] = now; this.all({ t: 'emote', k, name: p.name }); this.on.emote(p.name, EMOTES[k]);
-  }
   fromHost(m) {
     if (!m || typeof m !== 'object' || this.gone) return; if (Number.isInteger(m.you)) this.me = m.you;
     if (m.t === 'no') { this.refused?.(String(m.why).slice(0, 140)); return; } if (m.t === 'bye') { this.leave(); this.on.closed('Der Gastgeber hat den Raum geschlossen.'); return; }
@@ -177,7 +172,6 @@ export class Room {
     else if (m.t === 'feed' && L && m.no === L.no) { if (Array.isArray(m.l) && m.l.length === seatsOf(L)) this.on.feed(m.f, m.l); }
     else if (m.t === 'result') { this.live = null; this.run = []; this.on.update(); this.on.result(m.winner ? 1 : 0); }
     else if (m.t === 'forfeit') this.on.forfeit(m.winner ? 1 : 0);
-    else if (m.t === 'emote' && EMOTES[m.k]) this.on.emote(cleanName(m.name), EMOTES[m.k]);
   }
 }
 // Gym: Ort und Bewegung eines Spielers als kurze Liste [x, y, z, blickX, blickZ, zustand, schritt, schlag, stun]

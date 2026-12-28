@@ -6,7 +6,8 @@ const MOVE = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 
 const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, dodge: IN.DODGE, ki: IN.KI };
 
 // Ein Daumen genügt: Spezial antippen = großer Angriff (zählt beim Loslassen oder nach HOLD Schritten), drücken und ziehen = Nebenfähigkeit.
-// Im Flug stellt der Daumen auf Sprung die Höhe: hochziehen steigt, runterziehen sinkt. flying setzt main.js.
+// Im Flug stellt der Daumen auf Sprung die Höhe: halten steigt, runterziehen sinkt, loslassen bleibt auf dieser Höhe. flying setzt main.js.
+// Ausweichen springt sofort. Wer dabei auf dem Knopf zur Seite wischt (flick), springt dorthin, auch ohne Joystick.
 const HOLD = 14, PULL = .34;
 import { buzz } from './settings.js';
 export class Input {
@@ -39,6 +40,7 @@ export class Input {
     let b = this.latch, x = 0, y = 0; this.latch = 0;
     for (const k of this.keys) { b |= KEYS[k] || 0; if (MOVE[k]) { x += MOVE[k][0]; y += MOVE[k][1]; } }
     for (const p of this.pointers.values()) { b |= p.bits; if (p.dx || p.dy) { x = p.dx; y = p.dy; } }
+    for (const p of this.pointers.values()) if (p.flick && p.flick.n > 0) { p.flick.n--; if (p.flick.on) { x = p.flick.dx; y = p.flick.dy; } }
     if (!this.enabled) return 0;
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     if (Math.abs(y) > Math.abs(x) * 1.25 && y) b |= y < 0 ? IN.UP : IN.DOWN; // hoch/runter im Bild, für Richtungsangriffe
@@ -62,6 +64,8 @@ export class Input {
       const m = Math.min(d, p.r * .62) / d; p.kx = dx * m; p.ky = dy * m;
     } else if (p.pull) {
       const q = p.pull, dx = e.clientX - q.x, dy = e.clientY - q.y; if (!q.done && Math.hypot(dx, dy) > q.r) { q.done = true; q.to = Math.abs(dy) > Math.abs(dx) ? dy < 0 ? 'u' : 'd' : 's'; this.latch |= { u: IN.RUSH, s: IN.FAR, d: IN.QUAKE }[q.to]; buzz(14); }
+    } else if (p.flick) {
+      const q = p.flick, dx = e.clientX - q.x, dy = e.clientY - q.y, d = Math.hypot(dx, dy); p.bits = IN.DODGE; if (!q.on && q.n > 0 && d > q.r) { q.on = true; q.dx = dx / d; q.dy = dy / d; q.n = 5; }
     } else if (p.lift && this.flying && p.lift.y !== null) {
       p.y = e.clientY; const q = p.lift, dy = e.clientY - q.y; if (Math.abs(dy) > q.r * 3) q.y = e.clientY - Math.sign(dy) * q.r * 3; p.bits = IN.JUMP | (dy < -q.r ? IN.RISE : dy > q.r ? IN.SINK : 0); // Nullpunkt wandert mit, damit man sofort umkehren kann
     } else {
@@ -69,7 +73,7 @@ export class Input {
       for (const b of this.buttons) { const r = b.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = b; } }
       if (best && bd < 1.45) p.bits = best.bit;
       if (first && p.bits) buzz(8); const w = best?.el.offsetWidth || 60; p.y = e.clientY;
-      if (first && p.bits === IN.SPECIAL) { p.pull = { x: e.clientX, y: e.clientY, r: Math.max(16, w * PULL), n: 0, done: false, to: '' }; p.bits = 0; } p.lift = p.bits === IN.JUMP ? p.lift || { y: null, r: Math.max(9, w * .18) } : null;
+      if (first && p.bits === IN.SPECIAL) { p.pull = { x: e.clientX, y: e.clientY, r: Math.max(16, w * PULL), n: 0, done: false, to: '' }; p.bits = 0; } if (first && p.bits === IN.DODGE) p.flick = { x: e.clientX, y: e.clientY, r: Math.max(8, w * .14), n: 12, on: false, dx: 0, dy: 0 }; p.lift = p.bits === IN.JUMP ? p.lift || { y: null, r: Math.max(9, w * .18) } : null;
     }
     this.latch |= p.bits & ~old; this.draw();
   }

@@ -1,7 +1,7 @@
 // Menü: Titel, Kämpfer wählen, Editor, Gegner einstellen, Profil, Move-Liste. Die Auswahl bleibt auf dem Gerät gespeichert.
 import { FIGHTERS, FIXED, SLOTS, TYPES } from '../data/fighters.js';
 import { WEAPONS, OPTIONS } from '../data/looks.js';
-import { ELEMENTS, BEATS, weakTo, effect } from '../data/elements.js';
+import { ELEMENTS, elOf, BEATS, weakTo, effect } from '../data/elements.js';
 import { RULES, cleanRules, cleanGym, ACTS, TEMPO, BOSS_ACTS, BOSS_MOVES } from '../sim/fight.js';
 import { MOVES } from '../data/moves.js';
 import { RIESEN } from '../sim/boss.js';
@@ -32,7 +32,7 @@ const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
-  const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: ELEMENTS[a?.el] ? a.el : d.el });
+  const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
   return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };

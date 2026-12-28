@@ -1,6 +1,7 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
 import { IN, FLIP, dirBits, distance, levelOf, bodyOf, side as teamSide, sceneOf, duelOf } from './fight.js';
+import { KONTER, konterOf } from './konter.js';
 import { streetOf, KREIS, PAKET } from './mission.js';
 import { aufRoute, punkt } from './route.js';
 import { laeuferVon, laeuferOrt } from './welt.js';
@@ -16,7 +17,7 @@ export const LEVELS = {
   weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, chase: 80, smart: 0, parry: 0, grab: .05, mash: .05 },
   medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  chase: 40, smart: .35, parry: .04, grab: .12, mash: .085 },
   strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11 },
-  boss:   { name: 'Sehr stark', rest: [6, 20],   block: .84, dodge: .14, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .32, grab: .3, mash: .135 },
+  boss:   { name: 'Sehr stark', rest: [6, 20],   block: .82, dodge: .18, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .4, grab: .3, mash: .135 },
 };
 // Gemeinsam gegen den Computer: Gegner greifen nie alle zugleich an, Helfer richten Gefallene wieder auf.
 export function missionController(seed, helper = 'medium') {
@@ -104,6 +105,9 @@ export function npcController(level, seed = 7) {
       if (s.cines.some(c => c.wait > 0 && c.ally === i) && rnd() < L.special * .03) return IN.SPECIAL; // Teamangriff: beim Partner einsteigen
       if (s.gag || sceneOf(s, i) || s.phase !== 'fight') return 0;
       if (duelOf(s, i)) { if (mashed) { mashed = false; return 0; } if (rnd() < L.mash * 1.15) { mashed = true; return IN.PUNCH; } return 0; }
+      if (f.state === 'kontA' || f.state === 'kontD') { // Konter-Moment: tippt so schnell, wie es seine Stufe hergibt
+        const q = konterOf(s, i); if (f.state === 'kontD' || !q) return 0; if (mashed) { mashed = false; return 0; } if (q.p === 'wait' && q.t < KONTER.deaf + 8 + 16 * (1 - L.smart)) return 0; if (rnd() < .035 + .17 * L.smart * L.smart) { mashed = true; return IN.PUNCH; } return 0;
+      }
       if (f.state === 'held') { const id = s.frame - f.sf; if (heldAt !== id && f.sf > 5) { heldAt = id; if (rnd() < L.block * .6) return IN.PUNCH; } return 0; }
       const wall = () => IN.BLOCK | (sharp ? 0 : IN.SOFT);
       if (grab > 0) { grab--; if (dist > 1.2) grab = 0; else return grab ? IN.BLOCK | IN.SOFT : press0(IN.BLOCK | IN.SOFT | IN.PUNCH); }
@@ -116,7 +120,7 @@ export function npcController(level, seed = 7) {
       const press = b => { tapped = true; return b; };
 
       if (['hit', 'airhit', 'down', 'ko'].includes(f.state)) { string = null; rest = Math.min(rest, between(L.rest) * .5); return L.smart > rnd() && f.state === 'hit' ? IN.BLOCK | IN.SOFT : 0; }
-      if (['ko', 'getup', 'down', 'cineA', 'cineD', 'duel'].includes(o.state) || o.hp <= 0 || o.safe > 10 && o.state !== 'attack') { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
+      if (['ko', 'getup', 'down', 'cineA', 'cineD', 'kontA', 'kontD', 'duel'].includes(o.state) || o.hp <= 0 || o.safe > 10 && o.state !== 'attack') { string = null; rest = Math.max(rest, 14); return dist < 1.7 ? go(-1, .3) : 0; }
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen
@@ -125,13 +129,13 @@ export function npcController(level, seed = 7) {
       // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
       if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }
       // Ist der Gegner in der Luft? Dann nachfliegen oder schießen, nie unter ihm in die Luft schlagen.
-      const dy = o.y - f.y, flier = o.y > .9 && !['airhit', 'cineD'].includes(o.state); above = flier ? above + 1 : 0;
+      const dy = o.y - f.y, flier = o.y > .9 && !['airhit', 'cineD', 'kontD'].includes(o.state); above = flier ? above + 1 : 0;
       if (--volleyT < 0 && guard <= 0) { volleyT = 40 + rnd() * 130 * (1.4 - L.smart); const can = f.weapon === 'bogen' ? dist > 2.2 : f.energy >= SHOTS.ki.cost * (flier ? 1 : 3); if (can && (dist > 2.6 || flier) && rnd() < L.ki + (flier ? .35 : 0)) { volley = 1 + Math.floor(rnd() * (1 + 4 * L.smart)); return 0; } }
       if (climb > 0) { // abheben: Sprung gedrückt halten, bis er fliegt
         climb--; if (f.state === 'fly' || (f.y <= 0 && climb < 40)) climb = 0; else return IN.JUMP | (dist > .9 ? go(1, 0) : 0);
       }
       if (f.state === 'fly') {
-        if (!flier) return IN.SINK; // unten geht es weiter
+        if (!flier) return f.y > .9 ? IN.SINK | (dist > 1.2 ? go(1, 0) : 0) : (f.sf & 7) < 2 ? IN.JUMP : 0; // unten geht es weiter: antippen landet
         if (rest > 0) rest -= 1;
         const near = dist < 1.2 && Math.abs(dy) < .75; if (near && rest <= 0) { rest = between(L.rest) * .7; return press(rnd() < .55 ? IN.PUNCH : IN.KICK); }
         // auf gleiche Höhe steuern und dranbleiben, sonst leicht umkreisen

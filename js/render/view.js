@@ -13,7 +13,8 @@ import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx, rushFx, qu
 import { CAGE } from './arena.js';
 import { Crew } from './crew.js';
 import { contact } from './impact.js';
-import { gagPose } from './poses.js';
+import { gagPose, konterPose } from './poses.js';
+import { konterOf } from '../sim/konter.js';
 import { Craters, GROUND } from './crater.js';
 import { RUMBLE } from '../sim/rumble.js';
 import { ARENAS } from './arena.js';
@@ -236,10 +237,12 @@ export class View {
     else if (e.type === 'fence') { this.arena.rattle(e.x, e.z, this.blow[e.who] || 8); this.shake = Math.max(this.shake, .05); }
     else if (e.type === 'land') { this.fx.dust(f.x, f.z, e.hard ? 9 : 4); if (e.hard) { if (this.blow[e.who] >= 11) { this.dent(f.x, f.z, 0); this.shake = Math.max(this.shake, .08); } else this.fx.scar(f.x, f.z, 0); this.shake = Math.max(this.shake, .05); } }
     else if (e.type === 'tell') { if (e.warn === 'dodge') this.fx.ring(f.x, f.z, '#ff2a1a', .35, 4.5, .3); }
+    else if (e.type === 'konter') { this.fx.ring(f.x, f.z, '#ffffff', .4, 12, .5); this.fx.ring(f.x, f.z, el.light, .2, 6, .7); this.zoom = 1; }
+    else if (e.type === 'slip') { this.fx.ring(f.x, f.z, el.light, .3, 9, .3); this.fx.dust(f.x, f.z, 6); if (e.who === eyeOf(s, this.me ?? 0)) this.kick.set(this.fx.rx * .12, 0, this.fx.rz * .12); }
     else if (e.type === 'evade') { for (let k = 0; k < 6; k++) this.fx.fog(f.x + (Math.random() - .5) * .5, .3 + k * .22, f.z + (Math.random() - .5) * .5, .34, '#dff4ff', { life: .3, alpha: .4 }); this.fx.ring(f.x, f.z, e.perfect ? '#ffd21f' : '#8fe6ff', .3, e.perfect ? 9 : 5, .35); if (e.perfect) { this.fx.glow(f.x, 1, f.z, 3, '#ffe9a0', .25); this.zoom = 1; } }
     else if (e.type === 'jump' || e.type === 'dash' || e.type === 'flip') this.fx.dust(f.x, f.z, 3);
   }
-  aura(i, f, amount = 1) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'puff', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el]; this.fx.spawn(tex, { x: p.x, y: p.y + .04, z: p.z, vy: .8, size: (tex === 'puff' ? .11 : .2) * amount, grow: -.3, life: .3, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, order: 5 }); }
+  aura(i, f, amount = 1) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', dark: 'puff', earth: 'puff' }[f.el]; this.fx.spawn(tex, { x: p.x, y: p.y + .04, z: p.z, vy: .8, size: (tex === 'puff' ? .11 : .2) * amount, grow: -.3, life: .3, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, order: 5 }); }
 
   // Warnzeichen an der Hand oder am Fuß, solange er ausholt: rot = ausweichen, weiß = blocken
   warn(i, f) {
@@ -248,8 +251,8 @@ export class View {
   }
   // Aura-Teilchen rund um den Körper, passend zum Element
   power(i, f, k = 1) {
-    const p = this.views[i].root.position, y = Math.max(0, f.y), a = Math.random() * 6.3, r = .3 + Math.random() * .18, el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'ghost', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el], big = tex === 'ghost' || tex === 'swirl';
-    this.fx.spawn(tex, { x: p.x + Math.cos(a) * r, y: y + .1 + Math.random() * 1.3, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * k * .7, vz: Math.sin(a) * k * .7, vy: 1.3 * k, size: (big ? .34 : .24) * k, grow: -.3, life: .34, alpha: big ? .6 : 1, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, depth: true, order: 3 });
+    const p = this.views[i].root.position, y = Math.max(0, f.y), a = Math.random() * 6.3, r = .3 + Math.random() * .18, el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', dark: 'puff', earth: 'puff' }[f.el];
+    this.fx.spawn(tex, { x: p.x + Math.cos(a) * r, y: y + .1 + Math.random() * 1.3, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * k * .7, vz: Math.sin(a) * k * .7, vy: 1.3 * k, size: .24 * k, grow: -.3, life: .34, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, depth: true, order: 3 });
   }
   // Strahlenduell: zwei Strahlen treffen sich, der Treffpunkt wandert mit dem Vorsprung
   beams(s, q) {
@@ -414,8 +417,9 @@ export class View {
     this.discs.forEach((m, k) => { const i = k < 4 ? k : k > 4 ? k - 1 : this.me >= 0 ? s.f[this.me]?.tg ?? -1 : -1, f = s.f[i]; m.visible = on && !!f && f.hp > 0 && !f.out && !(this.ruhig && i !== this.me && (s.q?.welt || i >= s.q?.n && s.q.phase !== 'jagd')) && !sceneOf(s, i) && (k !== 4 || s.f[this.me].hp > 0); if (!m.visible) return; m.position.set(pos[i].x, .035 - GROUND.at(pos[i].x, pos[i].z) * .85, pos[i].z); m.material.color.set(k !== 4 && i === this.me ? '#ffd21f' : !s.r && sideOf(s, i) ? '#3d9bff' : '#ff5a4a'); const G_ = f.big ? f.big * 1.25 : 1; if (k === 4) { m.rotation.z = this.time * 1.6; m.scale.setScalar((1 + Math.sin(this.time * 6) * .06) * G_); } else m.scale.setScalar(G_); });
   }
   render(s, prev, alpha, dt, animDt = dt) {
+    const K = this.menu ? null : konterOf(s, eyeOf(s, this.me ?? 0)), slowed = K?.p === 'wait'; if (slowed && s.f.length < 3) animDt *= .3; // Konter-Moment: Zeitlupe. Sind andere dabei, laufen die im Bild normal weiter
     this.time += animDt; this.cast(s);
-    if (!s.gym && (!s.q?.welt || this.menu) && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
+    if (!s.gym && (!s.q?.welt || this.menu) && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || konterOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
     const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.ruhig = !this.menu && inStadt(s) && (s.q.route ? !['fight', 'lost'].includes(s.q.phase) : !wachNah(s, Math.max(0, this.me ?? 0), 9)); this.craters.update(animDt, !!this.menu, this.fx); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
     if (rest && !this.menu && !mine) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) B = { x: A.x + (B.x - A.x) * 2.6 / d, y: A.y, z: A.z + (B.z - A.z) * 2.6 / d }; } // weit weg: nur der eigenen Figur folgen
@@ -436,10 +440,11 @@ export class View {
       const scene = sceneOf(s, i);
       this.views[i].aim = this.menu || Q || f.big || s.f[f.tg]?.big || s.f[f.tg]?.bag || s.f[f.tg]?.shell ? null : this.views[f.tg ?? 1 - i] || null;
       if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
-      const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
+      const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD', 'kontD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match || !!s.r); else this.views[i].wear = 0;
       const won = (s.r ? s.winner === i : s.match && s.winner === teamOf(i)) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
-      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || f, pos[i], s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
+      const Kq = !this.menu && (f.state === 'kontA' || f.state === 'kontD') && konterOf(s, i), Kp = Kq && konterPose(Kq, f, halt(i) ? 0 : alpha, prev[i]); if (Kq && f.state === 'kontA' && Kq.p === 'slip') { const p = pos[i], c = ELEMENTS[f.el]; this.fx.glow(p.x, p.y + .9, p.z, 1.1, c.color, .07, 2); this.fx.fog(p.x, p.y + .3 + Math.random() * 1.1, p.z, .36, c.light, { life: .26, alpha: .4 }); }
+      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || Kp || f, pos[i], Kp || s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
       if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
       if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);
@@ -470,7 +475,7 @@ export class View {
     if (this.low) want = want * 1.3; if (this.ruhig) want = 8.6; this.weitsicht = (this.weitsicht || 0) + ((this.ruhig ? 1 : 0) - (this.weitsicht || 0)) * (1 - Math.exp(-dt * 1.6)); // in Ruhe schaut die Kamera höher, damit man die Häuser sieht
     this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
-    const d = this.dist * (1 - .07 * this.zoom), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
+    this.nah = (this.nah || 0) + ((K ? slowed ? 1 : .6 : 0) - (this.nah || 0)) * (1 - Math.exp(-dt * (K ? 9 : 4))); const d = this.dist * (1 - .07 * this.zoom - .13 * this.nah), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
     const look = h * (this.low ? .45 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * (riese ? .36 : .1); // Boss-Kampf: höher und weiter weg, damit man die Flächen am Boden sieht
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
     P.set(this.cx + sn * d + cs * sx, look + up + sy, this.cz + cs * d - sn * sx); T.set(this.cx + cs * sx * .5, look + sy, this.cz - sn * sx * .5); if (this.weitsicht > .01) { P.y -= .55 * this.weitsicht; T.y += .75 * this.weitsicht; }
