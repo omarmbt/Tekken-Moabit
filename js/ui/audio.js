@@ -82,7 +82,7 @@ export class Sound {
       case 'guncue': this.tone(.4, .16, 'sine', 2300, 2900); this.noise(.45, .03, 'highpass', 2400, 1500, .02); break;
       case 'gunmiss': this.duck(.8, .8); this.loud(() => { this.noise(.9, .09, 'highpass', 1800, 700); this.noise(.8, .35, 'lowpass', 4200, 90); }); this.noise(.5, .7, 'bandpass', 3600, 700, .1); this.tone(.22, .6, 'sine', 1900, 500, .1); break;
       case 'gunshot': this.duck(.9, .7); this.loud(() => { this.noise(1, .09, 'highpass', 1800, 700); this.noise(1, .5, 'lowpass', 5200, 90); this.tone(1, .3, 'sine', 210, 28); }); this.noise(.35, .9, 'bandpass', 900, 260, .12); break;
-      case 'parry': [1568, 2350, 3300].forEach((f, i) => this.tone(.2, .45, 'triangle', f * r, f * .985, i * .012)); this.loud(() => this.noise(.7, .1, 'highpass', 2900, 1500)); this.tone(.5, .16, 'sine', 180, 60); break;
+      case 'parry': [1568, 2350, 3300].forEach((f, i) => this.tone(.2, .45, 'triangle', f * r, f * .985, i * .012)); this.loud(() => this.noise(.7, .1, 'highpass', 2900, 1500)); this.tone(.6, .2, 'sine', 170, 48); [[208, .34, .75], [331, .24, .6], [519, .16, .45], [787, .1, .35]].forEach(([f, v, l]) => this.tone(v, l, 'triangle', f * r, f * .97, .008)); break; // helles Pling, darunter schweres Klirren
       case 'grab': this.loud(() => { this.noise(.6, .13, 'lowpass', 1500, 250); this.tone(.6, .13, 'sine', 160, 55); }); break;
       case 'free': this.noise(.5, .22, 'bandpass', 500, 2600); this.tone(.3, .2, 'sine', 180, 520); break;
       case 'tech': this.noise(.4, .12, 'bandpass', 1200, 2400); this.tone(.2, .1, 'square', 400, 240); break;

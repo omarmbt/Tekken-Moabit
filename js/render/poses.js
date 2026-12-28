@@ -3,6 +3,7 @@
 import { MOVES, SHOTS, FINALES, heavyOf } from '../data/moves.js';
 import { GAG, FLIP } from '../sim/fight.js';
 import { KONTER, kontMove } from '../sim/konter.js';
+import { KLETTER, kletterMove } from '../sim/klettern.js';
 
 const JOINTS = ['pel', 'sp', 'ch', 'hd', 'sl', 'el', 'sr', 'er', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
 export const J = Object.fromEntries(JOINTS.map((n, i) => [n, i * 3]));
@@ -460,7 +461,7 @@ function poseBase(f, t, time, walk, loc) {
 // Ausgeholt wird langsam (tell), zugeschlagen im vollen Tempo
 export const poseTime = (f, t) => { if (f.state !== 'attack' || !f.tell) return t; const w = MOVES[f.move].start * .62; return t < w ? Math.max(0, (t + f.tell) / (w + f.tell) * w) : t; };
 // Wie hoch springt er beim Ausweichen (nur im Bild, für die Kampflogik bleibt er am Boden)?
-export const flipLift = (f, t) => Math.sin(Math.PI * clamp((t - 2) / (f.stun ? 15 : 17), 0, 1)) * (f.stun ? .36 : .62);
+export const flipLift = (f, t) => Math.sin(Math.PI * clamp((t - 2) / (f.stun ? 15 : 17), 0, 1)) * (f.kein ? 0 : f.stun ? .36 : .62);
 // Dasselbe für die Druckwelle (Anlauf in der Luft) und den Rückwärtssalto vor dem Fernangriff
 export const sideLift = (f, t) => f.y > 0 ? 0 : f.state === 'attack' && f.move === 'quake' ? Math.sin(Math.PI * clamp((t - 4) / (MOVES.quake.start - 4), 0, 1)) * .55 : f.state === 'shoot' && f.shot === 'blast' ? Math.sin(Math.PI * clamp((t - 2) / 13, 0, 1)) * .55 : 0;
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
@@ -469,8 +470,16 @@ export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airh
 // Konter-Moment (sim/konter.js): Die Kampflogik kennt nur Platz und Takt, hier wird daraus eine gewöhnliche Haltung. So kommen Fauststopp, Waffenspur, Mimik und Trefferreaktion von allein mit.
 // Im Angebot (wait) laufen Ausweichen, Fehlschlag oder Taumeln in Zeitlupe weiter, danach ein Schlag je Tipper.
 const SLOW = .27;
+// Schlusshieb je Waffe (SCHLUSS in konter.js): sprung = wie hoch er dabei springt, dreh = Grad um die Hochachse, salto = Grad nach hinten. v = vor dem Treffer, sonst danach. Nur Optik
+const SCHLUSSBILD = { faust: { sprung: .75, dreh: 360 }, box: { dreh: -360, v: true }, schwert: { sprung: .3, dreh: 360, v: true }, hammer: { sprung: 1, v: true }, stab: { sprung: .25, dreh: 720, v: true }, bogen: { sprung: .7, salto: 360, v: true } };
+const schlussbild = (w, t, at) => { const B = SCHLUSSBILD[w] || SCHLUSSBILD.faust, u = B.v ? clamp(t / (at - 1), 0, 1) : clamp((t - at + 1) / 15, 0, 1), e = u * u * (3 - 2 * u); return { spin: e < 1 ? (B.dreh || 0) * e : 0, salto: e < 1 ? (B.salto || 0) * clamp(e * 1.35, 0, 1) : 0, sprung: (B.sprung || 0) * Math.sin(Math.PI * u) }; };
 export function konterPose(q, f, sub, before) {
   const t = q.t + sub, K = KONTER, mine = f.state === 'kontA', as = (state, sf, more) => ({ ...f, state, sf, tell: 0, ...more });
+  if (q.riese && mine && q.p !== 'wait') { // am Riesen hoch: tilt kippt die Figur, sodass die Füße an seinem Körper laufen
+    const R = KLETTER; if (q.p === 'lauf') { const u = clamp((t - R.an + 3) / 7, 0, 1); return as('run', t, { vx: f.fx * .15, vz: f.fz * .15, tilt: 78 * u }); }
+    if (q.p === 'end' && t >= R.wind + 12) { const u = clamp((t - R.wind - 12) / (R.end - R.wind - 14), 0, 1); return as('flip', 4 + u * 14, { stun: 0, kein: true }); }
+    const at = q.p === 'end' ? R.wind : K.blow, move = kletterMove(f.weapon, q.p === 'end' ? 0 : q.n), m = MOVES[move]; return as('attack', t < at ? m.start + 1 - (at - t) / at * m.start * (q.p === 'end' ? .95 : .62) : m.start + 1 + (t - at) * .5, { move, connected: t >= at, lag: 0, tilt: q.p === 'end' ? 22 * (1 - Math.min(1, t / 10)) : 22 });
+  }
   if (!mine) { // der Gekonterte
     const last = q.p === 'hit' && q.t >= K.blow ? t - K.blow : q.p === 'end' ? 4 + t : q.p === 'hit' && q.n > 1 ? 3 + t : -1; if (last >= 0) return as('hit', last, { stun: q.p === 'end' ? 40 : 24 });
     const u = q.p === 'wait' ? t * SLOW : 12 + (q.p === 'hit' ? K.slip + t : t) * .6; return q.mv ? as('attack', q.sf + u, { move: q.mv, connected: false, lag: 40 }) : as('hit', 2 + u, { stun: 40 });
@@ -478,5 +487,5 @@ export function konterPose(q, f, sub, before) {
   if (q.p === 'wait') return q.kind === 'evade' ? as('flip', Math.min(FLIP.free + 2, q.as + t * SLOW)) : as('block', t);
   if (q.p === 'slip') return as('dash', t, { vx: f.x - before.x, vz: f.z - before.z });
   const at = q.p === 'end' ? K.wind : K.blow, move = kontMove(f.weapon, q.p === 'end' ? 0 : q.n), m = MOVES[move], run = q.p === 'end' ? .95 : .62;
-  return as('attack', t < at ? m.start + 1 - (at - t) / at * m.start * run : m.start + 1 + (t - at) * (q.p === 'end' ? .8 : .5), { move, connected: t >= at, lag: 0 });
+  return as('attack', t < at ? m.start + 1 - (at - t) / at * m.start * run : m.start + 1 + (t - at) * (q.p === 'end' ? .8 : .5), { move, connected: t >= at, lag: 0, ...(q.p === 'end' ? schlussbild(f.weapon, t, at) : null) });
 }

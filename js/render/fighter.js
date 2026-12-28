@@ -93,14 +93,14 @@ export class FighterView {
     if (!this.rag.busy && !['airhit', 'down', 'ko'].includes(f.state) && side * this.flip < (CAN_FLIP.has(f.state) ? -.05 : -.45)) this.flip *= -1;
 
     this.root.position.set(p.x + f.fx * c[OX] + Math.cos(camYaw) * shake, 0, p.z + f.fz * c[OX] - Math.sin(camYaw) * shake);
-    this.root.rotation.y = this.yaw; this.root.scale.set(this.tall, this.tall, this.tall * this.flip); this.body.rotation.y = c[RY] * RAD;
+    this.root.rotation.y = this.yaw; this.root.scale.set(this.tall, this.tall, this.tall * this.flip); this.body.rotation.set(0, (c[RY] + (f.spin || 0)) * RAD, 0);
     for (const n in J) { const i = J[n]; this.nodes[n].rotation.set(c[i] * RAD, c[i + 1] * RAD, c[i + 2] * RAD); }
     this.nodes.handL.rotation.set(0, 0, 0); this.nodes.handR.rotation.set(0, 0, 0);
     this.nodes.tail.rotation.set(0, 0, -.1 - Math.min(.9, speed * 9) * (f.state === 'run' || f.state === 'fly' ? 1 : .4) + Math.sin(time * 5.2) * .07 - f.vy * 3);
 
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(off[0], n[0] === 'a' ? -this.len.ankle : off[1], off[2]).applyMatrix4(this.nodes[n].matrixWorld).y - r);
-    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : sideLift(f, f.sf + sub)), 0); this.root.updateMatrixWorld(true);
+    this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : sideLift(f, f.sf + sub)), 0); this.tilt = (this.tilt || 0) + ((f.tilt || 0) - (this.tilt || 0)) * (1 - Math.exp(-dt * 16)); if (this.tilt > .5) { const w = this.tilt * RAD, b = this.body; b.rotation.z = w; b.position.set(min / this.tall * Math.sin(w), (p.y - min * Math.cos(w)) / this.tall, 0); } /* läuft an einem Riesen hoch */ if (f.sprung) this.body.position.y += f.sprung / this.tall; if (f.salto) { const w = f.salto * RAD, b = this.body, h = .95; b.rotation.z = w; b.position.x += h * Math.sin(w); b.position.y += h * (1 - Math.cos(w)); } /* Schlusshieb */ this.root.updateMatrixWorld(true);
     const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub);
     if (this.fresh) { this.fresh = false; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);

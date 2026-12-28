@@ -77,7 +77,9 @@
   "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.47",
   "./js/sim/fight.js": "./js/sim/fight.js?v=5.47",
   "./js/sim/karte.js": "./js/sim/karte.js?v=5.47",
+  "./js/sim/klettern.js": "./js/sim/klettern.js?v=5.47",
   "./js/sim/konter.js": "./js/sim/konter.js?v=5.47",
+  "./js/sim/konterspiel.js": "./js/sim/konterspiel.js?v=5.47",
   "./js/sim/mission.js": "./js/sim/mission.js?v=5.47",
   "./js/sim/route.js": "./js/sim/route.js?v=5.47",
   "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.47",
@@ -248,7 +250,7 @@
 
   <section class="screen" id="m-mini" hidden>
     <h2>Minispiele</h2>
-    <div class="tiles minis"><button type="button" class="tile t2" data-go="sack" data-i="🥊"><b>Sandsack-Rekord</b><span id="sackinfo"></span></button><button type="button" class="tile t3" data-go="strasse" data-i="🏙️"><b>Straßenkampf Moabit</b><span id="streetinfo"></span></button><button type="button" class="tile t4" data-go="rumble" data-i="👑"><b>Kiez-Rumble</b><span id="rumbleinfo"></span></button><button type="button" class="tile t0" data-go="boss" data-i="👹"><b>Boss-Kampf</b><span id="bossinfo"></span></button></div>
+    <div class="tiles minis"><button type="button" class="tile t2" data-go="sack" data-spiel="sack" data-i="🥊"><b>Sandsack-Rekord</b><span id="sackinfo"></span></button><button type="button" class="tile t1" data-go="sack" data-spiel="konter" data-i="⚡"><b>Konter-Rekord</b><span id="konterinfo"></span></button><button type="button" class="tile t3" data-go="strasse" data-i="🏙️"><b>Straßenkampf Moabit</b><span id="streetinfo"></span></button><button type="button" class="tile t4" data-go="rumble" data-i="👑"><b>Kiez-Rumble</b><span id="rumbleinfo"></span></button><button type="button" class="tile t0" data-go="boss" data-i="👹"><b>Boss-Kampf</b><span id="bossinfo"></span></button></div>
     <button type="button" class="back" data-go="kampf">Zurück</button>
   </section>
 
@@ -366,6 +368,7 @@
     <div id="rxp"><p><b id="rlvl"></b><span id="rgot"></span></p><div class="xp"><i id="rbar"></i></div><p class="hint" id="rnote"></p></div>
     <div id="rup" hidden><b id="ruptitle"></b><div class="ups" id="rups"></div></div>
     <p class="hint" id="rgain"></p>
+    <div id="rtrost" class="rede" hidden><b></b><span></span></div>
     <div id="rhand" class="rede" hidden><span></span><button type="button" data-i="🤝">Hand reichen</button></div>
     <div id="rmore" hidden><table><thead><tr id="rhead"></tr></thead><tbody id="rstats"></tbody></table><div class="chips"><button type="button" id="rko" data-i="🎬">K.o. ansehen</button><button type="button" id="rclip" data-i="🎥">Clip aufnehmen</button></div></div>
     <div class="nav"><button type="button" id="rmenu" data-i="🏠">Hauptmenü</button><button type="button" id="rdetails" data-i="📊">Mehr</button><button class="big" type="button" id="rnext"></button></div>
