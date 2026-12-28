@@ -63,6 +63,10 @@ export class Sound {
         if (k > .6) { this.duck(.4 * k, .1); this.noise(.5, .34, 'lowpass', 1000, 80, .02); this.tone(.8 * k, .45, 'sine', 88, 26, .012); } if (e.ko) { this.duck(.75, .5); this.loud(() => { this.tone(1, .9, 'sine', 70, 21, .03); this.noise(.8, .7, 'lowpass', 1700, 55, .03); }); } break; }
       case 'item': this.loud(() => { this.tone(.2, .3, 'sawtooth', 220, 660); }); this.tone(.12, .3, 'triangle', 1320, 1320, .1); break;
       case 'power': this.duck(.5, .4); this.loud(() => { [73, 110, 147].forEach((f, i) => this.tone(.35, .9, 'sawtooth', f, f * 2, i * .05)); this.noise(.6, .9, 'bandpass', 250, 3200); }); this.tone(.8, .5, 'sine', 95, 28); break;
+      case 'rush': this.loud(() => { this.noise(.4, .3, 'bandpass', 500, 3000); this.tone(.3, .28, 'sawtooth', 110, 420); }); break;
+      case 'quake': this.tone(.3, .3, 'sawtooth', 70, 240); this.noise(.25, .28, 'bandpass', 300, 1400); break;
+      case 'quakehit': this.loud(() => this.noise(.7, .4, 'lowpass', 2200, 60)); this.tone(.9, .5, 'sine', 100, 26); break;
+      case 'poor': this.tone(.12, .09, 'square', 180, 120); break;
       case 'surge': this.loud(() => { this.tone(.35, .26, 'sawtooth', 90, 560); this.noise(.3, .24, 'bandpass', 500, 3200); }); break;
       case 'wave': this.duck(.35, .12); this.loud(() => { this.noise(.8, .34, 'lowpass', 3400, 120); this.tone(.8, .3, 'sine', 220, 36); }); break;
       case 'parry': [1568, 2350, 3300].forEach((f, i) => this.tone(.2, .45, 'triangle', f * r, f * .985, i * .012)); this.loud(() => this.noise(.7, .1, 'highpass', 2900, 1500)); this.tone(.5, .16, 'sine', 180, 60); break;
@@ -81,7 +85,7 @@ export class Sound {
       case 'break': this.duck(.45, .15); [2100, 1500, 2700].forEach((f, i) => this.tone(.2, .26, 'triangle', f * r, f * .5, i * .03)); this.loud(() => { this.noise(1, .36, 'highpass', 1500, 600); this.tone(.9, .32, 'sine', 180, 34); }); break;
       case 'jump2': this.noise(.2, .16, 'bandpass', 700, 1900); this.tone(.1, .12, 'sine', 380, 720); break;
       case 'fire': if (e.kind === 'arrow') { this.noise(.45, .12, 'highpass', 1800, 700); this.tone(.3, .08, 'triangle', 420, 140); } else this.loud(() => { this.tone(.4, .2, 'sawtooth', 820 * r, 110); this.noise(.3, .18, 'bandpass', 1700, 400); }); break;
-      case 'fizzle': if (e.kind === 'ki') this.noise(.25, .16, 'lowpass', 900, 200); break;
+      case 'fizzle': if (e.kind !== 'arrow') this.noise(.25, .16, 'lowpass', 900, 200); break;
       case 'clash': this.loud(() => { this.noise(.8, .32, 'lowpass', 2800, 150); this.tone(.7, .28, 'sine', 320, 45); }); break;
       case 'fly': this.noise(.3, .5, 'bandpass', 300, 1500); this.tone(.12, .4, 'sine', 180, 460); break;
       case 'level': [523, 659, 784, 1047].forEach((f, i) => this.tone(.16, .3, 'triangle', f, f, i * .09)); break;

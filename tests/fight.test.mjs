@@ -1,5 +1,4 @@
 // Start: node --test tests/*.test.mjs
-import { LINES } from '../js/data/sprueche.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createState, step, IN, FIELD, FLY, FLIP, TIRE, SURGE, dirBits } from '../js/sim/fight.js';
@@ -143,11 +142,22 @@ test('Ki-Bomben: Block hält, seitlich ausweichen klappt, zwei Geschosse lösche
   s = armed('box', 4); s.f[0].energy = s.f[1].energy = 99; ev = run(s, 60, [[2, IN.KI]], [[2, IN.KI]]); assert.ok(ev.some(e => e.type === 'clash')); assert.deepEqual(hits(ev), []);
 });
 test('Bogen schießt auf Abstand Pfeile und schlägt aus der Nähe zu', () => { assert.deepEqual(hits(run(armed('bogen', 4), 60, [[2, IN.PUNCH]])), ['arrow']); assert.deepEqual(hits(run(armed('bogen', .9), 30, [[2, IN.PUNCH]])), ['jab']); });
-test('Fliegen: Sprung halten steigt, loslassen schwebt, Flugkraft geht aus, am Boden lädt sie nach', () => {
-  const s = armed('box', 4); run(s, 60, [[0, IN.JUMP, 60]]); assert.equal(s.f[0].state, 'fly'); const y = s.f[0].y; assert.ok(y > 1.5); run(s, 60); assert.ok(Math.abs(s.f[0].y - y) < .5); assert.equal(s.f[0].state, 'fly');
+test('Fliegen: Sprung halten hebt ab, loslassen schwebt, Flugkraft geht aus, am Boden lädt sie nach', () => {
+  const s = armed('box', 4); run(s, 60, [[0, IN.JUMP, 60]]); assert.equal(s.f[0].state, 'fly'); const y = s.f[0].y; assert.ok(y > .9); run(s, 60); assert.ok(Math.abs(s.f[0].y - y) < .5); assert.equal(s.f[0].state, 'fly');
   run(s, 60, [[0, DEEP, 60]]); assert.ok(s.f[0].z < -1.5); run(s, 500); assert.equal(s.f[0].y, 0); assert.equal(s.f[0].state, 'idle'); assert.equal(s.f[0].fly, FLY.max);
   const t = armed('box', 4); t.f[0].energy = 99; const ev = run(t, 110, [[0, IN.JUMP, 40], [50, IN.KI]]); assert.deepEqual(hits(ev), ['ki']); assert.equal(t.f[0].state, 'fly');
-  run(t, 90, [[0, IN.DODGE, 90]]); assert.equal(t.f[0].y, 0);
+  run(t, 90, [[0, IN.JUMP | IN.SINK, 90]]); assert.equal(t.f[0].y, 0);
+});
+const airborne = (gap = 3) => { const s = armed('box', gap); run(s, 60, [[0, IN.JUMP, 60]]); assert.equal(s.f[0].state, 'fly'); return s; };
+test('Fliegen: Höhe von Hand, danach von selbst wieder auf Höhe des Gegners', () => {
+  let s = airborne(); run(s, 45, [[0, IN.JUMP | IN.RISE, 45]]); const high = s.f[0].y; assert.ok(high > 2.6, 'steigt ' + high); run(s, 60); assert.ok(Math.abs(s.f[0].y - high) < .35, 'bleibt oben'); assert.ok(s.f[0].y <= FLY.top + .3);
+  run(s, 30, [[0, IN.JUMP | IN.SINK, 30]]); assert.ok(s.f[0].y < high - 1, 'sinkt');
+  s = airborne(); const d = s.f[1]; for (let t = 0; t < 120; t++) { Object.assign(d, { state: 'fly', flying: true, y: 3, vy: 0, fly: 400 }); step(s, 0, 0); } assert.ok(Math.abs(s.f[0].y - 3) < .3, 'folgt nach oben ' + s.f[0].y);
+});
+test('Fliegen: kurz antippen landet, Ausweichen bleibt Ausweichen', () => {
+  let s = airborne(); run(s, 60, [[0, 0], [5, IN.JUMP, 4]]); assert.equal(s.f[0].y, 0); assert.equal(s.f[0].state, 'idle');
+  s = airborne(); run(s, 60, [[0, 0], [5, IN.JUMP | IN.RISE, 4]]); assert.equal(s.f[0].state, 'fly', 'Ziehen landet nicht');
+  s = airborne(); const y = s.f[0].y, ev = run(s, 10, [[0, 0], [2, IN.DODGE]]); assert.ok(ev.some(e => e.type === 'flip')); assert.equal(s.f[0].state, 'flip'); run(s, 30); assert.equal(s.f[0].state, 'fly'); assert.ok(Math.abs(s.f[0].y - y) < .4);
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
@@ -292,7 +302,7 @@ test('Waffen: fallen in die Arena, halten einige Treffer, gehen beim Griff verlo
 });
 test('Einlauf: läuft ab, lässt sich überspringen, online nur gemeinsam', () => {
   const mk = both => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'air' }, match: true, show: true, both }), len = (s, a, b) => { let n = 0; while (s.phase === 'intro' && n < 2000) { n++; const k = n > 40 && n < 44 ? IN.PUNCH : 0; step(s, a ? k : 0, b ? k : 0); } return n; };
-  const full = len(mk(false)); assert.ok(full > 550 && full < 760); assert.ok(len(mk(false), 1) < 200); assert.equal(len(mk(true), 1), full); assert.ok(len(mk(true), 1, 1) < 200);
+  const full = len(mk(false)); assert.ok(full > 550 && full < 700); assert.ok(len(mk(false), 1) < 200); assert.equal(len(mk(true), 1), full); assert.ok(len(mk(true), 1, 1) < 200);
 });
 test('Online: Zuschauer kommen mit, auch wenn das allererste Paket verloren geht', () => {
   const st = () => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' }, match: true, seed: 3 }), A = new Session(st(), 0), B = new Session(st(), 1), Z = new Session(st(), -1);
@@ -634,10 +644,6 @@ test('Straßenkampf: Computer mit Computer, wie weit kommen sie?', () => {
   const out = []; for (const [n, lv] of [[1, 'strong'], [1, 'boss'], [2, 'medium'], [2, 'strong'], [4, 'medium']]) { let w = 0, st = 0, T = 0; for (let k = 1; k <= 4; k++) { const [s, t] = strasse(n, k * 5, lv); assert.equal(s.phase, 'done', 'hängt: ' + JSON.stringify(s.q)); w += +(s.winner === 0); st += s.q.stage + 1; T += t; } out.push(`${n}x ${lv}: ${w}/4, Straße ${st / 4}, ${Math.round(T / 240)} s`); } console.log('Straßenkampf ' + out.join(' | '));
 });
 
-test('Sprüche des Ansagers: kurz, nur bekannte Platzhalter, jedes Element hat welche', () => {
-  for (const id of Object.keys(ELEMENTS)) assert.ok(LINES[id]?.length >= 2, id);
-  for (const [k, L] of Object.entries(LINES)) for (const x of L) { assert.ok(x.length <= 46, `${k}: ${x}`); assert.ok(!/[{}]/.test(x.replace(/\{[absn]\}/g, '')), x); }
-});
 test('Tipps: kurze Texte, nur Tasten, die es gibt', async () => {
   const { TIPS } = await import('../js/data/tips.js'), { KEY } = await import('../js/ui/coach.js'); assert.ok(TIPS.length >= 15);
   for (const q of TIPS) { assert.ok(q.t.length <= 78, q.t); for (const k of q.k) for (const p of k.split('+')) assert.ok(p in KEY, p); }
@@ -648,4 +654,51 @@ test('Musik: jeder Takt ist voll beschrieben, kein Ton läuft über das Stück h
     assert.equal(T.guitar.length, T.bars); assert.equal(T.drums.length, T.bars); for (const g of T.guitar) for (const [i, l] of g) assert.ok(i + l <= 16);
     for (const d of T.drums) for (const k of ['k', 's', 'h', 't']) assert.ok(!d[k] || d[k].length === 16, k + d[k]); for (const [bar, L] of T.lead) for (const [i, l] of L) assert.ok(bar * 16 + i + l <= T.bars * 16);
   }
+});
+
+// ---- Nebenfähigkeiten, Waffen-Spezial, Wegschubsen ----
+import { NUDGE } from '../js/sim/fight.js';
+import { SIDE_COST, ART_NAMES, ART_MIN, FINALES, SHOTS } from '../js/data/moves.js';
+const loaded = (gap, energy = 90) => { const s = fresh(gap); s.f[0].energy = energy; return s; }, SIDES = [['rush', IN.RUSH, 2.4], ['blast', IN.FAR, 3.5], ['quake', IN.QUAKE, 1.7]];
+test('Nebenfähigkeiten: treffen, kosten Energie, geben keine zurück, ohne Energie passiert nichts', () => {
+  for (const [id, k, gap] of SIDES) { let s = loaded(gap), ev = run(s, 90, [[2, k]]); assert.deepEqual(hits(ev), [id]); assert.equal(s.f[0].energy, 90 - SIDE_COST, id); s = loaded(gap, SIDE_COST - 1); ev = run(s, 90, [[2, k]]); assert.deepEqual(hits(ev), [], id); assert.ok(ev.some(e => e.type === 'poor' && e.who === 0)); assert.equal(s.f[0].energy, SIDE_COST - 1); }
+});
+test('Nebenfähigkeiten: für jede Waffe und jedes Element gleich stark', () => {
+  for (const [id, k, gap] of SIDES) { const D = new Set(); for (const weapon of Object.keys(ART_NAMES)) for (const el of ['fire', 'water', 'dark']) { const s = createState({ p1: { id: 'riko', el, weapon }, p2: { id: 'amal', el } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; s.f[0].energy = 90; D.add(run(s, 90, [[2, k]]).find(e => e.type === 'hit')?.dmg); } assert.equal(D.size, 1, id + [...D]); }
+});
+test('Nebenfähigkeiten: Block hält, Ausweichen hilft, über die Druckwelle springt man', () => {
+  for (const [id, k, gap] of SIDES) { const s = loaded(gap), ev = run(s, 100, [[2, k]], [[0, IN.BLOCK, 100]]); assert.equal(s.f[1].hp, 1000, id); assert.ok(ev.some(e => e.type === 'block'), id); }
+  let s = loaded(1.6), ev = run(s, 90, [[2, IN.QUAKE]], [[16, IN.JUMP, 3]]); assert.deepEqual(hits(ev), []); s = loaded(1.6); ev = run(s, 90, [[2, IN.QUAKE]], [[20, IN.DODGE]]); assert.deepEqual(hits(ev), []);
+  let ok = 0; for (let t = 4; t < 26; t++) { s = loaded(2.4); ev = run(s, 90, [[2, IN.RUSH]], [[t, IN.DODGE | DEEP]]); ok += !hits(ev).length; } assert.ok(ok >= 8, 'Sturm seitlich ausgewichen: ' + ok);
+});
+test('Druckwelle trifft alle im Umkreis genau einmal und stößt sie von mir weg', () => {
+  const s = spots(live4(), [0, 0], [1.2, 0], [-6, 5], [-1.1, .6]); s.f[0].energy = 60; const ev = play(s, 60, t => [t === 2 ? IN.QUAKE : 0]).filter(e => e.type === 'hit'); assert.deepEqual(ev.map(e => e.to).sort(), [1, 3]); assert.ok(s.f[1].x > 1.3 && s.f[3].x < -1.2);
+});
+test('Aus der Luft: Druckwelle wird zum Sturz, Sturm zielt auf den Gegner unten', () => {
+  let s = airborne(1.4); s.f[0].energy = 90; let ev = run(s, 120, [[0, 0], [2, IN.QUAKE]]); assert.deepEqual(hits(ev), ['quake']); assert.equal(s.f[0].y, 0); assert.equal(s.f[0].state, 'idle');
+  s = airborne(2.2); s.f[0].energy = 90; ev = run(s, 120, [[0, 0], [2, IN.RUSH]]); assert.deepEqual(hits(ev), ['rush']);
+});
+const golden = (w, gap = 1.2) => { const s = glow(w); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
+test('Waffen-Spezial: jede Waffe hat einen, nur mit Aura, verbraucht sie ganz, alle gleich stark', () => {
+  const D = new Set(); for (const w of Object.keys(ART_NAMES)) {
+    assert.ok(FINALES[w], w); const s = golden(w), ev = run(s, 420, [[2, IN.SPECIAL]]), c = ev.find(e => e.type === 'cine'); assert.equal(c?.art, w); assert.equal(s.f[0].power, 0, w); assert.equal(ev.filter(e => e.type === 'slam').length, 1, w); assert.equal(s.cine, null); for (const f of s.f) assert.ok(f.y === 0 && Math.abs(f.x) <= FIELD.x, w);
+    D.add(ev.filter(e => e.type === 'hit').reduce((n, e) => n + e.dmg, 0)); const t = golden(w); t.f[0].power = ART_MIN; assert.ok(!run(t, 60, [[2, IN.SPECIAL]]).some(e => e.type === 'cine'), w + ' ohne Aura');
+  } const v = [...D]; assert.ok(Math.max(...v) - Math.min(...v) <= 6, v.join()); assert.ok(Math.min(...v) > 330 && Math.max(...v) < 480, v.join());
+});
+test('Waffen-Spezial: kostet keine Energie, danach geht wieder der normale Spezial, passt ans Ende einer Folge', () => {
+  let s = golden('schwert'); s.f[0].energy = 200; run(s, 300, [[2, IN.SPECIAL]]); assert.ok(s.f[0].energy >= 200); s.f[0].x = -.6; s.f[1].x = .6; s.f[1].safe = 0; s.f[1].state = 'idle'; const ev = run(s, 60, [[2, IN.SPECIAL]]); assert.ok(ev.some(e => e.type === 'cine' && !e.art && e.level === 2));
+  s = golden('faust', .9); assert.ok(run(s, 60, [[2, IN.PUNCH], [14, IN.SPECIAL]]).some(e => e.type === 'cine' && e.art === 'faust' && !e.flow));
+});
+test('Waffen-Spezial: rot angekündigt, Ausweichen und Block retten, daneben ist die Aura weg', () => {
+  for (const w of Object.keys(ART_NAMES)) { assert.equal(warnOf(MOVES['art_' + w]), 'dodge'); for (const t of [16, 20]) { const s = golden(w), ev = run(s, 90, [[2, IN.SPECIAL]], [[t, IN.DODGE]]); assert.equal(s.f[1].hp, 1000, w + t); assert.ok(ev.some(e => e.type === 'evade'), w + t); assert.equal(s.f[0].power, 0); } const s = golden(w); run(s, 90, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 90]]); assert.equal(s.f[1].hp, 1000, w); }
+});
+test('Spezialangriff zu viert schiebt Gegner daneben ohne Schaden weg, Partner und Ferne nicht', () => {
+  const shot = near => { const s = spots(live4(), [-.7, 0], [.7, 0], [.7, -1.6], near); s.f[0].energy = 100; const ev = play(s, 45, t => [t === 2 ? IN.SPECIAL : 0]); assert.ok(ev.some(e => e.type === 'cine')); return [s, ev.filter(e => e.type === 'nudge').map(e => e.who)]; };
+  const [s, w] = shot([.9, 1.5]); assert.deepEqual(w, [3]); assert.equal(s.f[3].hp, s.f[3].maxHp); assert.ok(s.f[3].z > 1.8, String(s.f[3].z)); assert.equal(s.f[3].taken, 0); assert.deepEqual(shot([.9, NUDGE.near + 1])[1], []);
+});
+test('Online: auch die neuen Knöpfe kommen beim anderen an', () => {
+  const mk = () => createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'air' } }), a = new Session(mk(), 0), b = new Session(mk(), 1); const all = IN.RUSH | IN.FAR | IN.QUAKE | IN.RISE | IN.SINK; for (let t = 0; t < 6; t++) { a.tick(() => all); b.tick(() => 0); } b.onPacket(0, a.packet()); assert.equal(b.inputs[0].at(-1), all);
+});
+test('Haltungen: Szenen aller Waffen sind vollständig', () => {
+  for (const w of Object.keys(ART_NAMES)) for (let t = 0; t <= 152; t += 4) for (const state of ['cineA', 'cineD']) { const a = poseFor({ state, weapon: w, sf: t, stun: 0, y: 0, vx: 0, vz: 0, fx: 1, fz: 0 }, t, 1, 0, { f: 0, l: 0, el: 'fire', level: 2, fin: w }); assert.ok([...a].every(Number.isFinite), w + state + t); }
 });

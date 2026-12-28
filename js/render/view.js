@@ -2,16 +2,15 @@
 import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
-import { MOVES, warnOf } from '../data/moves.js';
+import { MOVES, SHOTS, warnOf } from '../data/moves.js';
 import { moody, merge, toon, cyl, blob, canvasTexture } from './build.js';
 import { FighterView } from './fighter.js';
 import { BLOOD, loadWeapon } from './model.js';
 import { BagView } from './bag.js';
 import { buildArena, buildLights } from './arena.js';
 import { Effects } from './fx.js';
-import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx } from './scenes.js';
+import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx, rushFx, quakeFx } from './scenes.js';
 import { CAGE } from './arena.js';
-import { Crew } from './crew.js';
 import { contact } from './impact.js';
 import { Craters, GROUND } from './crater.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW } from '../sim/fight.js';
@@ -72,8 +71,6 @@ export class View {
       } else { const l = JSON.stringify(look); if (l !== this.looks[i]) { this.looks[i] = l; old.reshape(look).catch(() => {}); } }
     });
   }
-  // Ansager und Schiedsrichter: beim Laden gebaut, damit im Kampf nichts stockt
-  setCrew(on) { this.crewOn = on; if (on && !this.crew && this.primed) { const c = new Crew(this.scene); c.ready.then(() => { this.crew = c; this.prime(); }, () => {}); } else if (!on) this.crew?.hide(); }
   setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
   // Schatten an oder aus. Die Zahl der Schattenlichter steckt fest in jedem Grafikprogramm: meldet man das Licht mitten im Kampf ab, baut der Grafikchip alle neu und das Bild steht mehrere Sekunden.
   // Deshalb bleibt es angemeldet, der Schatten wird nur nicht mehr gezeichnet und wiegt nichts. Ganz abgemeldet wird es nur vor dem ersten Bild.
@@ -121,7 +118,6 @@ export class View {
   }
   // Zu viert: Spezialangriffe der anderen sieht man in der Arena, sie rütteln aber kaum an der eigenen Kamera
   event(e, s) {
-    this.crew?.event(e, s);
     const out = s.f.length > 2 && (['cine', 'slam', 'duel', 'team'].includes(e.type) || e.type === 'hit' && e.move === 'special') && ![e.who, e.to, e.mate].includes(eyeOf(s, this.me ?? 0)); if (!out) return this.show_(e, s);
     const { zoom, flicker, shake } = this, f = s.f[e.who], el = ELEMENTS[f.el]; this.show_(e, s); this.zoom = zoom; this.flicker = flicker; this.shake = Math.max(shake, this.shake * .3);
     if (e.type === 'cine') { this.fx.ring(f.x, f.z, el.light, .4, 11, .6); this.fx.ring(f.x, f.z, el.color, .2, 7, .8); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); }
@@ -132,6 +128,9 @@ export class View {
     if (e.type === 'slam') this.smash(e.x, e.z, [0, 1.6, 2.4, 4][e.level]); else if (e.type === 'fence') this.smash(e.x, e.z, 1.25); else if (e.type === 'fizzle') this.smash(e.x, e.z, .9); else if (e.type === 'land' && e.hard) this.smash(f.x, f.z, .9);
     if (e.type === 'parry') { this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .7, grow: 3, life: .2 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 2.4, '#fff3c0', .2); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
     if (e.type === 'free') { this.fx.ring(f.x, f.z, '#ffffff', .4, 10, .4); this.fx.ring(f.x, f.z, el.light, .3, 6, .5); this.fx.glow(f.x, 1.1, f.z, 2.6, '#dff1ff', .22); this.fx.dust(f.x, f.z, 8); this.shake = Math.max(this.shake, .06); return; }
+    if (e.type === 'quakehit') { const mine = [e.who, f.tg].includes(eyeOf(s, this.me ?? 0)); quakeFx(this.fx, f.el, el, e.x, e.z, MOVES.quake.round); this.dent(e.x, e.z, 0); if (mine) this.shake = Math.max(this.shake, .11); return; }
+    if (e.type === 'rush' || e.type === 'quake') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.dust(f.x, f.z, 5); return; }
+    if (e.type === 'nudge') { this.fx.ring(e.x, e.z, '#ffffff', .3, 5, .3); this.fx.dust(e.x, e.z, 5); return; }
     if (e.type === 'surge') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.glow(f.x, 1.2, f.z, 2.4, el.color, .2); return; }
     if (e.type === 'wave') { waveFx(this.fx, f.el, el, e.x, e.y, e.z, e.fx, e.fz); if ([e.who, f.tg].includes(eyeOf(s, this.me ?? 0))) this.shake = Math.max(this.shake, .07); return; }
     if (e.type === 'helped') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.glow(f.x, 1, f.z, 3, '#7dffb0', .35); return; } if (e.type === 'arrive') { this.fx.dust(f.x, f.z, e.boss ? 9 : 5); if (e.boss) { this.fx.ring(f.x, f.z, el.light, .4, 10, .6); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); this.shake = .12; } return; }
@@ -139,12 +138,12 @@ export class View {
     if (e.type === 'rage') { this.fx.glow(f.x, 1, f.z, 4, '#ff3b2f', .4); this.fx.ring(f.x, f.z, '#ff3b2f', .3, 9, .5); this.fx.ring(f.x, f.z, '#ffb21f', .2, 5, .7); this.shake = Math.max(this.shake, .1); this.zoom = 1; return; }
     if (e.type === 'duel') { this.shake = .16; this.fx.glow(f.x, 1.2, f.z, 5, '#ffffff', .3); return; }
     if (e.type === 'round') return;
-    if (e.kind === 'ki' && ['hit', 'block', 'break'].includes(e.type)) shotBurst(this.fx, f.el, el, e.x, e.y, e.z, 1);
+    if (e.kind && e.kind !== 'arrow' && ['hit', 'block', 'break'].includes(e.type)) shotBurst(this.fx, f.el, el, e.x, e.y, e.z, e.kind === 'blast' ? 1.7 : 1);
     if (e.type === 'hit') { this.blow[to] = e.power + (e.ko ? 4 : 0); if (f.power > 0 && !e.kind && !e.surge && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); const T = s.f[to]; if (T.bag || T.shell || s.gym) { // Sack oder Mitspieler: Staub statt Funken und Blut
         if (T.bag) this.views[to].push(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, e.power >= 9 ? 4 : 1); this.fx.glow(e.x, e.y, e.z, e.power >= 9 ? 2 : 1.2, '#ffd9a0', .1); if (e.combo >= 6) this.fx.ring(T.x, T.z, el.light, .2, 5, .3); this.shake = Math.max(this.shake, e.power * .004); if (e.move === 'special') this.zoom = 1; return; } this.fx.hit(e, f, el, this.views[e.who].look.spark); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.surge && !e.ko) this.dent(e.x, e.z, 0); if (e.move === 'special' || e.ko || e.surge) this.zoom = 1; }
     else if (e.type === 'slam') {
       this.fx.glow(e.x, .6, e.z, 5, el.light, .4); this.fx.ring(e.x, e.z, el.light, .5, 9, .5); this.fx.ring(e.x, e.z, el.color, .2, 6, .6);
-      this.shake = [0, .16, .3, .3][e.level]; this.dent(e.x, e.z, e.level === 3 && e.id2 ? 4 : e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level).slam(this.context({ id: e.id, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[to], 0, -1), e.x, e.z);
+      this.shake = [0, .16, .3, .3][e.level]; this.dent(e.x, e.z, e.level === 3 && e.id2 ? 4 : e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level, e.art).slam(this.context({ id: e.id, art: e.art, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[to], 0, -1), e.x, e.z);
       const M = e.id2 && s.f[e.mate], l2 = M && ELEMENTS[e.id2]; if (M) { sceneFx(e.id2, e.level).slam(this.context({ id: e.id2, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.mate, M, s.f[to], 0, -1, this.fx2), e.x, e.z); this.fx.ring(e.x, e.z, l2.light, .9, 12, .7); this.fx.glow(e.x, .9, e.z, 6, l2.color, .5); }
       this.fx.spawn('word_' + e.id, { x: e.x, y: 1.75, z: e.z, size: [0, .72, 1, 1.45][e.level], aspect: 2, grow: .3, life: 1, vy: .25, order: 8, pop: true });
     }
@@ -153,8 +152,8 @@ export class View {
     else if (e.type === 'wbreak') { for (let k = 0; k < 9; k++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 1 + Math.random() * 3, g: 10, size: .06 + Math.random() * .06, life: .6, color: k % 2 ? '#aab0bd' : '#5a4030', depth: true, order: 4 }); } this.fx.glow(e.x, e.y, e.z, 1.6, '#ffffff', .15); }
     else if (e.type === 'disarm') this.fx.glow(e.x, 1, e.z, 1.8, '#ff9a4c', .25);
     else if (e.type === 'block') this.fx.block(e);
-    else if (e.type === 'fire') shotBurst(this.fx, f.el, el, e.x, e.y, e.z, .55);
-    else if (e.type === 'fizzle') { if (e.kind === 'ki') shotBurst(this.fx, e.el, el, e.x, e.y, e.z, .8); else this.fx.dust(e.x, e.z, 2); }
+    else if (e.type === 'fire') shotBurst(this.fx, f.el, el, e.x, e.y, e.z, e.kind === 'blast' ? 1 : .55);
+    else if (e.type === 'fizzle') { if (e.kind !== 'arrow') shotBurst(this.fx, e.el, el, e.x, e.y, e.z, .8); else this.fx.dust(e.x, e.z, 2); }
     else if (e.type === 'clash') { shotBurst(this.fx, e.el, el, e.x, e.y, e.z, 1.5); this.shake = Math.max(this.shake, .06); }
     else if (e.type === 'fly') { this.fx.ring(f.x, f.z, el.light, .3, 6, .45); this.fx.dust(f.x, f.z, 6); }
     else if (e.type === 'item') { this.fx.ring(e.x, e.z, '#ffd76a', .3, 4, .7); this.fx.glow(e.x, .8, e.z, 2.5, '#ffd76a', .4); }
@@ -188,10 +187,12 @@ export class View {
     for (const i of [0, 1]) { const id = s.f[W[i]].el, el = ELEMENTS[id], e = H[i].clone().lerp(m, g), w = 1 + Math.sin(this.time * 31 + i * 2) * .07; E.beam('duell' + W[i], id, H[i], e, .13 * w, .3 * w); E.ball('duellhand' + W[i], id, H[i].x, H[i].y, H[i].z, .2 * w); if (id === 'bolt') E.bolt(H[i], e, .06, .06, { color: '#ffc21f' }); for (const k of [.3, .7]) this.fx.glow(H[i].x + (e.x - H[i].x) * k, e.y, H[i].z + (e.z - H[i].z) * k, 1.4, el.color, .05, 2); }
     if (g >= 1) { E.ball('duellmitte' + W[0], s.f[W[q.n[0] >= q.n[1] ? 0 : 1]].el, m.x, m.y, m.z, .42 + Math.random() * .1, { order: 4 }); this.fx.glow(m.x, m.y, m.z, 1.9, '#ffffff', .05, 5); if (q.t % 5 === 0) for (const k of [0, 1]) shotBurst(this.fx, s.f[W[k]].el, ELEMENTS[s.f[W[k]].el], m.x, m.y, m.z, .7); this.shake = Math.max(this.shake, q === duelOf(s, eyeOf(s, this.me ?? 0)) ? .035 : .008); }
   }
+  // Beide Enden der Waffe in der Welt, ohne Waffe null
+  blade(i, weapon) { const e = { schwert: [.2, 1.1], hammer: [.5, .9], stab: [-.95, .95], bogen: [-.7, .7] }[weapon]; return e && e.map(x => new THREE.Vector3(x, 0, 0).applyMatrix4(this.views[i].nodes.wp.matrixWorld)); }
   // Alles, was die Element-Szenen zum Zeichnen brauchen. Auch ohne laufende Szene nutzbar (Wiederholung, Online).
   // Zweiter Satz Effekte für den Partner beim Teamangriff: gleiche Technik, eigene Namen, damit sich beide nicht überschreiben
   get fx2() { if (!this.second) { const en = Object.create(this.fx.en); en.get = function (key, ...r) { return this.__proto__.get.call(this, 'partner_' + key, ...r); }; this.second = Object.create(this.fx); this.second.en = en; } const f = this.second; f.rx = this.fx.rx; f.rz = this.fx.rz; return f; }
-  context(q, w, a, d, t, last, fx = this.fx, soft = 1) { return { id: q.id, el: ELEMENTS[q.id], fx, t, a, d, time: this.time, yaw: this.yaw, rx: this.fx.rx, rz: this.fx.rz, dx: q.fx, dz: q.fz, ox: q.ox, oz: q.oz, hand: n => this.views[w].limbPosition(n, this.v), once: at => last < at && t >= at, shake: v => { this.shake = Math.max(this.shake, v * soft); } }; }
+  context(q, w, a, d, t, last, fx = this.fx, soft = 1) { return { id: q.id, art: q.art, blade: q.art && t > 0 ? this.blade(w, q.art) || ['handL', 'handR'].map(n => this.views[w].limbPosition(n, new THREE.Vector3())) : null, el: ELEMENTS[q.id], fx, t, a, d, time: this.time, yaw: this.yaw, rx: this.fx.rx, rz: this.fx.rz, dx: q.fx, dz: q.fz, ox: q.ox, oz: q.oz, hand: n => this.views[w].limbPosition(n, this.v), once: at => last < at && t >= at, shake: v => { this.shake = Math.max(this.shake, v * soft); } }; }
   showItem(s, dt) {
     const it = s.item; this.item.visible = !!it && !this.menu; this.mark.on = false; if (!this.item.visible) return;
     const t = this.time, end = it.t > 500 && Math.floor(it.t / 9) % 2; this.item.position.set(it.x, 0, it.z); this.can.visible = !end; const drop = Math.max(0, 1 - it.t / 24);
@@ -227,9 +228,9 @@ export class View {
     const q = mine, c = this.cam2, a = pos[q.who], d = pos[q.to ?? 1 - q.who], t = q.t + (s.stop || q.stop > 0 || q.wait > 0 ? 0 : alpha);
     const right = q.fx * Math.cos(this.yaw) - q.fz * Math.sin(this.yaw) >= 0 ? 1 : -1;
     // Einstellungen: nah am Einschlag, Aufstieg von unten, Luftkampf, Totale beim Aufprall
-    const shot = q.level === 1 ? (t < 34 ? [.55, 3.9, 1.05] : [-.2, 5.6, 1]) : q.level === 3 ? (t < 24 ? [.5, 3.7, 1.2] : t < 50 ? [-.35, 5.4, 1.1] : t < 106 ? [.4 - (t - 50) * .012, 7.6, 1.75] : t < 131 ? [-.42, 9.4, 2.7] : [.15, 9.4, 1.6]) : t < 24 ? [.5, 3.7, 1.2] : t < 58 ? [-.3, 5.0, .95] : t < 99 ? [.45 - (t - 58) * .014, 4.6, .95] : [.12, 6.8, 1.1], bolt = q.level === 2 && ['bolt', 'dark', 'earth'].includes(q.id);
-    const mix = bolt ? .82 : .6, dy = Math.max(0, d.y), ay = Math.max(0, a.y);
-    const goal = { yaw: shot[0] * right, d: shot[1] + (bolt && t > 24 && t < 99 ? .9 : 0), x: a.x * (1 - mix) + d.x * mix, z: a.z * (1 - mix) + d.z * mix, y: q.level !== 2 ? (q.level === 1 ? dy * .4 : t < 131 ? (ay + dy) / 2 : dy * .5 + ay * .12) + shot[2] : (t < 38 ? dy * .72 : t < 99 ? ay * (1 - mix) + dy * mix : dy * .7 + ay * .1) + shot[2] };
+    const shot = q.level === 1 ? (t < 34 ? [.55, 3.9, 1.05] : [-.2, 5.6, 1]) : q.level === 3 ? (t < 24 ? [.5, 3.7, 1.2] : t < 50 ? [-.35, 5.4, 1.1] : t < 106 ? [.4 - (t - 50) * .012, 7.6, 1.75] : t < 131 ? [-.42, 9.4, 2.7] : [.15, 9.4, 1.6]) : t < 24 ? [.5, 3.7, 1.2] : t < 58 ? [-.3, 5.0, .95] : t < 99 ? [.45 - (t - 58) * .014, 4.6, .95] : [.12, 6.8, 1.1], bolt = q.level === 2 && !q.art && ['bolt', 'dark', 'earth'].includes(q.id);
+    const bow = q.art === 'bogen', wide = q.art && t > 14 && t < 118 ? bow ? 2.7 : .8 : 0, mix = q.art ? .5 : bolt ? .82 : .6, dy = Math.max(0, d.y), ay = Math.max(0, a.y);
+    const goal = { yaw: shot[0] * right, d: shot[1] + wide + (bolt && t > 24 && t < 99 ? .9 : 0), x: a.x * (1 - mix) + d.x * mix, z: a.z * (1 - mix) + d.z * mix, y: q.level !== 2 ? (q.level === 1 ? dy * .4 : t < 131 ? (ay + dy) / 2 : dy * .5 + ay * .12) + shot[2] : (q.art && t < 99 ? (ay + dy) / 2 : t < 38 ? dy * .72 : t < 99 ? ay * (1 - mix) + dy * mix : dy * .7 + ay * .1) + shot[2] };
     const k = this.cine < .25 ? 1 : 1 - Math.exp(-dt * (t > (q.level === 3 ? 131 : 99) ? 14 : 9)); for (const n in goal) c[n] += (goal[n] - c[n]) * k;
     // Wer daneben weiterkämpft und genau vor der Szenenkamera steht, wird so lange ausgeblendet
     const P = this.cam.position, X = d.x - P.x, Z = d.z - P.z, len = Math.hypot(X, Z) || 1; if (s.f.length > 2) pos.forEach((p, i) => { if (sceneOf(s, i)) return; const x = p.x - P.x, z = p.z - P.z, u = (x * X + z * Z) / len; if (u > -.5 && u < len - .2 && Math.abs(x * Z - z * X) / len < .9) this.views[i].show(false); });
@@ -237,7 +238,7 @@ export class View {
   // Eine Szene in der Arena: Figuren, Licht und Effekte. Zwei gleichzeitige Szenen bekommen getrennte Effektsätze.
   play(s, q, pos, alpha, n, own, lit) {
     const L = this.layers, w = q.who, g = q.to ?? 1 - w; let Y = L.get(w); if (!Y) L.set(w, Y = { n: [...L.values()].some(y => y.n === 0) ? 1 : 0, last: 0 });
-    const hold = s.stop > 0 || q.stop > 0 || q.wait > 0, M = q.mate >= 0 ? s.f[q.mate] : null, a = pos[w], d = pos[g], t = q.t + (hold ? 0 : alpha), el = ELEMENTS[q.id], S = sceneFx(q.id, q.level), S2 = M && sceneFx(M.el, q.level), soft = own ? 1 : .25, fx = [this.fx, this.fx2];
+    const hold = s.stop > 0 || q.stop > 0 || q.wait > 0, M = q.mate >= 0 ? s.f[q.mate] : null, a = pos[w], d = pos[g], t = q.t + (hold ? 0 : alpha), el = ELEMENTS[q.id], S = sceneFx(q.id, q.level, q.art), S2 = M && sceneFx(M.el, q.level), soft = own ? 1 : .25, fx = [this.fx, this.fx2];
     if (lit) { this.lamp.color.set(M && Math.floor(this.time * 7) % 2 ? ELEMENTS[M.el].color : el.color); this.lamp.position.set(d.x + Math.sin(this.yaw) * 1.2, Math.max(0, d.y) + .8, d.z + Math.cos(this.yaw) * 1.2); this.lamp.intensity = 9 + Math.sin(this.time * 41) * 2.5; }
     this.views[w].show(!S.show || S.show(t)); this.views[g].show(!S.showD || S.showD(t)); if (M) this.views[q.mate].show(!S2.show || S2.show(t));
     const last = Y.last; Y.last = t; if (s.stop > 0 || q.stop > 0) return;
@@ -270,16 +271,16 @@ export class View {
   }
   introCam(E, pos, P, T) {
     const t = E.t, X = CAGE.x, Z = CAGE.z, e = (a, b) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-    if (E.who < 0) { // zwei Einstellungen: an den Fans entlang, dann der Ansager
-      if (t < 56) { const u = t / 56; P.set(-7.5 + u * 8, 1.75, -Z + .42); T.set(-4.2 + u * 8, 1.62, -Z - 1.7); }
-      else { const u = e(56, 150), a = -.95 + u * 1.02 + (t - 56) * .0011, r = 9.2 - u * 5.6; P.set(Math.sin(a) * r, 4.6 - u * 3.4, Math.cos(a) * r); T.set(0, 1 + u * .42, 0); } // im Kreis herunter bis nah an den Ansager in der Mitte
+    if (E.who < 0) { // drei Einstellungen: an den Fans entlang, andere Seite, Kreisflug
+      if (t < 62) { const u = t / 62; P.set(-7.5 + u * 8, 1.75, -Z + .42); T.set(-4.2 + u * 8, 1.62, -Z - 1.7); }
+      else if (t < 112) { const u = (t - 62) / 50; P.set(6.5 - u * 6, 1.3 + u * .3, Z - .42); T.set(3 - u * 6, 1.75, Z + 1.7); }
+      else { const u = (t - 112) / 58, a = -.9 + u * 1.7; P.set(Math.sin(a) * 9.4, 5.6 - u * 3.4, Math.cos(a) * 7.4); T.set(0, 1.1, -1.5); }
       return;
     }
     const w = E.who, q = w ? 1 : -1, p = pos[w], u = e(0, 170), near = e(100, 128); // von vorn, tief, kommt langsam näher, am Ende ganz nah
     P.set(p.x - q * (3.6 - u * .5 - near * 1.1), .75 + u * .35 + near * .35, p.z + 1.5 - u * .5 - near * .3); T.set(p.x, 1.0 + near * .28, p.z);
   }
 
-  staff(s, pos, F, dt, E, P) { const c = this.crew; if (!c) return; if (!this.crewOn || this.menu || !Crew.fits(s)) c.hide(); else c.update(s, pos, F, dt, this.time, this.yaw, E, !!this.lite, P); }
   // Wem folgt die Kamera? Zu zweit beiden, zu viert der eigenen Figur und ihrem Ziel. Ist sie K.o., dem Partner.
   focus(s, pos) { if (s.f.length < 3) return pos; const i = eyeOf(s, Math.max(0, this.me ?? 0)); if (s.q && s.f[s.f[i].tg].out) return [pos[i], { x: pos[i].x + 2.4, y: pos[i].y, z: pos[i].z }]; return [pos[i], pos[s.f[i].tg]]; } // Straße frei: Blick nach rechts
   // Ausgang im Straßenkampf: grüne Lichtsäule rechts, dazu ein Pfeil am Bildrand
@@ -313,7 +314,7 @@ export class View {
       const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match); else this.views[i].wear = 0;
       const won = s.match && s.winner === teamOf(i) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
-      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : f, pos[i], s.stop > 0 || still(i) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level);
+      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : f, pos[i], s.stop > 0 || still(i) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
       if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
       if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);
@@ -328,9 +329,10 @@ export class View {
     }
     for (; an < this.arrows.length; an++) this.arrows[an].visible = false;
     if (puff) s.f.forEach((f, i) => { if (f.flying && f.y > .1 && !this.menu) for (const n of ['al', 'ar']) { const p = this.views[i].nodes[n].getWorldPosition(this.v); flyFx(this.fx, f.el, ELEMENTS[f.el], p.x, p.y - .06, p.z, i + n); } });
+    if (puff && !this.menu) s.f.forEach((f, i) => { const el = ELEMENTS[f.el]; if (f.state === 'attack' && f.move === 'rush' && f.sf > 3 && f.sf < MOVES.rush.start + MOVES.rush.active + 3) rushFx(this.fx, f.el, el, pos[i].x, pos[i].y, pos[i].z, f.fx, f.fz, i); if (f.state === 'attack' && f.move === 'quake' && f.sf < MOVES.quake.start || f.state === 'shoot' && f.shot === 'blast' && f.sf > 6 && f.sf < SHOTS.blast.at) { const p = this.views[i].limbPosition('handR', this.v); this.fx.en.ball('ladung' + i, f.el, p.x, p.y, p.z, .1 + Math.max(0, f.sf) * .009); this.fx.glow(p.x, p.y, p.z, .7 + Math.max(0, f.sf) * .04, el.color, .05, 2); } });
     if (puff) for (const q of s.duel ? [s.duel] : s.duels) this.beams(s, q);
     if (puff) s.f.forEach((f, i) => { if (f.rage > 0 && f.hp > 0 && !this.menu) { const p = this.views[i].root.position, a = Math.random() * 6.3; this.fx.spawn('fire', { x: p.x + Math.cos(a) * .3, y: f.y + .1 + Math.random() * 1.2, z: p.z + Math.sin(a) * .3, vy: 1.6, size: .3, grow: -.4, life: .32, aspect: .7, depth: true, order: 3, color: '#ff6a5a' }); } });
-    if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(), E = { schwert: [.2, 1.1], hammer: [.5, .9], stab: [-.95, .95], bogen: [-.7, .7] }[f.weapon], at = x => new THREE.Vector3(x, 0, 0).applyMatrix4(V.nodes.wp.matrixWorld); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], E && [at(E[0]), at(E[1])], f.state === 'attack' && f.sf > 3 && f.sf < 22, f.state === 'attack' && f.surge > 0 && f.sf < MOVES[f.move].start + 8); } });
+    if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], this.blade(i, f.weapon), f.state === 'attack' && f.sf > 3 && f.sf < 22, f.state === 'attack' && f.surge > 0 && f.sf < MOVES[f.move].start + 8); } });
     if (!this.menu && !mine && s.stop <= 0 && (this.skidT += animDt) > .05) { this.skidT = 0; for (const f of s.f) if (['hit', 'bstun'].includes(f.state) && f.y <= 0 && Math.hypot(f.vx, f.vz) > .022) this.fx.skid(f.x, f.z, f.vx, f.vz); }
     this.ground_(s, pos);
     this.cinema(s, pos, dt, alpha, mine); this.fx.update(dt, this.cam, s.stop > 0);
@@ -372,6 +374,6 @@ export class View {
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
     this.showItem(s, dt); this.showArm(s, dt); this.marks(s, pos); this.way(s);
-    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ this.r.render(this.scene, this.cam);
+    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); this.r.render(this.scene, this.cam);
   }
 }

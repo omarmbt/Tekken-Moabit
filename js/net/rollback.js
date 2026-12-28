@@ -3,6 +3,7 @@
 import { step } from '../sim/fight.js';
 
 export const DELAY = 2, MAX_AHEAD = 9; // eigene Eingabe um 2 Schritte verzögert, höchstens 9 Schritte raten
+const INPUT_MASK = 0x1fffff, HIT_BITS = 0x7fe; // alle Eingabe-Bits (IN in fight.js), Bits 1 bis 10 sind Knöpfe
 const clone = s => structuredClone(s);
 
 export class Session {
@@ -20,7 +21,7 @@ export class Session {
   // Eingaben des anderen ab Schritt from. Unbekannte Lücken werden nicht angenommen.
   receive(p, from, list) {
     const I = this.inputs[p]; if (!I || this.own.has(p) || !Array.isArray(list) || !Number.isInteger(from) || from < 0 || from > I.length || list.length > 600) return;
-    for (let k = 0; k < list.length; k++) { const f = from + k; if (f < I.length) continue; const v = list[k] & 0x7ffff; I[f] = v; if (f < this.cur && this.used[p][f] !== v) this.dirty = Math.min(this.dirty, f); }
+    for (let k = 0; k < list.length; k++) { const f = from + k; if (f < I.length) continue; const v = list[k] & INPUT_MASK; I[f] = v; if (f < this.cur && this.used[p][f] !== v) this.dirty = Math.min(this.dirty, f); }
   }
   // Paket für Kämpfer p: alle Tasten, die noch nicht jeder andere bestätigt hat
   packet(p = this.local) { const from = Math.max(0, Math.min(this.confirmed(p), ...this.others.map(q => this.far[q].got[p]))); return { p, f: from, i: this.inputs[p].slice(from, from + 240), c: this.cur, l: this.lead, a: this.inputs.map(I => I.length) }; }
@@ -33,7 +34,7 @@ export class Session {
 
   run(out) { // genau einen Schritt rechnen
     const f = this.cur; this.saved.set(f, clone(this.s)); this.saved.delete(f - MAX_AHEAD - 6);
-    const pick = p => { const I = this.inputs[p]; return f < I.length ? I[f] : this.own.has(p) ? 0 : (I[I.length - 1] ?? 0) & ~0x7f0 | (I[I.length - 1] ?? 0) & 0x340; }, v = this.all.map(pick); // geraten: Richtung, Block, Ausweichen und Sprung bleiben, Schläge nicht
+    const pick = p => { const I = this.inputs[p]; return f < I.length ? I[f] : this.own.has(p) ? 0 : (I[I.length - 1] ?? 0) & ~HIT_BITS | (I[I.length - 1] ?? 0) & 0x340; }, v = this.all.map(pick); // geraten: Richtung, Block, Ausweichen und Sprung bleiben, Schläge nicht
     v.forEach((x, p) => { this.used[p][f] = x; }); step(this.s, ...v); this.cur++;
     for (const e of this.s.events) { const k = f + e.type + (e.who ?? '') + (e.move ?? '') + (this.n > 2 ? e.to ?? '' : ''); if (!this.seen.has(k)) { this.seen.add(k); out.push(e); } }
   }
@@ -44,7 +45,7 @@ export class Session {
     if (!this.own.size) { if (this.cur >= this.safe) return out.length ? out : null; this.run(out); return out; }
     const behind = this.cur - Math.min(Infinity, ...this.all.filter(p => !this.own.has(p)).map(p => this.confirmed(p))); if (behind >= MAX_AHEAD) return out.length ? out : null;
     if (++this.skip > 12 && (this.lead - (this.slow?.lead || 0)) / 2 > 1.5) { this.skip = 0; return out; } // wer vorausläuft, wartet ab und zu einen Takt
-    for (const p of this.own) if (this.inputs[p].length <= this.cur + DELAY) this.inputs[p][this.cur + DELAY] = read(p) & 0x7ffff; this.run(out); return out;
+    for (const p of this.own) if (this.inputs[p].length <= this.cur + DELAY) this.inputs[p][this.cur + DELAY] = read(p) & INPUT_MASK; this.run(out); return out;
   }
   // Prüfsumme eines Zustands, in dem beide Eingaben sicher sind
   sum(s = this.s) { let h = 7; for (const f of s.f) for (const v of [f.x, f.y, f.z, f.hp, f.energy, f.sf]) h = (h * 31 + Math.round(v * 1000)) % 1000003; return h; }

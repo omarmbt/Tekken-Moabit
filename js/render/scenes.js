@@ -1,5 +1,6 @@
 // Was man in der Spezial-Szene sieht, je Element. Der Ablauf selbst (Wege, Treffer) steht in js/data/moves.js.
 // tick läuft etwa 60-mal pro Sekunde. c: { fx, t, a, d, hand(name), time, rx, rz (Bildrichtung rechts), dir (Angriffsrichtung) }
+import { FINALES } from '../data/moves.js';
 const R = Math.random, TAU = Math.PI * 2, rr = (a, b) => a + R() * (b - a);
 
 // Feuerzunge oder Wassertropfen, je nach Textur
@@ -137,14 +138,46 @@ export const ULTRA_FX = {
     if (c.id === 'bolt') for (let k = 0; k < 6; k++) { const q = k / 6 * TAU; sky(c, x + Math.cos(q) * 2.2, z + Math.sin(q) * 2.2, .22, rr(.15, .45)); } if (c.id === 'dark') mist(c, x, .1, z, 3.5, 24, .8); c.fx.dust(x, z, 24, '#c9d6f2', 9);
   },
 };
-export const sceneFx = (id, level) => level === 1 ? QUICK_FX : level === 3 ? ULTRA_FX : SCENE_FX[id];
+// ---- Waffen-Spezial: das Element färbt Klinge, Sprungspur und Einschläge. c.art = Waffe, c.blade = beide Enden der Waffe (Fäuste: beide Hände) ----
+const cut = (c, p, size, rot, life = .2) => { const o = { x: p.x, y: p.y, z: p.z, grow: 4, rot, life }; c.fx.spawn('schnitt', { ...o, size, color: c.el.color, order: 6 }); c.fx.spawn('schnitt', { ...o, size: size * .7, color: '#ffffff', order: 7 }); };
+const ART_FX = {
+  tick(c) {
+    const { fx, t, a, d, dx, dz, once, id, art, el } = c, E = fx.en, hits = FINALES[art].hits, B = c.blade, fists = art === 'faust' || art === 'box', body = P3(d.x, d.y + .9, d.z), trail = (key, sx, sz, len, w) => { const m = P3(a.x - sx * .45, a.y + .9, a.z - sz * .45), o = { open: true, tear: .72, alpha: .75 }; E.beam(key + 'v', id, m, P3(a.x + sx * .25, a.y + .95, a.z + sz * .25), w * .6, .02, o); E.beam(key, id, m, P3(a.x - sx * len, a.y + .8, a.z - sz * len), w * .6, .02, o); };
+    if (B && t < 116) { if (fists) B.forEach((p, n) => E.ball('finh' + n, id, p.x, p.y, p.z, .17 + (t > 90 ? .1 : 0), { tear: .95 })); else { const w = { stab: .075, bogen: .06, hammer: .2 }[art] || .1; E.beam('finw', id, B[0], B[1], w, w * .8, { tear: .9, alpha: .85 }); } fx.glow(B[1].x, B[1].y, B[1].z, .9, el.color, .05, 2); }
+    if (once(16)) { fx.ring(a.x, a.z, el.light, .3, 9, .4); fx.dust(a.x, a.z, 6); }
+    hits.forEach((h, n) => { if (!once(h)) return; const s = n % 2 ? -1 : 1, far = Math.hypot(d.x - a.x, d.z - a.z) || 1, ux = (d.x - a.x) / far, uz = (d.z - a.z) / far, big = n === hits.length - 1; E.burst('fin' + uid++, id, body.x, body.y, body.z, big ? 1.15 : .7, .26); burst(c, body.x, body.y, body.z, big ? 9 : 4, big ? 6 : 4, .22, .35); fx.glow(body.x, body.y, body.z, big ? 3 : 2, el.light, .13); c.shake(big ? .13 : .07);
+      if (art === 'schwert') { cut(c, body, 3.2, s * .7); cut(c, body, 2.2, s * -.5); } else if (art === 'stab' || art === 'hammer') cut(c, body, 2.4, rr(-.3, .3)); if (art !== 'faust' && art !== 'bogen' || big) waveFx(fx, id, el, d.x - ux * 1.2, d.y, d.z - uz * 1.2, ux, uz); });
+    if (art === 'schwert') { if (t > 20 && t < 36) trail('spur', dx, dz, 2.6, .34); else if (t > 38 && t < 52) trail('spur', -dx, -dz, 2.6, .34); else if (t > 54 && t < 68) trail('spur', dx, dz, 2.6, .34); }
+    else if (art === 'hammer') { if (t > 20 && t < 52) { E.column('kreis', id, a.x, .05, a.z, 1.0, 1.15, 1.6, { tear: .9, alpha: .6 }); if (R() < .5) fx.dust(a.x + rr(-1.2, 1.2), a.z + rr(-1.2, 1.2), 1); } if (t > 55 && t < 84) E.column('hoch', id, d.x, 0, d.z, d.y + .9, .5, .7, { tear: .6 }); }
+    else if (art === 'stab') { if (t > 28 && t < 40) trail('spur', dx, dz, 1.8, .3); if (t > 46 && t < 96) E.column('rad', id, d.x, Math.max(0, d.y - .35), d.z, .75, 1, 1.5, { tear: .85, alpha: .7 }); }
+    else if (art === 'box') { if (t > 53 && t < 70) E.column('hoch', id, d.x, 0, d.z, d.y + 1.3, .42, .6, { tear: .6 }); if (t > 72 && t < 90) trail('spur', dx, dz, 2.4, .32); }
+    else if (art === 'faust') { if (t > 24 && t < 60) for (let i = 0; i < 2; i++) { const y = rr(.7, 1.5), s = rr(-.35, .35); E.beam('hieb' + (Math.floor(t) + i) % 4, id, P3(a.x + dx * .3 - dz * s, y, a.z + dz * .3 + dx * s), P3(d.x - dz * s, y, d.z + dx * s), .1, .16, { ttl: .06, open: true }); } if (t > 62 && t < 84) E.column('hoch', id, d.x, 0, d.z, d.y + 1, .45, .6, { tear: .6 }); }
+    else if (art === 'bogen') { const p = B ? P3((B[0].x + B[1].x) / 2, (B[0].y + B[1].y) / 2, (B[0].z + B[1].z) / 2) : c.hand('handL'); for (const h of hits) if (t >= h - 7 && t < h) { const g = (t - h + 7) / 7; E.ball('spitze', id, p.x, p.y, p.z, .1 + g * .13); } else if (t >= h && t < h + 7) E.beam('pfeil' + h, id, P3(p.x + (body.x - p.x) * (t - h) / 9, p.y + (body.y - p.y) * (t - h) / 9, p.z + (body.z - p.z) * (t - h) / 9), body, .06, .17);
+      if (t > 98 && t < 112) { if (Math.floor(t) % 2 === 0) { const q = R() * TAU, r = rr(.4, 1.9), x = d.x + Math.cos(q) * r, z = d.z + Math.sin(q) * r; E.beam('regen' + Math.floor(t) % 8, id, P3(x + .5, 5, z), P3(x, .1, z), .03, .09, { ttl: .14 }); } } if (t > 103 && t < 112) { const g = (t - 103) / 8; E.beam('riese', id, P3(d.x, 8 - g * 5.6, d.z), P3(d.x, Math.max(d.y + .8, 6.5 - g * 6), d.z), .16, .46); } }
+    if (t > 100 && t < 112 && art !== 'bogen') { const m = P3(a.x - dx * .15, a.y + 1.5, a.z - dz * .15), o = { open: true, tear: .72, alpha: .75 }; E.beam('schweif', id, m, P3(a.x - dx * .5, a.y + 3.4, a.z - dz * .5), .34, .03, o); E.beam('schweifv', id, m, P3(a.x, a.y + .5, a.z), .34, .06, o); }
+    if (id === 'bolt' && t > 20 && t < 111 && t % 4 < 1) crackle(c, d, .55, .035); if (id === 'dark' && t > 16 && t < 112 && t % 2 < 1) mist(c, d.x, Math.max(.1, d.y), d.z, .9, 1);
+  },
+  slam(c, x, z) { SCENE_FX[c.id].slam(c, x, z); for (let i = 0; i < (c.art === 'schwert' ? 4 : 2); i++) cut(c, P3(x, .8, z), 4.6, i * .8 + .4, .28); c.fx.ring(x, z, '#ffffff', .4, 12, .45); },
+};
+export const sceneFx = (id, level, art) => art ? ART_FX : level === 1 ? QUICK_FX : level === 3 ? ULTRA_FX : SCENE_FX[id];
 
 // ---- Geschosse, Fliegen und Schläge mit Aura ----
 export function shotFx(fx, p, x, y, z, el, time) {
   if (p.kind === 'arrow') { fx.glow(x, y, z, .34, el.color, .05, 4); fx.en.beam('pf' + p.id, p.el, P3(x, y, z), P3(x - p.vx * 3.2, y - p.vy * 3.2, z - p.vz * 3.2), .05, .01, { open: true }); return; }
+  if (p.kind === 'blast') { // Fernangriff: große Kugel, beim Schwert ein fliegender Schnitt, beim Bogen ein Energiepfeil
+    const c = { fx, id: p.el, el }, v = Math.hypot(p.vx, p.vz) || 1, ux = p.vx / v, uz = p.vz / v, k = 'bl' + p.id; fx.glow(x, y, z, 2.1, el.color, .05, 2); if (R() < .5) emit(c, x, y + rr(-.2, .2), z, -ux * 2, rr(0, 1), -uz * 2, .22, .3);
+    if (p.w === 'schwert') { E3(fx, k, p.el, x, y, z, ux, uz); if (R() < .4) cut(c, P3(x, y, z), 1.6, Math.PI / 2 + rr(-.2, .2)); } else if (p.w === 'bogen') { fx.en.beam(k, p.el, P3(x - ux * 1.5, y - p.vy * 9, z - uz * 1.5), P3(x + ux * .3, y, z + uz * .3), .05, .22); } else { fx.en.ball(k, p.el, x, y, z, .33 + Math.sin(time * 30) * .02); fx.en.ball(k + 'h', p.el, x, y, z, .46, { tear: 1.2, alpha: .5, order: 4 }); }
+    fx.en.beam(k + 's', p.el, P3(x, y, z), P3(x - ux * 1.3, y - p.vy * 8, z - uz * 1.3), p.w === 'schwert' ? .12 : .28, .03, { open: true }); if (p.el === 'bolt' && R() < .5) crackle(c, P3(x, y - .9, z), .5, .03); return;
+  }
   fx.glow(x, y, z, 1.15 + Math.sin(time * 40) * .12, el.color, .045, 2); fx.en.ball('ki' + p.id, p.el, x, y, z, .2); fx.en.beam('kis' + p.id, p.el, P3(x, y, z), P3(x - p.vx * 5, y - p.vy * 5, z - p.vz * 5), .17, .02, { open: true });
   if (p.el === 'bolt') fx.en.bolt(P3(x, y, z), P3(x + rr(-.45, .45), y + rr(-.45, .45), z + rr(-.45, .45)), .025, .05, { ...BOLT, arms: 0 });
 }
+// Halbmond aus Energie: zwei gebogene Hälften, die senkrecht zur Flugrichtung stehen
+const E3 = (fx, k, id, x, y, z, ux, uz) => { for (const s of [1, -1]) { fx.en.beam(k + 'a' + s, id, P3(x + ux * .16, y, z + uz * .16), P3(x - ux * .22, y + s * .72, z - uz * .22), .15, .03, { open: true }); } };
+// Sturmangriff: Schweif hinter dem Körper, am Boden bleibt kurz eine Spur des Elements
+export function rushFx(fx, id, el, x, y, z, dx, dz, key) { const c = { fx, id, el }; const m = P3(x - dx * .3, y + .95, z - dz * .3), o = { open: true, tear: .72, alpha: .8 }; fx.en.beam('sturm' + key, id, m, P3(x - dx * 1.8, y + .8, z - dz * 1.8), .32, .03, o); fx.en.beam('sturmv' + key, id, m, P3(x + dx * .45, y + 1, z + dz * .45), .32, .04, o); fx.glow(x, y + 1, z, 1.8, el.color, .06, 2); emit(c, x - dx * .4 + rr(-.15, .15), y + .12, z - dz * .4 + rr(-.15, .15), 0, rr(.5, 1.3), 0, .32, .7); }
+// Druckwelle: Kuppel und Ringe bis zum Rand der Reichweite, dazu Säulen im Kreis
+export function quakeFx(fx, id, el, x, z, r) { const c = { fx, id, el }, k = 'beben' + uid++; fx.en.dome(k, id, x, z, r, .42); fx.ring(x, z, el.light, .3, r * 4, .4); fx.ring(x, z, el.color, .2, r * 3, .5); fx.glow(x, .5, z, 3, el.light, .2); for (let i = 0; i < 5; i++) { const q = i / 5 * TAU + .4; fx.en.column(k + i, id, x + Math.cos(q) * r * .66, 0, z + Math.sin(q) * r * .66, rr(.8, 1.3), .22, .1, { ttl: rr(.12, .26) }); } burst(c, x, .15, z, 9, 5, .24, .45); fx.dust(x, z, 8); if (id === 'bolt') sky(c, x, z, .16, .16); if (id === 'earth') for (let i = 0; i < 5; i++) { const q = i / 5 * TAU; fx.rock(x + Math.cos(q), .1, z + Math.sin(q), Math.cos(q) * 2, rr(3, 5), Math.sin(q) * 2, rr(.5, .8), .8); } }
 export function shotBurst(fx, id, el, x, y, z, big = 1) { const c = { id, fx, el }; fx.glow(x, y, z, 1.7 * big, el.light, .16); fx.en.burst('sb' + uid++, id, x, y, z, .62 * big, .26); for (let i = 0; i < 4 * big; i++) { const q = R() * TAU, h = rr(-1, 1), k = Math.sqrt(1 - h * h), v = rr(1.5, 4) * big; emit(c, x, y, z, Math.cos(q) * k * v, h * v + .6, Math.sin(q) * k * v, .18 * big, .32); } if (id === 'bolt') for (let i = 0; i < 3; i++) fx.en.bolt(P3(x, y, z), P3(x + rr(-.8, .8) * big, y + rr(-.6, .8) * big, z + rr(-.8, .8) * big), .04 * big, .1, { ...BOLT, arms: 0 }); }
 export function flyFx(fx, id, el, x, y, z, key) { fx.en.beam('flug' + key, id, P3(x, y + .04, z), P3(x, y - .55, z), .085, .02, { open: true }); fx.glow(x, y, z, .75, el.color, .08, 2); }
 // Aura an Händen und Waffe, solange die Dose wirkt. big = gerade im Schlag

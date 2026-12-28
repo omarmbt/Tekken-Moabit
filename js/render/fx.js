@@ -50,6 +50,7 @@ export class Effects {
       }),
       swirl: T(c => { c.lineCap = 'round'; for (const [w, col] of [[20, '#1c5a5c'], [12, '#dffcf4']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.ellipse(64, 64, 50, 20, 0, .4, 4.6); c.stroke(); c.beginPath(); c.ellipse(70, 62, 28, 9, 0, 3.4, 6.9); c.stroke(); } }),
       bolt: T(c => { const p = [[70, 0], [38, 58], [62, 56], [44, 128], [94, 44], [68, 48], [92, 0]]; const d = () => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); }; c.lineJoin = 'round'; d(); c.strokeStyle = '#7a4a00'; c.lineWidth = 9; c.stroke(); c.fillStyle = '#ffe21f'; c.fill(); c.translate(66, 60); c.scale(.55, .8); c.translate(-66, -60); d(); c.fillStyle = '#fff'; c.fill(); }),
+      schnitt: T(c => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 48, 128, 64); c.quadraticCurveTo(64, 80, 0, 64); c.fill(); }), // weiß, wird je Element eingefärbt
       slash: T(c => { for (const [k, col] of [[1, '#1a0833'], [.72, '#8a3ff0'], [.34, '#f4e0ff']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 64 - 22 * k, 128, 64); c.quadraticCurveTo(64, 64 + 22 * k, 0, 64); c.fill(); } }),
       hook: word('BÄM!', '#e5383b'), high: word('ZACK!', '#ffd21f'), spin: word('WUMMS!', '#2f9dff'), ko: word('PATSCH!', '#e5383b'), break: word('KNACK!', '#4fc3ff'), perfekt: word('PERFEKT!', '#ffffff'),
       dizzy: T((c, W) => { star(c, W, 5, .46, .2, '#ffd21f', INK); }),

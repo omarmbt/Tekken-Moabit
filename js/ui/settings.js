@@ -1,6 +1,6 @@
 // Einstellungen auf diesem Gerät. "Ton" selbst liegt in audio.js.
 export const OPT = {
-  show: ['Einlauf vor dem Kampf', true, '🎬'], music: ['Musik', true, '🎵'], voice: ['Kampfrufe', true, '📣'], tips: ['Tipps', true, '💡'], crew: ['Ansager und Schiedsrichter', true, '🎤'], vib: ['Vibration', true, '📳'], shake: ['Kamerawackeln', true, '🎥'], blood: ['Blut', true, '🩸'], eco: ['Grafik sparsam', false, '🔋'],
+  show: ['Einlauf vor dem Kampf', true, '🎬'], music: ['Musik', true, '🎵'], voice: ['Kampfrufe', true, '📣'], tips: ['Tipps', true, '💡'], vib: ['Vibration', true, '📳'], shake: ['Kamerawackeln', true, '🎥'], blood: ['Blut', true, '🩸'], eco: ['Grafik sparsam', false, '🔋'],
 };
 export const SIZES = [['.88', 'Klein'], ['1', 'Normal'], ['1.12', 'Groß']];
 export const opt = Object.fromEntries(Object.entries(OPT).map(([k, [, d]]) => [k, d])); opt.size = '1';

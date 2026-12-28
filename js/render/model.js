@@ -14,10 +14,9 @@ const HAIR = /^(fade|wild|locken|zopf|pferd|dutt|lang)/;
 const HIDES_TOP = ['cap', 'muetze', 'strohhut', 'federhut'], COVERS = ['hijab', 'niqab', 'turbanhelm', 'federhelm']; // COVERS: gar keine Haare zu sehen
 // Welche Teile braucht dieses Aussehen? weapon kann vom Kampf vorgegeben sein
 export function partsOf(L, weapon = L.weapon) {
-  if (L.crew) return [...['kopf' + L.smile, 'hals', 'haende', L.outfit, ...(L.outfit === 'schiri' ? ['arme'] : []), ...(L.extra || [])].map(q => `m/${q}.bin`)]; // Ansager und Schiedsrichter: feste Teile
   const p = ['kopf' + L.smile, 'hals', weapon === 'box' ? 'boxhandschuhe' : 'haende', L.outfit];
   if (['berserker', 'kampfanzug', 'pirat'].includes(L.outfit)) p.push('arme');
-  if (L.sex === 'm' && !L.crew) { p.push('torso'); if (!p.includes('arme')) p.push('arme'); } // Männer: Haut unter der Kleidung, falls sie oben aufreißt
+  if (L.sex === 'm') { p.push('torso'); if (!p.includes('arme')) p.push('arme'); } // Männer: Haut unter der Kleidung, falls sie oben aufreißt
   if (!COVERS.includes(L.hat) && L.style !== 'glatze') {
     const top = !HIDES_TOP.includes(L.hat);
     if (L.style === 'locken') { if (top) p.push('locken'); else p.push('fade'); } else p.push(L.style);
@@ -144,8 +143,7 @@ if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
   if (metal) { float grime = smoothstep(.62, .25, vn(p * 19. + 7.)), sc = smoothstep(.965, 1., sin(dot(p, vec3(290., 190., 90.)) + mid * 7.)) * smoothstep(.5, .7, vn(p * 13. + 3.)); bump = (mid * .0016 + fine * .0004) * near; col *= .62 + .55 * big; col = mix(col, vec3(.055, .042, .032), grime * .55); col += sc * .22 * near; dr = grime * .30 + .10;
     if (vMat.x > .512 && vMat.x < .530) { // Kettenhemd: versetzte Ringe, um den Körper oder den Ärmel gewickelt
       vec2 u = abs(p.z) > .20 && p.y > 1.32 ? vec2(p.z, atan(p.x, p.y - 1.465) * .065) : vec2(atan(p.z, p.x) * .15, p.y); u *= 88.; u.x += .5 * mod(floor(u.y), 2.); float ri = abs(length(fract(u) - .5) - .36), k = smoothstep(.20, .06, ri); col *= mix(.80, .34 + .95 * k, near); bump = k * .0022 * near; } }
-  else if (cloth) { bump = (vn(p * vec3(26., 9., 26.)) * .0045 + fine * .0005) * near; col *= (.46 + .40 * mid + .16 * fine) * (.8 + .3 * big); 
-    if (vMat.x > .962 && vMat.x < .976) { float u = abs(p.z) > .215 ? atan(p.x, p.y - 1.465) * 1.59 : atan(p.z, p.x) * 3.183, q = fract(u), k = max(fwidth(u), .001); col *= mix(1., .045, smoothstep(.5 - k, .5 + k, q) * smoothstep(1., 1. - k, q)); } }
+  else if (cloth) { bump = (vn(p * vec3(26., 9., 26.)) * .0045 + fine * .0005) * near; col *= (.46 + .40 * mid + .16 * fine) * (.8 + .3 * big); }
   else { float cr = smoothstep(.045, .0, abs(vn(p * 30.) - .5)) * smoothstep(.45, .7, big); bump = (fine * .0009 + mid * .0012 - cr * .0016) * near; col *= (.62 + .5 * big) * (1. - .5 * cr); dr = .12 - .1 * fine; }
   if (w < 11. && D > .02) {
     float cut = abs(fract(dot(p, vec3(1.9, 3.1, 2.3)) * 1.35) - .5), t = vn(p * 10. + 21.) * .60 + vn(p * 27.) * .28 + vn(p * 78.) * .12 - .30 * D * smoothstep(.055, .0, cut) * smoothstep(.42, .62, vn(p * 5. + 9.)), thr = metal ? mix(.06, .37, D) : mix(.10, .455, D), e = t - thr;

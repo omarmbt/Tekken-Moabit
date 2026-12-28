@@ -23,6 +23,13 @@ export const TIPS = [
   { k: ['stick', 'stick'], t: 'Tipp zweimal zur Seite: So machst du einen schnellen Schritt.' },
   { k: ['special'], t: 'Spar deine Energie. Drei volle Stufen machen den größten Schaden.' },
   { k: ['special'], t: 'Zündet ihr beide Spezial zugleich, tipp so schnell du kannst.' },
+  { k: ['special+auf'], t: 'Drück Spezial und zieh hoch: Du schießt nach vorn auf den Gegner.' },
+  { k: ['special+seit'], t: 'Drück Spezial und zieh zur Seite: Sprung zurück, dann ein Geschoss.' },
+  { k: ['special+ab'], t: 'Drück Spezial und zieh runter: Die Druckwelle trifft alle um dich.' },
+  { k: ['jump'], t: 'Kommt eine Druckwelle, spring drüber. Block hilft auch.' },
+  { k: ['special'], t: 'Dose geholt? Tipp Spezial: So kommt der stärkste Angriff deiner Waffe.' },
+  { k: ['jump+auf'], t: 'Im Flug: Zieh den Daumen auf Sprung hoch oder runter für die Höhe.' },
+  { k: ['jump'], t: 'Du fliegst und willst landen? Tipp kurz auf Sprung.' },
   { k: ['ki'], t: 'Ki-Bomben stören einen Gegner, der weit weg steht.' },
   { k: ['jump', 'jump'], t: 'Zweimal Sprung ist ein Doppelsprung. So kommst du über den Gegner.' },
 ];
