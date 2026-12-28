@@ -620,29 +620,51 @@ test('Aura + Waffe: Block und Ausweichen helfen, niemand wird festgehalten', () 
 });
 
 // ---- Minispiel Straßenkampf Moabit ----
-import { createMission, STREETS, MISSION, GANG, foesLeft } from '../js/sim/mission.js';
+import { createMission, STREETS, MISSION, GANG, KREIS, foesLeft, paketeDa } from '../js/sim/mission.js';
+import { PUNKTE, LAENGE, BREIT, aufRoute, punkt } from '../js/sim/route.js';
+import { raus as ausWand, strasseBei } from '../js/sim/karte.js';
 import { missionController } from '../js/sim/controllers.js';
 const kumpel = n => ['fire', 'water', 'air', 'earth'].slice(0, n).map(el => ({ id: 'riko', el, weapon: 'schwert' }));
-const strasse = (n, seed, level = 'strong', max = 60 * 60 * 9, look = () => {}) => { const s = createMission({ team: kumpel(n), seed }), C = s.f.map((_, i) => missionController(seed * 11 + i, level)); let t = 0; for (; t < max && s.phase !== 'done'; t++) { step(s, ...C.map((c, i) => { const v = c.read(s, i); return i === 0 && s.q.phase === 'clear' && !s.f.some((f, k) => k < n && f.hp <= 0) ? dirBits(1, 0) : v; })); look(s, t); } return [s, t]; };
+const strasse = (n, seed, level = 'strong', max = 60 * 60 * 12, look = () => {}) => { const s = createMission({ team: kumpel(n), seed }), C = s.f.map((_, i) => missionController(seed * 11 + i, level)); let t = 0; for (; t < max && s.phase !== 'done'; t++) { step(s, ...C.map((c, i) => c.read(s, i))); look(s, t); } return [s, t]; };
+const zur = (n, k, seed = 1) => { const s = createMission({ team: kumpel(n), seed }), S = STREETS[k]; s.q.stage = k; s.q.phase = 'weg'; if (S.dieb) s.q.dieb = 3; s.f.slice(0, n).forEach((f, i) => { f.x = S.x + i * .9; f.z = S.z; }); step(s); step(s); assert.equal(s.q.phase, 'fight'); return s; }; // gleich zur Etappe k
+test('Route: führt über die echten Straßen, nie durch ein Haus, jede Etappe hat Platz', () => {
+  assert.ok(LAENGE > 500 && LAENGE < 750); for (let d = 0; d <= LAENGE; d += .5) { const p = punkt(d), f = { x: p.x, y: 0, z: p.z }; assert.equal(ausWand(f), null, `Hindernis auf der Route bei ${Math.round(p.x)}/${Math.round(p.z)}`); }
+  for (const [x, z, n] of [[-37, -120, 'Jonasstraße'], [-15, 110, 'Krefelder Straße'], [60, 304.5, 'Bundesratufer']]) assert.equal(strasseBei(x, z), n); let d = 0; for (const S of STREETS) { assert.ok(S.d > d + 20); d = S.d; assert.ok(aufRoute(S.x, S.z).q < 3); let frei = 0; for (let a = 0; a < 24; a++) for (const r of [.4, .8]) frei += !ausWand({ x: S.x + Math.cos(a / 12 * Math.PI) * S.r * r, y: 0, z: S.z + Math.sin(a / 12 * Math.PI) * S.r * r }); assert.ok(frei > 38, `${S.name}: nur ${frei} von 48 Stellen frei`); } assert.equal(PUNKTE.length, new Set(PUNKTE.map(String)).size);
+});
 test('Straßenkampf: zwei Freunde kommen durch, gleiche Eingaben ergeben denselben Lauf', () => {
-  const seen = new Set(), a = strasse(2, 3, 'boss', undefined, s => { seen.add(s.q.stage); for (const f of s.f) assert.ok([f.x, f.y, f.z, f.hp].every(Number.isFinite) && Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z); assert.ok(s.f.filter((f, i) => i >= 2 && !f.out).length <= 3); }), b = strasse(2, 3, 'boss');
+  const seen = new Set(), a = strasse(2, 3, 'boss', undefined, s => { seen.add(s.q.stage); s.f.forEach((f, i) => { if (f.out) return; assert.ok([f.x, f.y, f.z, f.hp].every(Number.isFinite)); assert.ok(aufRoute(f.x, f.z).q < BREIT + 2.5, 'neben der Route'); }); assert.ok(s.f.filter((f, i) => i >= 2 && !f.out).length <= 3); }), b = strasse(2, 3, 'boss');
   assert.equal(a[0].phase, 'done'); assert.equal(JSON.stringify(a[0]), JSON.stringify(b[0])); assert.ok(a[0].q.kills > 3); assert.ok(seen.size > 1); assert.ok(JSON.parse(JSON.stringify(a[0])).q);
 });
 test('Straßenkampf: Freunde treffen einander nicht, Gegner einander auch nicht', () => {
-  const s = createMission({ team: kumpel(3), seed: 1 }); for (let t = 0; t <= MISSION.start; t++) step(s); assert.equal(s.q.phase, 'fight'); assert.equal(foesLeft(s), STREETS[0].count + 4);
-  s.f.forEach((f, i) => { if (i) { f.x = i < 3 ? -.9 : 8; f.z = i < 3 ? .2 * i : i; } else { f.x = -1.7; f.z = 0; } }); s.f[0].fx = 1; s.f[0].fz = 0; for (let t = 0; t < 60; t++) step(s, t % 8 < 2 ? IN.PUNCH : 0); assert.deepEqual([s.f[1].hp, s.f[2].hp], [s.f[1].maxHp, s.f[2].maxHp]);
+  const s = zur(3, 0), S = STREETS[0]; assert.equal(foesLeft(s), S.count + 4);
+  s.f.forEach((f, i) => { if (i) { f.x = S.x + (i < 3 ? -.9 : 5); f.z = S.z + (i < 3 ? .2 * i : i - 3); } else { f.x = S.x - 1.7; f.z = S.z; } }); s.f[0].fx = 1; s.f[0].fz = 0; for (let t = 0; t < 60; t++) step(s, t % 8 < 2 ? IN.PUNCH : 0); assert.deepEqual([s.f[1].hp, s.f[2].hp], [s.f[1].maxHp, s.f[2].maxHp]);
 });
 test('Straßenkampf: Freunde helfen einander auf, allein steht man zweimal wieder auf, sonst ist Schluss', () => {
-  const live = n => { const s = createMission({ team: kumpel(n), seed: 2 }); for (let t = 0; t <= MISSION.start; t++) step(s); s.f.forEach((f, i) => { if (i >= n) { f.x = 8; f.z = 6; f.state = 'ko'; f.sf = -9999; f.hp = 0; } }); return s; }, fall = f => { f.hp = 0; f.state = 'ko'; f.sf = 0; };
-  let s = live(2); fall(s.f[0]); s.f[0].x = 0; s.f[0].z = s.f[1].z = 0; s.f[1].x = .9; const ev = []; for (let t = 0; t < 130; t++) { step(s); ev.push(...s.events); } assert.ok(s.f[0].hp > 0 && s.f[0].hp <= s.f[0].maxHp * .4 + 1); assert.ok(ev.some(e => e.type === 'helped' && e.who === 0));
+  const live = n => { const s = zur(n, 0, 2); s.f.forEach((f, i) => { if (i >= n) { f.x = STREETS[0].x + 6; f.z = STREETS[0].z; f.state = 'ko'; f.sf = -9999; f.hp = 0; } }); return s; }, fall = f => { f.hp = 0; f.state = 'ko'; f.sf = 0; };
+  let s = live(2); fall(s.f[0]); s.f[1].x = s.f[0].x + .9; s.f[1].z = s.f[0].z; const ev = []; for (let t = 0; t < 130; t++) { step(s); ev.push(...s.events); } assert.ok(s.f[0].hp > 0 && s.f[0].hp <= s.f[0].maxHp * .4 + 1); assert.ok(ev.some(e => e.type === 'helped' && e.who === 0));
   s = live(1); assert.equal(s.q.lives, 2); s.q.lives = 1; fall(s.f[0]); for (let t = 0; t < 160; t++) step(s); assert.ok(s.f[0].hp > 0); assert.equal(s.q.lives, 0); fall(s.f[0]); for (let t = 0; t < 400; t++) step(s); assert.equal(s.phase, 'done'); assert.equal(s.winner, 1);
 });
-test('Straßenkampf: nach der letzten Welle geht es am Ausgang weiter, am Ende gewinnen alle', () => {
-  const s = createMission({ team: kumpel(1), seed: 4 }), seen = []; for (let t = 0; t < 40000 && s.phase !== 'done'; t++) { for (const f of s.f.slice(1)) if (!f.out && f.hp > 0) { f.hp = 0; f.state = 'ko'; f.sf = 0; } s.f[0].hp = Math.max(s.f[0].hp, 500); step(s, dirBits(1, 0)); for (const e of s.events) if (e.type === 'street') seen.push(e.n); }
-  assert.deepEqual(seen, STREETS.map((_, k) => k)); assert.equal(s.phase, 'done'); assert.equal(s.winner, 0); assert.equal(s.q.kills, STREETS.reduce((n, S) => n + S.count, 0)); for (const S of STREETS) for (const w of S.who) assert.ok(GANG[w]);
+test('Straßenkampf: die ganze Route der Reihe nach, am Ende gewinnen alle', () => {
+  const s = createMission({ team: kumpel(1), seed: 4 }), seen = [], ev = new Set(), c = missionController(5); for (let t = 0; t < 40000 && s.phase !== 'done'; t++) { if (s.q.phase === 'fight') for (const f of s.f.slice(1)) if (!f.out && f.hp > 0) { f.hp = 0; f.state = 'ko'; f.sf = 0; } s.f[0].hp = Math.max(s.f[0].hp, 500); step(s, c.read(s, 0)); for (const e of s.events) { ev.add(e.type); if (e.type === 'street') seen.push(e.n); } }
+  assert.deepEqual(seen, STREETS.map((_, k) => k)); assert.equal(s.phase, 'done'); assert.equal(s.winner, 0); for (const S of STREETS) for (const w of S.who) assert.ok(GANG[w]); for (const e of ['dieb', 'paket', 'cleared']) assert.ok(ev.has(e), e); assert.ok(ev.has('erwischt') || ev.has('entkommen'));
+});
+test('Straßenkampf: Pakete liegen frei und brauchen einen Moment, der Platz zählt nur im Kreis', () => {
+  let s = zur(1, 1); assert.equal(paketeDa(s), 5); for (const p of s.q.pakete) assert.equal(ausWand({ x: p.x, y: 0, z: p.z }), null); const ruhig = s => s.f.slice(1).forEach(f => { if (!f.out) { f.hp = 0; f.state = 'ko'; f.sf = 0; } }); const p = s.q.pakete[0]; for (let t = 0; t < 60; t++) { ruhig(s); s.f[0].x = p.x; s.f[0].z = p.z; step(s); if (t === 20) assert.equal(paketeDa(s), 5); } assert.equal(paketeDa(s), 4);
+  s = zur(1, 2); for (let t = 0; t < 100; t++) { ruhig(s); s.f[0].x = STREETS[2].x + KREIS.r + 1; s.f[0].z = STREETS[2].z; step(s); } const war = s.q.halt; assert.ok(war <= 3); for (let t = 0; t < 100; t++) { ruhig(s); s.f[0].x = STREETS[2].x; s.f[0].z = STREETS[2].z; step(s); } assert.ok(s.q.halt > war + 90);
+});
+test('Straßenkampf: Der Dieb lässt sich einholen, sonst warten am Ende zwei mehr', () => {
+  const lauf = still => { const s = createMission({ team: kumpel(1), seed: 6 }), c = missionController(3), S = STREETS[3]; s.q.stage = 3; s.q.phase = 'weg'; const p = punkt(S.dieb.d - 4); s.f[0].x = p.x; s.f[0].z = p.z; let t = 0; for (; t < 6000 && s.q.phase !== 'fight'; t++) step(s, still && s.q.phase === 'jagd' ? 0 : c.read(s, 0), c.read(s, 1)); return [s, t]; };
+  const [a, t] = lauf(false), [b] = lauf(true); assert.equal(a.q.dieb, 2); assert.equal(b.q.dieb, 3); assert.equal(foesLeft(b) - foesLeft(a), 2); assert.ok(t < 60 * 50); console.log('Dieb: Etappe erreicht nach ' + Math.round(t / 60) + ' s');
+});
+test('Straßenkampf: An keiner Etappe kommt man vorbei, auch nicht ganz am Rand der Straße', () => {
+  STREETS.forEach((S, n) => [-11, 11].forEach(v => {
+    const s = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 3 }); s.q.stage = n; s.q.phase = 'weg'; s.q.dieb = 3; let sprung = 0, da = 0;
+    for (let d = S.d - 25; d < S.d + 30 && s.q.phase === 'weg'; d += .1) { const p = punkt(d); s.f[0].x = p.x - p.fz * v; s.f[0].z = p.z + p.fx * v; step(s, 0); }
+    assert.equal(s.q.phase, 'fight', S.name + ' ' + v); for (let k = 0; k < 120; k++) { const f = s.f[0], x = f.x, z = f.z; f.hp = f.maxHp; step(s, 0); if (f.state === 'idle') sprung = Math.max(sprung, Math.hypot(f.x - x, f.z - z)); da = Math.hypot(f.x - S.x, f.z - S.z); } assert.ok(da <= S.r + 1, `${S.name}: ${da} m weg`); assert.ok(sprung < .6, `${S.name}: Sprung ${sprung}`);
+  }));
 });
 test('Straßenkampf: Computer mit Computer, wie weit kommen sie?', () => {
-  const out = []; for (const [n, lv] of [[1, 'strong'], [1, 'boss'], [2, 'medium'], [2, 'strong'], [4, 'medium']]) { let w = 0, st = 0, T = 0; for (let k = 1; k <= 4; k++) { const [s, t] = strasse(n, k * 5, lv); assert.equal(s.phase, 'done', 'hängt: ' + JSON.stringify(s.q)); w += +(s.winner === 0); st += s.q.stage + 1; T += t; } out.push(`${n}x ${lv}: ${w}/4, Straße ${st / 4}, ${Math.round(T / 240)} s`); } console.log('Straßenkampf ' + out.join(' | '));
+  const out = []; for (const [n, lv] of [[1, 'strong'], [1, 'boss'], [2, 'medium'], [2, 'strong'], [4, 'medium']]) { let w = 0, st = 0, T = 0; for (let k = 1; k <= 4; k++) { const [s, t] = strasse(n, k * 5, lv); assert.equal(s.phase, 'done', 'hängt: ' + JSON.stringify(s.q)); w += +(s.winner === 0); st += s.q.stage + 1; T += t; } out.push(`${n}x ${lv}: ${w}/4, Etappe ${st / 4}, ${Math.round(T / 240)} s`); } console.log('Straßenkampf ' + out.join(' | '));
 });
 
 test('Sprüche des Ansagers: kurz, nur bekannte Platzhalter, jedes Element hat welche', () => {

@@ -10,7 +10,7 @@ import { STADT, SPAETI, LAGER, ANFANG, RUDEL, TORE, STUFEN, SCHATTEN, GRUND, KOE
 export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, tor: 1.5, warten: 50, heim: 90, start: 70 };
 kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 export { raus, inWand } from './karte.js';
-export const inStadt = s => !!s.q?.welt && s.q.tor < 0;
+export const inStadt = s => !!s.q && (s.q.welt ? s.q.tor < 0 : !!s.q.route); // auch der Straßenkampf läuft auf der echten Karte
 
 // Level und Punkte wirken lassen. Leben steigt anteilig mit.
 export function wachsen(f, xp, pkt) {

@@ -176,7 +176,9 @@ export function buildStadt(world, lights) {
   return {
     root: scene, props: [], crowd: new Crowd(), env, eco(on) { for (const o of extra) o.visible = !on; }, audience() {}, reset() {}, smash: () => [], rattle() {},
     // Stand der Tore: 0 noch nicht aufgegangen, 1 offen, 2 geschlossen (flackert schwach weiter). ziel = Tor, zu dem die Geschichte führt
-    stand(L, ziel) { L.forEach((n, i) => { const o = tore[i]; o.ziel = i === ziel; if (o.stand === n) return; o.stand = n; o.g.visible = n > 0; licht(i, n === 2); }); },
+    stand(L, ziel) { kreis.visible = true; L.forEach((n, i) => { const o = tore[i]; o.ziel = i === ziel; if (o.stand === n) return; o.stand = n; o.g.visible = n > 0; licht(i, n === 2); }); },
+    // Straßenkampf: dieselben Straßen ohne Tore und Lager, alle Laternen an
+    kiez() { gruppen.forEach((_, k) => licht(k, true)); for (const o of tore) { o.stand = -1; o.g.visible = false; } kreis.visible = false; },
     update(time, dt, cx, cz, yaw, cam) {
       const s = Math.sin(yaw), c = Math.cos(yaw); sun.target.position.set(cx, 0, cz); sun.position.set(cx - 3 * c + 6 * s, 8, cz + 3 * s + 6 * c); rim.target.position.set(cx, 0, cz); rim.position.set(cx + 4 * c - 5 * s, 3, cz - 4 * s - 5 * c); sky.position.set(cam.x, 0, cam.z);
       if (!letzt || Math.hypot(cx - letzt[0], cz - letzt[1]) > 12) { letzt = [cx, cz]; for (const n of nah) n.um(cx, cz); } nebel.map.offset.x = time * .012; env.boom = 0; env.rumble = Math.max(0, env.rumble - dt * .9); wasser.material.map.offset.set(time * .006, time * .012); kreis.material.opacity = .24 + Math.sin(time * 2) * .08;

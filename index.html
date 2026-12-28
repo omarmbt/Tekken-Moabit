@@ -68,6 +68,9 @@
   "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.34",
   "./js/sim/fight.js": "./js/sim/fight.js?v=5.34",
   "./js/sim/karte.js": "./js/sim/karte.js?v=5.34",
+  "./js/sim/route.js": "./js/sim/route.js?v=5.34",
+  "./js/render/strecke.js": "./js/render/strecke.js?v=5.34",
+  "./js/ui/streckenkarte.js": "./js/ui/streckenkarte.js?v=5.34",
   "./js/sim/mission.js": "./js/sim/mission.js?v=5.34",
   "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.34",
   "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.34",
@@ -214,8 +217,10 @@
   <section class="screen" id="m-strasse" hidden>
     <h2 id="ttitle"></h2>
     <div class="big3" id="tnums"></div>
+    <canvas id="tkarte" width="1040" height="330" role="img" aria-label="Karte der Route von der Arminiusmarkthalle bis zur Spree"></canvas>
     <p class="hint" id="ttext"></p>
     <div class="row"><button class="big" type="button" id="tgo" data-i="▶️"></button><button type="button" id="tfriends" data-i="👥">Mit Freunden</button><button type="button" data-fighter="strasse" data-i="🥋">Kämpfer</button><button type="button" class="back" id="tback">Zurück</button></div>
+    <p class="hint quelle" id="tquelle">Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, Overture Maps Foundation (ODbL). Haushöhen: Geoportal Berlin. Die Bande ist erfunden.</p>
   </section>
 
   <section class="screen" id="m-boss" hidden>
