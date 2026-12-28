@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { toon, merge, box } from './build.js';
 import { PUNKTE, LAENGE, BREIT, aufRoute, punkt } from '../sim/route.js';
-import { STREETS, KREIS, PAKET } from '../sim/mission.js';
+import { streetOf, KREIS, PAKET } from '../sim/mission.js';
 import { raus } from '../sim/karte.js';
 
 const RAND = BREIT + .6;
@@ -24,9 +24,10 @@ export class Strecke {
     g.visible = false;
   }
   update(s, time, menu) {
-    const q = s.q?.route && !menu ? s.q : null; this.root.visible = !!q; if (!q) return; const S = STREETS[q.stage], an = q.phase === 'fight', halt = an && S.art === 'halten';
+    const q = s.q?.route && !menu ? s.q : null; this.root.visible = !!q; if (!q) return; const S = streetOf(s), an = q.phase === 'fight', halt = an && S.art === 'halten';
     this.rand.visible = an; if (an) { this.rand.position.set(S.x, .03, S.z); this.rand.scale.setScalar(S.r + .45); this.rand.material.opacity = .6 + Math.sin(time * 3) * .15; }
     this.platz.visible = this.voll.visible = halt; if (halt) { this.platz.position.set(S.x, .032, S.z); this.platz.scale.setScalar(KREIS.r * (1 + Math.sin(time * 4) * .012)); this.voll.position.set(S.x, .028, S.z); this.voll.scale.setScalar(Math.max(.01, KREIS.r * Math.min(1, q.halt / KREIS.t))); }
+    const chef = an && S.art === 'chef' ? s.f[q.n] : null; if (chef && !chef.out && chef.hp > 0) { this.platz.visible = true; this.platz.position.set(chef.x, .036, chef.z); this.platz.scale.setScalar(1.05 + Math.sin(time * 5) * .06); } // goldener Ring unter dem Boss der Bande
     this.pakete.forEach((m, k) => { const p = an ? q.pakete[k] : null; m.visible = !!p && p.t < PAKET.t; if (!m.visible) return; m.position.set(p.x, 0, p.z); const { kiste, kreis } = m.userData; kiste.position.y = .06 + Math.abs(Math.sin(time * 2.4 + k)) * .1 + p.t / PAKET.t * .5; kiste.rotation.y = time * .8 + k; kreis.scale.setScalar(PAKET.near * (1 - .75 * p.t / PAKET.t)); });
   }
 }
