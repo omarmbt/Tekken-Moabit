@@ -8,6 +8,7 @@ import { cleanPoints } from './konto.js';
 import { cleanRules, FIELD, teamOf } from '../sim/fight.js';
 import { TEMPLATES, FIXED } from '../data/fighters.js';
 import { MOVES } from '../data/moves.js';
+import { isBot } from './gymbots.js';
 import { createBracket, nextMatch, report } from './bracket.js';
 
 export const GYM_STATES = ['idle', 'walk', 'run', 'crouch', 'block', 'cblock', 'dash', 'jump', 'attack', 'hit', 'airhit', 'down', 'getup', 'bstun', 'fly', 'cineA'];
@@ -19,7 +20,7 @@ export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanL
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier) oder 'team' (2 gegen 2). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];
-const cleanOpts = o => ({ arena: String(o?.arena), items: !!o?.items, fair: !!o?.fair, mode: o?.mode === 'team' ? 'team' : 'duell', bots: BOTS.includes(o?.bots) ? o.bots : 'medium', rules: cleanRules(o?.rules) });
+const cleanOpts = o => ({ arena: String(o?.arena), items: !!o?.items, fair: !!o?.fair, mode: o?.mode === 'team' ? 'team' : 'duell', bots: BOTS.includes(o?.bots) ? o.bots : 'medium', crew: [1, 2, 3].includes(o?.crew) ? o.crew : 0, rules: cleanRules(o?.rules) }); // crew = Computer-Kämpfer im Gym
 const cleanSides = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, MAX_PLAYERS).filter(([k, v]) => /^\d+$/.test(k) && [0, 1, 2].includes(v)));
 
 // Nur für Tests: eigener Vermittler über ?vermittler=localhost:9001, mit &umweg=1 ohne direkte Verbindung
@@ -71,7 +72,7 @@ export class Room {
   }
   fromGuest(q, m) {
     if (!m || typeof m !== 'object') return; const L = this.live, p = this.seat(q.id);
-    if (m.t === 'gy') { if (this.ready.has(q.id) && !L) { this.places.set(q.id, [q.id, ...cleanPlace(m.d)]); } return; } if (m.t === 'gh') { this.gymHit(m.to, m, q.id); return; }
+    if (m.t === 'gy') { if (this.ready.has(q.id) && !L) { this.places.set(q.id, [q.id, ...cleanPlace(m.d)]); } return; } if (m.t === 'gh') { if (this.ready.has(q.id)) this.gymHit(m.to, m, q.id); return; }
     if (m.t === 'ready') { this.setReady(!!m.v, q.id); return; } if (m.t === 'bag') { this.bagScore(m.n, q.id); return; }
     if (m.t === 'in' && p >= 0 && m.m === L.no) { if (m.p !== p) return; this.on.input(p, m); for (const o of L.p) if (o.id > 0 && o.id !== q.id) this.toOne(o.id, m, true); }
     else if (m.t === 'me' && !L && !this.bracket) { const i = this.players.findIndex(x => x.id === q.id); if (i >= 0) { this.players[i] = { id: q.id, ...cleanWho(m.who) }; this.lobby(); } }
@@ -92,8 +93,9 @@ export class Room {
   get missing() { return this.players.filter(p => !this.ready.has(p.id)); } // noch nicht im Gym
   // Gym: jeder rechnet seine eigene Figur und meldet, wo sie ist. Der Gastgeber verteilt alles gesammelt.
   gymSend(d) { if (!this.isHost) { this.up({ t: 'gy', d }, true); return; } this.places.set(0, [0, ...d]); const l = [...this.places.values()]; this.on.gym(l); for (const [p, q] of this.conns) if (this.ready.has(q.id)) this.link_.send(p, { t: 'gy', l: l.filter(a => a[0] !== q.id) }, true); }
+  botPlaces(L) { for (const id of [...this.places.keys()]) if (isBot(id)) this.places.delete(id); for (const [id, d] of L) this.places.set(id, [id, ...d]); } // nur Gastgeber
   // Treffer beim Sparring: der Getroffene taumelt, verliert aber nichts
-  gymHit(to, m, from = this.me) { if (!this.isHost) { this.up({ t: 'gh', to, m: m.move, x: m.fx, z: m.fz }); return; } const h = m.move ? m : cleanHit(m); if (to === 0 && from !== 0) this.on.hit(h); else if (this.ready.has(to)) this.toOne(to, { t: 'gh', m: h.move, x: h.fx, z: h.fz }); }
+  gymHit(to, m, from = this.me) { if (!this.isHost) { this.up({ t: 'gh', to, m: m.move, x: m.fx, z: m.fz }); return; } const h = m.move ? m : cleanHit(m); if (isBot(to)) this.on.bot(to, h); else if (to === 0 && from !== 0) this.on.hit(h); else if (this.ready.has(to)) this.toOne(to, { t: 'gh', m: h.move, x: h.fx, z: h.fz }); }
   bagScore(n, id = this.me) { n = Math.max(0, Math.min(99999, Math.floor(n) || 0)); if (!this.isHost) { this.up({ t: 'bag', n }); return; } const p = this.players.find(x => x.id === id), text = `${p?.name}: ${n} Schaden am Boxsack`; this.all({ t: 'note', text }); this.on.note(text); }
   setOpts(o) { if (o.mode && !this.live) this.bracket = null; Object.assign(this.opts, o); this.lobby(); }
   setMe(who) { if (this.isHost) { this.players[0] = { id: 0, ...cleanWho(who) }; this.lobby(); } else this.up({ t: 'me', who }); }
@@ -129,7 +131,7 @@ export class Room {
     const who = p => ({ id: Number(p?.id) || 0, bot: !!p?.bot, ...cleanWho(p) }), L = this.live;
     if (m.bracket !== undefined) this.bracket = cleanBracket(m.bracket);
     if (m.t === 'note') { this.on.note(String(m.text).slice(0, 60)); return; }
-    if (m.t === 'gy') { if (Array.isArray(m.l)) this.on.gym(m.l.slice(0, 8).map(a => [Number(a?.[0]) || 0, ...cleanPlace(a?.slice?.(1))])); return; } if (m.t === 'gh') { this.on.hit(cleanHit(m)); return; }
+    if (m.t === 'gy') { if (Array.isArray(m.l)) this.on.gym(m.l.slice(0, MAX_PLAYERS + 3).map(a => [Number(a?.[0]) || 0, ...cleanPlace(a?.slice?.(1))])); return; } if (m.t === 'gh') { this.on.hit(cleanHit(m)); return; }
     if (m.t === 'lobby' && Array.isArray(m.players)) { this.ready = new Set((Array.isArray(m.ready) ? m.ready : []).filter(Number.isInteger).slice(0, 8)); this.players = m.players.slice(0, MAX_PLAYERS).map(who); this.opts = cleanOpts(m.opts); this.sides = cleanSides(m.sides); this.joined?.(); this.on.update(); }
     else if (m.t === 'match' && Array.isArray(m.info?.p) && m.info.p.length === (m.info.team ? 4 : 2)) { const i = m.info; this.live = { no: Number(i.no), team: !!i.team, p: i.p.map(who), seed: Math.floor(Number(i.seed)) || 1, opts: cleanOpts(i.opts) }; this.on.match(this.live); }
     else if (m.t === 'in' && L && m.m === L.no) { if (Number.isInteger(m.p) && L.p[m.p] && m.p !== this.seat(this.me)) this.on.input(m.p, m); }
@@ -143,5 +145,6 @@ export class Room {
 // Gym: Ort und Bewegung eines Spielers als kurze Liste [x, y, z, blickX, blickZ, zustand, schritt, schlag, stun]
 const MV = Object.keys(MOVES), num = (v, a, b) => Math.max(a, Math.min(b, Number(v) || 0)), cleanPlace = a => { a = Array.isArray(a) ? a : []; return [num(a[0], -FIELD.x, FIELD.x), num(a[1], 0, 6), num(a[2], -FIELD.z, FIELD.z), num(a[3], -1, 1), num(a[4], -1, 1), GYM_STATES[a[5] | 0] ? a[5] | 0 : 0, num(a[6], 0, 9999), MV[a[7] | 0] ? a[7] | 0 : 0, num(a[8], 0, 90)]; };
 const cleanHit = m => ({ move: MV.includes(m.m) ? m.m : 'faust_jab', fx: num(m.x, -1, 1), fz: num(m.z, -1, 1) });
+export const placeOf = (f, level) => { const r = v => Math.round(v * 1000) / 1000; return [r(f.x), r(f.y), r(f.z), r(f.fx), r(f.fz), Math.max(0, GYM_STATES.indexOf(f.state)), f.sf, f.move ? moveNo(f.move) : 0, f.state === 'cineA' ? level || 2 : f.stun | 0]; };
 export const moveNo = id => Math.max(0, MV.indexOf(id)), moveOf = n => MV[n];
 const cleanBracket = b => { if (!b || !Array.isArray(b.rounds)) return null; const n = v => Number.isInteger(v) ? v : null; return { rounds: b.rounds.slice(0, 3).map(r => (Array.isArray(r) ? r : []).slice(0, 4).map(m => ({ a: n(m?.a), b: n(m?.b), w: n(m?.w) }))), champion: n(b.champion) }; };

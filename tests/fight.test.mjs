@@ -508,4 +508,13 @@ test('Training: Spezialangriffe der Computer am Sack halten mich nicht auf', () 
   const s = createGym({ me: ich, crew: gegner(1), act: 'bag', fill: 0 }); s.f[1].energy = 300; let seen = 0, moved = 0; for (let t = 0; t < 400; t++) { const x = s.f[0].x; step(s, dirBits(t % 80 < 40 ? 1 : -1, 0), t % 2 ? IN.SPECIAL : 0); if (sceneOf(s, 1) && !sceneOf(s, 0)) { seen++; moved += +(s.f[0].x !== x); } }
   assert.ok(seen > 40, 'Szene ' + seen); assert.ok(moved > seen * .7, moved + ' von ' + seen);
 });
+import { GymBots, BOT } from '../js/net/gymbots.js';
+test('Raum-Gym: Computer greifen den nächsten Menschen an, wehren sich, boxen auf Wunsch am Sack und bleiben im Feld', () => {
+  const crew = gegner(3).map(p => ({ ...p, weapon: 'faust' })), pilots = l => crew.map((_, k) => npcController(l, k + 1)), mensch = { id: 0, x: 0, y: 0, z: 0, fx: 1, fz: 0, state: 'idle', sf: 0, move: null }, weit = { ...mensch, id: 3, x: -5, z: 2 };
+  const lauf = () => { const B = new GymBots(crew, pilots('strong'), 'fight', 4), hits = {}; for (let t = 0; t < 1500; t++) B.step([mensch, weit], (to, h, from) => { assert.ok(MOVES[h.move] && from > BOT); hits[to] = (hits[to] || 0) + 1; }); for (const b of B.list) { const f = b.st.f[0]; assert.ok(Math.abs(f.x) <= FIELD.x + .01 && Math.abs(f.z) <= FIELD.z + .01); } return hits; };
+  const h = lauf(); assert.ok(h[0] > 10, JSON.stringify(h)); assert.deepEqual(h, lauf());
+  const B = new GymBots(crew.slice(0, 1), [{ read: () => 0 }], 'still', 1); B.step([mensch], () => {}); const e = B.shove(BOT + 1, { move: 'faust_jab', fx: 1, fz: 0 }); assert.equal(e.type, 'hit'); assert.equal(B.list[0].st.f[0].state, 'hit'); assert.equal(B.shove(5, { move: 'faust_jab', fx: 1, fz: 0 }), undefined);
+  let frei = 0; for (let t = 0; t < 600; t++) { B.step([mensch], () => {}); if (t % 12 === 0) frei += +(B.shove(BOT + 1, { move: 'faust_jab', fx: 1, fz: 0 })?.type === 'free'); } assert.ok(frei > 0, 'reißt sich los');
+  const S = new GymBots(crew, pilots('medium'), 'bag', 2); let sack = 0; for (let t = 0; t < 900; t++) { S.step([mensch], () => assert.fail('am Sack niemanden schlagen')); for (const b of S.list) sack += b.st.events.filter(q => q.type === 'hit' && b.st.f[q.to]?.bag).length; } assert.ok(sack > 10, 'Sack ' + sack);
+});
 test('Training: kaputte Einstellungen werden bereinigt', () => { assert.deepEqual(cleanGym({ crew: 9, act: 'x', fill: -1, arms: 7 }), cleanGym(null)); assert.equal(cleanGym({ crew: 2 }).crew, 2); });
