@@ -54,7 +54,7 @@ export class Crew {
   event(e, s) {
     if (e.type === 'show' || e.type === 'round') this.fresh = true; if (!this.live) return; const R = this.ref, H = this.host, near = (x, z) => Math.hypot(R.x - x, R.z - z);
     if (e.type === 'round') { this.sign = 'trennt'; R.after = null; } if (e.type === 'go') { this.sign = ''; R.do('los'); this.hold = 42; }
-    if (e.type === 'gundraw') { H.do('staunt'); this.react = 340; } if (e.type === 'gunshot' && !R.stunt) R.dodge('duckt', e.x - R.x, e.z - R.z);
+    if (e.type === 'gundraw') { H.do('staunt'); this.react = 340; } if ((e.type === 'gunshot' || e.type === 'gunmiss') && !R.stunt) R.dodge('duckt', e.x - R.x, e.z - R.z);
     if (e.type === 'hit' && e.ko) { this.sign = 'aus'; H.do('staunt'); this.react = 90; } if (e.type === 'match') this.sign = 'sieger';
     if (e.type === 'slam' && near(e.x, e.z) < 4.4 && !R.stunt) { R.dodge(pick(['salto', 'rad']), e.x - R.x, e.z - R.z); this.cool = 1.6; }
     if (['cine', 'team', 'rage', 'duel'].includes(e.type) && this.react <= 0) { H.do(e.type === 'rage' ? 'staunt' : 'jubelt'); this.react = 100; }

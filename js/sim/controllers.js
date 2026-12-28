@@ -89,7 +89,7 @@ export function npcController(level, seed = 7) {
     read(s, i) {
       const f = s.f[i], o = s.f[f.tg], dist = distance(f, o);
       if (s.cines.some(c => c.wait > 0 && c.ally === i) && rnd() < L.special * .03) return IN.SPECIAL; // Teamangriff: beim Partner einsteigen
-      if (sceneOf(s, i) || s.phase !== 'fight') return 0;
+      if (s.gag || sceneOf(s, i) || s.phase !== 'fight') return 0;
       if (duelOf(s, i)) { if (mashed) { mashed = false; return 0; } if (rnd() < L.mash * 1.15) { mashed = true; return IN.PUNCH; } return 0; }
       if (f.state === 'held') { const id = s.frame - f.sf; if (heldAt !== id && f.sf > 5) { heldAt = id; if (rnd() < L.block * .6) return IN.PUNCH; } return 0; }
       const wall = () => IN.BLOCK | (sharp ? 0 : IN.SOFT);

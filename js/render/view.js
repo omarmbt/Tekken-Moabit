@@ -52,7 +52,7 @@ export class View {
     this.item = new THREE.Group(); this.can = new THREE.Group(); this.can.add(new THREE.Mesh(can, toon({ emissive: '#6a4a00' }))); this.can.scale.setScalar(1.35);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, 5, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: .2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.beam.position.y = 2.5;
     // Geheime Pistole: eigene Comic-Form, Lauf zeigt in Armrichtung (-y), oben ist +x
-    const box = (x, y, z) => new THREE.BoxGeometry(x, y, z); this.gun = new THREE.Mesh(merge([[box(.062, .27, .044), '#3a4260', [.062, -.185, 0]], [box(.02, .27, .03), '#ff7a2f', [.098, -.185, 0]], [box(.034, .2, .038), '#1c2030', [.018, -.17, 0]], [box(.13, .062, .04), '#5a3424', [-.035, -.082, 0], [0, 0, 14]], [box(.016, .07, .043), '#ffd21f', [-.1, -.066, 0], [0, 0, 14]], [torus(.03, .007, 14), '#1c2030', [-.018, -.145, 0]], [cyl(.017, .017, .03, 12), '#0c0d14', [.066, -.327, 0]], [box(.02, .014, .012), '#ffd21f', [.116, -.3, 0]]]), toon({ roughness: .4, metalness: .5 })); this.gun.scale.setScalar(1.12); this.gun.visible = false; this.scene.add(this.gun); this.gagK = 0;
+    const box = (x, y, z) => new THREE.BoxGeometry(x, y, z); this.gun = new THREE.Mesh(merge([[box(.062, .27, .044), '#3a4260', [.062, -.185, 0]], [box(.02, .27, .03), '#ff7a2f', [.098, -.185, 0]], [box(.034, .2, .038), '#1c2030', [.018, -.17, 0]], [box(.13, .062, .04), '#5a3424', [-.035, -.082, 0], [0, 0, 14]], [box(.016, .07, .043), '#ffd21f', [-.1, -.066, 0], [0, 0, 14]], [torus(.03, .007, 14), '#1c2030', [-.018, -.145, 0]], [cyl(.017, .017, .03, 12), '#0c0d14', [.066, -.327, 0]], [box(.02, .014, .012), '#ffd21f', [.116, -.3, 0]]]), toon({ roughness: .4, metalness: .5 })); this.gun.scale.setScalar(1.12); this.gun.visible = false; this.scene.add(this.gun); this.slug = new THREE.Mesh(merge([[blob(.075, .034, .034, 1, 10), '#ffd21f']]), this.gun.material); this.slug.visible = false; this.scene.add(this.slug); this.gagK = 0;
     this.item.add(this.can, this.beam); this.item.visible = false; this.scene.add(this.item); this.itemFx = 0; this.mark = { on: false, x: 0, y: 0, a: 0 };
     this.kick = new THREE.Vector3(); this.roll = this.koT = 0; this.shades = []; this.views = [null, null]; this.ids = ['', '']; this.looks = ['', '']; this.loading = null; this.time = 0; this.quality = Math.min(devicePixelRatio || 1, 2); this.slow = this.samples = this.bad = 0; this.v = new THREE.Vector3(); this.menu = null; this.skidT = 0;
     this.shakeOn = true; this.home(); this.resize(); addEventListener('resize', () => this.resize());
@@ -178,6 +178,11 @@ export class View {
     if (e.type === 'rush' || e.type === 'quake') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.dust(f.x, f.z, 5); return; }
     if (e.type === 'nudge') { this.fx.ring(e.x, e.z, '#ffffff', .3, 5, .3); this.fx.dust(e.x, e.z, 5); return; }
     if (e.type === 'gun') { this.fx.ring(f.x, f.z, '#ffffff', .3, 6, .4); return; } if (e.type === 'gundraw') return;
+    if (e.type === 'guncue') { const p = this.muzzle(e.who); this.fx.glow(p.x, p.y, p.z, 1.5, '#ffffff', .3); this.fx.spawn('block', { x: p.x, y: p.y, z: p.z, size: .45, grow: 2.4, life: .3, order: 8 }); return; }
+    if (e.type === 'gunmiss') { // die Kugel fliegt in Zeitlupe über ihn weg
+      const p = this.muzzle(e.who); this.fx.glow(p.x, p.y, p.z, 2.6, '#ffe9a0', .12); this.fx.spawn('hit', { x: p.x, y: p.y, z: p.z, size: .7, grow: 3, life: .1 });
+      this.fx.spawn('daneben', { x: e.x - f.fx * .3, y: 1.72, z: e.z - f.fz * .3, size: .8, aspect: 2, grow: .3, life: 1.2, vy: .05, order: 8, pop: true }); this.shake = Math.max(this.shake, .08); return;
+    }
     if (e.type === 'gunshot') { const p = this.muzzle(e.who); this.fx.glow(p.x, p.y, p.z, 2.6, '#ffe9a0', .12); this.fx.spawn('hit', { x: p.x, y: p.y, z: p.z, size: .7, grow: 3, life: .1 }); this.fx.spawn('peng', { x: p.x + f.fx * .25, y: p.y + .22, z: p.z + f.fz * .25, size: .8, aspect: 2, grow: .3, life: .95, vy: .2, order: 8, pop: true }); for (let i = 0; i < 7; i++) this.fx.fog(p.x + f.fx * i * .05, p.y, p.z + f.fz * i * .05, .3, '#d8d4dc', { vx: f.fx * (.4 + i * .1), vz: f.fz * (.4 + i * .1), vy: .4, life: .7, alpha: .4 }); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; this.fx.spawn('dizzy', { x: e.x, y: e.y + .3, z: e.z, vx: Math.cos(a) * 1.8, vz: Math.sin(a) * 1.8, vy: 2.2, g: 5, size: .2, life: .8, order: 6 }); } this.views[to].hitFlash(9); this.shake = Math.max(this.shake, .14); return; }
     if (e.type === 'surge') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.glow(f.x, 1.2, f.z, 2.4, el.color, .2); return; }
     if (e.type === 'wave') { waveFx(this.fx, f.el, el, e.x, e.y, e.z, e.fx, e.fz); if ([e.who, f.tg].includes(eyeOf(s, this.me ?? 0))) this.shake = Math.max(this.shake, .07); return; }
@@ -245,7 +250,9 @@ export class View {
   muzzle(w) { return this.gun.parent === this.scene ? this.views[w].limbPosition('handL', new THREE.Vector3()) : new THREE.Vector3(.066, -.35, 0).applyMatrix4(this.gun.matrixWorld); }
   gag(q, t, puff) {
     const on = !!q && !this.menu && t > GAG.draw + 11, H = on ? this.views[q.who].nodes.handL : this.scene; if (this.gun.parent !== H) H.add(this.gun); this.gun.visible = on;
-    if (on && puff && t > GAG.shot + 8 && Math.random() < .4) { const p = this.muzzle(q.who); this.fx.fog(p.x, p.y, p.z, .12, '#e8e6ee', { vy: .5, life: .8, alpha: .35 }); }
+    const u = t - GAG.shot, w = on && q.miss && u > 0 && u < 80; this.slug.visible = w; // Kugel in Zeitlupe, wenn er sich wegduckt
+    if (w) { const a = this.views[q.who].root.position, d = .7 + u * .05, B = this.slug; B.position.set(a.x + q.fx * d, 1.36, a.z + q.fz * d); B.rotation.y = -Math.atan2(q.fz, q.fx); if (puff) this.fx.fog(B.position.x, 1.36, B.position.z, .07, '#ffffff', { vy: .05, life: .45, alpha: .5 }); }
+    if (on && puff && !q.miss && t > GAG.shot + 8 && Math.random() < .4) { const p = this.muzzle(q.who); this.fx.fog(p.x, p.y, p.z, .12, '#e8e6ee', { vy: .5, life: .8, alpha: .35 }); }
   }
   gagCam(s, pos, q, t, P, T, dt) {
     this.gagK = q ? Math.min(1, this.gagK + dt * 4) : Math.max(0, this.gagK - dt * 3); if (this.gagK <= 0) return; const G = this.gagAt ||= { p: new THREE.Vector3(), t: new THREE.Vector3() };
@@ -404,7 +411,7 @@ export class View {
     }
     if (this.ruhig && slow && !this.menu) { const f = s.f[Math.max(0, this.me ?? 0)]; if (f.state === 'run' || f.state === 'walk' || f.flying) this.yaw = wrap(this.yaw + Math.sin(Math.atan2(-f.fx, -f.fz) - this.yaw) * (1 - Math.exp(-dt * 1.5))); } // offene Welt: Die Kamera schwenkt langsam hinter die Figur und dreht sich von Hauswänden weg
     if (this.ruhig && slow && !this.menu) this.yaw = wrap(this.yaw + wrap(this.freiYaw(pos[Math.max(0, this.me ?? 0)], this.yaw) - this.yaw) * (1 - Math.exp(-dt * 4)));
-    const Q = this.menu ? null : s.gag, gt = Q ? Q.t + alpha : 0, gag = i => { const w = Q && (i === Q.who || i === Q.to) && gagPose(gt, i === Q.who); return w ? { ...s.f[i], ...w, vx: 0, vy: 0, vz: 0 } : null; };
+    const Q = this.menu ? null : s.gag, gt = Q ? Q.t + alpha : 0, gag = i => { const w = Q && (i === Q.who || i === Q.to) && gagPose(gt, i === Q.who, Q); return w ? { ...s.f[i], ...w, vx: 0, vy: 0, vz: 0 } : null; };
     const E = this.stage(s, alpha); let ent = null; if (E?.who >= 0) ent = this.entrance(E, s, pos, animDt); if (!E) this.boom = -1;
     this.views.forEach((v, i) => (this.menu || !sceneOf(s, i)) && v.show(s.f[i].shell || s.f[i].out ? false : E ? i === E.who : !this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1)));
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
@@ -415,7 +422,7 @@ export class View {
       const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match || !!s.r); else this.views[i].wear = 0;
       const won = (s.r ? s.winner === i : s.match && s.winner === teamOf(i)) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
-      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || f, pos[i], s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
+      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || f, pos[i], s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
       if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
       if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);

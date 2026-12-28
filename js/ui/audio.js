@@ -76,6 +76,8 @@ export class Sound {
       case 'wave': this.duck(.35, .12); this.loud(() => { this.noise(.8, .34, 'lowpass', 3400, 120); this.tone(.8, .3, 'sine', 220, 36); }); break;
       case 'gun': this.duck(.55, .5); this.noise(.4, .4, 'bandpass', 2600, 300); this.tone(.3, .5, 'sawtooth', 300, 60); break;
       case 'gundraw': this.duck(.85, 3.2); for (const [d, f] of [[.05, 2100], [.19, 1500]]) { this.noise(.5, .03, 'highpass', f, f * .7, d); this.tone(.22, .05, 'square', f * .5, f * .3, d); } break;
+      case 'guncue': this.tone(.4, .16, 'sine', 2300, 2900); this.noise(.45, .03, 'highpass', 2400, 1500, .02); break;
+      case 'gunmiss': this.duck(.8, .8); this.loud(() => { this.noise(.9, .09, 'highpass', 1800, 700); this.noise(.8, .35, 'lowpass', 4200, 90); }); this.noise(.5, .7, 'bandpass', 3600, 700, .1); this.tone(.22, .6, 'sine', 1900, 500, .1); break;
       case 'gunshot': this.duck(.9, .7); this.loud(() => { this.noise(1, .09, 'highpass', 1800, 700); this.noise(1, .5, 'lowpass', 5200, 90); this.tone(1, .3, 'sine', 210, 28); }); this.noise(.35, .9, 'bandpass', 900, 260, .12); break;
       case 'parry': [1568, 2350, 3300].forEach((f, i) => this.tone(.2, .45, 'triangle', f * r, f * .985, i * .012)); this.loud(() => this.noise(.7, .1, 'highpass', 2900, 1500)); this.tone(.5, .16, 'sine', 180, 60); break;
       case 'grab': this.loud(() => { this.noise(.6, .13, 'lowpass', 1500, 250); this.tone(.6, .13, 'sine', 160, 55); }); break;

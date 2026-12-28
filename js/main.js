@@ -51,7 +51,7 @@ async function start() {
   const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name), sides = () => s.f.length > 2 ? ['Team Rot', 'Team Blau'] : names();
   const pitch = L => (L.sex === 'f' ? 215 : 128) * (1.12 - L.tall * .12 - L.broad * .1) / (L.big ? 1.6 : 1);
   function begin(state, me) { // gemeinsamer Anfang für alle Kampfarten
-    ritoGrow(); booked = 0; s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'gag', 'replay', 'waiting', 'intro'); $('entry').hidden = true; sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.watch = net?.local === -1; view.me = net?.local === -1 ? -1 : me; hud.reset(s);
+    ritoGrow(); booked = 0; s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'gag', 'gagme', 'gagnow', 'replay', 'waiting', 'intro'); $('entry').hidden = true; sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.watch = net?.local === -1; view.me = net?.local === -1 ? -1 : me; hud.reset(s);
   }
   // Rito wird durch jeden Schaden stärker, den er einsteckt, auch als Computergegner. Gebucht wird am Ende eines Kampfs, beim Abbrechen und beim Weglegen des Handys.
   let booked = 0; const isRito = i => net ? i === net.local && cfg.p1.id === 'rito' : s.f[i].id === 'rito';

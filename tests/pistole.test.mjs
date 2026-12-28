@@ -12,7 +12,7 @@ const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null
 const shoot = (s, i = 0) => { const ev = []; for (let t = 0; t < GAG.end + 5; t++) { step(s, ...s.f.map((_, k) => k === i && t === 0 ? IN.GUN : 0)); ev.push(...s.events); if (t && !s.gag) break; } return ev; };
 
 test('Pistole: Kampf hält an, der andere behält ganz wenig Leben und fällt um', () => {
-  const s = duel(), clock = s.clock, ev = shoot(s); assert.deepEqual(ev.filter(e => /^gun/.test(e.type)).map(e => e.type), ['gun', 'gundraw', 'gunshot']);
+  const s = duel(), clock = s.clock, ev = shoot(s); assert.deepEqual(ev.filter(e => /^gun/.test(e.type)).map(e => e.type), ['gun', 'gundraw', 'guncue', 'gunshot']);
   assert.equal(s.f[1].hp, GAG.left); assert.equal(s.f[0].hp, s.f[0].maxHp); assert.equal(s.f[1].state, 'down'); assert.ok(clock - s.clock <= 1); assert.equal(s.guns, 1); assert.equal(s.phase, 'fight'); JSON.parse(JSON.stringify(s));
 });
 test('Pistole besiegt nie, auch nicht mehrmals. Zwei leichte Treffer genügen dann.', () => {
@@ -37,6 +37,18 @@ test('Nachweis: gilt nur für den eingetragenen Schlüssel, diesen Kampf, diesen
     assert.equal(await seen(), true); assert.equal(await seen({ seed: 78 }), false); assert.equal(await seen({ no: 2 }), false); assert.equal(await seen({}, 0), false); assert.equal(await seen({}, 1, 0, newSalt()), false); assert.equal(await seen({}, 1, 0, a, 'XYZ234'), false);
     assert.equal(await checkProof(await other.prove(text), text), false); assert.equal(await checkProof({ k: mine.code, s: (await other.prove(text)).s }, text), false); assert.equal(await checkProof(null, text), false); assert.ok(!JSON.stringify(q).includes(B.getItem('pistole')));
   } finally { OWNERS.pop(); }
+});
+test('Wegducken: klappt nur kurz vor dem Schuss, einmal pro Kampf, und nur der erste Druck zählt', () => {
+  const go = (s, ...at) => { const ev = []; step(s, IN.GUN, 0); for (let n = 0; s.gag && n < 900; n++) { step(s, 0, at.some(a => s.gag.t + 1 >= a && s.gag.t + 1 < a + 4) ? IN.DODGE : 0); ev.push(...s.events.map(e => e.type)); } return ev; }, full = s => s.f[1].hp === s.f[1].maxHp;
+  for (const t of [GAG.open, GAG.cue + 15, GAG.shot - 1]) { const s = duel(), ev = go(s, t); assert.ok(full(s) && ev.includes('gunmiss') && !ev.includes('gunshot'), t); assert.equal(s.f[1].state, 'idle'); assert.equal(s.guns, 1); step(s, 0, 0); go(s, t); assert.equal(s.f[1].hp, GAG.left); }
+  for (const L of [[GAG.say2 + 5], [GAG.open - 4], [GAG.open - 20, GAG.open + 5], [GAG.shot], []]) { const s = duel(); go(s, ...L); assert.equal(s.f[1].hp, GAG.left, L.join()); step(s, 0, 0); if (L[0] !== GAG.open) { go(s, GAG.open + 5); assert.equal(s.duck, 2); } }
+  { const s = duel(); step(s, IN.GUN, IN.DODGE); while (s.gag) step(s, 0, IN.DODGE); assert.equal(s.f[1].hp, GAG.left, 'nur halten zählt nicht'); }
+  { const s = duel(); go(s, 30, 200, GAG.open + 6); assert.ok(full(s), 'Drücken vor dem Zielen schadet nicht'); }
+});
+test('Wegducken online: beide Seiten sehen dasselbe', () => {
+  const mk = () => createState({ p1: P(), p2: P(), match: true, seed: 3 }), S = [new Session(mk(), 0), new Session(mk(), 1)], net = []; S[1].guns.add(0);
+  for (let t = 0; t < 1200; t++) { for (const i of [0, 1]) { S[i].tick(() => i === 0 ? t > 200 && t < 206 ? IN.GUN : 0 : S[1].s.gag?.t >= GAG.cue + 14 && S[1].s.gag.t < GAG.cue + 18 ? IN.DODGE : 0); if (t % 2 === 0) net.push([t + 7, 1 - i, i, structuredClone(S[i].packet())]); } for (const [at, to, p, m] of net) if (at === t) S[to].onPacket(p, m); }
+  for (const x of S) { assert.equal(x.s.guns, 1); assert.equal(x.s.duck, 2); assert.equal(x.s.f[1].hp, x.s.f[1].maxHp); }
 });
 test('Online: ohne Nachweis kommt die Pistole nie an, mit Nachweis sehen beide dasselbe', () => {
   for (const ok of [false, true]) {

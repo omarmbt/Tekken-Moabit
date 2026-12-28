@@ -372,9 +372,10 @@ function crewPose(f, t, time) {
 }
 export const ART_NAMES = Object.keys(ARTS), SIGN_LEN = 130;
 // Pistolen-Szene (GAG in fight.js): was Schütze (me) und Ziel gerade tun. null = so, wie es die Kampflogik sagt
-export function gagPose(t, me) {
+export function gagPose(t, me, q) {
   const crew = (move, at, more) => ({ state: 'crew', move, sf: t - at, stun: 0, ...more }), hit = (move, at, k) => ({ state: 'attack', move, sf: (t - at) * k, connected: false, lag: 0, tell: 0, surge: 0, stun: 0 });
-  if (me) return t < 16 ? null : t < 56 ? crew('matrix', 16) : t < 92 ? crew('duckt', 58) : t < 103 ? null : t < 130 ? { state: 'flip', sf: t - 103, stun: 0, jumps: 1 } : t < GAG.shot ? crew('zieht', GAG.draw, { talk: t > GAG.say && t < GAG.say2 - 34 || t > GAG.say2 && t < GAG.shot - 26 }) : crew('feuert', GAG.shot);
+  if (me) return t < 16 ? null : t < 56 ? crew('matrix', 16) : t < 92 ? crew('duckt', 58) : t < 103 ? null : t < 130 ? { state: 'flip', sf: t - 103, stun: 0, jumps: 1 } : t < GAG.shot ? crew('zieht', GAG.draw, { talk: t > GAG.say && t < GAG.say2 - 34 || t > GAG.say2 && t < GAG.shot - 26 }) : q.miss && t > GAG.shot + 34 ? crew('staunt', GAG.shot + 34) : crew('feuert', GAG.shot);
+  if (q.miss && t >= q.at) { const u = t - Math.max(q.at, GAG.shot - 14); if (u >= 0) return u < 92 ? { ...crew('matrix', 0), sf: u < 12 ? u : 12 + (u - 12) * .4 } : null; } // weggeduckt, in Zeitlupe
   return t < 16 || t >= GAG.shot ? null : t < 54 ? hit('cross', 16, .55) : t < 92 ? hit('high', 54, .8) : t < 144 ? hit('spin', 92, .8) : crew('haende', 146, { fear: true });
 }
 
