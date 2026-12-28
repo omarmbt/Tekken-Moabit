@@ -200,8 +200,9 @@
 
   <section class="screen" id="m-leute" hidden>
     <h2>Freunde</h2>
-    <div class="tiles drei">
+    <div class="tiles vier">
       <button type="button" class="tile t4" data-go="online" data-i="🌍"><b>Zusammen spielen</b><span>Raum öffnen oder beitreten</span></button>
+      <button type="button" class="tile t3" data-go="geist" data-i="👻"><b>Freundes-Geist</b><span>Kämpfe, auch wenn keiner da ist</span></button>
       <button type="button" class="tile t1" data-go="freunde" data-i="👥"><b>Freundesliste <em class="badge" hidden></em></b><span>Einladen und Anfragen</span></button>
       <button type="button" class="tile t2" data-go="rang" data-i="🏅"><b>Rangliste</b><span>Wer ist der Stärkste?</span></button>
     </div>
@@ -398,7 +399,7 @@
 
   <section class="screen" id="m-mitmachen" hidden>
     <h2 id="jtitle">Mitmachen</h2>
-    <p class="hint">Für Rangliste und Freunde brauchst du nur einen Spitznamen, kein Passwort. Jeder im Internet kann ihn sehen, dazu deine Punkte, deine Online-Siege, mit wem du befreundet bist und in Schattentore das Aussehen und Level deiner Figur. Nimm deshalb nicht deinen vollen Namen.</p>
+    <p class="hint">Für Rangliste und Freunde brauchst du nur einen Spitznamen, kein Passwort. Jeder im Internet kann ihn sehen, dazu deine Punkte, deine Online-Siege, mit wem du befreundet bist und in Schattentore das Aussehen und Level deiner Figur. Nur deine Freunde bekommen deinen Kämpfer mit seinen Werten, damit sie gegen seinen Geist kämpfen können. Nimm deshalb nicht deinen vollen Namen.</p>
     <label class="hint" for="jname">Dein Spitzname</label>
     <div class="row"><input id="jname" maxlength="10" autocomplete="off" spellcheck="false"><button class="big" type="button" id="jgo">Mitmachen</button><button type="button" data-go="leute">Zurück</button></div>
   </section>
@@ -408,6 +409,13 @@
     <ol id="rlist"></ol>
     <p class="hint" id="rinfo" role="status"></p>
     <div class="row"><button type="button" class="back" data-go="leute">Zurück</button><button type="button" data-go="freunde" data-i="👥">Freunde <em class="badge" hidden></em></button></div>
+  </section>
+
+  <section class="screen" id="m-geist" hidden>
+    <div class="head"><h2 data-i="👻">Freundes-Geist</h2><button type="button" id="glevel" data-i="💪"></button></div>
+    <p class="hint" id="geinfo" role="status"></p>
+    <div class="cards eight" id="gcards"></div>
+    <div class="row"><button type="button" class="back" data-go="leute">Zurück</button><button type="button" data-fighter="geist" data-i="🥋">Kämpfer</button><button type="button" data-go="freunde" data-i="👥">Freundesliste</button></div>
   </section>
 
   <section class="screen" id="m-freunde" hidden>
