@@ -7,7 +7,7 @@ import { missionController } from '../js/sim/controllers.js';
 import { MOVES } from '../js/data/moves.js';
 import { cleanTrain } from '../js/net/room.js';
 
-const freunde = n => ['fire', 'water', 'air', 'earth'].slice(0, n).map(el => ({ id: 'riko', el, weapon: 'schwert' }));
+const freunde = n => ['fire', 'water', 'bolt', 'earth'].slice(0, n).map(el => ({ id: 'riko', el, weapon: 'schwert' }));
 const kampf = (n, boss, seed, level = 'medium', look = () => {}, max = 60 * 60 * 8) => { const s = createBoss({ team: freunde(n), boss, solo: n === 2, seed }), C = s.f.map((_, i) => missionController(seed * 13 + i, level)); let t = 0; for (; t < max && s.phase !== 'done'; t++) { step(s, ...C.map((c, i) => c.read(s, i))); look(s, t); } return [s, t]; };
 // Kampf läuft, der Riese steht weit weg still, bis ein Test ihn etwas tun lässt
 const live = (n = 1, boss = 'beton') => { const s = createBoss({ team: freunde(n), boss, seed: 2 }); for (let t = 0; t <= BOSS.start; t++) step(s); s.f[n].cool = 1e9; s.items = false; s.arms = 0; return s; };

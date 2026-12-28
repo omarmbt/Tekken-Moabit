@@ -8,6 +8,7 @@ export const OPTIONS = {
   aura: [['element', 'Element'], ['eis', 'Eis'], ['gift', 'Gift'], ['gold', 'Gold'], ['sterne', 'Sterne'], ['regenbogen', 'Regenbogen']],
   art: [['strasse', 'Straßenkampf'], ['boxen', 'Boxen'], ['taekwondo', 'Taekwondo'], ['karate', 'Karate'], ['judo', 'Judo'], ['capoeira', 'Capoeira']],
   pose: [['jubel', 'Jubel'], ['muskeln', 'Muskeln'], ['verbeugen', 'Verbeugung'], ['boxen', 'Schattenboxen'], ['tanz', 'Siegertanz'], ['kicks', 'Kick-Show']],
+  narbe: [[1, 'Zeigen'], [0, 'Verstecken']], // Narben ab Level 10
   spark: [['normal', 'Normal'], ['gold', 'Gold'], ['neon', 'Neon'], ['sterne', 'Sterne'], ['konfetti', 'Konfetti'], ['blitz', 'Blitz']], // Funken beim Treffen, nur Optik
 };
 // Teile, die es nur für Frauen gibt
@@ -30,7 +31,7 @@ export const COLORS = {
   second: ['#26335c', '#1f1c26', '#5a3a26', '#8e1d24', '#0f5c56', '#2a62c4', '#d9a441', '#e6dfd2'],
 };
 export const SLIDERS = [['tall', 'Größe'], ['muscle', 'Muskeln'], ['broad', 'Breite'], ['fat', 'Gewicht'], ['face', 'Gesicht breit'], ['eyes', 'Augen'], ['nose', 'Nase'], ['chin', 'Kinn'], ['lips', 'Lippen']];
-export const DEFAULT_LOOK = { sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .15, face: .5, eyes: .5, nose: .5, chin: .5, lips: .5, skin: '#cf9a72', hair: '#15100f', eye: '#3a2212', smile: 1, style: 'wild', beard: '', hat: '', outfit: 'kampfanzug', main: '#e07a1f', second: '#26335c', weapon: 'faust', aura: 'element', pose: 'jubel', spark: 'normal', art: 'strasse' };
+export const DEFAULT_LOOK = { sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .15, face: .5, eyes: .5, nose: .5, chin: .5, lips: .5, skin: '#cf9a72', hair: '#15100f', eye: '#3a2212', smile: 1, style: 'wild', beard: '', hat: '', outfit: 'kampfanzug', main: '#e07a1f', second: '#26335c', weapon: 'faust', aura: 'element', pose: 'jubel', spark: 'normal', narbe: 1, art: 'strasse' };
 
 const has = (list, v) => list.some(([k]) => k === v), hex = v => /^#[0-9a-f]{6}$/i.test(v);
 // Gespeicherte oder fremde Daten prüfen: alles Unbekannte wird durch den Standard ersetzt.

@@ -9,10 +9,10 @@ const P3 = (x, y, z) => ({ x, y, z });
 let uid = 0;
 // Funken und Tropfen als Beiwerk, die Hauptsache zeichnet energy.js
 const LOOK = {
-  fire: { tex: 'fire', aspect: .7 }, water: { tex: 'water', aspect: .75 }, earth: { tex: 'puff', color: '#c79a6a' }, air: { tex: 'swirl', big: 1.7 },
-  bolt: { tex: 'bolt', spin: 6 }, ghost: { tex: 'ghost', big: 1.5 }, dark: { tex: 'fog', color: '#3a1070', big: 2.2 },
+  fire: { tex: 'fire', aspect: .7 }, water: { tex: 'water', aspect: .75 }, earth: { tex: 'puff', color: '#c79a6a' },
+  bolt: { tex: 'bolt', spin: 6 }, dark: { tex: 'fog', color: '#3a1070', big: 2.2 },
 };
-function emit(c, x, y, z, vx, vy, vz, size, life = .35) { const L = LOOK[c.id]; c.fx.spawn(L.tex, { x, y, z, vx, vy, vz, size: size * (L.big || 1), grow: -size, life, aspect: L.aspect || (L.tex === 'swirl' && R() < .5 ? -1 : 1), rot: L.spin ? R() * 6 : rr(-.3, .3), spin: L.spin || 0, color: L.color, alpha: L.tex === 'swirl' || L.tex === 'ghost' ? .75 : 1, depth: true, order: 3 }); }
+function emit(c, x, y, z, vx, vy, vz, size, life = .35) { const L = LOOK[c.id]; c.fx.spawn(L.tex, { x, y, z, vx, vy, vz, size: size * (L.big || 1), grow: -size, life, aspect: L.aspect || 1, rot: L.spin ? R() * 6 : rr(-.3, .3), spin: L.spin || 0, color: L.color, depth: true, order: 3 }); }
 const burst = (c, x, y, z, n, v, size, life, up = 1) => { for (let i = 0; i < n; i++) { const q = i / n * TAU + R() * .3, s = v * rr(.5, 1.1); emit(c, x, y, z, Math.cos(q) * s, rr(0, v * .8) * up, Math.sin(q) * s, size * rr(.6, 1.2), life * rr(.6, 1.1)); } };
 const BOLT = { color: '#ffc21f' }, sky = (c, x, z, w = .2, life = .16) => c.fx.en.bolt(P3(x + rr(-.8, .8), 8, z + rr(-.8, .8)), P3(x, .05, z), w, life, { ...BOLT, arms: 3, wild: .7 });
 const crackle = (c, p, r = .5, w = .03) => { const q = R() * TAU, h = rr(-.7, .7); c.fx.en.bolt(P3(p.x + Math.cos(q) * r, p.y + .9 + h, p.z + Math.sin(q) * r), P3(p.x - Math.cos(q + rr(-1, 1)) * r, p.y + .9 - h * .6, p.z - Math.sin(q) * r), w, .07, { ...BOLT, arms: 1, wild: 1.6 }); };
@@ -50,14 +50,6 @@ export const SCENE_FX = {
     },
     slam(c, x, z) { c.fx.en.dome('d1', 'earth', x, z, 3.3, .6); for (let i = 0; i < 12; i++) { const q = i / 12 * TAU, v = rr(2, 4); c.fx.rock(x + Math.cos(q) * .45, .1, z + Math.sin(q) * .45, Math.cos(q) * v, rr(4, 7.5), Math.sin(q) * v, rr(.6, 1.2), 1.1); } c.fx.dust(x, z, 18, '#c79a6a', 6); },
   },
-  air: {
-    tick(c) { // ein richtiger Wirbelsturm
-      const { fx, t, d, a } = c, E = fx.en, x = d.x * .85 + a.x * .15, z = d.z * .85 + a.z * .15;
-      if (t > 12 && t < 104) { const g = Math.min(1, (t - 12) / 16), top = Math.max(1.8, d.y + 2.2) * g; E.column('sturm', 'air', x, 0, z, top, .2, 1.25 * g, { tear: .74, alpha: .85 }); E.column('sturm2', 'air', x, 0, z, top * .85, .12, .7 * g, { tear: .6, alpha: .7 }); const u = R(), q = c.time * 18, r = .3 + u; fx.spawn('puff', { x: x + Math.cos(q) * r, y: .1 + u * top, z: z + Math.sin(q) * r, vx: -Math.sin(q) * 6, vz: Math.cos(q) * 6, vy: 1, size: .11, life: .3, color: ['#ffd21f', '#d9792e', '#ffffff'][R() * 3 | 0], depth: true, order: 4 }); if (t % 4 < 1) fx.dust(x, z, 2, '#eafffa', 4); }
-      else if (t >= 104 && t < 112) E.beam('schweif', 'air', P3(d.x, d.y + .2, d.z), P3(d.x, d.y + 3, d.z), .5, .15, { open: true });
-    },
-    slam(c, x, z) { const E = c.fx.en; E.dome('d1', 'air', x, z, 3.9, .55); E.column('s0', 'air', x, 0, z, 3.4, .5, 1.7, { ttl: .35, tear: .7 }); c.fx.dust(x, z, 20, '#eafffa', 9); },
-  },
   bolt: {
     tick(c) { // echte, verzweigte Blitze
       const { fx, t, a, d, once } = c, E = fx.en, dash = [[18, 28], [35, 45], [51, 61], [67, 78]].some(([p, q]) => t > p && t < q);
@@ -67,17 +59,6 @@ export const SCENE_FX = {
       if (once(104) || once(108) || once(111)) { sky(c, d.x, d.z, .3, .2); sky(c, d.x, d.z, .16, .14); E.column('blitzsaeule', 'bolt', d.x, 0, d.z, 8, .3, .5, { ttl: .06, tear: .5 }); fx.glow(d.x, 1.5, d.z, 8, '#fff6b0', .3); c.shake(.16); }
     },
     slam(c, x, z) { const E = c.fx.en; E.dome('d1', 'bolt', x, z, 3.1, .45); for (let i = 0; i < 9; i++) { const q = i / 9 * TAU + rr(-.2, .2), r = rr(1.8, 3.2); E.bolt(P3(x, .3, z), P3(x + Math.cos(q) * r, rr(.05, .9), z + Math.sin(q) * r), .09, rr(.14, .34), { ...BOLT, arms: 1 }); } sky(c, x, z, .34, .28); },
-  },
-  ghost: {
-    tick(c) { // grüner Seelenstrudel, aus dem Geister schießen
-      const { fx, t, a, d, once } = c, E = fx.en, q = c.time * 5;
-      if (t > 14 && t < 108) { const g = Math.min(1, (t - 14) / 14); E.column('strudel', 'ghost', d.x, Math.max(0, d.y - .5) * .6, d.z, (1.9 + d.y * .4) * g, .85, .55, { tear: .68, alpha: .85 }); if (t % 3 < 1) { const p = q * 1.3; fx.spawn('ghost', { x: d.x + Math.cos(p) * 1.05, y: d.y + .9 + Math.sin(p * 1.7) * .4, z: d.z + Math.sin(p) * 1.05, size: .6, vy: .6, life: .4, alpha: .75, depth: true, order: 4, rot: Math.sin(p) * .3 }); } }
-      for (const [at, s, h] of [[46, 1, .3], [60, -1, 1], [74, 1, .6]]) { const u = (t - at) / 18; if (u > 0 && u < 1) { const x = d.x + c.rx * s * (2.6 - u * 5.2), z = d.z + c.rz * s * (2.6 - u * 5.2), y = d.y + h; E.beam('geist' + at, 'ghost', P3(x, y, z), P3(x + c.rx * s * 1.7, y + .1, z + c.rz * s * 1.7), .3, .04, { open: true }); fx.spawn('ghost', { x, y, z, size: 1.05, life: .034, order: 5, aspect: -s }); } if (once(at + 9)) E.burst('hieb' + uid++, 'ghost', d.x, d.y + .8, d.z, .8, .25); }
-      if (t > 18 && t < 106) fx.glow(a.x, a.y + 1, a.z, 2.2, '#0f3d28', .14, 2);
-      if (once(100)) fx.spawn('ghost', { x: d.x, y: d.y + 1.2, z: d.z, size: 1, grow: 6, vy: -5, life: .5, alpha: .8, order: 5 });
-    },
-    slam(c, x, z) { const E = c.fx.en; E.dome('d1', 'ghost', x, z, 3.2, .6); E.column('s0', 'ghost', x, 0, z, 3.4, .8, .3, { ttl: .35 }); for (let i = 0; i < 8; i++) { const q = i / 8 * TAU; c.fx.spawn('ghost', { x, y: .4, z, vx: Math.cos(q) * 3.4, vz: Math.sin(q) * 3.4, vy: rr(1, 4), size: rr(.4, .8), life: rr(.5, .9), alpha: .85, depth: true, order: 4 }); } },
-    show: t => t < 24 || t > 104 || Math.floor(t / 3) % 3 !== 0, // Der Angreifer flackert wie ein Geist
   },
   dark: {
     tick(c) { // dunkler Nebel verschluckt den Platz
@@ -103,7 +84,6 @@ export const QUICK_FX = {
       const g = Math.min(1, (t - 33) / 5), w = Math.max(.12, Math.min(1, (64 - t) / 8)) * (1 + Math.sin(t * 1.9) * .06), end = P3(hx + dx * L * g, hy - .04 * g, hz + dz * L * g), h = P3(hx - dx * .05, hy, hz - dz * .05);
       E.beam('strahl', id, h, end, .15 * w, .36 * w); E.ball('griff', id, hx, hy, hz, .24 * w); for (const u of [.25, .5, .75, 1]) fx.glow(hx + dx * L * g * u, hy, hz + dz * L * g * u, 1.5 * w, c.el.color, .05, 2);
       if (id === 'bolt') { E.bolt(h, P3(end.x, end.y + rr(-.3, .3), end.z), .07, .07, { ...BOLT, arms: 2 }); if (t % 2 < 1) crackle(c, d); } else if (id === 'dark') mist(c, hx + dx * L * R(), hy - .4, hz + dz * L * R(), .3, 1); else if (id === 'earth' && t % 4 < 1) fx.rock(hx + dx * .4, hy, hz + dz * .4, dx * 12, 1.5, dz * 12, .4, .4);
-      else if (id === 'ghost' && t % 6 < 1) fx.spawn('ghost', { x: hx + dx * .4, y: hy, z: hz + dz * .4, vx: dx * 9, vz: dz * 9, size: .55, life: .3, order: 5, aspect: c.rx * dx + c.rz * dz > 0 ? 1 : -1 }); else if (R() < .6) emit(c, d.x + rr(-.3, .3), d.y + rr(.4, 1.4), d.z + rr(-.3, .3), dx * 4, rr(0, 3), dz * 4, .22, .3);
       if (t > 37 && t % 6 < 1) E.burst('auf' + uid++, id, d.x, hy, d.z, .7 * w + .2, .24);
     }
   },
@@ -124,7 +104,7 @@ export const ULTRA_FX = {
     if (on) {
       const g = Math.min(1, (t - 58) / 62), u = t < 131 ? 0 : (t - 131) / 17, q = u * u, size = .3 + g * 2.5, X = a.x + (d.x - a.x) * q, Y = (a.y + 2.75 + g * .55) * (1 - q) + .9 * q, Z = a.z + (d.z - a.z) * q, r = size * .5 * (1 + Math.sin(t * .7) * .03);
       if (earth) { fx.boulder.position.set(X, Y, Z); fx.boulder.scale.setScalar(size * 1.35); fx.boulder.rotation.set(t * .04, t * .05, 0); E.ball('kugel', id, X, Y, Z, r * 1.25, { tear: 1.15, alpha: .8 }); } else { E.ball('kugel', id, X, Y, Z, r); E.ball('huelle', id, X, Y, Z, r * 1.28, { tear: 1.25, alpha: .55, order: 4 }); }
-      if (id === 'ghost') fx.spawn('ghost', { x: X, y: Y, z: Z, size: size * .8, life: .034, alpha: .9, order: 5 }); if (id === 'bolt' && t % 2 < 1) { const e = R() * TAU, k = R() * TAU; E.bolt(P3(X + Math.cos(e) * r, Y + Math.sin(k) * r, Z + Math.sin(e) * r), P3(X - Math.cos(e + 1) * r * 1.5, Y + Math.cos(k) * r * 1.5, Z - Math.sin(e) * r * 1.5), .06, .07, { ...BOLT, wild: 1.6 }); }
+      if (id === 'bolt' && t % 2 < 1) { const e = R() * TAU, k = R() * TAU; E.bolt(P3(X + Math.cos(e) * r, Y + Math.sin(k) * r, Z + Math.sin(e) * r), P3(X - Math.cos(e + 1) * r * 1.5, Y + Math.cos(k) * r * 1.5, Z - Math.sin(e) * r * 1.5), .06, .07, { ...BOLT, wild: 1.6 }); }
       if (u > 0) E.beam('schweif', id, P3(X, Y, Z), P3(X + (a.x - d.x) * .45, Y + 1.9, Z + (a.z - d.z) * .45), r * .85, r * .15, { open: true });
       fx.glow(X, Y, Z, size * 2, id === 'dark' ? '#5a1fb0' : c.el.color, .06, 2); if (u === 0 && t % 2 < 1) { const e = R() * TAU, h = rr(-1, 1), k = Math.sqrt(1 - h * h), x = Math.cos(e) * k, z = Math.sin(e) * k, R1 = r + 1.1; emit(c, X + x * R1, Y + h * R1, Z + z * R1, -x * 5 - z * 3, -h * 5, -z * 5 + x * 3, .22, .2); }
       if (t > 112) c.shake(.02);
@@ -192,9 +172,7 @@ export function waveFx(fx, id, el, x, y, z, dx, dz) {
   if (id === 'fire') { for (const s of [-1, 0, 1]) E.beam(k + s, id, at(.45, s * .15, .85), at(1.95, s * .75, 1 + (s ? 0 : .25)), .12, .3, { ttl: .16, open: true }); burst(c, p.x, p.y, p.z, 7, 4, .26, .4); }
   else if (id === 'water') { const w = at(1.7); E.wave(k, id, w.x, y, w.z, dx, dz, .95, .6, { ttl: .22 }); burst(c, p.x, p.y, p.z, 8, 4, .2, .45); }
   else if (id === 'earth') { for (const [v, s] of [[.9, 0], [1.35, .3], [1.75, -.25]]) { const q = at(v, s); fx.rock(q.x, -.1, q.z, dx * 1.2, rr(4, 6), dz * 1.2, rr(.6, 1), .8); } const q = at(1.3); E.dome(k, id, q.x, q.z, 1.3, .35); fx.dust(q.x, q.z, 7, '#c79a6a', 4); }
-  else if (id === 'air') { for (const [v, s] of [[1, .35], [1.6, -.3]]) { const q = at(v, s); E.column(k + s, id, q.x, y, q.z, 2.1, .16, .55, { ttl: .24 }); } burst(c, p.x, p.y, p.z, 5, 4, .22, .4); }
   else if (id === 'bolt') { const q = at(1.4); sky(c, q.x, q.z, .15, .16); for (const s of [-.5, .5]) E.bolt(at(.5, 0, 1), at(2, s, .7), .07, .14, { ...BOLT, arms: 1 }); fx.ring(q.x, q.z, el.light, .2, 6, .3); }
-  else if (id === 'ghost') { E.ball(k, id, p.x, p.y, p.z, .45, { ttl: .2, tear: 1.1 }); for (const s of [-.4, 0, .4]) { const q = at(.8, s, .9 + s * .3); fx.spawn('ghost', { x: q.x, y: q.y, z: q.z, vx: dx * 4.5 - dz * s * 3, vy: .5, vz: dz * 4.5 + dx * s * 3, size: .55, grow: .4, life: .42, alpha: .85, depth: true, order: 4 }); } }
   else { const q = at(1.3); E.dome(k, id, q.x, q.z, 1.25, .4); E.beam(k + 'k', id, at(.45, 0, .9), at(2, 0, .9), .1, .34, { ttl: .16, open: true }); for (let i = 0; i < 3; i++) fx.fog(q.x + rr(-.4, .4), .3 + i * .3, q.z + rr(-.4, .4), .7, '#2a0d52', { life: .45, vy: .5 }); }
   fx.glow(p.x, p.y, p.z, 1.3, el.color, .1);
 }

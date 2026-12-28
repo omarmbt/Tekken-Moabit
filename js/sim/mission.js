@@ -2,15 +2,16 @@
 // Plätze 0 bis n-1 sind die Freunde, dahinter kommen die Gegnerplätze. Ein Platz wird nach einem K.o. neu besetzt, so bleiben es wenige Figuren.
 // s.q: n = Freunde, stage = Etappe, left = Gegner, die noch kommen, phase = start | weg | jagd | fight | won | lost, t = Schritte in der Phase
 import { cleanLook } from '../data/looks.js';
+import { konterOf } from './konter.js';
 import { createState, distance, newFighter, set, sceneOf, duelOf, LOCK } from './fight.js';
 import { FELD, raus } from './karte.js';
 import { aufRoute, aufDerRoute, halten, punkt } from './route.js';
 
 export const GANG = {
-  kappe: { name: 'KAPPE', el: 'air', look: cleanLook({ sex: 'm', tall: .45, muscle: .35, broad: .35, fat: .15, skin: '#c98d63', style: 'fade', hat: 'cap', beard: 'stoppeln', outfit: 'kampfanzug', main: '#2b2b34', second: '#8e1d24', art: 'strasse', smile: 0 }) },
+  kappe: { name: 'KAPPE', el: 'water', look: cleanLook({ sex: 'm', tall: .45, muscle: .35, broad: .35, fat: .15, skin: '#c98d63', style: 'fade', hat: 'cap', beard: 'stoppeln', outfit: 'kampfanzug', main: '#2b2b34', second: '#8e1d24', art: 'strasse', smile: 0 }) },
   locke: { name: 'LOCKE', el: 'bolt', look: cleanLook({ sex: 'f', tall: .5, muscle: .45, broad: .35, fat: .1, skin: '#a8704b', hair: '#6b4226', style: 'locken', outfit: 'jagd', main: '#6b3fc0', second: '#1f1c26', art: 'taekwondo', smile: 0 }) },
   mauer: { name: 'MAUER', el: 'earth', look: cleanLook({ sex: 'm', tall: .85, muscle: .8, broad: .95, fat: .7, skin: '#e5b088', style: 'glatze', beard: 'voll', outfit: 'jagd', main: '#2b2b34', second: '#5a3a26', art: 'judo', smile: 0 }) },
-  schal: { name: 'SCHAL', el: 'ghost', look: cleanLook({ sex: 'm', tall: .55, muscle: .45, broad: .4, skin: '#8a5636', style: 'wild', hat: 'maske', outfit: 'funken', main: '#0f5c56', second: '#1f1c26', art: 'capoeira', smile: 0 }) },
+  schal: { name: 'SCHAL', el: 'dark', look: cleanLook({ sex: 'm', tall: .55, muscle: .45, broad: .4, skin: '#8a5636', style: 'wild', hat: 'maske', outfit: 'funken', main: '#0f5c56', second: '#1f1c26', art: 'capoeira', smile: 0 }) },
   baron: { name: 'KIEZBARON', el: 'dark', look: cleanLook({ sex: 'm', tall: 1, muscle: 1, broad: .9, fat: .3, face: .7, skin: '#cf9a72', hair: '#e9e2d6', style: 'dutt', beard: 'voll', hat: 'brille', outfit: 'berserker', main: '#8e1d24', second: '#d9a441', aura: 'gold', art: 'boxen', smile: 0 }) },
 };
 
@@ -51,16 +52,17 @@ export const SLOTS = [2, 3, 3, 2], SCALE = [1, 1, 1.15, 1.6]; // Gegner gleichze
 export const foesLeft = s => s.q.left + s.f.filter((f, i) => i >= s.q.n && f.hp > 0).length;
 export const paketeDa = s => s.q.pakete.filter(p => p.t < PAKET.t).length;
 
-export function createMission({ team, seed = 1 }) {
+// lauf = angefangener Lauf mit demselben Startwert: stage Etappen sind geschafft, weiter geht es am letzten Kampfplatz
+export function createMission({ team, seed = 1, lauf = null }) {
   const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1], dress = p => ({ ...p, weapon: 'faust' }), s = createState({ p1: dress(team[0]), p2: { id: 'riko', el: 'fire' }, refill: false, items: true, limit: false, rules: { arms: 1 }, seed });
   s.f = team.slice(0, n).map(p => newFighter(dress(p), 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'riko', el: 'fire', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); s.field = { ...FELD };
-  s.q = { route: true, offen: 1, n, stage: 0, left: 0, phase: 'start', t: 0, wait: 0, kills: 0, lives: n === 1 ? MISSION.solo : 0, time: 0, pakete: [], halt: 0, dieb: 0, spaet: 0, ...mischen(seed) }; // spaet: Verstärkung ist schon da, dieb: 0 noch nicht da, 1 läuft, 2 gefangen, 3 entkommen
-  s.f.slice(0, n).forEach((f, i) => { const p = punkt([4, 4.4, 2.6, 2.6][i]), v = [0, 1.5, -.8, .9][i]; f.x = p.x - p.fz * v; f.z = p.z + p.fx * v; f.fx = p.fx; f.fz = p.fz; f.help = 0; raus(f); }); bereit(s); return s;
+  s.q = { route: true, offen: 1, n, stage: 0, left: 0, phase: 'start', t: 0, wait: 0, kills: 0, lives: n === 1 ? MISSION.solo : 0, time: 0, pakete: [], halt: 0, dieb: 0, spaet: 0, ...mischen(seed), ...(lauf ? { stage: lauf.stage, time: lauf.time, kills: lauf.kills } : {}) }; // spaet: Verstärkung ist schon da, dieb: 0 noch nicht da, 1 läuft, 2 gefangen, 3 entkommen
+  s.f.slice(0, n).forEach((f, i) => { const p = punkt((lauf ? STREETS[lauf.stage - 1].d : 0) + [4, 4.4, 2.6, 2.6][i]), v = [0, 1.5, -.8, .9][i]; f.x = p.x - p.fz * v; f.z = p.z + p.fx * v; f.fx = p.fx; f.fz = p.fz; f.help = 0; raus(f); }); bereit(s); return s;
 }
 // Weiter zur nächsten Etappe: Boden leer, Gegnerplätze leer. Aussehen schon jetzt, dann steht jede Figur fertig bereit
 function bereit(s) {
-  const q = s.q, S = streetOf(s); q.level = [S.level, S.boss?.level || S.level]; q.pakete = []; q.halt = q.wait = q.dieb = q.spaet = 0; s.shots = []; s.item = s.arm = null; s.cines = []; s.duels = []; s.stop = 0;
+  const q = s.q, S = streetOf(s); q.level = [S.level, S.boss?.level || S.level]; q.pakete = []; q.halt = q.wait = q.dieb = q.spaet = 0; s.shots = []; s.item = s.arm = null; s.cines = []; s.duels = []; s.konter = []; s.stop = 0;
   s.f.forEach((f, i) => { if (i < q.n) { f.tg = q.n; return; } gone(f); f.id = S.who[i - q.n]; f.el = GANG[f.id].el; f.w0 = 'faust'; f.chief = !!S.boss && i === q.n; }); q.left = 0;
 }
 function gone(f) { f.out = true; f.hp = 0; f.x = 0; f.y = 0; f.z = 500; f.vx = f.vy = f.vz = 0; f.energy = 0; f.power = f.rage = 0; f.move = null; set(f, 'ko'); }
@@ -91,7 +93,7 @@ function jagd(s, team) { // Der Dieb läuft die Route entlang voraus. Dicht hera
   else if (aufRoute(f.x, f.z).d > S.d - 6) { gone(f); q.dieb = 3; go(q, 'weg'); s.events.push({ type: 'entkommen' }); }
 }
 export function missionStep(s) { // einmal je Schritt, nach dem Kampf
-  const q = s.q, team = s.f.slice(0, q.n), foes = s.f.slice(q.n), frei = i => !sceneOf(s, i) && !duelOf(s, i); q.t++; if (q.phase !== 'won' && q.phase !== 'lost') q.time++;
+  const q = s.q, team = s.f.slice(0, q.n), foes = s.f.slice(q.n), frei = i => !sceneOf(s, i) && !duelOf(s, i) && !konterOf(s, i); q.t++; if (q.phase !== 'won' && q.phase !== 'lost') q.time++;
   const S = streetOf(s), kampf = ['fight', 'won', 'lost'].includes(q.phase);
   // Niemand verlässt die Route, im Kampf niemand den Kreis
   s.f.forEach((f, i) => { if (f.out || !frei(i)) return; if (kampf ? halten(f, S.x, S.z, S.r, q.t < 90 ? .1 : 99) : aufDerRoute(f)) raus(f); if (q.phase === 'weg' && i < q.n && aufRoute(f.x, f.z).d > S.d + S.r - 2 && halten(f, S.x, S.z, S.r - 1, .1)) raus(f); });
@@ -109,7 +111,7 @@ export function missionStep(s) { // einmal je Schritt, nach dem Kampf
     for (const p of q.pakete) if (p.t < PAKET.t) { if (team.some(f => f.hp > 0 && f.y <= 0 && ['idle', 'walk', 'run', 'block'].includes(f.state) && distance(f, p) < PAKET.near)) { if (++p.t >= PAKET.t) s.events.push({ type: 'paket', x: p.x, z: p.z, left: paketeDa(s) }); } else if (p.t > 0 && s.frame % 3 === 0) p.t--; }
     if (S.art === 'halten' && team.some(f => f.hp > 0 && f.y <= 0 && distance(f, S) < KREIS.r)) q.halt++;
     if (S.art === 'eile' && !q.spaet && zeitDa(s) <= 0 && foesLeft(s)) { q.spaet = 1; q.left += EILE.mehr; foes.forEach((f, k) => { if (f.out && q.left > 0) spawn(s, q.n + k); }); s.events.push({ type: 'spaet' }); }
-    const ruhe = !s.cines.length && !s.duels.length && !s.cine && !s.duel && !s.f.some(f => f.state === 'held');
+    const ruhe = !s.cines.length && !s.duels.length && !s.konter.length && !s.cine && !s.duel && !s.f.some(f => f.state === 'held');
     if (ruhe && team.some(f => f.hp > 0) && (S.art === 'pakete' ? !paketeDa(s) : S.art === 'halten' ? q.halt >= KREIS.t : S.art === 'chef' ? foes[0].out : !q.left && foes.every(f => f.out))) { geschafft(s); return; }
   } else if (q.t >= 110) { s.phase = 'done'; s.winner = q.phase === 'won' ? 0 : 1; }
   if (q.phase === 'fight' && !aufhelfen(s) && !q.lives) { go(q, 'lost'); s.events.push({ type: 'beaten' }); }
@@ -117,7 +119,7 @@ export function missionStep(s) { // einmal je Schritt, nach dem Kampf
 // Aufhelfen: ein Freund bleibt kurz neben dem Liegenden stehen. Allein steht man einmal von selbst wieder auf. Gilt auch im Boss-Kampf. false = alle liegen
 export function aufhelfen(s) {
   const q = s.q, team = s.f.slice(0, q.n); let up = 0; team.forEach((f, i) => {
-    if (f.hp > 0) { up++; return; } if (f.state !== 'ko') { up += f.state === 'cineD'; return; }
+    if (f.hp > 0) { up++; return; } if (f.state !== 'ko') { up += f.state === 'cineD' || f.state === 'kontD'; return; }
     const near = team.some((o, k) => k !== i && o.hp > 0 && o.y <= 0 && ['idle', 'walk', 'block', 'crouch'].includes(o.state) && distance(o, f) < MISSION.near); f.help = near ? f.help + 1 : Math.max(0, f.help - 1);
     const self = q.lives > 0 && f.sf >= 100 && (!q.solo || !i); if (self) q.lives--; else if (f.help < MISSION.help) return;
     f.hp = Math.round(f.maxHp * (self ? .6 : MISSION.back)); f.help = 0; f.raged = false; f.guard = 100; set(f, 'getup'); f.safe = LOCK.safe; up++; s.events.push({ type: 'helped', who: i });

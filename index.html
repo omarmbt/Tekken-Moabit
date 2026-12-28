@@ -12,92 +12,100 @@
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Tekken-Moabit">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=5.41">
+<link rel="stylesheet" href="style.css?v=5.46">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/berlin.js": "./js/data/berlin.js?v=5.41",
-  "./js/data/elements.js": "./js/data/elements.js?v=5.41",
-  "./js/data/extras.js": "./js/data/extras.js?v=5.41",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=5.41",
-  "./js/data/karten/birkenstrasse.js": "./js/data/karten/birkenstrasse.js?v=5.41",
-  "./js/data/karten/birkenstrasse_bild.js": "./js/data/karten/birkenstrasse_bild.js?v=5.41",
-  "./js/data/karten/turmstrasse.js": "./js/data/karten/turmstrasse.js?v=5.41",
-  "./js/data/karten/turmstrasse_bild.js": "./js/data/karten/turmstrasse_bild.js?v=5.41",
-  "./js/data/looks.js": "./js/data/looks.js?v=5.41",
-  "./js/data/moves.js": "./js/data/moves.js?v=5.41",
-  "./js/data/power.js": "./js/data/power.js?v=5.41",
-  "./js/data/profile.js": "./js/data/profile.js?v=5.41",
-  "./js/data/rito.js": "./js/data/rito.js?v=5.41",
-  "./js/data/sprueche.js": "./js/data/sprueche.js?v=5.41",
-  "./js/data/tips.js": "./js/data/tips.js?v=5.41",
-  "./js/data/welt.js": "./js/data/welt.js?v=5.41",
-  "./js/main.js": "./js/main.js?v=5.41",
-  "./js/net/bracket.js": "./js/net/bracket.js?v=5.41",
-  "./js/net/gymbots.js": "./js/net/gymbots.js?v=5.41",
-  "./js/net/konto.js": "./js/net/konto.js?v=5.41",
-  "./js/net/link.js": "./js/net/link.js?v=5.41",
-  "./js/net/nostr.js": "./js/net/nostr.js?v=5.41",
-  "./js/net/pistole.js": "./js/net/pistole.js?v=5.41",
-  "./js/net/rollback.js": "./js/net/rollback.js?v=5.41",
-  "./js/net/room.js": "./js/net/room.js?v=5.41",
-  "./js/render/arena.js": "./js/render/arena.js?v=5.41",
-  "./js/render/bag.js": "./js/render/bag.js?v=5.41",
-  "./js/render/bossarena.js": "./js/render/bossarena.js?v=5.41",
-  "./js/render/boxer.js": "./js/render/boxer.js?v=5.41",
-  "./js/render/build.js": "./js/render/build.js?v=5.41",
-  "./js/render/crater.js": "./js/render/crater.js?v=5.41",
-  "./js/render/crew.js": "./js/render/crew.js?v=5.41",
-  "./js/render/crowd.js": "./js/render/crowd.js?v=5.41",
-  "./js/render/decor.js": "./js/render/decor.js?v=5.41",
-  "./js/render/energy.js": "./js/render/energy.js?v=5.41",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=5.41",
-  "./js/render/flaechen.js": "./js/render/flaechen.js?v=5.41",
-  "./js/render/form.js": "./js/render/form.js?v=5.41",
-  "./js/render/fx.js": "./js/render/fx.js?v=5.41",
-  "./js/render/impact.js": "./js/render/impact.js?v=5.41",
-  "./js/render/loewe.js": "./js/render/loewe.js?v=5.41",
-  "./js/render/model.js": "./js/render/model.js?v=5.41",
-  "./js/render/motion.js": "./js/render/motion.js?v=5.41",
-  "./js/render/natur.js": "./js/render/natur.js?v=5.41",
-  "./js/render/orte.js": "./js/render/orte.js?v=5.41",
-  "./js/render/poses.js": "./js/render/poses.js?v=5.41",
-  "./js/render/ragdoll.js": "./js/render/ragdoll.js?v=5.41",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=5.41",
-  "./js/render/stadt.js": "./js/render/stadt.js?v=5.41",
-  "./js/render/strecke.js": "./js/render/strecke.js?v=5.41",
-  "./js/render/view.js": "./js/render/view.js?v=5.41",
-  "./js/sim/boss.js": "./js/sim/boss.js?v=5.41",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.41",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=5.41",
-  "./js/sim/karte.js": "./js/sim/karte.js?v=5.41",
-  "./js/sim/mission.js": "./js/sim/mission.js?v=5.41",
-  "./js/sim/route.js": "./js/sim/route.js?v=5.41",
-  "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.41",
-  "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.41",
-  "./js/sim/welt.js": "./js/sim/welt.js?v=5.41",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=5.41",
-  "./js/ui/coach.js": "./js/ui/coach.js?v=5.41",
-  "./js/ui/editor.js": "./js/ui/editor.js?v=5.41",
-  "./js/ui/freunde.js": "./js/ui/freunde.js?v=5.41",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=5.41",
-  "./js/ui/input.js": "./js/ui/input.js?v=5.41",
-  "./js/ui/kommentar.js": "./js/ui/kommentar.js?v=5.41",
-  "./js/ui/lobby.js": "./js/ui/lobby.js?v=5.41",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=5.41",
-  "./js/ui/minispiele.js": "./js/ui/minispiele.js?v=5.41",
-  "./js/ui/music.js": "./js/ui/music.js?v=5.41",
-  "./js/ui/naturton.js": "./js/ui/naturton.js?v=5.41",
-  "./js/ui/notfall.js": "./js/ui/notfall.js?v=5.41",
-  "./js/ui/replay.js": "./js/ui/replay.js?v=5.41",
-  "./js/ui/schattentore.js": "./js/ui/schattentore.js?v=5.41",
-  "./js/ui/settings.js": "./js/ui/settings.js?v=5.41",
-  "./js/ui/shop.js": "./js/ui/shop.js?v=5.41",
-  "./js/ui/staerke.js": "./js/ui/staerke.js?v=5.41",
-  "./js/ui/streckenkarte.js": "./js/ui/streckenkarte.js?v=5.41",
-  "./js/ui/tips.js": "./js/ui/tips.js?v=5.41"
+  "./js/data/baum.js": "./js/data/baum.js?v=5.46",
+  "./js/data/berlin.js": "./js/data/berlin.js?v=5.46",
+  "./js/data/elements.js": "./js/data/elements.js?v=5.46",
+  "./js/data/extras.js": "./js/data/extras.js?v=5.46",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=5.46",
+  "./js/data/karten/birkenstrasse.js": "./js/data/karten/birkenstrasse.js?v=5.46",
+  "./js/data/karten/birkenstrasse_bild.js": "./js/data/karten/birkenstrasse_bild.js?v=5.46",
+  "./js/data/karten/turmstrasse.js": "./js/data/karten/turmstrasse.js?v=5.46",
+  "./js/data/karten/turmstrasse_bild.js": "./js/data/karten/turmstrasse_bild.js?v=5.46",
+  "./js/data/looks.js": "./js/data/looks.js?v=5.46",
+  "./js/data/moves.js": "./js/data/moves.js?v=5.46",
+  "./js/data/power.js": "./js/data/power.js?v=5.46",
+  "./js/data/profile.js": "./js/data/profile.js?v=5.46",
+  "./js/data/rito.js": "./js/data/rito.js?v=5.46",
+  "./js/data/rollen.js": "./js/data/rollen.js?v=5.46",
+  "./js/data/sprueche.js": "./js/data/sprueche.js?v=5.46",
+  "./js/data/tips.js": "./js/data/tips.js?v=5.46",
+  "./js/data/weisheit.js": "./js/data/weisheit.js?v=5.46",
+  "./js/data/welt.js": "./js/data/welt.js?v=5.46",
+  "./js/main.js": "./js/main.js?v=5.46",
+  "./js/net/bracket.js": "./js/net/bracket.js?v=5.46",
+  "./js/net/gymbots.js": "./js/net/gymbots.js?v=5.46",
+  "./js/net/konto.js": "./js/net/konto.js?v=5.46",
+  "./js/net/link.js": "./js/net/link.js?v=5.46",
+  "./js/net/nostr.js": "./js/net/nostr.js?v=5.46",
+  "./js/net/pistole.js": "./js/net/pistole.js?v=5.46",
+  "./js/net/rollback.js": "./js/net/rollback.js?v=5.46",
+  "./js/net/room.js": "./js/net/room.js?v=5.46",
+  "./js/render/arena.js": "./js/render/arena.js?v=5.46",
+  "./js/render/bag.js": "./js/render/bag.js?v=5.46",
+  "./js/render/bossarena.js": "./js/render/bossarena.js?v=5.46",
+  "./js/render/boxer.js": "./js/render/boxer.js?v=5.46",
+  "./js/render/build.js": "./js/render/build.js?v=5.46",
+  "./js/render/crater.js": "./js/render/crater.js?v=5.46",
+  "./js/render/crew.js": "./js/render/crew.js?v=5.46",
+  "./js/render/crowd.js": "./js/render/crowd.js?v=5.46",
+  "./js/render/datei.js": "./js/render/datei.js?v=5.46",
+  "./js/render/decor.js": "./js/render/decor.js?v=5.46",
+  "./js/render/energy.js": "./js/render/energy.js?v=5.46",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=5.46",
+  "./js/render/flaechen.js": "./js/render/flaechen.js?v=5.46",
+  "./js/render/form.js": "./js/render/form.js?v=5.46",
+  "./js/render/fx.js": "./js/render/fx.js?v=5.46",
+  "./js/render/impact.js": "./js/render/impact.js?v=5.46",
+  "./js/render/loewe.js": "./js/render/loewe.js?v=5.46",
+  "./js/render/model.js": "./js/render/model.js?v=5.46",
+  "./js/render/motion.js": "./js/render/motion.js?v=5.46",
+  "./js/render/natur.js": "./js/render/natur.js?v=5.46",
+  "./js/render/orte.js": "./js/render/orte.js?v=5.46",
+  "./js/render/poses.js": "./js/render/poses.js?v=5.46",
+  "./js/render/ragdoll.js": "./js/render/ragdoll.js?v=5.46",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=5.46",
+  "./js/render/stadt.js": "./js/render/stadt.js?v=5.46",
+  "./js/render/strecke.js": "./js/render/strecke.js?v=5.46",
+  "./js/render/view.js": "./js/render/view.js?v=5.46",
+  "./js/sim/boss.js": "./js/sim/boss.js?v=5.46",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.46",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=5.46",
+  "./js/sim/karte.js": "./js/sim/karte.js?v=5.46",
+  "./js/sim/konter.js": "./js/sim/konter.js?v=5.46",
+  "./js/sim/mission.js": "./js/sim/mission.js?v=5.46",
+  "./js/sim/route.js": "./js/sim/route.js?v=5.46",
+  "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.46",
+  "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.46",
+  "./js/sim/welt.js": "./js/sim/welt.js?v=5.46",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=5.46",
+  "./js/ui/baum.js": "./js/ui/baum.js?v=5.46",
+  "./js/ui/coach.js": "./js/ui/coach.js?v=5.46",
+  "./js/ui/editor.js": "./js/ui/editor.js?v=5.46",
+  "./js/ui/freunde.js": "./js/ui/freunde.js?v=5.46",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=5.46",
+  "./js/ui/input.js": "./js/ui/input.js?v=5.46",
+  "./js/ui/knoepfe.js": "./js/ui/knoepfe.js?v=5.46",
+  "./js/ui/kommentar.js": "./js/ui/kommentar.js?v=5.46",
+  "./js/ui/lobby.js": "./js/ui/lobby.js?v=5.46",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=5.46",
+  "./js/ui/minispiele.js": "./js/ui/minispiele.js?v=5.46",
+  "./js/ui/music.js": "./js/ui/music.js?v=5.46",
+  "./js/ui/naturton.js": "./js/ui/naturton.js?v=5.46",
+  "./js/ui/notfall.js": "./js/ui/notfall.js?v=5.46",
+  "./js/ui/qr.js": "./js/ui/qr.js?v=5.46",
+  "./js/ui/replay.js": "./js/ui/replay.js?v=5.46",
+  "./js/ui/schattentore.js": "./js/ui/schattentore.js?v=5.46",
+  "./js/ui/settings.js": "./js/ui/settings.js?v=5.46",
+  "./js/ui/shop.js": "./js/ui/shop.js?v=5.46",
+  "./js/ui/staerke.js": "./js/ui/staerke.js?v=5.46",
+  "./js/ui/streckenkarte.js": "./js/ui/streckenkarte.js?v=5.46",
+  "./js/ui/tips.js": "./js/ui/tips.js?v=5.46"
  }
 }
 </script>
@@ -107,9 +115,9 @@
 <canvas id="scene" aria-label="Kampfarena"></canvas>
 
 <div id="hud">
-  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div><div class="mini" id="mini0"><span id="mn0"></span><u><i id="mh0"></i></u><b id="ml0"></b></div></div>
+  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div><s class="form"><i id="fo0"></i></s></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div><div class="mini" id="mini0"><span id="mn0"></span><u><i id="mh0"></i></u><b id="ml0"></b></div></div>
   <div class="mid"><button id="reset" type="button">Reset</button><b id="clock">60</b><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
-  <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div><div class="mini" id="mini1"><span id="mn1"></span><u><i id="mh1"></i></u><b id="ml1"></b></div></div>
+  <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div><s class="form"><i id="fo1"></i></s></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div><div class="mini" id="mini1"><span id="mn1"></span><u><i id="mh1"></i></u><b id="ml1"></b></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
   <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
   <div id="eff"></div>
@@ -139,8 +147,11 @@
 <div id="ring" role="alertdialog" aria-labelledby="ringtext" hidden><b id="ringtext"></b><button type="button" id="ringyes">Beitreten</button><button type="button" id="ringno">Nein</button></div>
 <div id="toast" role="status"></div>
 <div id="sure" role="alertdialog" aria-modal="true" aria-labelledby="suretitle" aria-describedby="suretext" hidden><div><b id="suretitle"></b><p id="suretext"></p><div class="row"><button type="button" id="sureyes" data-i="🗑️">Für immer löschen</button><button type="button" class="big" id="sureno">Behalten</button></div></div></div>
+<div id="neu" role="alertdialog" aria-modal="true" aria-labelledby="neutitel" hidden><div><b id="neutitel"></b><p>Das Laden dauert nur ein paar Sekunden. Dein Stand bleibt erhalten. Freunde können nur mit derselben Version zusammen spielen.</p><div class="row"><button type="button" id="neuspaet">Später</button><button type="button" class="big" id="neuja" data-i="⬇️">Jetzt laden</button></div></div></div>
+<div id="qr" role="dialog" aria-modal="true" aria-labelledby="qrtitel" hidden><div><canvas id="qrbild"></canvas><div><b id="qrtitel"></b><p id="qrtext"></p><button type="button" class="big" id="qrzu">Fertig</button></div></div></div>
 <div id="gift" hidden><b id="gifttitle"></b><button type="button" id="giftbox" aria-label="Geschenk auspacken"><span id="gifticon">🎁</span></button><span id="gifttext"></span><div class="row"><button type="button" id="giftwear">Gleich anziehen</button><button type="button" class="big" id="giftok">Weiter</button></div></div>
-<div id="over"><b id="overtext"></b><div class="emotes chips"></div></div>
+<div id="kont" hidden><b id="kontt">Jetzt angreifen!</b><small id="konts"></small><i><u id="kontb"></u></i></div>
+<div id="over"><b id="overtext"></b></div>
 
 <div id="controls">
   <div class="stick"><s class="u"></s><s class="r"></s><s class="d"></s><s class="l"></s><div class="knob"></div></div>
@@ -159,22 +170,42 @@
   <div id="zoom" hidden><button type="button" data-zoom="ganz">Ganz</button><button type="button" data-zoom="gesicht">Gesicht</button><button type="button" data-zoom="koerper">Körper</button><button type="button" data-zoom="beine">Beine</button></div>
   <button id="update" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg><span id="updatetext">Aktualisieren</span></button>
   <section class="screen" id="m-start">
-    <h1><img src="assets/titel.webp?v=5.41" width="1050" height="602" alt="Tekken-Moabit"></h1>
+    <h1><img src="assets/titel.webp?v=5.46" width="1050" height="602" alt="Tekken-Moabit"></h1>
     <button class="big" type="button" id="begin">Tippe auf Start</button>
-    <p class="ver">Version <span id="ver">5.41</span></p>
+    <p class="ver">Version <span id="ver">5.46</span></p>
   </section>
 
   <section class="screen" id="m-title" hidden>
+    <button type="button" id="weiter" data-i="▶️"><b id="weitertext">Weiterspielen</b><span id="weiterinfo"></span></button>
+    <div class="tiles vier">
+      <button type="button" class="tile t0" data-go="kampf" data-i="🥊"><b>Kämpfen</b><span id="kampfinfo"></span></button>
+      <button type="button" class="tile t6" data-go="welt" data-i="🌀"><b>Welt</b><span id="weltinfo"></span></button>
+      <button type="button" class="tile t3" data-fighter="title" data-i="🥋"><b>Mein Kämpfer</b><span id="ichinfo"></span></button>
+      <button type="button" class="tile t4" data-go="leute" data-i="👥"><b>Freunde <em class="badge" hidden></em></b><span>Zusammen spielen und Rangliste</span></button>
+    </div>
+    <div class="row"><button type="button" data-go="shop" id="hshop" data-i="🛍️">Shop <span class="coin" id="hcoins"></span><i id="hgift" hidden>🎁</i></button><button type="button" data-go="tasks" data-i="📋">Aufgaben</button><button type="button" data-go="more" data-i="☰">Mehr</button></div>
+  </section>
+
+  <section class="screen" id="m-kampf" hidden>
+    <h2>Kämpfen</h2>
     <div class="tiles">
-      <button type="button" class="tile t6" data-go="welt" data-i="🌀"><b>Schattentore <em>Erste Version</em></b><span id="weltinfo"></span></button>
       <button type="button" class="tile t0" data-go="fighter" data-i="🥊"><b>Schnelles Spiel</b><span id="qinfo"></span></button>
+      <button type="button" class="tile t3" data-go="arcade" data-i="🏆"><b>Arcade</b><span id="arcinfo"></span></button>
+      <button type="button" class="tile t5" data-go="mini" data-i="🎮"><b>Minispiele</b><span id="miniinfo"></span></button>
       <button type="button" class="tile t1" data-go="tutorial" data-i="🎓"><b>Tutorial</b><span id="tutinfo"></span></button>
       <button type="button" class="tile t2" data-go="training" data-i="🎯"><b>Training</b><span id="traininfo"></span></button>
-      <button type="button" class="tile t3" data-go="arcade" data-i="🏆"><b>Arcade</b><span id="arcinfo"></span></button>
-      <button type="button" class="tile t4" data-go="online" data-i="🌍"><b>Online mit Freunden</b><span>1 gegen 1, 2 gegen 2, Turnier oder Rumble</span></button>
-      <button type="button" class="tile t5" data-go="mini" data-i="🎮"><b>Minispiele</b><span id="miniinfo"></span></button>
     </div>
-    <div class="row"><button type="button" data-fighter="title" data-i="🥋">Mein Kämpfer</button><button type="button" data-go="shop" id="hshop" data-i="🛍️">Shop <span class="coin" id="hcoins"></span><i id="hgift" hidden>🎁</i></button><button type="button" data-go="rang" data-i="🏅">Rangliste</button><button type="button" data-go="freunde" data-i="👥">Freunde <em class="badge" hidden></em></button><button type="button" data-go="tasks" data-i="📋">Aufgaben</button><button type="button" data-go="more" data-i="☰">Mehr</button></div>
+    <button type="button" class="back" data-go="title">Zurück</button>
+  </section>
+
+  <section class="screen" id="m-leute" hidden>
+    <h2>Freunde</h2>
+    <div class="tiles drei">
+      <button type="button" class="tile t4" data-go="online" data-i="🌍"><b>Zusammen spielen</b><span>Raum öffnen oder beitreten</span></button>
+      <button type="button" class="tile t1" data-go="freunde" data-i="👥"><b>Freundesliste <em class="badge" hidden></em></b><span>Einladen und Anfragen</span></button>
+      <button type="button" class="tile t2" data-go="rang" data-i="🏅"><b>Rangliste</b><span>Wer ist der Stärkste?</span></button>
+    </div>
+    <button type="button" class="back" data-go="title">Zurück</button>
   </section>
 
   <section class="screen" id="m-more" hidden>
@@ -183,18 +214,23 @@
     <button type="button" class="back" data-go="title">Zurück</button>
   </section>
 
+  <section class="screen" id="m-tasten" hidden>
+    <div class="row"><button type="button" id="kbkl">Kleiner</button><button type="button" id="kbgr">Größer</button><button type="button" id="kblinks"></button><button type="button" id="kbreset" data-i="🔄">Wie vorher</button><button class="big" type="button" id="kbok">Fertig</button></div>
+    <p class="hint" id="kbtext" role="status"></p>
+  </section>
+
   <section class="screen" id="m-tutorial" hidden>
     <h2>Tutorial</h2>
     <p class="hint" id="tutlead"></p>
     <div class="drills" id="tutlist"></div>
-    <div class="row"><button class="big" type="button" id="tutgo"></button><button type="button" class="back" data-go="title">Zurück</button></div>
+    <div class="row"><button class="big" type="button" id="tutgo"></button><button type="button" class="back" data-go="kampf">Zurück</button></div>
   </section>
 
   <section class="screen" id="m-training" hidden>
     <div class="head"><h2>Training</h2><button class="big" type="button" id="free" data-i="🥊">Freies Training</button></div>
     <p class="hint">Oder tippe auf eine Folge und übe sie einzeln. Auf Wunsch macht dein Kämpfer sie dir vor.</p>
     <div class="drills" id="drills"></div>
-    <button type="button" class="back" data-go="title">Zurück</button>
+    <button type="button" class="back" data-go="kampf">Zurück</button>
   </section>
 
   <section class="screen" id="m-gym" hidden>
@@ -213,7 +249,7 @@
   <section class="screen" id="m-mini" hidden>
     <h2>Minispiele</h2>
     <div class="tiles minis"><button type="button" class="tile t2" data-go="sack" data-i="🥊"><b>Sandsack-Rekord</b><span id="sackinfo"></span></button><button type="button" class="tile t3" data-go="strasse" data-i="🏙️"><b>Straßenkampf Moabit</b><span id="streetinfo"></span></button><button type="button" class="tile t4" data-go="rumble" data-i="👑"><b>Kiez-Rumble</b><span id="rumbleinfo"></span></button><button type="button" class="tile t0" data-go="boss" data-i="👹"><b>Boss-Kampf</b><span id="bossinfo"></span></button></div>
-    <button type="button" class="back" data-go="title">Zurück</button>
+    <button type="button" class="back" data-go="kampf">Zurück</button>
   </section>
 
   <section class="screen" id="m-sack" hidden>
@@ -229,7 +265,7 @@
     <div class="big3" id="tnums"></div>
     <canvas id="tkarte" width="1040" height="330" role="img" aria-label="Karte der Route von der Arminiusmarkthalle bis zur Spree"></canvas>
     <p class="hint" id="ttext"></p>
-    <div class="row"><button class="big" type="button" id="tgo" data-i="▶️"></button><button type="button" id="tfriends" data-i="👥">Mit Freunden</button><button type="button" data-fighter="strasse" data-i="🥋">Kämpfer</button><button type="button" class="back" id="tback">Zurück</button></div>
+    <div class="row"><button class="big" type="button" id="tgo" data-i="▶️"></button><button type="button" id="tneu" data-i="🔄" hidden>Von vorn</button><button type="button" id="tfriends" data-i="👥">Mit Freunden</button><button type="button" data-fighter="strasse" data-i="🥋">Kämpfer</button><button type="button" class="back" id="tback">Zurück</button></div>
     <p class="hint quelle" id="tquelle">Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, Overture Maps Foundation (ODbL). Haushöhen: Geoportal Berlin. Die Bande ist erfunden.</p>
   </section>
 
@@ -263,15 +299,17 @@
     <div class="head"><h2><i class="step">1</i>Dein Kämpfer</h2><div class="own" id="own"><button type="button" id="edit" data-i="✏️">Anpassen</button><button type="button" id="fdel" data-i="🗑️" aria-label="Kämpfer löschen"></button></div></div>
     <div class="cards" id="p1fig"></div>
     <button type="button" class="kk" id="p1kk" aria-describedby="kmore"></button>
-    <div class="info"><p class="hint" id="p1info"></p><button type="button" id="kmore">Kampfkraft erklärt</button></div>
-    <h3>Element <small id="p1move"></small></h3>
+    <div class="info"><p class="hint" id="p1info"></p><button type="button" id="kmore" data-i="🌳">Fähigkeiten</button></div>
+    <h3>Element <small id="p1move" hidden></small><small id="p1beat"></small></h3>
     <div class="chips" id="p1el"></div>
-    <p class="hint" id="p1beat"></p>
-    <div class="nav"><button type="button" data-back="title">Zurück</button><button type="button" id="quick" data-i="⚡">Sofort kämpfen</button><button class="big" type="button" id="fnext">Weiter</button></div>
+    <h3>Stil</h3>
+    <div class="chips" id="p1stil"></div>
+    <div class="nav"><button type="button" data-back="kampf">Zurück</button><button type="button" id="quick" data-i="⚡">Sofort kämpfen</button><button class="big" type="button" id="fnext">Weiter</button></div>
   </section>
 
   <section class="screen pick" id="m-kraft" hidden>
     <div class="head"><h2 id="ktitle"></h2></div>
+    <div class="chips seg" id="ktabs"></div>
     <div id="kbody"></div>
     <div class="nav"><button type="button" data-go="fighter">Zurück</button><button class="big" type="button" id="kedit">Punkte und Werte</button></div>
   </section>
@@ -285,7 +323,7 @@
   <section class="screen" id="m-profile" hidden>
     <h2>Dein Profil</h2>
     <p class="hint">Deine drei Kämpfer mit Level und Werten sind auf diesem Gerät gespeichert. Mit dem Sicherungslink holst du sie auf ein anderes Handy oder zurück, falls der Browser seine Daten löscht. Der Link enthält auch deine Freunde und Ranglistenpunkte. Gib ihn niemandem: Wer ihn lädt, spielt unter deinem Namen.</p>
-    <div class="row"><button class="big" type="button" id="psave" data-i="🔗">Link kopieren</button><button type="button" data-go="title">Zurück</button></div>
+    <div class="row"><button class="big" type="button" id="psave" data-i="🔗">Link kopieren</button><button type="button" data-go="more">Zurück</button></div>
     <label class="hint" for="pcode">Sicherung laden: Link hier einfügen</label>
     <div class="row"><input id="pcode" autocomplete="off" spellcheck="false" placeholder="https://…#profil=…"><button type="button" id="pload" data-i="📥">Laden</button></div>
     <p class="hint" id="pinfo" role="status"></p>
@@ -316,6 +354,7 @@
 
   <section class="screen" id="m-pause" hidden>
     <h2>Pause</h2>
+    <p id="praum" hidden></p>
     <button class="big" id="resume" type="button" data-i="▶️">Weiterkämpfen</button>
     <div class="row"><button id="again" type="button" data-i="🔄">Neu starten</button><button id="quit" type="button" data-i="🚪">Kampf beenden</button><button type="button" id="plevel" data-i="🔧">Training einstellen</button><button type="button" id="pwelt" data-go="welt" data-i="💪">Punkte und Geschichte</button></div>
     <div class="row"><button type="button" data-go="moves" data-i="📖">Moves</button><button type="button" data-go="options" data-i="⚙️">Einstellungen</button></div>
@@ -327,6 +366,7 @@
     <div id="rxp"><p><b id="rlvl"></b><span id="rgot"></span></p><div class="xp"><i id="rbar"></i></div><p class="hint" id="rnote"></p></div>
     <div id="rup" hidden><b id="ruptitle"></b><div class="ups" id="rups"></div></div>
     <p class="hint" id="rgain"></p>
+    <div id="rhand" class="rede" hidden><span></span><button type="button" data-i="🤝">Hand reichen</button></div>
     <div id="rmore" hidden><table><thead><tr id="rhead"></tr></thead><tbody id="rstats"></tbody></table><div class="chips"><button type="button" id="rko" data-i="🎬">K.o. ansehen</button><button type="button" id="rclip" data-i="🎥">Clip aufnehmen</button></div></div>
     <div class="nav"><button type="button" id="rmenu" data-i="🏠">Hauptmenü</button><button type="button" id="rdetails" data-i="📊">Mehr</button><button class="big" type="button" id="rnext"></button></div>
   </section>
@@ -335,22 +375,22 @@
     <h2>Arcade</h2>
     <p class="hint" id="ainfo"></p>
     <div class="cards eight" id="acards"></div>
-    <div class="row"><button class="big" type="button" id="astart"></button><button type="button" id="afighter" data-fighter="arcade" data-i="🥋"></button><button type="button" data-go="title">Zurück</button></div>
+    <div class="row"><button class="big" type="button" id="astart"></button><button type="button" id="afighter" data-fighter="arcade" data-i="🥋"></button><button type="button" data-go="kampf">Zurück</button></div>
   </section>
 
   <section class="screen" id="m-online" hidden>
     <h2>Mit Freunden</h2>
     <p class="hint">1 gegen 1, Turnier mit bis zu 8 Spielern 2 gegen 2 im Team oder Rumble, jeder gegen jeden. Eure Handys finden sich über freie Vermittler, verschlüsselt mit dem Raumcode, und verbinden sich wenn möglich direkt. Das andere Gerät kann dabei deine Internet-Adresse sehen. Spiel nur mit Leuten, die du kennst.</p>
     <div class="row"><button class="big" type="button" id="ocreate" data-i="🏠">Raum öffnen</button><input id="ocode" maxlength="6" size="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Raumcode"><button type="button" id="ojoin" data-i="🔑">Beitreten</button></div>
-    <div class="row"><button type="button" data-fighter="online" data-i="🥋">Kämpfer wählen</button><button type="button" data-go="title">Zurück</button></div>
+    <div class="row"><button type="button" data-fighter="online" data-i="🥋">Kämpfer wählen</button><button type="button" data-go="leute">Zurück</button></div>
     <p class="hint" id="oinfo" role="status"></p>
   </section>
 
   <section class="screen" id="m-lobby" hidden>
-    <div class="lhead"><h2>Raum <span id="lcode"></span></h2><button class="big" type="button" id="lshare" data-i="🔗">Link teilen</button><button type="button" class="back" id="lleave" data-i="🚪">Verlassen</button></div>
+    <div class="lhead"><h2>Raum <span id="lcode"></span></h2><button class="big" type="button" id="lshare" data-i="🔗">Link teilen</button><button type="button" id="lqr" data-i="📷">QR-Code</button><button type="button" class="back" id="lleave" data-i="🚪">Verlassen</button></div>
     <p id="ltip" class="tip" hidden></p>
     <div class="lgrid">
-      <div><h3 data-i="🎮">Spieler <small id="lnum"></small></h3><ul id="lplayers"></ul><div id="lfriends" hidden><span data-i="👥">Einladen</span><div class="chips" id="lfchips"></div></div><div id="ltree" hidden></div><p class="hint" id="linfo" role="status"></p><div class="chips emotes"></div></div>
+      <div><h3 data-i="🎮">Spieler <small id="lnum"></small></h3><ul id="lplayers"></ul><div id="lfriends" hidden><span data-i="👥">Einladen</span><div class="chips" id="lfchips"></div></div><div id="ltree" hidden></div><p class="hint" id="linfo" role="status"></p></div>
       <div><h3 data-i="📍">Arena <small id="lwho"></small></h3><div class="places" id="larena"></div><div class="sets"><button type="button" id="lmode"></button><button type="button" id="lbots" hidden></button><button type="button" id="larms"></button><button type="button" id="litems"></button><button type="button" id="lrules"></button><button type="button" id="lfair"></button></div></div>
     </div>
     <div class="nav"><button type="button" id="lfighter" data-fighter="lobby" data-i="🥋">Kämpfer</button><button type="button" id="lstart" data-i="▶️">Kampf starten</button><button class="big" type="button" id="lready"></button></div>
@@ -360,22 +400,22 @@
     <h2 id="jtitle">Mitmachen</h2>
     <p class="hint">Für Rangliste und Freunde brauchst du nur einen Spitznamen, kein Passwort. Jeder im Internet kann ihn sehen, dazu deine Punkte, deine Online-Siege, mit wem du befreundet bist und in Schattentore das Aussehen und Level deiner Figur. Nimm deshalb nicht deinen vollen Namen.</p>
     <label class="hint" for="jname">Dein Spitzname</label>
-    <div class="row"><input id="jname" maxlength="10" autocomplete="off" spellcheck="false"><button class="big" type="button" id="jgo">Mitmachen</button><button type="button" data-go="title">Zurück</button></div>
+    <div class="row"><input id="jname" maxlength="10" autocomplete="off" spellcheck="false"><button class="big" type="button" id="jgo">Mitmachen</button><button type="button" data-go="leute">Zurück</button></div>
   </section>
 
   <section class="screen" id="m-rang" hidden>
     <div class="head"><h2 data-i="🏅">Rangliste</h2><div class="chips two"><button type="button" id="rfriends">Freunde</button><button type="button" id="rall">Alle</button></div></div>
     <ol id="rlist"></ol>
     <p class="hint" id="rinfo" role="status"></p>
-    <div class="row"><button type="button" class="back" data-go="title">Zurück</button><button type="button" data-go="freunde" data-i="👥">Freunde <em class="badge" hidden></em></button></div>
+    <div class="row"><button type="button" class="back" data-go="leute">Zurück</button><button type="button" data-go="freunde" data-i="👥">Freunde <em class="badge" hidden></em></button></div>
   </section>
 
   <section class="screen" id="m-freunde" hidden>
     <div class="head"><h2 data-i="👥">Freunde</h2><button type="button" id="fname" data-i="✏️"><span id="fme"></span></button></div>
-    <div class="row"><span>Dein Code <b id="fmine"></b></span><button class="big" type="button" id="fshare" data-i="🔗">Teilen</button><input id="fcode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code vom Freund" aria-label="Code vom Freund"><button type="button" id="fadd" data-i="➕">Anfragen</button></div>
+    <div class="row"><span>Dein Code <b id="fmine"></b></span><button class="big" type="button" id="fshare" data-i="🔗">Teilen</button><button type="button" id="fqr" data-i="📷">QR-Code</button><input id="fcode" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code vom Freund" aria-label="Code vom Freund"><button type="button" id="fadd" data-i="➕">Anfragen</button></div>
     <p class="hint" id="finfo" role="status"></p>
     <ul id="flist"></ul>
-    <div class="row"><button type="button" class="back" data-go="title">Zurück</button><button type="button" data-go="rang" data-i="🏅">Rangliste</button></div>
+    <div class="row"><button type="button" class="back" data-go="leute">Zurück</button><button type="button" data-go="rang" data-i="🏅">Rangliste</button></div>
   </section>
 
   <section class="screen" id="m-rules" hidden>
@@ -385,6 +425,7 @@
       <div class="op"><span data-i="⏱️">Zeit je Runde</span><div class="chips" id="rtime"></div></div>
       <div class="op"><span data-i="❤️">Leben</span><div class="chips" id="rhp"></div></div>
       <div class="op" id="ritems"><span data-i="🥤">Dosen</span><div class="chips"><button type="button" id="items" data-i="🥤"></button></div></div>
+      <div class="op" id="rschwur"><span data-i="🤝">Schwur</span><div class="chips" id="rschwurs"></div></div>
       <div class="op" id="rarms"><span data-i="⚔️">Waffen</span><div class="chips" id="rarmsel"></div></div>
     </div>
     <p class="hint" id="rhint"></p>
@@ -408,9 +449,16 @@
 
   <section class="screen" id="m-options" hidden>
     <h2>Einstellungen</h2>
-    <div class="chips" id="opts"><button class="sound" type="button">Ton</button><button id="full" type="button" data-i="🖥️">Vollbild</button></div>
-    <h3>Größe der Knöpfe</h3>
+    <h3>Akku und Ruhe</h3>
+    <div class="chips" id="opts-akku"></div>
+    <p class="hint" id="optinfo"></p>
+    <h3>Knöpfe</h3>
+    <div class="chips" id="opts-tasten"><button type="button" id="kbauf" data-i="✋">Knöpfe verschieben</button></div>
     <div class="chips seg" id="sizes"></div>
+    <h3>Ton</h3>
+    <div class="chips" id="opts-ton"><button class="sound" type="button">Ton</button></div>
+    <h3>Bild</h3>
+    <div class="chips" id="opts-bild"><button id="full" type="button" data-i="🖥️">Vollbild</button></div>
     <button class="big" id="optsback" type="button">Zurück</button>
   </section>
 
@@ -424,9 +472,9 @@
 
   <section class="screen" id="m-moves" hidden>
     <h2>Moves</h2>
-    <p class="hint">Elemente: Wasser schlägt Feuer und Erde. Feuer schlägt Dunkelheit und Geist. Erde schlägt Blitz und Feuer. Luft schlägt Geist und Erde. Blitz schlägt Wasser und Luft. Dunkelheit schlägt Blitz und Luft. Geist schlägt Wasser und Dunkelheit. Das zählt für Spezialangriffe, Ki-Bomben und Schläge mit Aura.</p>
+    <p class="hint">Elemente: Wasser schlägt Feuer und Erde. Feuer schlägt Dunkelheit und Erde. Erde schlägt Blitz und Dunkelheit. Blitz schlägt Wasser und Feuer. Dunkelheit schlägt Wasser und Blitz. Das zählt für Spezialangriffe, Ki-Bomben und Schläge mit Aura.</p>
     <dl>
-      <dt>Folgen und Richtungsangriffe</dt><dd>Alle zum Ansehen und Üben im Hauptmenü unter Training</dd>
+      <dt>Folgen und Richtungsangriffe</dt><dd>Alle zum Ansehen und Üben unter Kämpfen, Training</dd>
       <dt>Waffe auf dem Boden</dt><dd>Drüberlaufen hebt sie auf. Mehr Schaden, zerbricht nach einigen Treffern, ein Griff schlägt sie aus der Hand</dd>
       <dt>Sprung + Schlag oder Kick</dt><dd>Luftangriff</dd>
       <dt>Spezial</dt><dd>3 Stufen, laden sich durch Treffer auf. Sparen lohnt sich: 180, 330 oder 520 Schaden</dd>
@@ -435,29 +483,29 @@
       <dt>Vom Gegner weg lenken</dt><dd>Umdrehen und wegrennen, solange die Ausdauer reicht</dd>
       <dt>Zweimal in eine Richtung</dt><dd>Schneller Schritt, seitlich weichst du Angriffen aus</dd>
       <dt>Zweimal Sprung</dt><dd>Doppelsprung</dd>
-      <dt>Sprung gedrückt halten</dt><dd>Fliegen. Deine Höhe passt sich von selbst dem Gegner an. Daumen auf Sprung hochziehen steigt, runterziehen sinkt. Kurz antippen landet</dd>
+      <dt>Sprung gedrückt halten</dt><dd>Fliegen, frei in alle Richtungen mit dem Joystick. Sprung halten steigt, Daumen runterziehen sinkt, loslassen hält die Höhe. Kurz antippen landet</dd>
       <dt>Ki</dt><dd>Ki-Bombe deines Elements, kostet etwas Spezial-Energie</dd>
       <dt>Leuchtende Dose</dt><dd>8 Sekunden Element-Aura: schneller, stärker, höher, mehr Energie</dd>
 <dt>Dose + Waffe</dt><dd>Große Waffenschläge entladen dein Element: mehr Schaden und Reichweite. Jeder kostet gut 1 Sekunde Aura, auch wenn er danebengeht</dd>
       <dt>Block halten</dt><dd>Bricht nach etwa 5 Treffern, dann taumelst du. Wer nur blockt, wird müde. Loslassen lädt ihn wieder auf</dd>
-      <dt>Block genau im letzten Moment</dt><dd>Perfekter Block: der Gegner ist kurz wehrlos</dd>
+      <dt>Block genau im letzten Moment</dt><dd>Perfekter Block: Die Zeit bleibt fast stehen. Tipp Schlag, so schnell du kannst. Je schneller, desto länger die Kombo</dd>
       <dt>Block + Schlag, ganz nah</dt><dd>Griff, geht durch jeden Block. Wirst du gepackt: sofort Schlag drücken</dd>
       <dt>Unter 20 % Leben</dt><dd>Einmal pro Kampf Wut: mehr Schaden und eine Stufe Energie</dd>
       <dt>Beide Spezial gleichzeitig</dt><dd>Strahlenduell: wer schneller tippt, gewinnt</dd>
       <dt>2 gegen 2: Teamangriff</dt><dd>Trifft dein Partner mit Spezial, drück sofort auch Spezial. Eure Elemente mischen sich</dd>
       <dt>2 gegen 2: Ziel wechseln</dt><dd>Lenk auf den anderen Gegner zu. Trefft ihr denselben, zählt die Kombo gemeinsam</dd>
-      <dt>Ausweichen</dt><dd>Salto nach hinten, mit Joystick zur Seite ein Sprung. Kurz unberührbar, kostet Ausdauer. Erst im letzten Moment: Der Gegner taumelt und du hast freie Bahn</dd>
+      <dt>Ausweichen</dt><dd>Salto nach hinten. Mit dem Joystick, oder wenn du den Daumen auf dem Knopf ziehst, springst du zur Seite. Kurz unberührbar, kostet Ausdauer. Erst im letzten Moment: Konter-Moment wie beim perfekten Block</dd>
       <dt>Block, Griff, Schlag</dt><dd>Block stoppt Schläge, ein Griff knackt den Block, ein schneller Schlag stoppt den Griff</dd>
       <dt>Starker Schlag daneben</dt><dd>Dann stehst du kurz offen</dd>
       <dt>Rot oder weiß?</dt><dd>Leuchtet beim Ausholen Hand oder Fuß rot, weich aus: Block hilft kaum. Blitzt es weiß, reicht Block</dd>
     </dl>
-    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Q</kbd> Sturm <kbd>E</kbd> Fern <kbd>X</kbd> Welle <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung, halten fliegt <kbd>T</kbd> höher <kbd>G</kbd> tiefer <kbd>C</kbd> Ausweichen <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
+    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Q</kbd> Sturm <kbd>E</kbd> Fern <kbd>X</kbd> Welle <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung, halten fliegt und steigt <kbd>G</kbd> tiefer <kbd>C</kbd> Ausweichen <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
     <button class="big" id="movesback" type="button">Zurück</button>
   </section>
 </main>
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=5.41"></script>
+<script type="module" src="js/main.js?v=5.46"></script>
 </body>
 </html>

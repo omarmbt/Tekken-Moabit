@@ -1,9 +1,10 @@
 // Der Boxer: fertige Figur mit eigenem Netz und eigenen Bildern.
 // Er bekommt dasselbe Skelett wie alle anderen, nur mit seinen eigenen Maßen. Deshalb gelten für ihn alle Bewegungen des Spiels.
+import { hole } from './datei.js';
 import * as THREE from 'three';
 const BASE = 'assets/figuren/boxer/', V = new URL(import.meta.url).search, NAMES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
 let ready = null; const image = f => new THREE.TextureLoader().loadAsync(BASE + f + V).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; return t; });
-export const loadBoxer = () => ready ||= Promise.all([fetch(BASE + 'boxer.dat' + V).then(r => { if (!r.ok) throw new Error('boxer ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); /* gepackt, ein Drittel der Größe */ }), image('atlas.webp'), image('haar.webp')]).then(([b, map, hair]) => ({ ...build(b), map, hair })).catch(e => { ready = null; throw e; });
+export const loadBoxer = () => ready ||= Promise.all([hole(BASE + 'boxer.dat' + V), image('atlas.webp'), image('haar.webp')]).then(([b, map, hair]) => ({ ...build(b), map, hair })).catch(e => { ready = null; throw e; });
 const turn = p => new THREE.Vector3(p[2], p[1], -p[0]); // Datei blickt nach +Z, das Spiel nach +X
 function build(buf) {
   const n = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = Object.fromEntries(Object.entries(H.bones).map(([k, p]) => [k, turn(p)]));

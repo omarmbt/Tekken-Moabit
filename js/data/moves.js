@@ -11,6 +11,7 @@
 // wide    Trefferbreite zur Seite (Standard .42), schmale Angriffe kann man seitlich ausweichen
 // lunge   Vorwärtsbewegung bis zum Treffer
 // chain   Folgeangriffe je Taste        limb    womit getroffen wird (für Effekte)
+import { FOLGE } from './baum.js';
 export const MOVES = {
   jab:    { name: 'Führhand',     start: 5,  active: 3, rec: 11, dmg: 40, reach: 1.12, y: [1.2, 1.6],  level: 'high', stun: 20, bstun: 12, push: .045, stop: 5,  lunge: .03, limb: 'handL', chain: { punch: 'cross', kick: 'knee' } },
   cross:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', chain: { punch: 'hook', kick: 'high' } },
@@ -21,7 +22,7 @@ export const MOVES = {
   upper:  { name: 'Aufwärtshaken', start: 9, active: 4, rec: 25, dmg: 80, reach: 1.12, y: [0.6, 1.9],  level: 'mid',  stun: 30, bstun: 14, push: .010, stop: 10, lunge: .045, limb: 'handR', launch: .152 },
   sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true, wide: .8, tell: 6 },
   apunch: { name: 'Sprungschlag', start: 6,  active: 8, rec: 10, dmg: 60, reach: 1.1,  y: [0, 1.4],    level: 'mid',  stun: 24, bstun: 14, push: .05,  stop: 7,  lunge: 0,   limb: 'handR', air: true },
-  akick:  { name: 'Sprungkick',   start: 7,  active: 9, rec: 10, dmg: 75, reach: 1.3,  y: [-.2, 1.2],  level: 'mid',  stun: 26, bstun: 15, push: .07,  stop: 8,  lunge: 0,   limb: 'footR', air: true },
+  akick:  { name: 'Sprungkick',   start: 7,  active: 9, rec: 10, dmg: 62, reach: 1.3,  y: [-.2, 1.2],  level: 'mid',  stun: 26, bstun: 15, push: .07,  stop: 8,  lunge: 0,   limb: 'footR', air: true },
   // Richtung + Knopf: der erste Schlag sieht anders aus, danach gehen dieselben Folgen weiter
   fpunch: { name: 'Ellbogen',     start: 9,  active: 3, rec: 17, dmg: 58, reach: 1.2,  y: [1.0, 1.6],  level: 'mid',  stun: 27, bstun: 15, push: .05,  stop: 8,  lunge: .07, limb: 'handR', chain: { punch: 'cross', kick: 'knee' } },
   upunch: { name: 'Überkopfschlag', start: 14, active: 4, rec: 20, dmg: 78, reach: 1.2, y: [.4, 1.9],  level: 'mid',  stun: 32, bstun: 19, push: .03,  stop: 10, lunge: .03, limb: 'handR', wide: .5, crush: 2, tell: 8, chain: { kick: 'knee' } },
@@ -59,20 +60,22 @@ export const heavyOf = m => !m.air && !!(m.knock || m.launch || m.crush || m.gra
 export const surgeOf = m => !!m.weapon && m.weapon !== 'faust' && !m.air && !m.cine && !!(m.knock || m.launch || m.crush);
 export const warnOf = m => m.crush || m.grab || m.cine ? 'dodge' : !m.air && (m.start >= 10 || m.knock || m.launch) ? 'block' : null;
 const ARMED = {
-  faust:   { jab: { start: 5, rec: 12, dmg: 25, reach: 1.06 }, cross: { start: 7, rec: 15, dmg: 37, reach: 1.12 }, hook: { start: 10, rec: 22, dmg: 68, reach: 1.07 }, upper: { start: 9, dmg: 65, reach: 1.1 }, apunch: { dmg: 58 } },
+  faust:   { jab: { start: 5, rec: 12, dmg: 25, reach: 1.06 }, cross: { start: 7, rec: 15, dmg: 37, reach: 1.12 }, hook: { start: 10, rec: 22, dmg: 68, reach: 1.07 }, upper: { start: 9, dmg: 65, reach: 1.1 }, apunch: { dmg: 46 } },
   schwert: { jab: { name: 'Hieb', start: 6, rec: 10, dmg: 46, reach: 1.55, stun: 23, stop: 6 }, cross: { name: 'Aufwärtsschnitt', start: 8, dmg: 60, reach: 1.6, stun: 27, stop: 7 }, hook: { name: 'Spaltschlag', start: 13, dmg: 102, reach: 1.7, stun: 28 }, upper: { name: 'Steigende Klinge', start: 10, dmg: 85, reach: 1.5 }, apunch: { name: 'Sturzhieb', reach: 1.45, dmg: 65 } },
   hammer:  { jab: { name: 'Hammerstoß', start: 8, rec: 14, dmg: 74, reach: 1.7, stun: 29, stop: 9, push: .06 }, cross: { name: 'Hammerschwung', start: 11, rec: 18, dmg: 88, reach: 1.75, stun: 35, stop: 11, push: .07, wide: .6, armor: 1 }, hook: { name: 'Erdspalter', start: 19, rec: 26, dmg: 152, reach: 1.65, stop: 17, push: .16, wide: .6, armor: 1 }, upper: { name: 'Himmelsschlag', start: 13, rec: 26, dmg: 110, reach: 1.45, stop: 13, launch: .165, armor: 1 }, apunch: { name: 'Fallhammer', start: 10, dmg: 92, reach: 1.35, stop: 11 } },
   stab:    { jab: { name: 'Stabstoß', start: 6, rec: 10, dmg: 42, reach: 1.85, stun: 23 }, cross: { name: 'Stabschwung', start: 8, dmg: 53, reach: 1.75, stun: 28, wide: .8 }, hook: { name: 'Wirbelstab', start: 14, dmg: 95, reach: 1.75, wide: 1.1, active: 5 }, upper: { name: 'Hebestoß', start: 10, dmg: 78, reach: 1.6 }, apunch: { name: 'Luftwirbel', reach: 1.6, dmg: 60, wide: .7 } },
   bogen:   { jab: { name: 'Bogenhieb', start: 6, dmg: 38, reach: 1.25, limb: 'handL' }, cross: { name: 'Pfeilstich', start: 6, dmg: 48, reach: 1.2 }, hook: { name: 'Nahschuss', start: 13, dmg: 92, reach: 1.7, stun: 28 }, upper: { name: 'Pfeilheber', dmg: 72 }, apunch: { name: 'Luftstich', dmg: 55 } },
-  box:     { jab: { start: 5, rec: 11, dmg: 23, reach: 1.02 }, cross: { start: 6, rec: 14, dmg: 33, reach: 1.06 }, hook: { start: 9, rec: 23, dmg: 60, reach: 1.02 }, upper: { start: 9, dmg: 60, reach: 1.06 }, apunch: { dmg: 54 } },
+  box:     { jab: { start: 5, rec: 11, dmg: 23, reach: 1.02 }, cross: { start: 6, rec: 14, dmg: 33, reach: 1.06 }, hook: { start: 9, rec: 23, dmg: 60, reach: 1.02 }, upper: { start: 9, dmg: 60, reach: 1.06 }, apunch: { dmg: 42 } },
 };
 export const WEAPON_MOVES = ['jab', 'cross', 'hook', 'upper', 'apunch'], TURNED = { fpunch: 'jab', upunch: 'hook', bpunch: 'cross' }; // TURNED: Richtungsschlag und die Haltung, die er mit Waffe nutzt
-const ARMABLE = id => WEAPON_MOVES.includes(id) || id in TURNED;
+const ARMABLE = id => WEAPON_MOVES.includes(id) || id in TURNED || id === 'm3' || id === 'meister';
 export const armed = (weapon, id) => ARMABLE(id) ? weapon + '_' + id : id;
 for (const [w, set] of Object.entries(ARMED)) {
   for (const id of WEAPON_MOVES) MOVES[w + '_' + id] = { ...MOVES[id], ...set[id], base: id, weapon: w };
   for (const [id, like] of Object.entries(TURNED)) { const m = MOVES[id], a = MOVES[like], b = MOVES[w + '_' + like]; MOVES[w + '_' + id] = { ...m, base: id, weapon: w, pose: like, start: m.start + b.start - a.start, dmg: Math.round(m.dmg * b.dmg / a.dmg), reach: Math.max(m.reach + (b.reach - a.reach), b.reach), wide: Math.max(m.wide || .42, b.wide || .42), stop: Math.max(m.stop, b.stop), limb: b.limb, ...(w === 'faust' || w === 'box' ? {} : { name: { fpunch: 'Vorstoß', upunch: 'Überkopfhieb', bpunch: 'Rundumschlag' }[id] }) }; }
 }
+// Meisterfolge je Waffe (baum.js): Schlag, Schlag, Schlag, Schlag. Der dritte wirft noch nicht um, der vierte ist eine ganze Drehung
+for (const w of Object.keys(ARMED)) { const h = MOVES[w + '_hook']; MOVES[w + '_m3'] = { ...h, name: 'Überleitung', base: 'm3', pose: 'upper', weapon: w, start: 9, active: 3, rec: 20, dmg: Math.round(h.dmg * .34), stun: 36, push: .02, stop: 7, knock: false, armor: 0, chain: { punch: 'meister', kick: 'high' } }; MOVES[w + '_meister'] = { ...h, name: FOLGE[w], base: 'meister', pose: 'hook', weapon: w, start: Math.max(11, h.start - 2), dmg: Math.round(h.dmg * .9), wide: .8, dreh: true }; }
 for (const [w, name] of Object.entries(ART_NAMES)) MOVES['art_' + w] = { ...MOVES.special, name, start: 17, active: 6, reach: 1.55, lunge: .13, energy: 0, tell: 8, base: 'art', weapon: w, art: w };
 // Geschosse: Ki-Bomben kosten etwas Energie, Pfeile nichts, sind dafür langsamer nachgeladen.
 export const SHOTS = {
@@ -119,12 +122,8 @@ export const CINES = {
     d: [[12, 0, 0, 0], [50, 1.3, 2.0, 0, 'o'], [96, 2.5, 2.5, 0, 'l'], [111, 3.3, 0, 0, 'i']] },
   earth: { hits: [28, 62, 76, 100], a: [[82, 'S'], [97, -.6, 3.4, 0, 'o'], [106, -.6, 3.3, 0], [124, -.6, 0, 0, 'i']],
     d: [[26, 0, 0, 0], [46, .1, 3.0, 0, 'o'], [100, .2, 3.1, 0, 'l'], [111, .5, 0, 0, 'i']] },
-  air:   { hits: [44, 58, 72, 100], a: [[30, 'S'], [44, -.7, 1.3, 0, 'o'], [72, -.6, 2.6, 0, 'l'], [98, -.5, 3.2, 0, 'l'], [106, -.5, 3.1, 0], [126, -.5, 0, 0, 'i']],
-    d: [[10, 0, 0, 0], [22, .4, .6, .5, 'l'], [34, 0, 1.1, -.5, 'l'], [46, .4, 1.6, .4, 'l'], [58, 0, 2.1, -.4, 'l'], [72, .3, 2.6, .3, 'l'], [98, .2, 3.2, 0, 'l'], [111, .9, 0, 0, 'i']] },
   bolt:  { hits: [24, 40, 56, 72], a: [[18, 'S'], [27, 1.7, 0, .2, 'o'], [35, 1.7, 0, .2], [44, -1.6, .3, -1, 'o'], [51, -1.6, 0, -1], [60, 1.5, .5, 1, 'o'], [67, 1.5, 0, 1], [77, -1.8, 0, 0, 'o'], [152, -1.8, 0, 0]],
     d: [[20, 0, 0, 0], [40, 0, .5, 0, 'o'], [72, 0, 1.1, 0, 'l'], [98, 0, 2.3, 0, 'o'], [105, 0, 2.3, 0], [111, 0, 0, 0, 'i']] },
-  ghost: { hits: [52, 66, 80, 100], a: [[18, 'S'], [46, -1.7, 1.0, 0, 'o'], [88, -1.5, 1.9, 0, 'l'], [98, -.6, 2.7, 0, 'i'], [106, -.6, 2.6, 0], [126, -.6, 0, 0, 'i']],
-    d: [[16, 0, 0, 0], [46, .1, 1.7, 0, 'o'], [88, .1, 2.2, 0, 'l'], [101, .1, 2.4, 0, 'l'], [111, .7, 0, 0, 'i']] },
   dark:  { hits: [60, 70, 80, 100], a: [[14, 'S'], [30, 'S', -2.1, 0, 'i'], [85, -.6, -2.1, 0, 's'], [86, -.6, 3.3, 0, 's'], [106, -.6, 3.2, 0], [124, -.6, 0, 0, 'i']],
     d: [[14, 0, 0, 0], [32, 0, -2.1, 0, 'i'], [44, 0, -2.1, 0], [58, 0, 2.6, 0, 'o'], [101, 0, 2.7, 0, 'l'], [111, .3, 0, 0, 'i']] },
 };

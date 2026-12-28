@@ -13,7 +13,8 @@ import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx, rushFx, qu
 import { CAGE } from './arena.js';
 import { Crew } from './crew.js';
 import { contact } from './impact.js';
-import { gagPose } from './poses.js';
+import { gagPose, konterPose } from './poses.js';
+import { konterOf } from '../sim/konter.js';
 import { Craters, GROUND } from './crater.js';
 import { RUMBLE } from '../sim/rumble.js';
 import { ARENAS } from './arena.js';
@@ -25,13 +26,13 @@ import { STREETS, PAKET } from '../sim/mission.js';
 import { aufRoute, punkt } from '../sim/route.js';
 import { TORE, STADT, BAHN } from '../data/welt.js';
 import { sicht, wandNah } from '../sim/karte.js';
-import { torOffen, torDran, inStadt, zielOrt, wachNah } from '../sim/welt.js';
+import { torOffen, torDran, inStadt, zielOrt, wachNah, laeuferVon, gefahr, GEFAHR } from '../sim/welt.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class View {
-  constructor(canvas) {
+  constructor(canvas, start = 'platz') {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     moody(this.r); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, 2, .1, 120);
@@ -41,7 +42,7 @@ export class View {
     this.scene.environment = this.env = pm.fromScene(env, .03).texture;
     const cold = new THREE.Scene(); cold.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#2a3a58'], [.4, '#5a7088'], [.5, '#a8b8b8'], [.54, '#46525e'], [1, '#2c3a3c']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })), ...env.children.slice(1).map(m => { const k = m.clone(); k.material = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dfeaff').multiplyScalar(5) }); return k; })); this.envCold = pm.fromScene(cold, .03).texture; pm.dispose(); // kühler Himmel für Sturm, Dschungel und Bergnacht, gleiche Größe, darum ohne neue Grafikprogramme
     this.arrows = Array.from({ length: 6 }, () => { const g = new THREE.Group(), a = new THREE.Mesh(merge([[cyl(.008, .008, .8, 6), '#c9a877', [0, 0, 0], [0, 0, 90]], [cyl(.001, .022, .08, 8), '#d6dbe8', [.43, 0, 0], [0, 0, -90]], [blob(.14, .07, .006, .5, 6), '#ffffff', [-.34, 0, 0]], [blob(.14, .006, .07, .5, 6), '#ffffff', [-.34, 0, 0]]]), toon()); g.add(a); g.visible = false; this.scene.add(g); return g; });
-    this.lights = buildLights(this.scene); this.arenas = {}; this.setArena('platz'); this.fx = new Effects(this.scene); this.craters = new Craters(this.scene, CAGE.x, CAGE.z); this.craters.use('platz'); this.blow = [];
+    this.lights = buildLights(this.scene); this.arenas = {}; this.setArena(start); this.fx = new Effects(this.scene); this.craters = new Craters(this.scene, CAGE.x, CAGE.z); this.craters.use(this.arenaId); this.blow = [];
     // Verdunkelt bei Spezialangriffen alles hinter den Kämpfern, dazu Licht in der Farbe des Elements
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshBasicMaterial({ color: '#0d0820', transparent: true, opacity: 0, depthWrite: false, fog: false })); this.dim.renderOrder = 1;
     this.dim.material.onBeforeCompile = s => { s.vertexShader = 'varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y + 12.;'); s.fragmentShader = 'varying float vUp;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(-.1, 1.7, vUp);'); }; // unten weich auslaufen, sonst steht eine harte Kante auf dem Boden
@@ -76,7 +77,7 @@ export class View {
   home() { this.kick?.set(0, 0, 0); this.roll = this.koT = this.skidT = 0; this.yaw = 0; this.cx = this.cz = 0; this.dist = 6; this.shake = this.zoom = this.lift = this.cine = this.gagK = 0; this.cam2 = { yaw: 0, d: 5, x: 0, y: 1, z: 0 }; this.fxT = this.auraT = 0; this.layers?.clear(); this.lamp.intensity = 0; this.fx.clear(); }
   setArena(id) {
     if (this.arenaId === id) { this.arena.reset(); return; } const gross = GROSS.includes(id); if (id !== 'stadt' && !gross && !Object.hasOwn(ARENAS, id)) id = 'platz';
-    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.eco(!!this.lite);
+    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.env.calm = !!this.calm; this.arena.eco(!!this.lite);
   }
   // Nur die letzten vier Arenen bleiben im Speicher (so viele braucht der Straßenkampf), sonst wird es auf dem Handy eng. Grafikprogramme bleiben absichtlich erhalten.
   tidy(id) {
@@ -95,6 +96,7 @@ export class View {
       if (this.ids[i] !== id && bank && i >= s.q.n) { // offene Welt und Straßenkampf: Schatten kommen und gehen ständig. Fertige Figuren warten auf der Bank, statt jedes Mal neu gebaut zu werden.
         const B = this.bank ||= []; if (old) { old.show(false); B.push([this.ids[i], old]); while (B.length > 9) B.shift()[1].dispose(); } const k = B.findIndex(b => b[0] === id); this.ids[i] = id; this.looks[i] = JSON.stringify(look); this.views[i] = k >= 0 ? B.splice(k, 1)[0][1] : this.rest_(look, f); return;
       }
+      const b = this.ids[i] !== id && bank ? (this.bank || []).findIndex(q => q[0] === id) : -1; if (b >= 0) { const v = this.bank.splice(b, 1)[0][1]; if (old) { old.show(false); this.bank.push([this.ids[i], old]); } this.ids[i] = id; this.looks[i] = JSON.stringify(look); this.views[i] = v; return; } // ein Freund kommt dazu: steht schon fertig bereit
       if (this.ids[i] !== id) { // neue Figur: die alte bleibt sichtbar, bis alle Teile geladen sind
         this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0);
         this.loading = Promise.all([this.loading, v.ready.then(() => { old?.dispose(); this.prime(); })]);
@@ -131,7 +133,9 @@ export class View {
   // Neuer Kampf: alles wieder heil. Zwischen den Runden bleibt der Schaden.
   mend() { this.craters.clear(); this.arena.reset(); this.blow.length = 0; for (const v of this.views || []) if (v) v.wear = 0; }
   // Sparsame Grafik: einfache Auflösung, keine Schatten
-  setEco(on) { if (this.eco === on) return; this.eco = on; this.fx.k = on ? .5 : 1; this.lite = on; this.arena.eco(on); this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.shadows(!on); this.resize(); }
+  // Ruhiger Modus: kein Wackeln, sanftere Lichter, kein Blinken, kein Blitzlicht
+  setCalm(on) { this.calm = this.fx.calm = on; this.arena.env.calm = on; }
+  setEco(on) { if (this.eco === on) return; this.eco = on; this.stufe = 0; this.fx.k = on ? .5 : 1; this.lite = on; this.arena.eco(on); this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.shadows(!on); this.resize(); }
   resize() {
     const w = innerWidth, h = innerHeight;
     this.r.setPixelRatio(this.quality); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -154,6 +158,8 @@ export class View {
     if (avg < .0205) { this.bad = 0; return; } if (++this.bad < 2) return; this.bad = 0; // erst nach zwei langsamen Messungen in Folge, sonst kostet ein kurzer Hänger dauerhaft die Schatten
     if (this.quality > 1) { this.quality = Math.max(1, this.quality - .35); this.resize(); }
     else if (this.shaded) { this.shadows(false); this.lite = true; this.arena.eco(true); }
+    else if (!this.stufe) { this.stufe = 1; this.fx.k = .5; this.quality = .8; this.resize(); } else return;
+    this.onSlow?.();
   }
   // Gewicht eines Treffers: Figuren reagieren, die Kamera bekommt einen Stoß in Schlagrichtung. Liefert das Ereignis mit dem sichtbaren Trefferpunkt.
   impact(e, s) {
@@ -230,15 +236,19 @@ export class View {
       this.fx.glow(f.x, 1, f.z, 4, el.light, .4); this.fx.ring(f.x, f.z, el.light, .3, 8, .5); this.fx.ring(f.x, f.z, el.color, .2, 5, .7); this.shake = Math.max(this.shake, .07); this.zoom = 1;
       for (let k = 0; k < 14; k++) this.power(e.who, f, 1.6);
     }
+    else if (e.type === 'lenk') { this.fx.ring(f.x, f.z, el.light, .3, 4, .35); this.fx.glow(f.x + f.fx * .4, 1.2, f.z + f.fz * .4, 1.3, el.color, .2); }
+    else if (e.type === 'klau') { const o = s.f[e.to]; for (let k = 0; k < 6; k++) this.fx.spawn('puff', { x: o.x, y: 1 + Math.random() * .5, z: o.z, vx: (f.x - o.x) * 3, vz: (f.z - o.z) * 3, vy: .3, size: .1, grow: -.1, life: .33, color: el.color, order: 5 }); }
     else if (e.type === 'break') { this.fx.guardBreak(e); this.views[to].hitFlash(8); this.shake = Math.max(this.shake, .09); this.zoom = 1; }
     else if (e.type === 'jump2') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; this.fx.spawn('puff', { x: f.x + Math.cos(a) * .15, y: f.y + .05, z: f.z + Math.sin(a) * .15, vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, vy: -.6, size: .16, grow: .3, life: .28, color: el.light, depth: true, order: 4 }); } }
     else if (e.type === 'fence') { this.arena.rattle(e.x, e.z, this.blow[e.who] || 8); this.shake = Math.max(this.shake, .05); }
     else if (e.type === 'land') { this.fx.dust(f.x, f.z, e.hard ? 9 : 4); if (e.hard) { if (this.blow[e.who] >= 11) { this.dent(f.x, f.z, 0); this.shake = Math.max(this.shake, .08); } else this.fx.scar(f.x, f.z, 0); this.shake = Math.max(this.shake, .05); } }
     else if (e.type === 'tell') { if (e.warn === 'dodge') this.fx.ring(f.x, f.z, '#ff2a1a', .35, 4.5, .3); }
+    else if (e.type === 'konter') { this.fx.ring(f.x, f.z, '#ffffff', .4, 12, .5); this.fx.ring(f.x, f.z, el.light, .2, 6, .7); this.zoom = 1; }
+    else if (e.type === 'slip') { this.fx.ring(f.x, f.z, el.light, .3, 9, .3); this.fx.dust(f.x, f.z, 6); if (e.who === eyeOf(s, this.me ?? 0)) this.kick.set(this.fx.rx * .12, 0, this.fx.rz * .12); }
     else if (e.type === 'evade') { for (let k = 0; k < 6; k++) this.fx.fog(f.x + (Math.random() - .5) * .5, .3 + k * .22, f.z + (Math.random() - .5) * .5, .34, '#dff4ff', { life: .3, alpha: .4 }); this.fx.ring(f.x, f.z, e.perfect ? '#ffd21f' : '#8fe6ff', .3, e.perfect ? 9 : 5, .35); if (e.perfect) { this.fx.glow(f.x, 1, f.z, 3, '#ffe9a0', .25); this.zoom = 1; } }
     else if (e.type === 'jump' || e.type === 'dash' || e.type === 'flip') this.fx.dust(f.x, f.z, 3);
   }
-  aura(i, f, amount = 1) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'puff', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el]; this.fx.spawn(tex, { x: p.x, y: p.y + .04, z: p.z, vy: .8, size: (tex === 'puff' ? .11 : .2) * amount, grow: -.3, life: .3, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, order: 5 }); }
+  aura(i, f, amount = 1) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', dark: 'puff', earth: 'puff' }[f.el]; this.fx.spawn(tex, { x: p.x, y: p.y + .04, z: p.z, vy: .8, size: (tex === 'puff' ? .11 : .2) * amount, grow: -.3, life: .3, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, order: 5 }); }
 
   // Warnzeichen an der Hand oder am Fuß, solange er ausholt: rot = ausweichen, weiß = blocken
   warn(i, f) {
@@ -247,8 +257,8 @@ export class View {
   }
   // Aura-Teilchen rund um den Körper, passend zum Element
   power(i, f, k = 1) {
-    const p = this.views[i].root.position, y = Math.max(0, f.y), a = Math.random() * 6.3, r = .3 + Math.random() * .18, el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'ghost', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el], big = tex === 'ghost' || tex === 'swirl';
-    this.fx.spawn(tex, { x: p.x + Math.cos(a) * r, y: y + .1 + Math.random() * 1.3, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * k * .7, vz: Math.sin(a) * k * .7, vy: 1.3 * k, size: (big ? .34 : .24) * k, grow: -.3, life: .34, alpha: big ? .6 : 1, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, depth: true, order: 3 });
+    const p = this.views[i].root.position, y = Math.max(0, f.y), a = Math.random() * 6.3, r = .3 + Math.random() * .18, el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', dark: 'puff', earth: 'puff' }[f.el];
+    this.fx.spawn(tex, { x: p.x + Math.cos(a) * r, y: y + .1 + Math.random() * 1.3, z: p.z + Math.sin(a) * r, vx: Math.cos(a) * k * .7, vz: Math.sin(a) * k * .7, vy: 1.3 * k, size: .24 * k, grow: -.3, life: .34, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, depth: true, order: 3 });
   }
   // Strahlenduell: zwei Strahlen treffen sich, der Treffpunkt wandert mit dem Vorsprung
   beams(s, q) {
@@ -308,7 +318,7 @@ export class View {
     this.cine = on ? Math.min(1, this.cine + dt * 5) : Math.max(0, this.cine - dt * 2);
     this.dim.visible = this.cine > 0; this.lamp.intensity *= Math.exp(-dt * 6);
     this.auraT -= dt;
-    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { const busy = !this.menu && !!sceneOf(s, i); if (f.power > 0 && !busy) { this.power(i, f); this.power(i, f); } const lv = levelOf(f); if (lv && !busy && f.state !== 'ko') { this.aura(i, f, .7 + lv * .35); if (lv === 3) this.aura(i, f, 1.9); } }); }
+    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { const busy = !this.menu && !!sceneOf(s, i); if (f.power > 0 && !busy) { const k = (f.form > 0 ? 1.35 : 1) * (1 + Math.min(25, FIGHTERS[f.id]?.level || 0) * .012); this.power(i, f, k); this.power(i, f, k); if (f.form > 0) this.power(i, f, k); } const lv = levelOf(f); if (lv && !busy && f.state !== 'ko') { this.aura(i, f, .7 + lv * .35); if (lv === 3) this.aura(i, f, 1.9); } }); }
     let gone = false; for (const w of L.keys()) if (!all.some(q => q.who === w)) { L.delete(w); gone = true; } if (gone) this.fx.hole.visible = this.fx.orb.visible = this.fx.boulder.visible = false;
     if (!all.length) { if (this.wasOn) { this.wasOn = false; this.views.forEach(v => v.show(true)); } return; }
     this.wasOn = true; this.fxT += dt; if (s.cine && s.stop > 0) this.fxT = 0; let n = 0; while (this.fxT > 0 && n < 3) { this.fxT -= 1 / 60; n++; }
@@ -405,7 +415,7 @@ export class View {
     const q = s.q?.welt && !this.menu ? s.q : null, L = this.loot; if (!q && !L) return;
     if (!L) { const h = new THREE.Shape(); h.moveTo(0, -.2); h.bezierCurveTo(-.34, .02, -.2, .3, 0, .12); h.bezierCurveTo(.2, .3, .34, .02, 0, -.2); const g = new THREE.ExtrudeGeometry(h, { depth: .07, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }); g.center(); g.deleteAttribute('uv'); const herz = merge([[g, '#ff3b5a']]), toonM = toon({ emissive: '#5a0a18' }), can = this.can.children[0]; this.loot = Array.from({ length: 8 }, () => { const o = new THREE.Group(); o.add(new THREE.Mesh(herz, toonM), new THREE.Mesh(can.geometry, can.material)); o.visible = false; this.scene.add(o); return o; }); }
     this.loot.forEach((o, k) => { const b = q?.beute[k]; o.visible = !!b && b.t < 1e8; if (!o.visible) return; o.children[0].visible = b.art === 'herz'; o.children[1].visible = b.art === 'dose'; const u = Math.min(1, b.t / 25); o.position.set(b.x, .55 + Math.sin(this.time * 3 + k) * .06 + Math.sin(u * Math.PI) * .7, b.z); o.rotation.y = this.time * 2.4 + k; if (Math.random() < dt * 5) this.fx.glow(b.x, .55, b.z, 1.1, b.art === 'herz' ? '#ff5a7a' : '#ffd76a', .3, 2); });
-    if (!q || q.tor >= 0 || !this.arena.stand) return; const dran = torDran(q); this.arena.kieze(q.offen); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s, Math.max(0, this.me ?? 0)); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
+    if (!q || q.tor >= 0 || !this.arena.stand) return; { const i = s.f.length - 1, f = s.f[i]; if (!f.out && f.hp > 0 && laeuferVon(s, i) && Math.random() < dt * 9) { const h = Math.random(), a = Math.random() * 6.3; this.fx.glow(f.x + Math.cos(a) * .4, .4 + h * 4.5, f.z + Math.sin(a) * .4, 1.5 - h * .7, GEFAHR[gefahr(s, Math.max(0, this.me ?? 0), i)][1], .8, 2.5); } } /* Leuchten in der Farbe der Gefahr, damit man ihn von weitem sieht */ const dran = torDran(q); this.arena.kieze(q.offen); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s, Math.max(0, this.me ?? 0)); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
   }
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
   marks(s, pos) {
@@ -413,8 +423,9 @@ export class View {
     this.discs.forEach((m, k) => { const i = k < 4 ? k : k > 4 ? k - 1 : this.me >= 0 ? s.f[this.me]?.tg ?? -1 : -1, f = s.f[i]; m.visible = on && !!f && f.hp > 0 && !f.out && !(this.ruhig && i !== this.me && (s.q?.welt || i >= s.q?.n && s.q.phase !== 'jagd')) && !sceneOf(s, i) && (k !== 4 || s.f[this.me].hp > 0); if (!m.visible) return; m.position.set(pos[i].x, .035 - GROUND.at(pos[i].x, pos[i].z) * .85, pos[i].z); m.material.color.set(k !== 4 && i === this.me ? '#ffd21f' : !s.r && sideOf(s, i) ? '#3d9bff' : '#ff5a4a'); const G_ = f.big ? f.big * 1.25 : 1; if (k === 4) { m.rotation.z = this.time * 1.6; m.scale.setScalar((1 + Math.sin(this.time * 6) * .06) * G_); } else m.scale.setScalar(G_); });
   }
   render(s, prev, alpha, dt, animDt = dt) {
+    const K = this.menu ? null : konterOf(s, eyeOf(s, this.me ?? 0)), slowed = K?.p === 'wait'; if (slowed && s.f.length < 3) animDt *= .3; // Konter-Moment: Zeitlupe. Sind andere dabei, laufen die im Bild normal weiter
     this.time += animDt; this.cast(s);
-    if (!s.gym && (!s.q?.welt || this.menu) && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
+    if (!s.gym && (!s.q?.welt || this.menu) && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || konterOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
     const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.ruhig = !this.menu && inStadt(s) && (s.q.route ? !['fight', 'lost'].includes(s.q.phase) : !wachNah(s, Math.max(0, this.me ?? 0), 9)); this.craters.update(animDt, !!this.menu, this.fx); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
     if (rest && !this.menu && !mine) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) B = { x: A.x + (B.x - A.x) * 2.6 / d, y: A.y, z: A.z + (B.z - A.z) * 2.6 / d }; } // weit weg: nur der eigenen Figur folgen
@@ -434,13 +445,14 @@ export class View {
     s.f.forEach((f, i) => {
       const scene = sceneOf(s, i);
       this.views[i].aim = this.menu || Q || f.big || s.f[f.tg]?.big || s.f[f.tg]?.bag || s.f[f.tg]?.shell ? null : this.views[f.tg ?? 1 - i] || null;
-      if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
-      const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
+      this.views[i].rang = FIGHTERS[f.id]?.level || 0; if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
+      const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD', 'kontD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match || !!s.r); else this.views[i].wear = 0;
       const won = (s.r ? s.winner === i : s.match && s.winner === teamOf(i)) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
-      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || f, pos[i], s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
-      if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
-      const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
+      const Kq = !this.menu && (f.state === 'kontA' || f.state === 'kontD') && konterOf(s, i), Kp = Kq && konterPose(Kq, f, halt(i) ? 0 : alpha, prev[i]); if (Kq && f.state === 'kontA' && Kq.p === 'slip') { const p = pos[i], c = ELEMENTS[f.el]; this.fx.glow(p.x, p.y + .9, p.z, 1.1, c.color, .07, 2); this.fx.fog(p.x, p.y + .3 + Math.random() * 1.1, p.z, .36, c.light, { life: .26, alpha: .4 }); }
+      this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || Kp || f, pos[i], Kp || s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
+      if (f.safe > 0 && !this.menu && !scene && (this.calm || f.safe % 12 > 5)) this.views[i].flash = Math.max(this.views[i].flash, this.calm ? .16 : .38); // geschützt: blinkt hell
+      const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show, f.form > 0);
       if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);
       if (f.state === 'broken') this.fx.dizzy(this.views[i].nodes.hd.localToWorld(this.v.set(0, .06, 0)), this.time);
       if (f.state === 'attack' && MOVES[f.move].fx && f.sf < MOVES[f.move].start + 8) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el]; this.fx.glow(p.x, p.y, p.z, f.sf > 12 ? .8 : .5, el.color); this.aura(i, f, 1.8); }
@@ -455,6 +467,7 @@ export class View {
     if (puff) s.f.forEach((f, i) => { if (f.flying && f.y > .1 && !this.menu) for (const n of ['al', 'ar']) { const p = this.views[i].nodes[n].getWorldPosition(this.v); flyFx(this.fx, f.el, ELEMENTS[f.el], p.x, p.y - .06, p.z, i + n); } });
     if (puff && !this.menu) s.f.forEach((f, i) => { const el = ELEMENTS[f.el]; if (f.state === 'attack' && f.move === 'rush' && f.sf > 3 && f.sf < MOVES.rush.start + MOVES.rush.active + 3) rushFx(this.fx, f.el, el, pos[i].x, pos[i].y, pos[i].z, f.fx, f.fz, i); if (f.state === 'attack' && f.move === 'quake' && f.sf < MOVES.quake.start || f.state === 'shoot' && f.shot === 'blast' && f.sf > 6 && f.sf < SHOTS.blast.at) { const p = this.views[i].limbPosition('handR', this.v); this.fx.en.ball('ladung' + i, f.el, p.x, p.y, p.z, .1 + Math.max(0, f.sf) * .009); this.fx.glow(p.x, p.y, p.z, .7 + Math.max(0, f.sf) * .04, el.color, .05, 2); } });
     if (puff) for (const q of s.duel ? [s.duel] : s.duels) this.beams(s, q);
+    if (puff) s.f.forEach((f, i) => { if (f.brand > 0 && f.hp > 0 && !this.menu && Math.random() < .6) { const p = this.views[i].root.position, a = Math.random() * 6.3; this.fx.spawn('fire', { x: p.x + Math.cos(a) * .2, y: f.y + .3 + Math.random() * 1.1, z: p.z + Math.sin(a) * .2, vy: 1.1, size: .2, grow: -.3, life: .3, aspect: .7, depth: true, order: 3 }); } });
     if (puff) s.f.forEach((f, i) => { if (f.rage > 0 && f.hp > 0 && !this.menu) { const p = this.views[i].root.position, a = Math.random() * 6.3; this.fx.spawn('fire', { x: p.x + Math.cos(a) * .3, y: f.y + .1 + Math.random() * 1.2, z: p.z + Math.sin(a) * .3, vy: 1.6, size: .3, grow: -.4, life: .32, aspect: .7, depth: true, order: 3, color: '#ff6a5a' }); } });
     if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], this.blade(i, f.weapon), f.state === 'attack' && f.sf > 3 && f.sf < 22, f.state === 'attack' && f.surge > 0 && f.sf < MOVES[f.move].start + 8); } });
     if (!this.menu && !mine && s.stop <= 0 && (this.skidT += animDt) > .05) { this.skidT = 0; for (const f of s.f) if (['hit', 'bstun'].includes(f.state) && f.y <= 0 && Math.hypot(f.vx, f.vz) > .022) this.fx.skid(f.x, f.z, f.vx, f.vz); }
@@ -468,8 +481,8 @@ export class View {
     if (four && !this.menu) { let far = 0; if (!this.ruhig) s.f.forEach((f, i) => { if (f.hp > 0 && (!s.q?.welt || Math.hypot(pos[i].x - A.x, pos[i].z - A.z) < 7) && !(s.r && Math.hypot(pos[i].x - A.x, pos[i].z - A.z) > 5)) far = Math.max(far, Math.abs((pos[i].x - this.cx) * this.fx.rx + (pos[i].z - this.cz) * this.fx.rz)); }); want = Math.max(want, Math.min(riese ? 15 : 11.5, (2 * far + 1.4) / (2 * tan * this.cam.aspect))); if (!mine && s.cines.length) want = Math.min(12.5, want * 1.18); } // die anderen beiden möglichst mit ins Bild
     if (this.low) want = want * 1.3; if (this.ruhig) want = 8.6; this.weitsicht = (this.weitsicht || 0) + ((this.ruhig ? 1 : 0) - (this.weitsicht || 0)) * (1 - Math.exp(-dt * 1.6)); // in Ruhe schaut die Kamera höher, damit man die Häuser sieht
     this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
-    this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
-    const d = this.dist * (1 - .07 * this.zoom), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
+    this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = this.calm ? 0 : Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
+    this.nah = (this.nah || 0) + ((K ? slowed ? 1 : .6 : 0) - (this.nah || 0)) * (1 - Math.exp(-dt * (K ? 9 : 4))); const d = this.dist * (1 - .07 * this.zoom - .13 * this.nah), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
     const look = h * (this.low ? .45 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * (riese ? .36 : .1); // Boss-Kampf: höher und weiter weg, damit man die Flächen am Boden sieht
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
     P.set(this.cx + sn * d + cs * sx, look + up + sy, this.cz + cs * d - sn * sx); T.set(this.cx + cs * sx * .5, look + sy, this.cz - sn * sx * .5); if (this.weitsicht > .01) { P.y -= .55 * this.weitsicht; T.y += .75 * this.weitsicht; }

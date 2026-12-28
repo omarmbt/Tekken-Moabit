@@ -21,7 +21,7 @@ export const LICHTER = [LAGER, { x: 113, z: -726, r: 6 }]; // je Kiez ein sicher
 // ---- Die Schatten: Leben und Schaden im Vergleich zu einem Spieler auf Level 0, level = Können des Computers ----
 const nacht = (skin, eye, o) => cleanLook({ skin, eye, hair: '#15100f', smile: 0, aura: 'gift', main: '#1d1830', second: '#3a2a66', ...o });
 export const SCHATTEN = {
-  huscher: { name: 'HUSCHER', el: 'air', waffe: 'faust', hp: .17, dmg: .4, level: 'weak', xp: 10, look: nacht('#4a3f73', '#b98aff', { tall: .3, muscle: .3, broad: .25, fat: .05, style: 'glatze', hat: 'maske', outfit: 'funken', art: 'capoeira' }) },
+  huscher: { name: 'HUSCHER', el: 'bolt', waffe: 'faust', hp: .17, dmg: .4, level: 'weak', xp: 10, look: nacht('#4a3f73', '#b98aff', { tall: .3, muscle: .3, broad: .25, fat: .05, style: 'glatze', hat: 'maske', outfit: 'funken', art: 'capoeira' }) },
   klinge: { name: 'KLINGE', el: 'dark', waffe: 'schwert', hp: .28, dmg: .55, level: 'medium', xp: 18, look: nacht('#3d3a6e', '#7ad0ff', { tall: .6, muscle: .5, broad: .4, style: 'lang', outfit: 'kampfanzug', main: '#16213d', art: 'karate' }) },
   glut: { name: 'GLUT', el: 'fire', waffe: 'faust', hp: .3, dmg: .6, level: 'medium', xp: 18, look: nacht('#5c3350', '#ffb03a', { sex: 'f', tall: .5, muscle: .45, broad: .35, style: 'wild', hair: '#8e1d24', outfit: 'jagd', main: '#4a1626', second: '#b0461f', art: 'taekwondo' }) },
   brocken: { name: 'BROCKEN', el: 'earth', waffe: 'hammer', hp: .55, dmg: .7, level: 'medium', xp: 30, look: nacht('#4b4a63', '#ff5a4a', { tall: 1, muscle: 1, broad: 1, fat: .7, style: 'glatze', beard: 'voll', outfit: 'berserker', main: '#2b2b34', art: 'judo' }) },
@@ -31,7 +31,7 @@ export const SCHATTEN = {
   krallensturm: { name: 'BÖE', el: 'bolt', waffe: 'schwert', hp: 1.25, dmg: .9, level: 'strong', xp: 170, look: nacht('#46608a', '#fff27a', { sex: 'f', tall: .9, muscle: .7, broad: .5, style: 'lang', hair: '#e9e2d6', outfit: 'jagd', main: '#26335c', second: '#8fd0ff', art: 'taekwondo' }) },
   tuersteher: { name: 'TÜRSTEHER', el: 'dark', waffe: 'faust', hp: 1.9, dmg: 1, level: 'strong', xp: 300, look: nacht('#3b2f5c', '#ff3b5a', { tall: 1, muscle: 1, broad: 1, fat: .3, style: 'glatze', beard: 'kurz', hat: 'brille', outfit: 'kampfanzug', main: '#14121c', second: '#14121c', art: 'boxen' }) },
   reif: { name: 'REIF', el: 'water', waffe: 'stab', hp: 1.45, dmg: 1, level: 'strong', xp: 330, look: nacht('#7fa6c4', '#e8fbff', { sex: 'f', tall: .8, muscle: .6, broad: .45, style: 'dutt', hair: '#dff2ff', outfit: 'jagd', main: '#2b4a6a', second: '#bfe6ff', art: 'karate' }) },
-  echo: { name: 'ECHO', el: 'air', waffe: 'schwert', hp: 1.6, dmg: 1.05, level: 'strong', xp: 380, look: nacht('#6a5a3a', '#ffe9a0', { tall: .9, muscle: .75, broad: .7, style: 'lang', hair: '#d8c48a', beard: 'kurz', outfit: 'kampfanzug', main: '#5a4418', second: '#ffd76a', art: 'capoeira' }) },
+  echo: { name: 'ECHO', el: 'dark', waffe: 'schwert', hp: 1.6, dmg: 1.05, level: 'strong', xp: 380, look: nacht('#6a5a3a', '#ffe9a0', { tall: .9, muscle: .75, broad: .7, style: 'lang', hair: '#d8c48a', beard: 'kurz', outfit: 'kampfanzug', main: '#5a4418', second: '#ffd76a', art: 'capoeira' }) },
 };
 // Nuri vom Späti erzählt die Geschichte
 export const NURI = { name: 'NURI', el: 'water', look: cleanLook({ sex: 'f', tall: .35, muscle: .3, broad: .3, fat: .35, skin: '#c98d63', hair: '#3a2418', style: 'dutt', outfit: 'jagd', main: '#12857a', second: '#e6dfd2', smile: 1 }) };
@@ -53,6 +53,15 @@ export const RUDEL = (() => {
   KARTEN.forEach((K, kiez) => { for (const [, ...linien] of K.strassen) for (const l of linien) for (let i = 2; i < l.length; i += 2) { const [a, b, c, d] = l.slice(i - 2, i + 2).map(v => v / 10), n = Math.hypot(c - a, d - b); for (let k = 0; k < n; k += 6) { const p = { x: Math.round(a + (c - a) * k / n), z: Math.round(b + (d - b) * k / n), kiez }; if (p.x > K.x0 + 8 && p.x < K.x1 - 8 && p.z > K.z0 + 8 && p.z < K.z1 - 8 && LICHTER.every(o => weit(p, o) > 26) && BAHN.every(o => weit(p, o) > 20) && weit(p, ANFANG) > 24 && TORE.every(t => weit(p, t) > 16) && L.every(o => weit(p, o) > 52) && !raus({ ...p, y: 0 }, .5)) L.push(p); } } });
   return L.map((p, i) => { const lv = p.kiez ? 11 + Math.min(6, Math.floor(weit(p, LICHTER[p.kiez]) / 70)) : weit(p, ANFANG) < 75 ? 0 : Math.min(9, Math.max(0, Math.floor((weit(p, LAGER) - 40) / 36))), B = BANDEN[Math.min(4, Math.floor(lv / 2))]; return { ...p, lv, wer: B[i % B.length] }; });
 })();
+
+// Starke Gegner, die frei durch die Straßen laufen: immer dieselbe Runde (weg = Ecken in Metern), von weitem zu sehen. Vorerst die Wächter der Tore, eigene Figuren folgen.
+export const LAEUFER = [
+  { id: 'wurzel', kiez: 0, lv: 6, weg: [-221, -88, -260, -88, -275, -88, -284, -58, -287, -19, -287, -10, -260, 17, -254, 50, -230, 80, -203, 53, -167, 41, -133, 39, -104, 14, -83, -19, -83, -58, -110, -85, -149, -85, -182, -85] },
+  { id: 'asche', kiez: 0, lv: 11, weg: [256, -1, 271, -4, 298, -31, 325, -58, 340, -58, 304, -67, 265, -70, 256, -70, 238, -103, 238, -134, 235, -97, 233, -77, 226, -40, 226, -1, 227, 26] },
+  { id: 'reif', kiez: 1, lv: 16, weg: [-200, -511, -170, -514, -152, -529, -128, -535, -101, -562, -92, -583, -86, -604, -62, -634, -62, -640, -41, -670, -14, -697, -8, -736, -8, -757, 26, -761, 34, -724, 55, -694, 55, -691, 79, -661, 79, -622, 79, -589, 88, -550, 106, -532, 106, -523, 112, -484, 112, -457, 91, -469, 55, -475, 16, -475, -2, -478, -35, -499, -74, -499, -113, -502, -152, -502, -191, -502, -230, -502, -236, -502, -239, -501] },
+  { id: 'echo', kiez: 1, lv: 21, weg: [-158, -868, -143, -868, -107, -883, -71, -895, -41, -898, -15, -898, -23, -880, -29, -853, -29, -814, -32, -786, -62, -808, -101, -808, -140, -808, -179, -808, -185, -808, -224, -811, -197, -838, -187, -844] },
+].map(o => { const p = o.weg, l = []; let sum = 0; for (let i = 0; i < p.length; i += 2) { l.push(sum); const j = (i + 2) % p.length; sum += Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]); } return { ...o, l, sum }; });
+export const runde = (o, m) => { m %= o.sum; let i = o.l.length - 1; while (o.l[i] > m) i--; const a = i * 2, b = (a + 2) % o.weg.length, u = (m - o.l[i]) / ((o.l[i + 1] ?? o.sum) - o.l[i] || 1); return { x: o.weg[a] + (o.weg[b] - o.weg[a]) * u, z: o.weg[a + 1] + (o.weg[b + 1] - o.weg[a + 1]) * u }; }; // Ort nach m Metern
 
 // ---- Geschichte, Kapitel 1. Jede Stufe hat ein Ziel. sagt = was Nuri (oder wer sonst) sagt, wenn die Stufe beginnt. ----
 // art: geh (zum Lager), kiez (jemand kommt in diesem Kiez an), jagd (n Schatten vertreiben), tor (Tor nr schließen), licht (n Licht zusammen gesammelt), ende

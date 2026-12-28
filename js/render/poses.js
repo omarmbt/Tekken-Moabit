@@ -1,7 +1,8 @@
 // Körperhaltungen und Bewegungsabläufe. Winkel in Grad je Gelenk als [x, y, z].
 // z hebt Arme und Beine nach vorn, Knie beugen mit negativem z, Oberkörper lehnt mit negativem z nach vorn.
 import { MOVES, SHOTS, FINALES, heavyOf } from '../data/moves.js';
-import { GAG } from '../sim/fight.js';
+import { GAG, FLIP } from '../sim/fight.js';
+import { KONTER, kontMove } from '../sim/konter.js';
 
 const JOINTS = ['pel', 'sp', 'ch', 'hd', 'sl', 'el', 'sr', 'er', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
 export const J = Object.fromEntries(JOINTS.map((n, i) => [n, i * 3]));
@@ -235,12 +236,8 @@ const SCENES = {
     d: [[0, P.hitHigh], [14, P.hitHigh], [48, P.flyA, 'lin'], [78, P.flyB, 'lin'], ...TUMBLE_END] },
   earth: { a: [[0, P.spec1], [10, P.spec1], [18, P.ham0], [21, P.ham0], [26, P.upper0, 'out'], [40, P.upper0], [52, P.raise], [58, P.raise], [62, P.push, 'out'], [68, P.raise], [72, P.raise], [76, P.push, 'out'], [82, P.crouch], [90, P.air], ...HAM],
     d: [[0, P.hitLow], [26, P.hitLow], [34, P.flyHit], [60, P.flyB], [63, P.flyHit], [72, P.flyB], [77, P.flyHit], [88, P.flyB], ...TUMBLE_END] },
-  air: { a: [[0, P.spec1], [12, P.spec1], [24, P.crouch], [36, P.kick0], [44, spinY(P.high1, 360), 'lin'], [58, spinY(P.high1, 720), 'lin'], [72, spinY(P.high1, 1080), 'lin'], [84, spinY(P.air, 1080)], [94, spinY(P.ham0, 1080)], [96, spinY(P.ham0, 1080)], [100, spinY(P.ham1, 1080), 'out'], [112, spinY(P.ham1, 1080)], [126, spinY(P.crouch, 1080)], [152, spinY(P.guard, 1080)]],
-    d: [[0, P.hitHigh], [10, P.hitHigh], [22, spinY(P.zap, 200), 'lin'], [98, spinY(P.float, 1800), 'lin'], [102, spinY(P.flyHit, 1800)], [110, spinY(P.lyingB, 1800)]] },
   bolt: { a: [[0, P.spec1], [14, P.pull], [18, P.dashF], [24, P.cross1, 'out'], [30, P.cross1], [35, P.pull], [40, P.high1, 'out'], [46, P.high1], [51, P.pull], [56, P.cross1, 'out'], [62, P.cross1], [67, P.pull], [72, P.kick1, 'out'], [78, P.guard], [88, P.pull], [96, P.raise, 'out'], [106, P.raise], [110, P.ham1, 'out'], [130, P.ham1], [152, P.guard]],
     d: [[0, P.hitHigh], [22, P.hitHigh], [25, P.zap], [36, P.float], [41, P.zap], [52, P.float], [57, P.zap], [68, P.float], [73, P.zap], [84, P.float], [104, P.zap], [110, P.lying]] },
-  ghost: { a: [[0, P.spec1], [14, P.pull], [30, P.spread], [48, P.spread], [52, P.push, 'out'], [60, P.spread], [66, P.push, 'out'], [74, P.spread], [80, P.push, 'out'], [90, P.spread], ...HAM],
-    d: [[0, P.hitHigh], [16, P.hitHigh], [46, P.float], [51, P.float], [53, P.zap], [64, P.float], [67, P.hitLow], [78, P.float], [81, P.zap], [96, P.float], [101, P.flyHit], [110, P.lyingB]] },
   dark: { a: [[0, P.spec1], [8, P.pull], [40, P.pull], [84, P.ham0], ...HAM],
     d: [[0, P.hitHigh], [14, P.raise], [40, P.raise], [48, P.flyA], [58, P.flyB, 'lin'], [61, P.flyHit], [68, P.flyB], [71, P.flyHit], [78, P.flyB], [81, P.flyHit], [90, P.flyB], ...TUMBLE_END] },
 };
@@ -289,9 +286,9 @@ const FIN_A = {
 const FIN_D = w => { const h = FINALES[w].hits, up = FINALES[w].d.find(k => k[2] > .5)[0], K = [[0, P.hitHigh]]; h.forEach((t, n) => { const air = t > up - 12; K.push([t - 1, air ? P.float : n % 2 ? P.rDreh : P.hitHigh], [t + 2, air ? n % 2 ? P.zap : P.flyHit : n % 2 ? P.rBauch : P.rKopf, 'out']); }); return [...K, [101, P.float], [106, P.flyA, 'lin'], [111, P.lyingB, 'lin']]; };
 const FIN = Object.fromEntries(Object.keys(FIN_A).map(w => [w, { a: FIN_A[w], d: FIN_D(w) }]));
 const scenePose = L => L.fin ? FIN[L.fin] : L.level === 1 ? QUICK : L.level === 3 ? ULTRA : SCENES[L.el];
-const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id]).map(([id, m]) => {
-  const p = m.weapon && WP[m.weapon]?.[m.pose || m.base]; if (!p) return [id, ATTACK[m.base || id](m)];
-  const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon], add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
+const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id] || ATTACK[m.pose]).map(([id, m]) => {
+  const w = m.weapon && WP[m.weapon]?.[m.pose || m.base], p = m.dreh ? (w || wpOf(m.weapon).hook).map((a, i) => tr(a, 0, i ? 360 : 40)) : w || m.base === 'm3' && wpOf(m.weapon).upper; if (!p) return [id, ATTACK[m.base || id](m)];
+  const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon] || HOLD.faust || new Float32Array(SIZE), add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
   const e = add(end); if (p[1][RY] > 200) e[RY] = 360; return [id, strike(p[0], p[1], { base: add(base), end: e, hold: (m.pose || m.base) === 'hook' ? 7 : 3 })(m)];
 }));
 // Sturmangriff, Druckwelle, Fernangriff und der Absprung zum Waffen-Spezial: je Waffe eine eigene Haltung
@@ -468,3 +465,18 @@ export const flipLift = (f, t) => Math.sin(Math.PI * clamp((t - 2) / (f.stun ? 1
 export const sideLift = (f, t) => f.y > 0 ? 0 : f.state === 'attack' && f.move === 'quake' ? Math.sin(Math.PI * clamp((t - 4) / (MOVES.quake.start - 4), 0, 1)) * .55 : f.state === 'shoot' && f.shot === 'blast' ? Math.sin(Math.PI * clamp((t - 2) / 13, 0, 1)) * .55 : 0;
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
 export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airhit: 3, bstun: 3, shoot: 4, fly: 12, jump: 8, down: 7, ko: 7, getup: 6, dash: 6, flip: 4, run: 9, broken: 6, stunt: 5, crew: 10 }[state] ?? 12);
+
+// Konter-Moment (sim/konter.js): Die Kampflogik kennt nur Platz und Takt, hier wird daraus eine gewöhnliche Haltung. So kommen Fauststopp, Waffenspur, Mimik und Trefferreaktion von allein mit.
+// Im Angebot (wait) laufen Ausweichen, Fehlschlag oder Taumeln in Zeitlupe weiter, danach ein Schlag je Tipper.
+const SLOW = .27;
+export function konterPose(q, f, sub, before) {
+  const t = q.t + sub, K = KONTER, mine = f.state === 'kontA', as = (state, sf, more) => ({ ...f, state, sf, tell: 0, ...more });
+  if (!mine) { // der Gekonterte
+    const last = q.p === 'hit' && q.t >= K.blow ? t - K.blow : q.p === 'end' ? 4 + t : q.p === 'hit' && q.n > 1 ? 3 + t : -1; if (last >= 0) return as('hit', last, { stun: q.p === 'end' ? 40 : 24 });
+    const u = q.p === 'wait' ? t * SLOW : 12 + (q.p === 'hit' ? K.slip + t : t) * .6; return q.mv ? as('attack', q.sf + u, { move: q.mv, connected: false, lag: 40 }) : as('hit', 2 + u, { stun: 40 });
+  }
+  if (q.p === 'wait') return q.kind === 'evade' ? as('flip', Math.min(FLIP.free + 2, q.as + t * SLOW)) : as('block', t);
+  if (q.p === 'slip') return as('dash', t, { vx: f.x - before.x, vz: f.z - before.z });
+  const at = q.p === 'end' ? K.wind : K.blow, move = kontMove(f.weapon, q.p === 'end' ? 0 : q.n), m = MOVES[move], run = q.p === 'end' ? .95 : .62;
+  return as('attack', t < at ? m.start + 1 - (at - t) / at * m.start * run : m.start + 1 + (t - at) * (q.p === 'end' ? .8 : .5), { move, connected: t >= at, lag: 0 });
+}

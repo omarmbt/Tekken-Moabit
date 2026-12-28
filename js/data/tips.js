@@ -1,6 +1,9 @@
 // Kurze Tipps für Training und Warteraum. k = Tasten wie in COMBOS (moves.js), dazu 'stick' für den Joystick. t = Text, höchstens 75 Zeichen, leichte Sprache.
 // Ändert sich die Bedienung, bitte hier mit ändern. Ein Test prüft Tasten und Länge.
 export const TIPS = [
+  { k: [], t: 'Treffen und Einstecken füllen die Leiste. Voll? Dann verwandelst du dich.' },
+  { k: [], t: 'Feuer brennt nach, Erde schützt, Dunkelheit klaut Energie.' },
+  { k: [], t: 'Unter „Fähigkeiten“ steht, was dir zur nächsten Technik fehlt.' },
   { k: ['punch', 'punch', 'punch'], t: 'Drück erst weiter, wenn der letzte Schlag trifft. So reißt die Folge nicht ab.' },
   { k: ['punch', 'punch', 'kick'], t: 'Zwei Schläge, dann der harte Kick zum Kopf.' },
   { k: ['kick', 'kick', 'jump', 'kick'], t: 'Tornado: Spring direkt nach dem zweiten Kick ab.' },
@@ -29,7 +32,9 @@ export const TIPS = [
   { k: ['special+ab'], t: 'Kiez-Rumble: Steht ihr dicht zusammen, räumt die Druckwelle auf.' },
   { k: ['jump'], t: 'Kommt eine Druckwelle, spring drüber. Block hilft auch.' },
   { k: ['special'], t: 'Dose geholt? Tipp Spezial: So kommt der stärkste Angriff deiner Waffe.' },
-  { k: ['jump+auf'], t: 'Im Flug: Zieh den Daumen auf Sprung hoch oder runter für die Höhe.' },
+  { k: ['jump'], t: 'Im Flug: Halten steigt, Daumen runterziehen sinkt, loslassen bleibt oben.' },
+  { k: ['dodge', 'punch'], t: 'Ganz knapp ausgewichen? Tipp sofort Schlag, so schnell du kannst.' },
+  { k: ['stick', 'dodge'], t: 'Joystick zur Seite und Ausweichen: Du springst an ihm vorbei.' },
   { k: ['jump'], t: 'Du fliegst und willst landen? Tipp kurz auf Sprung.' },
   { k: ['ki'], t: 'Ki-Bomben stören einen Gegner, der weit weg steht.' },
   { k: ['jump', 'jump'], t: 'Zweimal Sprung ist ein Doppelsprung. So kommst du über den Gegner.' },

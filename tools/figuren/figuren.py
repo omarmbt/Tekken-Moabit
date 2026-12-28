@@ -1,5 +1,6 @@
 # Bausteine für den Figuren-Baukasten. Jede Gruppe (Kopf, Frisur, Outfit, ...) wird eine eigene Datei: assets/figuren/<m|f|w>/<gruppe>.bin
 # Maße in Metern, x = vorn, y = oben, z = rechts. Gebaut in T-Haltung, Gelenke wie in js/render/fighter.js.
+import gzip
 import sys, json, struct, os, zlib
 import numpy as np
 from sdf import *
@@ -214,5 +215,5 @@ class Figure:
             head = json.dumps(dict(n=len(V), t=len(T), lo=lo.round(6).tolist(), sc=sc.tolist())).encode(); head += b' ' * (-len(head) % 4)
             buf = [np.round((V - lo) / sc).astype('<u2'), np.round(N * 127).astype('i1'), np.round(C * 255).astype('u1'), np.round(M).astype('u1'), I.astype('u1'), W.astype('u1')]
             pad4 = lambda a: np.concatenate([a, np.zeros((len(a), 1), a.dtype)], 1); data = struct.pack('<I', len(head)) + head + b''.join(pad4(a).tobytes() if a.shape[1] == 3 else a.tobytes() for a in buf) + T.astype('<u2' if len(V) < 65536 else '<u4').tobytes()
-            os.makedirs(os.path.join(OUT, folder), exist_ok=True); open(os.path.join(OUT, folder, grp + '.bin'), 'wb').write(data); total += len(zlib.compress(data)); print(f'{folder}/{grp:12} {len(T):6} Dreiecke {len(zlib.compress(data)) // 1024:4} KB')
+            os.makedirs(os.path.join(OUT, folder), exist_ok=True); open(os.path.join(OUT, folder, grp + '.bin'), 'wb').write(gzip.compress(data, 9, mtime=0)); total += len(zlib.compress(data)); print(f'{folder}/{grp:12} {len(T):6} Dreiecke {len(zlib.compress(data)) // 1024:4} KB')
         json.dump(dict(names=names, joints={k: [p, list(q)] for k, (p, q) in s.joints.items()}, bind=s.bind), open(os.path.join(OUT, folder, 'gelenke.json'), 'w')); print(folder, 'zusammen', total // 1024, 'KB')

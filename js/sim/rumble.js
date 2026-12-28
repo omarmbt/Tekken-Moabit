@@ -28,7 +28,7 @@ export function createRumble({ team, seed = 1, skip = [], buff = {}, ...o }) {
 }
 function put(s, i, b, at) { const p = s.r.board[b], f = newFighter(p, 1, 2, at), d = Math.sqrt(at[0] * at[0] + at[1] * at[1]) || 1; if (!p.man && s.r.who[i] !== undefined) { s.r.board[s.r.who[i]].took += s.st[i].took; s.st[i].took = 0; } s.r.who[i] = b; f.fx = r6(-at[0] / d); f.fz = r6(-at[1] / d); f.tg = (i + 1) % s.f.length; s.f[i] = Object.assign(f, { cpu: !p.man, out: false, gone: false, hold: 0 }); }
 function enter(s) { // neue Runde: alle im Kreis, jede Runde an einer anderen Stelle
-  const r = s.r, m = s.f.length; r.t = 0; r.zone = RUMBLE.wide; r.left = r.total - m; r.last = -1; r.next = r.board.map((_, b) => b).slice(r.n); s.phase = 'intro'; s.pt = 0; s.stop = 0; s.shots = []; s.item = s.arm = null; s.itemT = 420; s.armT = 260; s.cines = []; s.duels = [];
+  const r = s.r, m = s.f.length; r.t = 0; r.zone = RUMBLE.wide; r.left = r.total - m; r.last = -1; r.next = r.board.map((_, b) => b).slice(r.n); s.phase = 'intro'; s.pt = 0; s.stop = 0; s.shots = []; s.item = s.arm = null; s.itemT = 420; s.armT = 260; s.cines = []; s.duels = []; s.konter = [];
   for (const b of r.board) b.place = 0; const turn = Math.floor(random(s) * m);
   for (let i = 0; i < m; i++) { const [x, z] = around((i * (m % 3 ? 3 : 5) + turn) % m, m); put(s, i, i < r.n ? i : r.next.shift(), [r6(x * 5.4), r6(z * 4)]); }
 }
@@ -47,7 +47,7 @@ function zoneStep(s) {
   const r = s.r; if (r.left && r.t < RUMBLE.wait) { r.calm0 = r.t; return; } if (r.t === 1) r.calm0 = 0; const u = r.t - (r.calm0 || 0) - RUMBLE.calm[r.tempo]; if (u < 0) return;
   if (u === 0) s.events.push({ type: 'zone' }); r.zone = u >= RUMBLE.shrink ? RUMBLE.small : r6(RUMBLE.wide + (RUMBLE.small - RUMBLE.wide) * u / RUMBLE.shrink); const all = u >= RUMBLE.shrink + RUMBLE.final; if (u === RUMBLE.shrink + RUMBLE.final) s.events.push({ type: 'zone', final: true });
   if (r.t % 30 === 0) s.f.forEach((f, i) => { // draußen brennt es, nie der letzte Treffer gegen jemanden, der gerade in einer Szene steckt
-    if (f.hp <= 0 || !all && !outside(s, f) || ['cineA', 'cineD', 'duel', 'held'].includes(f.state)) return; f.hp = Math.max(0, f.hp - Math.round(f.maxHp * RUMBLE.burn)); s.events.push({ type: 'burn', who: i }); if (f.hp <= 0) { f.move = null; f.buf = null; f.flying = false; f.y = Math.max(f.y, .001); f.vy = .06; set(f, 'airhit'); }
+    if (f.hp <= 0 || !all && !outside(s, f) || ['cineA', 'cineD', 'kontA', 'kontD', 'duel', 'held'].includes(f.state)) return; f.hp = Math.max(0, f.hp - Math.round(f.maxHp * RUMBLE.burn)); s.events.push({ type: 'burn', who: i }); if (f.hp <= 0) { f.move = null; f.buf = null; f.flying = false; f.y = Math.max(f.y, .001); f.vy = .06; set(f, 'airhit'); }
   });
 }
 export function rumbleStep(s) { // einmal je Schritt, ganz am Ende
@@ -63,7 +63,7 @@ export function rumbleStep(s) { // einmal je Schritt, ganz am Ende
   const up = s.f.map((f, i) => i).filter(i => s.f[i].hp > 0), men = up.some(i => !s.f[i].cpu), lying = f => f.state === 'ko' && f.sf >= RUMBLE.out;
   if (up.length < 2 && !r.left) { finish(s, up.length ? up[0] : -1); return; }
   // Kein Mensch mehr dabei: niemand soll Computern beim Kämpfen zusehen müssen. Es gewinnt, wer am meisten Leben hat.
-  if (r.n && !men && s.f.every((f, i) => i >= r.n || lying(f)) && !s.cines.length && !s.duels.length) { finish(s, up.reduce((b, i) => b < 0 || s.f[i].hp / s.f[i].maxHp > s.f[b].hp / s.f[b].maxHp ? i : b, -1)); return; }
+  if (r.n && !men && s.f.every((f, i) => i >= r.n || lying(f)) && !s.cines.length && !s.duels.length && !s.konter.length) { finish(s, up.reduce((b, i) => b < 0 || s.f[i].hp / s.f[i].maxHp > s.f[b].hp / s.f[b].maxHp ? i : b, -1)); return; }
   s.f.forEach((f, i) => {
     if (f.out || !lying(f)) return; if (!f.cpu || !r.left) { f.out = true; return; }
     r.next.push(r.who[i]); r.left--; let at = null, best = -1; for (let k = 0; k < 8; k++) { const [x, z] = around(k, 8), p = [r6(x * 7.6), r6(z * 5.4)], d = s.f.reduce((m, o) => o.hp > 0 ? Math.min(m, (o.x - p[0]) * (o.x - p[0]) + (o.z - p[1]) * (o.z - p[1])) : m, 99); if (d > best) { best = d; at = p; } }
