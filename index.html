@@ -12,61 +12,64 @@
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Tekken-Moabit">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=5.21">
+<link rel="stylesheet" href="style.css?v=5.22">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/elements.js": "./js/data/elements.js?v=5.21",
-  "./js/data/extras.js": "./js/data/extras.js?v=5.21",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=5.21",
-  "./js/data/looks.js": "./js/data/looks.js?v=5.21",
-  "./js/data/moves.js": "./js/data/moves.js?v=5.21",
-  "./js/data/power.js": "./js/data/power.js?v=5.21",
-  "./js/data/profile.js": "./js/data/profile.js?v=5.21",
-  "./js/main.js": "./js/main.js?v=5.21",
-  "./js/net/bracket.js": "./js/net/bracket.js?v=5.21",
-  "./js/net/gymbots.js": "./js/net/gymbots.js?v=5.21",
-  "./js/net/konto.js": "./js/net/konto.js?v=5.21",
-  "./js/net/link.js": "./js/net/link.js?v=5.21",
-  "./js/net/nostr.js": "./js/net/nostr.js?v=5.21",
-  "./js/net/rollback.js": "./js/net/rollback.js?v=5.21",
-  "./js/net/room.js": "./js/net/room.js?v=5.21",
-  "./js/render/arena.js": "./js/render/arena.js?v=5.21",
-  "./js/render/bag.js": "./js/render/bag.js?v=5.21",
-  "./js/render/boxer.js": "./js/render/boxer.js?v=5.21",
-  "./js/render/build.js": "./js/render/build.js?v=5.21",
-  "./js/render/crater.js": "./js/render/crater.js?v=5.21",
-  "./js/render/crowd.js": "./js/render/crowd.js?v=5.21",
-  "./js/render/decor.js": "./js/render/decor.js?v=5.21",
-  "./js/render/energy.js": "./js/render/energy.js?v=5.21",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=5.21",
-  "./js/render/fx.js": "./js/render/fx.js?v=5.21",
-  "./js/render/impact.js": "./js/render/impact.js?v=5.21",
-  "./js/render/model.js": "./js/render/model.js?v=5.21",
-  "./js/render/motion.js": "./js/render/motion.js?v=5.21",
-  "./js/render/poses.js": "./js/render/poses.js?v=5.21",
-  "./js/render/ragdoll.js": "./js/render/ragdoll.js?v=5.21",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=5.21",
-  "./js/render/view.js": "./js/render/view.js?v=5.21",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.21",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=5.21",
-  "./js/sim/mission.js": "./js/sim/mission.js?v=5.21",
-  "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.21",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=5.21",
-  "./js/ui/coach.js": "./js/ui/coach.js?v=5.21",
-  "./js/ui/editor.js": "./js/ui/editor.js?v=5.21",
-  "./js/ui/freunde.js": "./js/ui/freunde.js?v=5.21",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=5.21",
-  "./js/ui/input.js": "./js/ui/input.js?v=5.21",
-  "./js/ui/lobby.js": "./js/ui/lobby.js?v=5.21",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=5.21",
-  "./js/ui/minispiele.js": "./js/ui/minispiele.js?v=5.21",
-  "./js/ui/replay.js": "./js/ui/replay.js?v=5.21",
-  "./js/ui/settings.js": "./js/ui/settings.js?v=5.21",
-  "./js/ui/shop.js": "./js/ui/shop.js?v=5.21",
-  "./js/ui/staerke.js": "./js/ui/staerke.js?v=5.21"
+  "./js/data/elements.js": "./js/data/elements.js?v=5.22",
+  "./js/data/extras.js": "./js/data/extras.js?v=5.22",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=5.22",
+  "./js/data/looks.js": "./js/data/looks.js?v=5.22",
+  "./js/data/moves.js": "./js/data/moves.js?v=5.22",
+  "./js/data/power.js": "./js/data/power.js?v=5.22",
+  "./js/data/profile.js": "./js/data/profile.js?v=5.22",
+  "./js/data/tips.js": "./js/data/tips.js?v=5.22",
+  "./js/main.js": "./js/main.js?v=5.22",
+  "./js/net/bracket.js": "./js/net/bracket.js?v=5.22",
+  "./js/net/gymbots.js": "./js/net/gymbots.js?v=5.22",
+  "./js/net/konto.js": "./js/net/konto.js?v=5.22",
+  "./js/net/link.js": "./js/net/link.js?v=5.22",
+  "./js/net/nostr.js": "./js/net/nostr.js?v=5.22",
+  "./js/net/rollback.js": "./js/net/rollback.js?v=5.22",
+  "./js/net/room.js": "./js/net/room.js?v=5.22",
+  "./js/render/arena.js": "./js/render/arena.js?v=5.22",
+  "./js/render/bag.js": "./js/render/bag.js?v=5.22",
+  "./js/render/boxer.js": "./js/render/boxer.js?v=5.22",
+  "./js/render/build.js": "./js/render/build.js?v=5.22",
+  "./js/render/crater.js": "./js/render/crater.js?v=5.22",
+  "./js/render/crowd.js": "./js/render/crowd.js?v=5.22",
+  "./js/render/decor.js": "./js/render/decor.js?v=5.22",
+  "./js/render/energy.js": "./js/render/energy.js?v=5.22",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=5.22",
+  "./js/render/fx.js": "./js/render/fx.js?v=5.22",
+  "./js/render/impact.js": "./js/render/impact.js?v=5.22",
+  "./js/render/model.js": "./js/render/model.js?v=5.22",
+  "./js/render/motion.js": "./js/render/motion.js?v=5.22",
+  "./js/render/poses.js": "./js/render/poses.js?v=5.22",
+  "./js/render/ragdoll.js": "./js/render/ragdoll.js?v=5.22",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=5.22",
+  "./js/render/view.js": "./js/render/view.js?v=5.22",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.22",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=5.22",
+  "./js/sim/mission.js": "./js/sim/mission.js?v=5.22",
+  "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.22",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=5.22",
+  "./js/ui/coach.js": "./js/ui/coach.js?v=5.22",
+  "./js/ui/editor.js": "./js/ui/editor.js?v=5.22",
+  "./js/ui/freunde.js": "./js/ui/freunde.js?v=5.22",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=5.22",
+  "./js/ui/input.js": "./js/ui/input.js?v=5.22",
+  "./js/ui/lobby.js": "./js/ui/lobby.js?v=5.22",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=5.22",
+  "./js/ui/minispiele.js": "./js/ui/minispiele.js?v=5.22",
+  "./js/ui/music.js": "./js/ui/music.js?v=5.22",
+  "./js/ui/replay.js": "./js/ui/replay.js?v=5.22",
+  "./js/ui/settings.js": "./js/ui/settings.js?v=5.22",
+  "./js/ui/shop.js": "./js/ui/shop.js?v=5.22",
+  "./js/ui/staerke.js": "./js/ui/staerke.js?v=5.22",
+  "./js/ui/tips.js": "./js/ui/tips.js?v=5.22"
  }
 }
 </script>
@@ -90,7 +93,7 @@
 </div>
 
 <div id="coach" hidden><div class="ctop"><b id="cname"></b><span id="cprog"></span></div><div id="ckeys"></div><p id="ctext"></p><button id="cdemo" type="button">Zeig es mir</button><button id="cnext" type="button">Nächste Übung</button></div>
-<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button></div>
+<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button><p id="gtip" class="tip" hidden></p></div>
 <div id="mission"><b id="mname"></b><span id="minfo"></span></div>
 <div id="mates"></div>
 <div id="fade"></div>
@@ -120,9 +123,9 @@
   <div id="zoom" hidden><button type="button" data-zoom="ganz">Ganz</button><button type="button" data-zoom="gesicht">Gesicht</button><button type="button" data-zoom="koerper">Körper</button><button type="button" data-zoom="beine">Beine</button></div>
   <button id="update" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg><span id="updatetext">Aktualisieren</span></button>
   <section class="screen" id="m-start">
-    <h1><img src="assets/titel.webp?v=5.21" width="1050" height="602" alt="Tekken-Moabit"></h1>
+    <h1><img src="assets/titel.webp?v=5.22" width="1050" height="602" alt="Tekken-Moabit"></h1>
     <button class="big" type="button" id="begin">Tippe auf Start</button>
-    <p class="ver">Version <span id="ver">5.21</span></p>
+    <p class="ver">Version <span id="ver">5.22</span></p>
   </section>
 
   <section class="screen" id="m-title" hidden>
@@ -269,6 +272,7 @@
 
   <section class="screen" id="m-lobby" hidden>
     <div class="lhead"><h2>Raum <span id="lcode"></span></h2><button class="big" type="button" id="lshare" data-i="🔗">Link teilen</button><button type="button" class="back" id="lleave" data-i="🚪">Verlassen</button></div>
+    <p id="ltip" class="tip" hidden></p>
     <div class="lgrid">
       <div><h3 data-i="🎮">Spieler <small id="lnum"></small></h3><ul id="lplayers"></ul><div id="lfriends" hidden><span data-i="👥">Einladen</span><div class="chips" id="lfchips"></div></div><div id="ltree" hidden></div><p class="hint" id="linfo" role="status"></p><div class="chips emotes"></div></div>
       <div><h3 data-i="📍">Arena <small id="lwho"></small></h3><div class="places" id="larena"></div><div class="sets"><button type="button" id="lmode"></button><button type="button" id="lbots" hidden></button><button type="button" id="larms"></button><button type="button" id="litems"></button><button type="button" id="lrules"></button><button type="button" id="lfair"></button></div></div>
@@ -368,6 +372,6 @@
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=5.21"></script>
+<script type="module" src="js/main.js?v=5.22"></script>
 </body>
 </html>

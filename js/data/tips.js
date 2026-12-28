@@ -1,0 +1,28 @@
+// Kurze Tipps für Training und Warteraum. k = Tasten wie in COMBOS (moves.js), dazu 'stick' für den Joystick. t = Text, höchstens 75 Zeichen, leichte Sprache.
+// Ändert sich die Bedienung, bitte hier mit ändern. Ein Test prüft Tasten und Länge.
+export const TIPS = [
+  { k: ['punch', 'punch', 'punch'], t: 'Drück erst weiter, wenn der letzte Schlag trifft. So reißt die Folge nicht ab.' },
+  { k: ['punch', 'punch', 'kick'], t: 'Zwei Schläge, dann der harte Kick zum Kopf.' },
+  { k: ['kick', 'kick', 'jump', 'kick'], t: 'Tornado: Spring direkt nach dem zweiten Kick ab.' },
+  { k: ['punch', 'kick', 'punch'], t: 'Schleudert den Gegner hoch. Schlag in der Luft gleich weiter.' },
+  { k: ['kick', 'punch', 'kick'], t: 'Unten, Mitte, oben: schwer zu blocken.' },
+  { k: ['punch', 'punch', 'special'], t: 'Spezial am Ende einer Folge macht mehr Schaden.' },
+  { k: ['runter+kick'], t: 'Der Feger zieht dem Gegner die Beine weg.' },
+  { k: ['runter+punch'], t: 'Der Aufwärtshaken hebt den Gegner in die Luft.' },
+  { k: ['hoch+kick'], t: 'Der Axtkick zerrt doppelt am Block. Gut, wenn einer nur blockt.' },
+  { k: ['vor+kick'], t: 'Der Stoßkick reicht weit. Halte damit Abstand.' },
+  { k: ['vor+punch'], t: 'Der Ellbogen bringt dich schnell an den Gegner heran.' },
+  { k: ['zurueck+punch'], t: 'Die Rückfaust trifft auch den, der zur Seite springt.' },
+  { k: ['zurueck+kick'], t: 'Sehr hart, holt aber aus. Nimm ihn, wenn der Gegner taumelt.' },
+  { k: ['block'], t: 'Drück Block erst kurz vor dem Schlag. Dann ist der Gegner wehrlos.' },
+  { k: ['block'], t: 'Halte Block nicht ewig. Dein Arm wird müde und der Block bricht.' },
+  { k: ['dodge'], t: 'Leuchtet Hand oder Fuß rot, weich aus. Blitzt es weiß, reicht Block.' },
+  { k: ['dodge'], t: 'Weich erst im letzten Moment aus. Dann taumelt der Gegner.' },
+  { k: ['punch'], t: 'Will dich einer packen? Ein schneller Schlag stoppt ihn.' },
+  { k: ['punch'], t: 'Der Gegner schlägt daneben? Dann steht er offen. Sofort zuschlagen!' },
+  { k: ['stick', 'stick'], t: 'Tipp zweimal zur Seite: So machst du einen schnellen Schritt.' },
+  { k: ['special'], t: 'Spar deine Energie. Drei volle Stufen machen den größten Schaden.' },
+  { k: ['special'], t: 'Zündet ihr beide Spezial zugleich, tipp so schnell du kannst.' },
+  { k: ['ki'], t: 'Ki-Bomben stören einen Gegner, der weit weg steht.' },
+  { k: ['jump', 'jump'], t: 'Zweimal Sprung ist ein Doppelsprung. So kommst du über den Gegner.' },
+];

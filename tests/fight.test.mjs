@@ -632,3 +632,15 @@ test('Straßenkampf: nach der letzten Welle geht es am Ausgang weiter, am Ende g
 test('Straßenkampf: Computer mit Computer, wie weit kommen sie?', () => {
   const out = []; for (const [n, lv] of [[1, 'strong'], [1, 'boss'], [2, 'medium'], [2, 'strong'], [4, 'medium']]) { let w = 0, st = 0, T = 0; for (let k = 1; k <= 4; k++) { const [s, t] = strasse(n, k * 5, lv); assert.equal(s.phase, 'done', 'hängt: ' + JSON.stringify(s.q)); w += +(s.winner === 0); st += s.q.stage + 1; T += t; } out.push(`${n}x ${lv}: ${w}/4, Straße ${st / 4}, ${Math.round(T / 240)} s`); } console.log('Straßenkampf ' + out.join(' | '));
 });
+
+test('Tipps: kurze Texte, nur Tasten, die es gibt', async () => {
+  const { TIPS } = await import('../js/data/tips.js'), { KEY } = await import('../js/ui/coach.js'); assert.ok(TIPS.length >= 15);
+  for (const q of TIPS) { assert.ok(q.t.length <= 78, q.t); for (const k of q.k) for (const p of k.split('+')) assert.ok(p in KEY, p); }
+});
+test('Musik: jeder Takt ist voll beschrieben, kein Ton läuft über das Stück hinaus', async () => {
+  const { TRACKS } = await import('../js/ui/music.js');
+  for (const T of Object.values(TRACKS)) {
+    assert.equal(T.guitar.length, T.bars); assert.equal(T.drums.length, T.bars); for (const g of T.guitar) for (const [i, l] of g) assert.ok(i + l <= 16);
+    for (const d of T.drums) for (const k of ['k', 's', 'h', 't']) assert.ok(!d[k] || d[k].length === 16, k + d[k]); for (const [bar, L] of T.lead) for (const [i, l] of L) assert.ok(bar * 16 + i + l <= T.bars * 16);
+  }
+});
