@@ -2,7 +2,7 @@
 // Antippen = Anprobe an der Figur links, erst der große Knopf kauft oder zieht an.
 import { EXTRAS } from '../data/extras.js';
 import { FIGHTERS, SLOTS } from '../data/fighters.js';
-import { OPTIONS, DEFAULT_LOOK, cleanLook } from '../data/looks.js';
+import { OPTIONS, DEFAULT_LOOK, cleanLook, fitsSex } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
 import { wallet, owns, buy, store, openGift } from '../data/profile.js';
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
@@ -18,14 +18,14 @@ export class Shop {
   }
   // Wer trägt es? Der gewählte eigene Kämpfer, sonst der erste eigene
   get slot() { const id = this.o.cfg.p1.id; return SLOTS.includes(id) && FIGHTERS[id] ? id : SLOTS.find(k => FIGHTERS[k]) || null; }
-  fits(key) { const f = FIGHTERS[this.slot]; return !!f && !(f.look.figur && /^(outfit|hat):/.test(key)); } // der Boxer hat feste Kleidung
+  fits(key) { const f = FIGHTERS[this.slot]; return !!f && !(f.look.figur && /^(outfit|hat):/.test(key)) && fitsSex(...key.split(':'), f.look.sex); } // der Boxer hat feste Kleidung
   screen(name) { clearInterval(this.demo); $('hcoins').textContent = wallet.coins; $('hgift').hidden = !wallet.gifts; if (name === 'shop') this.open(this.tab); }
   open(tab) {
     this.tab = tab; const all = Object.keys(EXTRAS).filter(k => k.startsWith(tab + ':')); this.pick = all.find(k => !owns(k)) || all[0]; $('stabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab)); $('shint').textContent = HINT[tab];
     $('scards').replaceChildren(...all.map(k => this.card(k))); this.o.zoom(tab === 'hat' ? 'gesicht' : 'ganz'); this.draw(); this.show();
   }
   base() { const f = FIGHTERS[this.slot || this.o.cfg.p1.id]; return f.look.figur && (this.tab === 'outfit' || this.tab === 'hat') ? DEFAULT_LOOK : f.look; }
-  look(key) { const [k, v] = key.split(':'); return cleanLook({ ...this.base(), [k]: v }); }
+  look(key) { const [k, v] = key.split(':'); return cleanLook({ ...this.base(), ...(fitsSex(k, v) ? {} : { sex: 'f' }), ...(EXTRAS[key].set ? { hat: EXTRAS[key].set } : {}), [k]: v }); }
   card(key) {
     const x = EXTRAS[key], b = el('button', 'sc'), i = el('div', 'si', x.icon || ''); b.dataset.key = key; if (x.bg) i.style.background = x.bg;
     if (!x.icon && !x.bg) { const img = el('img'), L = this.look(key), id = JSON.stringify(L); img.alt = ''; i.append(img); if (this.pics.has(id)) img.src = this.pics.get(id); else { img.style.visibility = 'hidden'; this.o.portrait(L).then(src => { this.pics.set(id, src); img.src = src; img.style.visibility = ''; }).catch(() => {}); } }
@@ -36,9 +36,9 @@ export class Shop {
     $('scoins').textContent = $('hcoins').textContent = wallet.coins; $('sgift').hidden = $('hgift').hidden = !wallet.gifts; $('sgift').textContent = wallet.gifts > 1 ? `🎁 ${wallet.gifts} Geschenke öffnen` : '🎁 Geschenk öffnen';
     $('scards').querySelectorAll('button').forEach(b => { const k = b.dataset.key, x = EXTRAS[k], s = b.querySelector('span'); b.setAttribute('aria-pressed', k === this.pick); b.classList.toggle('own', owns(k)); s.className = owns(k) || x.gate ? '' : 'coin'; s.textContent = this.worn(k) ? '✓ an' : owns(k) ? '✓' : x.gate ? '🔒' : x.price; });
     const k = this.pick, x = EXTRAS[k], B = $('sbuy'), I = $('sinfo'), f = FIGHTERS[this.slot]; B.disabled = false; I.textContent = '';
-    if (!owns(k)) { const miss = x.price - wallet.coins; if (x.gate) { B.disabled = true; B.textContent = 'Gesperrt'; I.textContent = `Gibt es für: ${x.info}`; } else if (miss > 0) { B.disabled = true; B.textContent = `Noch ${miss} Taler`; I.textContent = 'Taler gibt es für jeden Kampf, für Aufgaben und in Geschenken.'; } else B.textContent = `Kaufen: ${x.price}`; }
+    if (!owns(k)) { const miss = x.price - wallet.coins; if (x.gate) { B.disabled = true; B.textContent = 'Gesperrt'; I.textContent = `Gibt es für: ${x.info}`; } else if (miss > 0) { B.disabled = true; B.textContent = `Noch ${miss} Taler`; I.textContent = 'Taler gibt es für jeden Kampf, für Aufgaben und in Geschenken.'; } else { B.textContent = `Kaufen: ${x.price}`; if (x.set) I.textContent = 'Mit passender Kopfbedeckung.'; } if (f && !f.look.figur && !this.fits(k)) I.textContent += ' Nur für Kämpferinnen.'; }
     else if (!f) { B.textContent = 'Kämpfer erstellen'; I.textContent = 'Das trägt nur ein eigener Kämpfer.'; }
-    else if (!this.fits(k)) { B.disabled = true; B.textContent = 'Passt nicht'; I.textContent = `${f.name} ist der Boxer, seine Kleidung ist fest.`; }
+    else if (!this.fits(k)) { B.disabled = true; B.textContent = 'Passt nicht'; I.textContent = f.look.figur ? `${f.name} ist der Boxer, seine Kleidung ist fest.` : `Nur für Kämpferinnen. ${f.name} ist ein Mann.`; }
     else { B.textContent = this.worn(k) ? 'Ausziehen' : 'Anziehen'; I.textContent = `Für ${f.name}`; if (['pose', 'aura', 'spark'].includes(this.tab)) B.textContent = this.worn(k) ? 'Ausschalten' : 'Benutzen'; }
   }
   show() { // Anprobe
@@ -49,7 +49,7 @@ export class Shop {
     const k = this.pick; if (!owns(k)) { if (!buy(k)) return; this.o.sound.play({ type: 'level' }); if (this.fits(k)) this.wear(k); this.draw(); return; }
     if (!this.slot) { this.o.edit(SLOTS[0]); return; } if (!this.fits(k)) return; this.o.sound.play({ type: 'ui' }); this.wear(k, this.worn(k)); this.draw();
   }
-  wear(key, off) { const [k, v] = key.split(':'), id = this.slot; if (!this.fits(key)) return; FIGHTERS[id].look = cleanLook({ ...FIGHTERS[id].look, [k]: off ? DEFAULT_LOOK[k] : v }); store(); this.o.worn(id); }
+  wear(key, off) { const [k, v] = key.split(':'), id = this.slot; if (!this.fits(key)) return; const L = FIGHTERS[id].look, set = EXTRAS[key].set; FIGHTERS[id].look = cleanLook({ ...L, ...(set && (!off || L.hat === set) ? { hat: off ? '' : set } : {}), [k]: off ? DEFAULT_LOOK[k] : v }); store(); this.o.worn(id); }
 
   // ---- Geschenk: erst wackelt die Kiste, ein Tipp packt aus ----
   gift(level) { if (!wallet.gifts) return; this.got = null; const G = $('gift'); G.hidden = false; G.className = ''; $('gifttitle').textContent = level ? `Level ${level}!` : 'Geschenk'; $('gifttext').textContent = 'Tippe auf die Kiste'; $('giftok').hidden = $('giftwear').hidden = true; $('gifticon').textContent = '🎁'; }

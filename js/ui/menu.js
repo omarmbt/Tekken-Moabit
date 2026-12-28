@@ -113,11 +113,11 @@ export class Menu {
   }
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {
-    const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? 'Hier anfangen: 9 kurze Übungen' : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
+    const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? `Hier anfangen: ${LESSONS.length} kurze Übungen` : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
     $('arcinfo').textContent = wallet.arcade >= ARCADE.length ? 'Durchgespielt' : wallet.arcade ? `${wallet.arcade} von ${ARCADE.length} besiegt` : 'Acht Gegner bis zum Endboss'; document.querySelector('.t1').classList.toggle('first', t === 0);
   }
   drills(box, list, go, keys) { $(box).replaceChildren(...list.map((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('div'); b.type = 'button'; n.textContent = (keys ? '' : i + 1 + '. ') + q.name; if (wallet.learned.includes(q.id)) b.className = 'ok'; b.append(n); if (keys) { k.append(...keyChips(q.keys)); b.append(k); } b.onclick = () => go(i); return b; })); }
-  tutorial() { const n = LESSONS.findIndex(q => !wallet.learned.includes(q.id)), all = n < 0; $('tutlead').textContent = all ? 'Alles gelernt! Du kannst jede Übung wiederholen. Mehr Folgen gibt es im Training.' : 'Neun kurze Übungen, zusammen etwa fünf Minuten. Am Ende gibt es 60 Taler.'; $('tutgo').textContent = all ? 'Von vorn' : n ? 'Weitermachen' : 'Los geht es'; $('tutgo').onclick = () => this.on.lesson(all ? 0 : n); this.drills('tutlist', LESSONS, i => this.on.lesson(i)); }
+  tutorial() { const n = LESSONS.findIndex(q => !wallet.learned.includes(q.id)), all = n < 0; $('tutlead').textContent = all ? 'Alles gelernt! Du kannst jede Übung wiederholen. Mehr Folgen gibt es im Training.' : `${LESSONS.length} kurze Übungen, zusammen etwa sieben Minuten. Am Ende gibt es 60 Taler.`; $('tutgo').textContent = all ? 'Von vorn' : n ? 'Weitermachen' : 'Los geht es'; $('tutgo').onclick = () => this.on.lesson(all ? 0 : n); this.drills('tutlist', LESSONS, i => this.on.lesson(i)); }
   // Arcade: acht Gegner in einer Reihe, geschafft sind die ersten wallet.arcade
   arcade() {
     $('acards').replaceChildren(...ARCADE.map((a, i) => {

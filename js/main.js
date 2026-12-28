@@ -115,7 +115,7 @@ async function start() {
     for (const e of ev) if ((e.type === 'hit' || e.type === 'block') && e.who === 0) { if (s.f[e.to]?.bag) hit += MOVES[e.move] && !MOVES[e.move].energy ? MOVES[e.move].dmg : 0; else if (e.to === 1 && gym.near) room.gymHit(gym.near.id, { move: e.kind ? 'jab' : e.move, fx: f.fx, fz: f.fz }); } // Rekord am Sack: nur Schläge und Tritte zählen
     const ids = new Set(gymPlayers().map(p => p.id)); for (const [id, o] of gym.others) if (!ids.has(id)) gym.others.delete(id); else { o.sf++; if (o.state === 'attack' && o.sf === MOVES[o.move].start) view.swing(s, o.x + o.fx * .8, o.z + o.fz * .8, o.fx, o.fz, 6); }
     // Welcher Mitspieler steht am nächsten? Für ihn steht die Hülle, die Säcke kennt die Kampflogik selbst
-    let best = null, d = 1e9; for (const [id, o] of gym.others) { const q = Math.hypot(o.x - f.x, o.z - f.z) - (gym.near?.id === id ? .3 : 0); if (q < d && !LYING.includes(o.state)) { d = q; best = { id, x: o.x, y: o.y, z: o.z, fx: o.fx, fz: o.fz, block: ['block', 'cblock', 'bstun'].includes(o.state) }; } }
+    let best = null, d = 1e9; for (const [id, o] of gym.others) { const q = Math.hypot(o.x - f.x, o.z - f.z) - (gym.near?.id === id ? .3 : 0); if (q < d && !LYING.includes(o.state)) { d = q; best = { id, x: o.x, y: o.y, z: o.z, fx: o.fx, fz: o.fz, block: ['block', 'bstun'].includes(o.state) }; } }
     gym.near = best; shell(s, best);
     if (room.isHost) gymBots(room); if (++gym.n % 5 === 0) room.gymSend(placeOf(f, sceneOf(s, 0)?.level));
     if (gym.done && gym.rest > 0) { gym.rest--; return; } if (hit && (!gym.t || gym.done)) { gym.t = 1; gym.dmg = 0; gym.done = false; } if (!gym.t || gym.done) return; gym.dmg += hit; gym.t++;

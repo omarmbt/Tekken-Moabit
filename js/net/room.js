@@ -11,7 +11,7 @@ import { MOVES } from '../data/moves.js';
 import { isBot } from './gymbots.js';
 import { createBracket, nextMatch, report } from './bracket.js';
 
-export const GYM_STATES = ['idle', 'walk', 'run', 'crouch', 'block', 'cblock', 'dash', 'jump', 'attack', 'hit', 'airhit', 'down', 'getup', 'bstun', 'fly', 'cineA'];
+export const GYM_STATES = ['idle', 'walk', 'run', 'block', 'dash', 'jump', 'attack', 'hit', 'airhit', 'down', 'getup', 'bstun', 'fly', 'cineA', 'flip'];
 export const MAX_PLAYERS = 8, EMOTES = ['💪 Stark!', '😂 Haha!', '🤝 Respekt!', '😮 Ohaaa!', '😎 Zu einfach!', '🔁 Nochmal!'];
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');

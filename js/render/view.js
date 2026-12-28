@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
-import { MOVES } from '../data/moves.js';
+import { MOVES, warnOf } from '../data/moves.js';
 import { moody, merge, toon, cyl, blob, canvasTexture } from './build.js';
 import { FighterView } from './fighter.js';
 import { BLOOD, loadWeapon } from './model.js';
@@ -159,10 +159,17 @@ export class View {
     else if (e.type === 'jump2') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; this.fx.spawn('puff', { x: f.x + Math.cos(a) * .15, y: f.y + .05, z: f.z + Math.sin(a) * .15, vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, vy: -.6, size: .16, grow: .3, life: .28, color: el.light, depth: true, order: 4 }); } }
     else if (e.type === 'fence') { this.arena.rattle(e.x, e.z, this.blow[e.who] || 8); this.shake = Math.max(this.shake, .05); }
     else if (e.type === 'land') { this.fx.dust(f.x, f.z, e.hard ? 9 : 4); if (e.hard) { if (this.blow[e.who] >= 11) { this.dent(f.x, f.z, 0); this.shake = Math.max(this.shake, .08); } else this.fx.scar(f.x, f.z, 0); this.shake = Math.max(this.shake, .05); } }
-    else if (e.type === 'jump' || e.type === 'dash') this.fx.dust(f.x, f.z, 3);
+    else if (e.type === 'tell') { if (e.warn === 'dodge') this.fx.ring(f.x, f.z, '#ff2a1a', .35, 4.5, .3); }
+    else if (e.type === 'evade') { for (let k = 0; k < 6; k++) this.fx.fog(f.x + (Math.random() - .5) * .5, .3 + k * .22, f.z + (Math.random() - .5) * .5, .34, '#dff4ff', { life: .3, alpha: .4 }); this.fx.ring(f.x, f.z, e.perfect ? '#ffd21f' : '#8fe6ff', .3, e.perfect ? 9 : 5, .35); if (e.perfect) { this.fx.glow(f.x, 1, f.z, 3, '#ffe9a0', .25); this.zoom = 1; } }
+    else if (e.type === 'jump' || e.type === 'dash' || e.type === 'flip') this.fx.dust(f.x, f.z, 3);
   }
   aura(i, f, amount = 1) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'puff', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el]; this.fx.spawn(tex, { x: p.x, y: p.y + .04, z: p.z, vy: .8, size: (tex === 'puff' ? .11 : .2) * amount, grow: -.3, life: .3, aspect: tex === 'fire' || tex === 'water' ? .7 : 1, rot: tex === 'bolt' ? Math.random() * 6 : 0, color: tex === 'puff' ? el.color : undefined, order: 5 }); }
 
+  // Warnzeichen an der Hand oder am Fuß, solange er ausholt: rot = ausweichen, weiß = blocken
+  warn(i, f) {
+    const m = MOVES[f.move], w = warnOf(m); if (!w || f.tell === undefined) return; const u = (f.sf + f.tell) / (m.start + f.tell), red = w === 'dodge', V = this.views[i];
+    if (!red && u < .25) return; for (const n of m.grab ? ['handL', 'handR'] : [m.limb === 'footR' ? 'ar' : m.limb]) { const p = V.limbPosition(n, this.v); this.fx.glow(p.x, p.y, p.z, red ? .75 + u * .55 : .5 * Math.sin(Math.PI * Math.min(1, u)) + .15, red ? '#ff1e10' : '#e8f4ff', .05, 5); if (red) this.fx.glow(p.x, p.y, p.z, .3 + u * .2, '#ff6a50', .05, 5); }
+  }
   // Aura-Teilchen rund um den Körper, passend zum Element
   power(i, f, k = 1) {
     const p = this.views[i].root.position, y = Math.max(0, f.y), a = Math.random() * 6.3, r = .3 + Math.random() * .18, el = ELEMENTS[f.el], tex = { fire: 'fire', water: 'water', bolt: 'bolt', ghost: 'ghost', dark: 'puff', earth: 'puff', air: 'swirl' }[f.el], big = tex === 'ghost' || tex === 'swirl';
@@ -297,6 +304,7 @@ export class View {
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : f, pos[i], s.stop > 0 || still(i) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level);
       if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
+      if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);
       if (f.state === 'broken') this.fx.dizzy(this.views[i].nodes.hd.localToWorld(this.v.set(0, .06, 0)), this.time);
       if (f.state === 'attack' && MOVES[f.move].fx && f.sf < MOVES[f.move].start + 8) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el]; this.fx.glow(p.x, p.y, p.z, f.sf > 12 ? .8 : .5, el.color); this.aura(i, f, 1.8); }
     });

@@ -11,13 +11,13 @@ function decode(buf) {
 }
 
 const HAIR = /^(fade|wild|locken|zopf|pferd|dutt|lang)/;
-const HIDES_TOP = ['cap', 'muetze', 'strohhut', 'hijab'];
+const HIDES_TOP = ['cap', 'muetze', 'strohhut', 'federhut'], COVERS = ['hijab', 'niqab', 'turbanhelm', 'federhelm']; // COVERS: gar keine Haare zu sehen
 // Welche Teile braucht dieses Aussehen? weapon kann vom Kampf vorgegeben sein
 export function partsOf(L, weapon = L.weapon) {
   const p = ['kopf' + L.smile, 'hals', weapon === 'box' ? 'boxhandschuhe' : 'haende', L.outfit];
-  if (['klinge', 'berserker', 'kampfanzug', 'champion'].includes(L.outfit)) p.push('arme');
+  if (['berserker', 'kampfanzug', 'pirat'].includes(L.outfit)) p.push('arme');
   if (L.sex === 'm') { p.push('torso'); if (!p.includes('arme')) p.push('arme'); } // Männer: Haut unter der Kleidung, falls sie oben aufreißt
-  if (L.hat !== 'hijab' && L.style !== 'glatze') {
+  if (!COVERS.includes(L.hat) && L.style !== 'glatze') {
     const top = !HIDES_TOP.includes(L.hat);
     if (L.style === 'locken') { if (top) p.push('locken'); else p.push('fade'); } else p.push(L.style);
     if (top && ['fade', 'wild', 'dutt', 'pferd', 'lang'].includes(L.style)) p.push(L.style + '_oben'); if (['zopf', 'pferd'].includes(L.style)) p.push(L.style + '_hinten');
@@ -79,7 +79,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
       if (head || beard) { // Art des Punkts: 1 Haut, 2 Bart, 5 Mundhöhle
         l.copy(v).applyMatrix4(inv.hd); kind = !beard && p.mat[a + 2] > 4 ? 5 : 1; const h = (o + i) * 4; headA[h] = l.x; headA[h + 1] = l.y; headA[h + 2] = l.z; headA[h + 3] = beard ? 2 : kind; shapeHead(l, L, hv);
       }
-      if (!kind) { const h = (o + i) * 4; headA[h] = v.x; headA[h + 1] = v.y; headA[h + 2] = v.z; headA[h + 3] = code; }
+      if (!kind) { const h = (o + i) * 4; headA[h] = v.x; headA[h + 1] = v.y; headA[h + 2] = v.z; headA[h + 3] = code === 10 && p.mat[a + 3] === 1 ? 12 : code; /* nackte Haut in einem Outfit */ }
       if (arms) { v.applyMatrix4(toWp); q.applyMatrix3(nm); }
       else {
         d.set(0, 0, 0);
@@ -140,7 +140,9 @@ float bump = 0., dr = 0., mm = 1., glo = 1., hairS = 0.;
 if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
   bool metal = vMat.y > .5, cloth = vMat.x > .84; float big = vn(p * 9.), mid = vn(p * 34.), fine = vn(p * 130.);
   float g = dot(col, vec3(.3, .6, .1)); col = mix(vec3(g), col, .80);
-  if (metal) { float grime = smoothstep(.62, .25, vn(p * 19. + 7.)), sc = smoothstep(.965, 1., sin(dot(p, vec3(290., 190., 90.)) + mid * 7.)) * smoothstep(.5, .7, vn(p * 13. + 3.)); bump = (mid * .0016 + fine * .0004) * near; col *= .62 + .55 * big; col = mix(col, vec3(.055, .042, .032), grime * .55); col += sc * .22 * near; dr = grime * .30 + .10; }
+  if (metal) { float grime = smoothstep(.62, .25, vn(p * 19. + 7.)), sc = smoothstep(.965, 1., sin(dot(p, vec3(290., 190., 90.)) + mid * 7.)) * smoothstep(.5, .7, vn(p * 13. + 3.)); bump = (mid * .0016 + fine * .0004) * near; col *= .62 + .55 * big; col = mix(col, vec3(.055, .042, .032), grime * .55); col += sc * .22 * near; dr = grime * .30 + .10;
+    if (vMat.x > .512 && vMat.x < .530) { // Kettenhemd: versetzte Ringe, um den Körper oder den Ärmel gewickelt
+      vec2 u = abs(p.z) > .20 && p.y > 1.32 ? vec2(p.z, atan(p.x, p.y - 1.465) * .065) : vec2(atan(p.z, p.x) * .15, p.y); u *= 88.; u.x += .5 * mod(floor(u.y), 2.); float ri = abs(length(fract(u) - .5) - .36), k = smoothstep(.20, .06, ri); col *= mix(.80, .34 + .95 * k, near); bump = k * .0022 * near; } }
   else if (cloth) { bump = (vn(p * vec3(26., 9., 26.)) * .0045 + fine * .0005) * near; col *= (.46 + .40 * mid + .16 * fine) * (.8 + .3 * big); }
   else { float cr = smoothstep(.045, .0, abs(vn(p * 30.) - .5)) * smoothstep(.45, .7, big); bump = (fine * .0009 + mid * .0012 - cr * .0016) * near; col *= (.62 + .5 * big) * (1. - .5 * cr); dr = .12 - .1 * fine; }
   if (w < 11. && D > .02) {
@@ -214,7 +216,8 @@ const TOON = THREE.ShaderChunk.lights_physical_pars_fragment.replace('float dotN
 // Heller Rand in der Lichtfarbe der Arena, damit sich die Kämpfer vom Hintergrund abheben. Bei einem Treffer blitzt er auf.
 export const RIM = { value: new THREE.Color('#ff9a70') };
 const EDGE = `
-{ float edge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.2), up_r = .35 + .65 * saturate((vec4(normal, 0.) * viewMatrix).y * .7 + .4); totalEmissiveRadiance += uRim * edge * up_r * .55 + vec3(1., .80, .55) * uFlash * (.07 + edge * 1.3); }`;
+{ float nv = dot(normal, normalize(vViewPosition)); if (vMat.x > .84 && vHead.w > 9.5 && vHead.w < 10.5) nv = max(nv, .75 * abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)))); // weiter Stoff verzieht sich stark: echte Fläche zählt, sonst leuchten ganze Bahnen hautfarben
+  float edge = pow(1. - saturate(nv), 3.2), up_r = .35 + .65 * saturate((vec4(normal, 0.) * viewMatrix).y * .7 + .4); totalEmissiveRadiance += uRim * edge * up_r * .55 + vec3(1., .80, .55) * uFlash * (.07 + edge * 1.3); }`;
 export const BLOOD = { value: 1 }; // Schalter in den Einstellungen, gilt für alle Figuren
 // Jede Figur hat ein Bild, auch wenn es nur weiß ist: so teilt sich der Boxer die Programme mit allen anderen. Eigene Programme zu bauen dauert beim ersten Mal viele Sekunden.
 const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.colorSpace = THREE.SRGBColorSpace; WHITE.needsUpdate = true;

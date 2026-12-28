@@ -7,8 +7,8 @@ import { J, SIZE, OX, RY } from './poses.js';
 import { MOVES } from '../data/moves.js';
 
 const DOWN = new THREE.Vector3(0, -1, 0), V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
-const STAND = new Set(['idle', 'walk', 'crouch', 'block', 'cblock', 'bstun', 'hit', 'attack', 'broken', 'shoot', 'duel', 'throwA', 'hero', 'win', 'crouchidle']);
-const LOOK = { idle: .6, walk: .6, crouch: .5, block: .4, attack: .3, shoot: .5, run: .5, duel: .6, throwA: .4 };
+const STAND = new Set(['idle', 'walk', 'block', 'bstun', 'hit', 'attack', 'broken', 'shoot', 'duel', 'throwA', 'hero', 'win', 'crouchidle']);
+const LOOK = { idle: .6, walk: .6, block: .4, attack: .3, shoot: .5, run: .5, duel: .6, throwA: .4 };
 const h = V(), k = V(), a = V(), t = V(), dir = V(), pole = V(), nk = V(), o1 = V(), o2 = V(), q0 = Q(), q1 = Q(), q2 = Q(), q3 = Q(), qa = Q(), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), one = V();
 const LOOKQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -.17, .03)), smooth = u => u * u * (3 - 2 * u);
 

@@ -17,7 +17,7 @@ export class GymBots {
     for (const b of this.list) {
       const st = b.st, f = st.f[0]; let best = null, d = 1e9;
       if (this.act !== 'bag') for (const o of people) { const q = Math.hypot(o.x - f.x, o.z - f.z) - (b.at === o.id ? .8 : 0) + (['airhit', 'down', 'getup', 'cineA'].includes(o.state) ? 3 : 0); if (q < d) { d = q; best = o; } }
-      b.at = best?.id ?? null; shell(st, best && { ...best, block: ['block', 'cblock', 'bstun'].includes(best.state) });
+      b.at = best?.id ?? null; shell(st, best && { ...best, block: ['block', 'bstun'].includes(best.state) });
       const seen = best ? { ...st, f: [f, { ...st.f[1], state: best.state, sf: best.sf, move: best.move }, ...st.f.slice(2)] } : st; // so sieht er auch Angriffe kommen und kann blocken
       step(st, b.pilot.read(seen, 0)); if (best) for (const e of st.events) if ((e.type === 'hit' || e.type === 'block') && e.who === 0 && e.to === 1) hit(best.id, { move: e.kind ? 'jab' : e.move, fx: f.fx, fz: f.fz }, b.id);
     }

@@ -33,7 +33,7 @@ export class Session {
 
   run(out) { // genau einen Schritt rechnen
     const f = this.cur; this.saved.set(f, clone(this.s)); this.saved.delete(f - MAX_AHEAD - 6);
-    const pick = p => { const I = this.inputs[p]; return f < I.length ? I[f] : this.own.has(p) ? 0 : (I[I.length - 1] ?? 0) & ~0x7f0 | (I[I.length - 1] ?? 0) & 0x340; }, v = this.all.map(pick); // geraten: Richtung, Block, Ducken und Sprung bleiben, Schläge nicht
+    const pick = p => { const I = this.inputs[p]; return f < I.length ? I[f] : this.own.has(p) ? 0 : (I[I.length - 1] ?? 0) & ~0x7f0 | (I[I.length - 1] ?? 0) & 0x340; }, v = this.all.map(pick); // geraten: Richtung, Block, Ausweichen und Sprung bleiben, Schläge nicht
     v.forEach((x, p) => { this.used[p][f] = x; }); step(this.s, ...v); this.cur++;
     for (const e of this.s.events) { const k = f + e.type + (e.who ?? '') + (e.move ?? '') + (this.n > 2 ? e.to ?? '' : ''); if (!this.seen.has(k)) { this.seen.add(k); out.push(e); } }
   }

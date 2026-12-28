@@ -1,12 +1,13 @@
 // Start: node --test tests/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createState, step, IN, FIELD, FLY, dirBits } from '../js/sim/fight.js';
+import { createState, step, IN, FIELD, FLY, FLIP, TIRE, dirBits } from '../js/sim/fight.js';
 import { npcController, LEVELS } from '../js/sim/controllers.js';
 import { FIGHTERS } from '../js/data/fighters.js';
 import { cleanLook } from '../js/data/looks.js';
 import * as P from '../js/data/profile.js';
-import { MOVES, CINES } from '../js/data/moves.js';
+import { MOVES, CINES, warnOf, heavyOf } from '../js/data/moves.js';
+import { LESSONS } from '../js/ui/coach.js';
 import { Room } from '../js/net/room.js';
 import * as K from '../js/data/power.js';
 
@@ -18,7 +19,7 @@ function run(s, n, script = [], script2 = []) {
   for (let t = 0; t < n; t++) { step(s, at(script, t), at(script2, t)); ev.push(...s.events); }
   return ev;
 }
-const RIGHT = dirBits(1, 0), LEFT = dirBits(-1, 0), DEEP = dirBits(0, -1);
+const RIGHT = dirBits(1, 0), LEFT = dirBits(-1, 0), DEEP = dirBits(0, -1), LOW = IN.DOWN | DEEP;
 const hits = ev => ev.filter(e => e.type === 'hit').map(e => MOVES[e.move]?.base || e.move);
 
 test('Schlag, Schlag, Schlag ist eine echte Kombo', () => {
@@ -28,7 +29,7 @@ test('Schlag, Schlag, Schlag ist eine echte Kombo', () => {
 test('Schlag, Schlag, Kick', () => assert.deepEqual(hits(run(fresh(), 80, [[2, IN.PUNCH], [14, IN.PUNCH], [32, IN.KICK]])), ['jab', 'cross', 'high']));
 test('Kick, Kick, Kick', () => { const s = fresh(1.2); assert.deepEqual(hits(run(s, 110, [[2, IN.KICK], [16, IN.KICK], [32, IN.KICK]])), ['kick', 'kick2', 'spin']); });
 test('Aufwärtshaken hebt aus, danach Luftkombo', () => {
-  const s = fresh(), ev = run(s, 110, [[0, IN.DUCK, 8], [4, IN.PUNCH], [48, IN.PUNCH], [60, IN.PUNCH]]);
+  const s = fresh(), ev = run(s, 110, [[0, LOW, 8], [4, IN.PUNCH], [48, IN.PUNCH], [60, IN.PUNCH]]);
   assert.equal(hits(ev)[0], 'upper'); assert.ok(s.combo[0].hits >= 2, JSON.stringify(hits(ev)));
 });
 test('Spezial geht nur mit voller Energie', () => { const s = fresh(1.4); assert.deepEqual(hits(run(s, 60, [[2, IN.SPECIAL]])), []); });
@@ -43,16 +44,14 @@ test('Spezial an der Wand, geblockt und als K.o.', () => {
   s = fresh(1.4); s.f[0].energy = 100; s.f[1].hp = 50; const ev = run(s, 400, [[2, IN.SPECIAL]]); assert.equal(ev.filter(e => e.type === 'hit' && e.ko).length, 1); assert.equal(s.f[1].hp, 1000);
 });
 test('Alle Angriffe treffen aus der Nähe', () => {
-  for (const [k, sc] of Object.entries({ kick: [[2, IN.KICK]], sweep: [[0, IN.DUCK, 9], [4, IN.KICK]], akick: [[0, IN.JUMP | RIGHT, 3], [20, IN.KICK]], apunch: [[0, IN.JUMP, 3], [24, IN.PUNCH]] }))
+  for (const [k, sc] of Object.entries({ kick: [[2, IN.KICK]], sweep: [[0, LOW, 9], [4, IN.KICK]], akick: [[0, IN.JUMP | RIGHT, 3], [20, IN.KICK]], apunch: [[0, IN.JUMP, 3], [24, IN.PUNCH]] }))
     assert.equal(hits(run(fresh(k === 'akick' ? 1.8 : .9), 70, sc))[0], k, k);
 });
-test('Block schützt, tiefer Feger schlägt stehenden Block', () => {
+test('Block schützt vor allem außer dem Griff, auch vor dem Feger', () => {
   const hold = [[0, IN.BLOCK, 99]];
   let s = fresh(); run(s, 60, [[2, IN.PUNCH]], hold); assert.equal(s.f[1].hp, 1000);
-  s = fresh(); run(s, 40, [[0, IN.DUCK, 9], [4, IN.KICK]], hold); assert.ok(s.f[1].hp < 1000);
-  s = fresh(); run(s, 40, [[0, IN.DUCK, 9], [4, IN.KICK]], [[0, IN.BLOCK | IN.DUCK, 99]]); assert.equal(s.f[1].hp, 1000);
+  for (const k of [IN.KICK | LOW, IN.KICK | IN.UP | DEEP, IN.KICK | LEFT, IN.PUNCH | LOW]) { s = fresh(); const ev = run(s, 60, [[2, k]], hold); assert.equal(s.f[1].hp, 1000); assert.ok(ev.some(e => e.type === 'block')); }
 });
-test('Hoher Schlag geht über Geduckte', () => assert.deepEqual(hits(run(fresh(), 30, [[2, IN.PUNCH]], [[0, IN.DUCK, 99]])), []));
 test('K.o. und Auferstehung im Training', () => {
   const s = fresh(); s.f[1].hp = 10; const ev = run(s, 260, [[2, IN.PUNCH]]);
   assert.ok(ev.some(e => e.type === 'hit' && e.ko)); assert.ok(ev.some(e => e.type === 'revive')); assert.equal(s.f[1].hp, 1000);
@@ -68,7 +67,7 @@ test('Zufallseingaben: gleiches Ergebnis, nichts bleibt hängen', () => {
       step(a, k1, k2); step(b, k1, k2);
       for (const f of a.f) {
         assert.ok(Number.isFinite(f.x + f.y) && Math.abs(f.x) <= FIELD.x + .001 && Math.abs(f.z) <= FIELD.z + .001 && (f.y >= 0 || a.cine) && f.y < 6, JSON.stringify(f));
-        assert.ok(f.sf < 400 || ['idle', 'crouch', 'block', 'cblock', 'walk', 'run', 'cineA', 'cineD', 'fly'].includes(f.state), f.state);
+        assert.ok(f.sf < 400 || ['idle', 'block', 'walk', 'run', 'cineA', 'cineD', 'fly'].includes(f.state), f.state);
         assert.ok(f.state !== 'attack' || MOVES[f.move]); assert.ok(f.energy >= 0);
       }
     }
@@ -116,7 +115,7 @@ test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', 
   const way = p => { const q = fresh(6); q.f[0].power = p; const x = q.f[0].x; run(q, 30, [[0, RIGHT, 30]]); return q.f[0].x - x; }; assert.ok(way(400) > way(0) * 1.2);
   run(s, 520); assert.equal(s.f[0].power, 0);
 });
-test('Alle Angriffe laufen auch mit Aura sauber', () => { for (const [k, sc] of [['jab', [[2, IN.PUNCH]]], ['kick', [[2, IN.KICK]]], ['upper', [[0, IN.DUCK, 9], [4, IN.PUNCH]]], ['sweep', [[0, IN.DUCK, 9], [4, IN.KICK]]]]) for (let o = 0; o < 4; o++) { const s = fresh(.9); run(s, o); s.f[0].power = 400; assert.equal(hits(run(s, 60, sc))[0], k); } });
+test('Alle Angriffe laufen auch mit Aura sauber', () => { for (const [k, sc] of [['jab', [[2, IN.PUNCH]]], ['kick', [[2, IN.KICK]]], ['upper', [[0, LOW, 9], [4, IN.PUNCH]]], ['sweep', [[0, LOW, 9], [4, IN.KICK]]]]) for (let o = 0; o < 4; o++) { const s = fresh(.9); run(s, o); s.f[0].power = 400; assert.equal(hits(run(s, 60, sc))[0], k); } });
 
 test('Drei Stufen: höhere Stufe macht mehr Schaden und verbraucht alle vollen Stufen', () => {
   for (const [energy, dmg, left] of [[100, 180, 0], [170, 180, 70], [230, 330, 30], [300, 520, 0]]) for (const el of Object.keys(CINES)) {
@@ -130,7 +129,7 @@ test('Jede Waffe: Dreier-Kombo ist durchgehend, alle Schläge treffen', () => {
     const s = armed(w, .95), seen = []; let last = null;
     for (let t = 0; t < 150; t++) { const f = s.f[0]; const go = t === 2 || (f.state === 'attack' && f.connected && last !== f.move); if (go) last = f.move; step(s, go && !(f.prev & IN.PUNCH) ? IN.PUNCH : 0, 0); if (go && f.prev === 0) last = null; seen.push(...s.events.filter(e => e.type === 'hit')); }
     assert.deepEqual(seen.map(e => MOVES[e.move].base), ['jab', 'cross', 'hook'], w); assert.equal(seen.at(-1).combo, 3, w);
-    for (const [sc, id] of [[[[0, IN.DUCK, 9], [4, IN.PUNCH]], 'upper'], [[[0, IN.JUMP, 3], [22, IN.PUNCH]], 'apunch']]) assert.equal(hits(run(armed(w, .9), 70, sc))[0], id, w + id);
+    for (const [sc, id] of [[[[0, LOW, 9], [4, IN.PUNCH]], 'upper'], [[[0, IN.JUMP, 3], [22, IN.PUNCH]], 'apunch']]) assert.equal(hits(run(armed(w, .9), 70, sc))[0], id, w + id);
   }
 });
 test('Ki-Bomben: kosten etwas Energie, mehrere hintereinander, ohne Energie keine', () => {
@@ -147,7 +146,7 @@ test('Fliegen: Sprung halten steigt, loslassen schwebt, Flugkraft geht aus, am B
   const s = armed('box', 4); run(s, 60, [[0, IN.JUMP, 60]]); assert.equal(s.f[0].state, 'fly'); const y = s.f[0].y; assert.ok(y > 1.5); run(s, 60); assert.ok(Math.abs(s.f[0].y - y) < .5); assert.equal(s.f[0].state, 'fly');
   run(s, 60, [[0, DEEP, 60]]); assert.ok(s.f[0].z < -1.5); run(s, 500); assert.equal(s.f[0].y, 0); assert.equal(s.f[0].state, 'idle'); assert.equal(s.f[0].fly, FLY.max);
   const t = armed('box', 4); t.f[0].energy = 99; const ev = run(t, 110, [[0, IN.JUMP, 40], [50, IN.KI]]); assert.deepEqual(hits(ev), ['ki']); assert.equal(t.f[0].state, 'fly');
-  run(t, 90, [[0, IN.DUCK, 90]]); assert.equal(t.f[0].y, 0);
+  run(t, 90, [[0, IN.DODGE, 90]]); assert.equal(t.f[0].y, 0);
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
@@ -186,7 +185,7 @@ test('Perfekter Block: Angreifer taumelt, früher Block ist normal, Geschosse fl
 });
 test('Griff: knackt den Block, lässt sich abwehren', () => {
   let s = fresh(.8), ev = run(s, 90, [[0, IN.BLOCK, 6], [4, IN.PUNCH]], [[0, IN.BLOCK, 90]]); assert.deepEqual(hits(ev), ['throw']); assert.ok(s.f[1].hp < 900);
-  s = fresh(.8); ev = run(s, 90, [[0, IN.BLOCK, 6], [4, IN.PUNCH]], [[0, IN.BLOCK, 12], [18, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'tech')); assert.equal(s.f[1].hp, 1000); assert.equal(s.f[0].state, 'idle');
+  s = fresh(.8); ev = run(s, 90, [[0, IN.BLOCK, 6], [4, IN.PUNCH]], [[0, IN.BLOCK, 12], [28, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'tech')); assert.equal(s.f[1].hp, 1000); assert.equal(s.f[0].state, 'idle');
 });
 test('Wut: einmal unter 20 Prozent', () => { const s = armed('box'); s.refill = false; s.f[1].hp = 230; const ev = run(s, 200, [[2, IN.PUNCH], [70, IN.PUNCH]]); assert.equal(ev.filter(e => e.type === 'rage').length, 1); assert.ok(s.f[1].energy >= 100); });
 test('Strahlenduell: wer schneller tippt, gewinnt', () => {
@@ -347,7 +346,7 @@ test('Team: zwei Spezialangriffe und zwei Duelle gleichzeitig, Gebundene sind un
   const q = spots(live4(), [-.6, 0], [.6, 0], [6, 5], [-1.6, .4]); q.f[0].energy = 100; const ev = play(q, 200, t => [t > 1 && t < 5 ? IN.SPECIAL : 0, 0, 0, q.cines.length && t % 8 < 3 ? IN.PUNCH : 0]); assert.ok(ev.some(e => e.type === 'slam')); assert.equal(q.f[0].hp, 1000);
 });
 test('Team: Zufallseingaben zu viert, nichts bleibt hängen', () => {
-  let r = 5; const rnd = () => (r = r * 48271 % 2147483647); for (let k = 1; k <= 6; k++) { const s = four({ items: true, seed: k, rules: { arms: 1, need: 2, time: 30 } }); let I = [0, 0, 0, 0]; for (let t = 0; t < 26000 && s.phase !== 'done'; t++) { if (t % 6 === 0) I = I.map(() => rnd() % 33 << 11 | rnd() & 2032); step(s, ...I); if (t % 7 === 0) for (const f of s.f) assert.ok(f.sf < 400 || ['idle', 'crouch', 'block', 'cblock', 'walk', 'run', 'fly', 'ko', 'cineA', 'cineD'].includes(f.state), f.state); } assert.equal(s.phase, 'done'); }
+  let r = 5; const rnd = () => (r = r * 48271 % 2147483647); for (let k = 1; k <= 6; k++) { const s = four({ items: true, seed: k, rules: { arms: 1, need: 2, time: 30 } }); let I = [0, 0, 0, 0]; for (let t = 0; t < 26000 && s.phase !== 'done'; t++) { if (t % 6 === 0) I = I.map(() => rnd() % 33 << 11 | rnd() & 2032); step(s, ...I); if (t % 7 === 0) for (const f of s.f) assert.ok(f.sf < 400 || ['idle', 'block', 'walk', 'run', 'fly', 'ko', 'cineA', 'cineD'].includes(f.state), f.state); } assert.equal(s.phase, 'done'); }
 });
 test('Online zu viert: drei Geräte, ein Computergegner, Verlust, und einer verschwindet mittendrin', () => {
   let r = 31; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647; const mk = () => four({ items: true, seed: 8, rules: { arms: 1, need: 3 } });
@@ -371,15 +370,15 @@ function spam(s, n, key, victim, chain) {
   for (let t = 0; t < n; t++) {
     step(s, ...s.f.map((f, i) => {
       if (i === 3) return 0; if (i === 1) return victim === 'schlag' ? (t % 4 < 2 ? IN.PUNCH : 0) : victim === 'block' ? IN.BLOCK : 0;
-      const o = s.f[1], d = distance(f, o), go = d > (key === IN.KI ? 3 : .95) ? dirBits(o.x - f.x, o.z - f.z) : 0; f.energy = Math.min(90, f.energy + 1); r = r * 48271 % 2147483647; let k = key || [IN.PUNCH, IN.KICK, IN.PUNCH | IN.DUCK, IN.KICK | IN.DUCK][r % 4];
+      const o = s.f[1], d = distance(f, o), go = d > (key === IN.KI ? 3 : .95) ? dirBits(o.x - f.x, o.z - f.z) : 0; f.energy = Math.min(90, f.energy + 1); r = r * 48271 % 2147483647; let k = key || [IN.PUNCH, IN.KICK, IN.PUNCH | IN.DOWN, IN.KICK | IN.DOWN][r % 4];
       if (key === IN.BLOCK) return go | (t % 8 < 4 ? IN.BLOCK : 0) | (t % 8 === 3 ? IN.PUNCH : 0); // Griff
-      const duck = k & IN.DUCK && d < 1.2 ? IN.DUCK : 0; k &= ~IN.DUCK; return go | duck | ((f.state !== 'attack' || chain) && (t + i) % 2 && d < 5 ? k : 0);
+      const deep = k & IN.DOWN && d < 1.2 ? LOW : 0; k &= ~IN.DOWN; return (deep || go) | ((f.state !== 'attack' || chain) && (t + i) % 2 && d < 5 ? k : 0);
     })); run++; if (s.stop > 0) continue; if (STUCK.has(s.f[1].state)) ok = 0; else if (++ok >= 15) run = 0; best = Math.max(best, run);
   } return best / 60;
 }
 for (const n of [2, 4]) for (const w of ['faust', 'box', 'schwert', 'hammer', 'stab', 'bogen']) test(`Niemand wird festgehalten: ${n === 2 ? 'einer' : 'zwei'} gegen einen, ${w}`, () => {
   const p = (id, weapon) => ({ id, el: 'fire', weapon });
-  for (const key of [IN.PUNCH, IN.KICK, IN.KI, IN.PUNCH | IN.DUCK, IN.KICK | IN.DUCK, IN.BLOCK, 0]) for (const v of ['nichts', 'schlag', 'block']) for (const chain of [false, true]) {
+  for (const key of [IN.PUNCH, IN.KICK, IN.KI, IN.PUNCH | IN.DOWN, IN.KICK | IN.DOWN, IN.BLOCK, 0]) for (const v of ['nichts', 'schlag', 'block']) for (const chain of [false, true]) {
     const s = createState({ p1: p('riko', w), p2: p('bobo', 'box'), ...(n === 4 ? { p3: p('amal', w), p4: p('nala', 'box') } : {}), refill: false }), t = spam(s, 1500, key, v, chain); assert.ok(t < (v === 'block' ? 7.5 : 5), `Taste ${key}, ${v}: ${t.toFixed(1)} s ohne Ausweg`);
   }
 });
@@ -390,7 +389,7 @@ test('Losreißen: nach zu vielen Treffern frei, Angreifer weg, kurz unverwundbar
   run(s, 60); s.f[0].x = s.f[1].x - .8; run(s, 30, [[2, IN.PUNCH]]); assert.ok(s.f[1].hp < hp, 'wieder verwundbar');
 });
 test('Nach dem Aufstehen kurz geschützt, der eigene Treffer verkürzt den Schutz', () => {
-  const s = armed('box', .9); s.refill = false; run(s, 40, [[0, IN.DUCK, 9], [4, IN.KICK]]); for (let t = 0; t < 200 && s.f[1].state !== 'idle'; t++) step(s, 0, 0);
+  const s = armed('box', .9); s.refill = false; run(s, 40, [[0, LOW, 9], [4, IN.KICK]]); for (let t = 0; t < 200 && s.f[1].state !== 'idle'; t++) step(s, 0, 0);
   assert.ok(s.f[1].safe > LOCK.own); s.f[0].x = s.f[1].x - .8; const ev = run(s, 9, [], [[0, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'hit' && e.who === 1)); assert.ok(s.f[1].safe <= LOCK.own);
 });
 test('Gym: auch mehrere Mitspieler können niemanden festhalten', () => {
@@ -410,8 +409,20 @@ test('Raum: der Kampf startet nur, wenn der Gastgeber drückt', async () => {
 import { EXTRAS, GIFT } from '../js/data/extras.js';
 import { OPTIONS } from '../js/data/looks.js';
 test('Shop: jedes Teil gibt es wirklich, fremdes Aussehen wird geprüft', () => {
-  for (const [key, x] of Object.entries(EXTRAS)) { const [k, v] = key.split(':'); assert.ok(OPTIONS[k].some(([q]) => q === v), key); assert.ok(x.price > 0 || x.gate, key); assert.equal(cleanLook({ [k]: v })[k], v); }
+  for (const [key, x] of Object.entries(EXTRAS)) { const [k, v] = key.split(':'); assert.ok(OPTIONS[k].some(([q]) => q === v), key); assert.ok(x.price > 0 || x.gate, key); assert.equal(cleanLook({ sex: 'f', [k]: v })[k], v); }
   assert.equal(cleanLook({ spark: 'gibtsnicht' }).spark, 'normal'); assert.equal(cleanLook({}).spark, 'normal');
+});
+test('Entfernte Kleidung: Käufer bekommen Taler genau einmal zurück, Kämpfer werden umgezogen', () => {
+  const box = {}, had = globalThis.localStorage, slots = ['p1', 'p2', 'p3'].map(k => FIGHTERS[k]); Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } } });
+  try {
+    box.profil = JSON.stringify({ v: 2, slots: [{ name: 'A', look: { outfit: 'wache' } }, { name: 'B', look: { outfit: 'champion' } }], wallet: { coins: 50, owned: ['outfit:schatten', 'outfit:champion', 'hat:maske'] } });
+    P.load(); assert.equal(P.wallet.coins, 650); assert.deepEqual(P.wallet.owned, ['hat:maske']); assert.equal(FIGHTERS.p1.look.outfit, 'jagd'); assert.equal(FIGHTERS.p2.look.outfit, 'kampfanzug'); P.load(); assert.equal(P.wallet.coins, 650); assert.ok(!box.profil.includes('champion'));
+  } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: had }); ['p1', 'p2', 'p3'].forEach((k, i) => { FIGHTERS[k] = slots[i]; }); P.wallet.coins = 0; P.wallet.owned = []; }
+});
+test('Shop: Sets bringen ihre Kopfbedeckung mit, Frauen-Teile bleiben bei Frauen', () => {
+  const sets = Object.entries(EXTRAS).filter(([, x]) => x.set); assert.equal(sets.length, 5);
+  for (const [key, x] of sets) { const hat = 'hat:' + x.set; assert.ok(EXTRAS[hat].gate); P.wallet.owned = []; P.wallet.coins = x.price; assert.ok(!P.owns(hat)); assert.ok(!P.buy(hat)); assert.ok(P.buy(key)); assert.ok(P.owns(hat)); assert.equal(P.wallet.coins, 0); }
+  P.wallet.owned = []; const m = cleanLook({ sex: 'm', outfit: 'nachtfalke', hat: 'niqab' }), f = cleanLook({ sex: 'f', outfit: 'nachtfalke', hat: 'niqab' }); assert.equal(m.outfit, 'kampfanzug'); assert.equal(m.hat, ''); assert.equal(f.outfit, 'nachtfalke'); assert.equal(f.hat, 'niqab');
 });
 test('Level-Geschenk: je Level eins, Taler oder ein neues Teil, nie doppelt', () => {
   P.wallet.gifts = 0; P.wallet.coins = 0; P.wallet.owned = []; const f = { level: 1, xp: 0 }, up = P.gainXp(f, 300); assert.ok(up >= 2); assert.equal(P.wallet.gifts, up); assert.equal(P.gainXp({ level: 1, xp: 0 }, 5), 0); assert.equal(P.wallet.gifts, up);
@@ -514,7 +525,48 @@ test('Raum-Gym: Computer greifen den nächsten Menschen an, wehren sich, boxen a
   const lauf = () => { const B = new GymBots(crew, pilots('strong'), 'fight', 4), hits = {}; for (let t = 0; t < 1500; t++) B.step([mensch, weit], (to, h, from) => { assert.ok(MOVES[h.move] && from > BOT); hits[to] = (hits[to] || 0) + 1; }); for (const b of B.list) { const f = b.st.f[0]; assert.ok(Math.abs(f.x) <= FIELD.x + .01 && Math.abs(f.z) <= FIELD.z + .01); } return hits; };
   const h = lauf(); assert.ok(h[0] > 10, JSON.stringify(h)); assert.deepEqual(h, lauf());
   const B = new GymBots(crew.slice(0, 1), [{ read: () => 0 }], 'still', 1); B.step([mensch], () => {}); const e = B.shove(BOT + 1, { move: 'faust_jab', fx: 1, fz: 0 }); assert.equal(e.type, 'hit'); assert.equal(B.list[0].st.f[0].state, 'hit'); assert.equal(B.shove(5, { move: 'faust_jab', fx: 1, fz: 0 }), undefined);
+  { const q = B.list[0].st.f[0], v = [q.state, q.sf]; q.state = 'flip'; q.sf = 2; assert.equal(B.shove(BOT + 1, { move: 'faust_jab', fx: 1, fz: 0 }), undefined, 'Ausweichen gilt auch im Gym'); [q.state, q.sf] = v; }
   let frei = 0; for (let t = 0; t < 600; t++) { B.step([mensch], () => {}); if (t % 12 === 0) frei += +(B.shove(BOT + 1, { move: 'faust_jab', fx: 1, fz: 0 })?.type === 'free'); } assert.ok(frei > 0, 'reißt sich los');
   const S = new GymBots(crew, pilots('medium'), 'bag', 2); let sack = 0; for (let t = 0; t < 900; t++) { S.step([mensch], () => assert.fail('am Sack niemanden schlagen')); for (const b of S.list) sack += b.st.events.filter(q => q.type === 'hit' && b.st.f[q.to]?.bag).length; } assert.ok(sack > 10, 'Sack ' + sack);
 });
 test('Training: kaputte Einstellungen werden bereinigt', () => { assert.deepEqual(cleanGym({ crew: 9, act: 'x', fill: -1, arms: 7 }), cleanGym(null)); assert.equal(cleanGym({ crew: 2 }).crew, 2); });
+
+test('Ausweichen: Salto nach hinten oder Sprung zur Seite, kurz unberührbar, danach offen', () => {
+  let s = fresh(1); run(s, 40, [[2, IN.DODGE]]); assert.ok(s.f[0].x < -1.5 && Math.abs(s.f[0].z) < .01, 'nach hinten'); assert.equal(s.f[0].state, 'idle');
+  s = fresh(1); run(s, 40, [[2, IN.DODGE | RIGHT]]); assert.ok(s.f[0].x < -1.5, 'auch wenn man zum Gegner lenkt');
+  for (const [d, q] of [[DEEP, -1], [dirBits(0, 1), 1]]) { s = fresh(1); run(s, 40, [[2, IN.DODGE | d]]); assert.ok(s.f[0].z * q > .8, 'zur Seite'); }
+  s = fresh(1); run(s, 3 + FLIP.free + 3, [[2, IN.DODGE]]); s.f[1].x = s.f[0].x + .9; s.f[1].state = 'attack'; s.f[1].move = 'jab'; s.f[1].sf = 4; s.f[1].fx = -1; s.f[1].fz = 0; s.f[1].connected = false; const ev = run(s, 4); assert.deepEqual(hits(ev), ['jab']);
+});
+test('Ausweichen kostet Ausdauer und lässt sich nicht endlos wiederholen', () => {
+  const s = fresh(3); let n = 0, free = 0; for (let t = 0; t < 600; t++) { step(s, t % 2 ? IN.DODGE : 0, 0); n += s.events.filter(e => e.type === 'flip').length; if (s.f[0].state === 'flip' && s.f[0].sf < FLIP.free) free++; } assert.ok(n >= 3 && n <= 11, n + ' Mal'); assert.ok(free < 200, free + ' von 600 Schritten unberührbar');
+});
+test('Jedem Angriff mit Warnzeichen kann man nach dem Zeichen noch ausweichen, jedem weißen reicht Block', () => {
+  const act = { ukick: IN.KICK | IN.UP | DEEP, upunch: IN.PUNCH | IN.UP | DEEP, sweep: IN.KICK | LOW, bkick: IN.KICK | LEFT, upper: IN.PUNCH | LOW, throw: 0 };
+  for (const [id, k] of Object.entries(act)) for (const late of [3, 8]) {
+    const mine = id === 'throw' ? [[0, IN.BLOCK, 4], [2, IN.PUNCH]] : [[2, k]]; let s = fresh(.9), ev = run(s, 70, mine, [[2 + late, IN.DODGE]]); assert.deepEqual(hits(ev), [], id + ' nach ' + late); assert.ok(ev.some(e => e.type === 'evade' && e.who === 1), id);
+    if (warnOf(MOVES[id]) === 'block') { s = fresh(.9); ev = run(s, 70, mine, [[2 + late, IN.BLOCK, 40]]); assert.deepEqual(hits(ev), [], id); assert.ok(ev.some(e => e.type === 'block' || e.type === 'parry'), id); }
+  }
+  assert.equal(warnOf(MOVES.jab), null); assert.equal(warnOf(MOVES.throw), 'dodge'); assert.equal(warnOf(MOVES.faust_upunch), 'dodge');
+});
+test('Nach geglücktem Ausweichen ist man früher wieder frei', () => {
+  const s = fresh(.9); run(s, 9 + FLIP.free + 6, [[9, IN.DODGE]], [[2, IN.KICK | IN.UP | DEEP]]); assert.equal(s.f[0].evade, true); assert.ok(s.f[0].state !== 'flip'); const t = fresh(.9); run(t, 9 + FLIP.free + 6, [[9, IN.DODGE]]); assert.equal(t.f[0].state, 'flip');
+});
+test('In Folgen wird nicht zusätzlich ausgeholt', () => { const s = fresh(.9), ev = run(s, 80, [[2, IN.PUNCH], [12, IN.KICK], [26, IN.PUNCH]]); assert.deepEqual(hits(ev), ['jab', 'knee', 'upper']); assert.ok(!ev.some(e => e.type === 'tell')); });
+test('Tutorial: jede Übung hat eine eigene Kennung, höchstens 8 Zeichen, und Text', () => { assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length); for (const l of LESSONS) { assert.ok(/^[a-z0-9]{2,8}$/.test(l.id) && l.text.length > 20 && l.text.length < 125, l.id + ' ' + l.text.length); } });
+test('Regel 1: Block stoppt Schläge, Griff knackt Block, schneller Schlag stoppt Griff', () => {
+  const grab = [[0, IN.BLOCK, 4], [2, IN.PUNCH]]; let ev = run(fresh(.9), 60, [[2, IN.PUNCH]], [[0, IN.BLOCK, 60]]); assert.deepEqual(hits(ev), []);
+  ev = run(fresh(.9), 90, grab, [[0, IN.BLOCK, 90]]); assert.deepEqual(hits(ev), ['throw']);
+  for (const w of ['faust', 'box', 'schwert', 'hammer', 'stab', 'bogen']) for (const late of [2, 5, 8]) { const s = fresh(.9); s.f[1].weapon = w; ev = run(s, 60, grab, [[3 + late, IN.PUNCH]]); assert.equal(ev.find(e => e.type === 'hit')?.who, 1, w + late); assert.ok(!hits(ev).includes('throw')); }
+});
+test('Regel 2: im letzten Moment ausgewichen gibt einen freien Konter', () => {
+  const heavy = [[2, IN.KICK | IN.UP | DEEP]]; let s = fresh(.9), ev = run(s, 90, [[20, IN.DODGE], [38, IN.KICK]], heavy.map(q => q)); assert.ok(ev.some(e => e.type === 'evade' && e.perfect), 'perfekt'); assert.deepEqual(hits(ev), ['kick']); assert.equal(s.f[0].hp, 1000);
+  s = fresh(.9); ev = run(s, 90, [[20, IN.DODGE], [38, IN.KICK]], [...heavy, [30, IN.BLOCK, 60]]); assert.deepEqual(hits(ev), ['kick'], 'lässt sich nicht wegblocken');
+  s = fresh(.9); ev = run(s, 60, [[8, IN.DODGE]], heavy); assert.ok(ev.some(e => e.type === 'evade' && !e.perfect), 'zu früh ist nicht perfekt');
+});
+test('Regel 3: wer nur blockt, wird müde, bleibt aber bis zum Treffer gedeckt', () => {
+  const s = fresh(3); run(s, 80, [[0, IN.BLOCK, 80]]); assert.equal(s.f[0].guard, 100); run(s, 900, [[0, IN.BLOCK, 900]]); assert.ok(Math.abs(s.f[0].guard - TIRE.low) < .01); assert.equal(s.f[0].state, 'block'); run(s, 260); assert.equal(s.f[0].guard, 100);
+});
+test('Regel 4: starker Schlag daneben macht länger offen, schneller nicht', () => {
+  const free = (k, gap) => { const s = fresh(gap); s.f[0].fx = 1; let t = 0; step(s, k, 0); do { step(s, 0, 0); t++; } while (s.f[0].state === 'attack'); return t; }; const m = MOVES.bkick, j = MOVES.jab;
+  assert.ok(heavyOf(m) && !heavyOf(j)); assert.ok(free(IN.KICK | LEFT, 2.5) > m.tell + m.start + m.active + m.rec + 10); assert.ok(free(IN.PUNCH, 2.5) <= j.start + j.active + j.rec + 1);
+});

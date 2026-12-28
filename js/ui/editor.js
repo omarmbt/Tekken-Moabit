@@ -1,5 +1,5 @@
 // Editor für die eigenen Kämpfer: Aussehen, Waffe und Werte. Jede Änderung ist sofort an der Figur zu sehen.
-import { OPTIONS, WEAPONS, COLORS, SLIDERS, DEFAULT_LOOK, cleanLook } from '../data/looks.js';
+import { OPTIONS, WEAPONS, COLORS, SLIDERS, DEFAULT_LOOK, cleanLook, fitsSex } from '../data/looks.js';
 import { TEMPLATES, FIGHTERS } from '../data/fighters.js';
 import { EXTRAS } from '../data/extras.js';
 import { owns, buy, wallet, STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
@@ -22,13 +22,13 @@ export class Editor {
   set(k, v, redraw = false) { this.f.look = cleanLook({ ...this.f.look, [k]: v }); store(); this.on.change(k); if (redraw) this.draw(); }
   chips(label, list, k) {
     const w = el('div', 'op'), c = el('div', 'chips'); if (label) w.append(el('span', '', label));
-    for (const [v, t] of list) { const key = k + ':' + v, x = EXTRAS[key], lock = !owns(key), b = el('button', lock ? 'lock' : '', lock ? `${t} (${x.gate ? x.info : x.price + ' Taler'})` : t); b.setAttribute('aria-pressed', this.f.look[k] === v); b.onclick = () => { if (lock) { this.offer(key, k, v); return; } this.set(k, v); c.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'sex' || k === 'weapon') this.draw(); }; c.append(b); } w.append(c); return w;
+    for (const [v, t] of list) { if (!fitsSex(k, v, this.f.look.sex)) continue; const key = k + ':' + v, x = EXTRAS[key], lock = !owns(key), b = el('button', lock ? 'lock' : '', lock ? `${t} (${x.gate ? x.info : x.price + ' Taler'})` : t); b.setAttribute('aria-pressed', this.f.look[k] === v); b.onclick = () => { if (lock) { this.offer(key, k, v); return; } this.set(k, v); c.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'sex' || k === 'weapon') this.draw(); }; c.append(b); } w.append(c); return w;
   }
   // Gesperrtes Teil: Preis zeigen, Kauf bestätigen lassen. Taler gibt es nur im Spiel, nie für Geld.
   offer(key, k, v) {
     const x = EXTRAS[key], box = el('div', 'offer'); this.f && $('ebody').querySelector('.offer')?.remove();
     if (x.gate) box.append(el('span', '', `${x.name}: ${x.info}`)); else if (wallet.coins < x.price) box.append(el('span', '', `${x.name} kostet ${x.price} Taler, du hast ${wallet.coins}. Taler gibt es für Kämpfe und Tagesaufgaben.`));
-    else { const b = el('button', '', 'Freischalten'); b.onclick = () => { if (buy(key)) { this.set(k, v, true); this.on.bought?.(); } }; box.append(el('span', '', `${x.name} für ${x.price} von deinen ${wallet.coins} Talern?`), b); }
+    else { const b = el('button', '', 'Freischalten'); b.onclick = () => { if (buy(key)) { if (x.set) this.set('hat', x.set); this.set(k, v, true); this.on.bought?.(); } }; box.append(el('span', '', `${x.name} für ${x.price} von deinen ${wallet.coins} Talern?`), b); }
     $('ebody').prepend(box); $('m-edit').scrollTop = 0;
   }
   swatch(label, k) { const w = el('div', 'sw'); w.append(el('span', '', label)); COLORS[k].forEach((c, i) => { const b = el('button'); b.style.setProperty('--c', c); b.setAttribute('aria-label', `${label} ${i + 1}`); b.setAttribute('aria-pressed', this.f.look[k] === c); b.onclick = () => { this.set(k, c); w.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); }; w.append(b); }); return w; }
