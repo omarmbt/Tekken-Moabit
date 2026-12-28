@@ -11,6 +11,7 @@ import { buildArena, buildLights } from './arena.js';
 import { Effects } from './fx.js';
 import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx } from './scenes.js';
 import { CAGE } from './arena.js';
+import { Crew } from './crew.js';
 import { contact } from './impact.js';
 import { Craters, GROUND } from './crater.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW } from '../sim/fight.js';
@@ -71,6 +72,8 @@ export class View {
       } else { const l = JSON.stringify(look); if (l !== this.looks[i]) { this.looks[i] = l; old.reshape(look).catch(() => {}); } }
     });
   }
+  // Ansager und Schiedsrichter: beim Laden gebaut, damit im Kampf nichts stockt
+  setCrew(on) { this.crewOn = on; if (on && !this.crew && this.primed) { const c = new Crew(this.scene); c.ready.then(() => { this.crew = c; this.prime(); }, () => {}); } else if (!on) this.crew?.hide(); }
   setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
   // Schatten an oder aus. Die Zahl der Schattenlichter steckt fest in jedem Grafikprogramm: meldet man das Licht mitten im Kampf ab, baut der Grafikchip alle neu und das Bild steht mehrere Sekunden.
   // Deshalb bleibt es angemeldet, der Schatten wird nur nicht mehr gezeichnet und wiegt nichts. Ganz abgemeldet wird es nur vor dem ersten Bild.
@@ -118,6 +121,7 @@ export class View {
   }
   // Zu viert: Spezialangriffe der anderen sieht man in der Arena, sie rütteln aber kaum an der eigenen Kamera
   event(e, s) {
+    this.crew?.event(e, s);
     const out = s.f.length > 2 && (['cine', 'slam', 'duel', 'team'].includes(e.type) || e.type === 'hit' && e.move === 'special') && ![e.who, e.to, e.mate].includes(eyeOf(s, this.me ?? 0)); if (!out) return this.show_(e, s);
     const { zoom, flicker, shake } = this, f = s.f[e.who], el = ELEMENTS[f.el]; this.show_(e, s); this.zoom = zoom; this.flicker = flicker; this.shake = Math.max(shake, this.shake * .3);
     if (e.type === 'cine') { this.fx.ring(f.x, f.z, el.light, .4, 11, .6); this.fx.ring(f.x, f.z, el.color, .2, 7, .8); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); }
@@ -266,16 +270,16 @@ export class View {
   }
   introCam(E, pos, P, T) {
     const t = E.t, X = CAGE.x, Z = CAGE.z, e = (a, b) => { const u = Math.max(0, Math.min(1, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
-    if (E.who < 0) { // drei Einstellungen: an den Fans entlang, andere Seite, Kreisflug
-      if (t < 62) { const u = t / 62; P.set(-7.5 + u * 8, 1.75, -Z + .42); T.set(-4.2 + u * 8, 1.62, -Z - 1.7); }
-      else if (t < 112) { const u = (t - 62) / 50; P.set(6.5 - u * 6, 1.3 + u * .3, Z - .42); T.set(3 - u * 6, 1.75, Z + 1.7); }
-      else { const u = (t - 112) / 58, a = -.9 + u * 1.7; P.set(Math.sin(a) * 9.4, 5.6 - u * 3.4, Math.cos(a) * 7.4); T.set(0, 1.1, -1.5); }
+    if (E.who < 0) { // zwei Einstellungen: an den Fans entlang, dann der Ansager
+      if (t < 56) { const u = t / 56; P.set(-7.5 + u * 8, 1.75, -Z + .42); T.set(-4.2 + u * 8, 1.62, -Z - 1.7); }
+      else { const u = e(56, 150), a = -.95 + u * 1.02 + (t - 56) * .0011, r = 9.2 - u * 5.6; P.set(Math.sin(a) * r, 4.6 - u * 3.4, Math.cos(a) * r); T.set(0, 1 + u * .42, 0); } // im Kreis herunter bis nah an den Ansager in der Mitte
       return;
     }
     const w = E.who, q = w ? 1 : -1, p = pos[w], u = e(0, 170), near = e(100, 128); // von vorn, tief, kommt langsam näher, am Ende ganz nah
     P.set(p.x - q * (3.6 - u * .5 - near * 1.1), .75 + u * .35 + near * .35, p.z + 1.5 - u * .5 - near * .3); T.set(p.x, 1.0 + near * .28, p.z);
   }
 
+  staff(s, pos, F, dt, E, P) { const c = this.crew; if (!c) return; if (!this.crewOn || this.menu || !Crew.fits(s)) c.hide(); else c.update(s, pos, F, dt, this.time, this.yaw, E, !!this.lite, P); }
   // Wem folgt die Kamera? Zu zweit beiden, zu viert der eigenen Figur und ihrem Ziel. Ist sie K.o., dem Partner.
   focus(s, pos) { if (s.f.length < 3) return pos; const i = eyeOf(s, Math.max(0, this.me ?? 0)); if (s.q && s.f[s.f[i].tg].out) return [pos[i], { x: pos[i].x + 2.4, y: pos[i].y, z: pos[i].z }]; return [pos[i], pos[s.f[i].tg]]; } // Straße frei: Blick nach rechts
   // Ausgang im Straßenkampf: grüne Lichtsäule rechts, dazu ein Pfeil am Bildrand
@@ -368,6 +372,6 @@ export class View {
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
     this.showItem(s, dt); this.showArm(s, dt); this.marks(s, pos); this.way(s);
-    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); this.r.render(this.scene, this.cam);
+    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ this.r.render(this.scene, this.cam);
   }
 }

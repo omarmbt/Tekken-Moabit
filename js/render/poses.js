@@ -293,6 +293,34 @@ const SIGN = {
   capoeira: S_([[spinY(P.crouch, 40), 10], [sg('capoeira', 'kick'), 16, 'lin'], [spinY(P.crouch, 420), 10], [spinY(sg('capoeira', 'high'), 720), 20, 'lin'], [spinY(P.tanz1, 720), 13], [spinY(P.tanz2, 720), 13], [spinY(make(ARTS.capoeira.guard), 720), 20]]),
   karate: S_([[P.bow, 24], [make(ARTS.karate.guard), 14], [sg('karate', 'jab'), 12], [sg('karate', 'cross'), 14], [P.fk0, 8], [P.fk1, 12], [sg('karate', 'hook'), 26], [make(ARTS.karate.guard), 20]]),
 };
+// Ansager und Schiedsrichter (crew.js). [zeit, haltung, übergang], loop = ab hier von vorn. Nur Optik.
+const EASY = from(GUARD, { pel: [0, 0, 0], sp: [0, 0, 1], ch: [0, 0, 2], hd: [0, 0, 2], sl: [13, 0, 4], el: [0, 0, 16], sr: [-13, 0, 4], er: [0, 0, 16], hl: [6, 0, 5], kl: [0, 0, -8], hr: [-6, 0, -4], kr: [0, 0, -6], wp: [0, 0, 0] }), MIC = { sr: [-24, 27, 49], er: [0, 0, 125] } /* Hand vor dem Mund */;
+const C_ = o => make(from(EASY, o)), REST = C_({}), READY = C_({ sp: [0, 0, -20], ch: [0, 0, -16], hd: [0, 0, 26], sl: [12, 0, 52], el: [0, 0, 18], sr: [-12, 0, 52], er: [0, 0, 18], hl: [14, 0, 44], kl: [0, 0, -62], hr: [-14, 0, 30], kr: [0, 0, -58] }), TALK = C_(MIC);
+export const CREW = {
+  steht: { loop: 0, k: [[0, C_({ ...MIC, sl: [22, 0, -14], el: [0, 60, 74] })], [60, C_({ ...MIC, sl: [24, 0, -12], el: [0, 60, 78], hd: [0, 14, -2] })], [120, C_({ ...MIC, sl: [22, 0, -14], el: [0, 60, 74] })]] },
+  redet: { loop: 14, k: [[0, TALK], [14, C_({ ...MIC, sl: [62, 0, 36], el: [0, 0, 34], ch: [0, 8, 6] })], [34, C_({ ...MIC, sl: [40, 0, 58], el: [0, 0, 62], ch: [0, -6, 0], hd: [0, 0, -4] })], [52, C_({ ...MIC, sl: [80, 0, 30], el: [0, 0, 16], ch: [0, 10, 8] })], [74, C_({ ...MIC, sl: [62, 0, 36], el: [0, 0, 34], ch: [0, 8, 6] })]] },
+  gross: { k: [[0, TALK], [10, C_({ sp: [0, 0, -14], ch: [0, 0, -12], ...MIC, sl: [30, 0, 20], hl: [10, 0, 26], kl: [0, 0, -36], hr: [-10, 0, 14], kr: [0, 0, -34] })], [24, C_({ sp: [0, 0, 10], ch: [0, 0, 14], hd: [0, 0, 14], sl: [104, 0, 24], el: [0, 0, 8], ...MIC, hl: [14, 0, 6], hr: [-14, 0, -6] }), 'out'], [70, C_({ sp: [0, 0, 8], ch: [0, 0, 12], hd: [0, 0, 12], sl: [112, 0, 20], el: [0, 0, 6], ...MIC, hl: [14, 0, 6], hr: [-14, 0, -6] })]] },
+  zeigt: { k: [[0, TALK], [9, C_({ ...MIC, sl: [30, 0, 10], el: [0, 0, 90], ch: [0, 14, 0] })], [18, C_({ ...MIC, sl: [4, 0, 96], el: [0, 0, 4], ch: [0, -16, -6], hl: [8, 0, 22], kl: [0, 0, -24], hr: [-8, 0, -16] }), 'out'], [90, C_({ ...MIC, sl: [4, 0, 100], el: [0, 0, 4], ch: [0, -16, -4], hl: [8, 0, 22], kl: [0, 0, -24], hr: [-8, 0, -16] })]] },
+  jubelt: { loop: 10, k: [[0, TALK], [10, C_({ ...MIC, sl: [-14, 0, 168], el: [0, 0, 20], sp: [0, 0, 6] }), 'out'], [20, C_({ ...MIC, sl: [-6, 0, 128], el: [0, 0, 64], hl: [8, 0, 20], kl: [0, 0, -30], hr: [-8, 0, 8], kr: [0, 0, -26] })], [30, C_({ ...MIC, sl: [-14, 0, 168], el: [0, 0, 20], sp: [0, 0, 6] }), 'out']] },
+  staunt: { k: [[0, TALK], [8, C_({ sl: [40, 0, 118], el: [0, 0, 128], sr: [-40, 0, 118], er: [0, 0, 128], sp: [0, 0, 10], hd: [0, 0, 8] }), 'out'], [60, C_({ sl: [40, 0, 116], el: [0, 0, 130], sr: [-40, 0, 116], er: [0, 0, 130], sp: [0, 0, 8], hd: [0, 0, 4] })]] },
+  // Schiedsrichter
+  schaut: { loop: 0, k: [[0, READY], [40, C_({ sp: [0, 6, -22], ch: [0, 4, -16], hd: [0, 6, 28], sl: [12, 0, 54], el: [0, 0, 18], sr: [-12, 0, 54], er: [0, 0, 18], hl: [16, 0, 48], kl: [0, 0, -68], hr: [-14, 0, 30], kr: [0, 0, -60] })], [80, READY]] },
+  trennt: { k: [[0, REST], [12, C_({ sl: [92, 0, 8], el: [0, 0, 4], sr: [-92, 0, 8], er: [0, 0, 4], hl: [10, 0, 10], hr: [-10, 0, -8] }), 'out'], [200, C_({ sl: [94, 0, 8], el: [0, 0, 4], sr: [-94, 0, 8], er: [0, 0, 4], hl: [10, 0, 10], hr: [-10, 0, -8] })]] },
+  los: { k: [[0, C_({ sr: [-10, 0, 172], er: [0, 0, 6], sl: [60, 0, 10], sp: [0, 0, 8], ch: [0, 14, 6] })], [7, C_({ sr: [-4, 0, 58], er: [0, 0, 4], sl: [40, 0, -30], sp: [0, -6, -26], ch: [0, 20, -18], hd: [0, 0, 24], hl: [8, 0, 50], kl: [0, 0, -52], hr: [-8, 0, -22] }), 'hit'], [26, C_({ sr: [-4, 0, 52], er: [0, 0, 4], sl: [40, 0, -30], sp: [0, -6, -24], ch: [0, 20, -16], hd: [0, 0, 22], hl: [8, 0, 50], kl: [0, 0, -52], hr: [-8, 0, -22] })], [40, READY]] },
+  aus: { loop: 8, k: [[0, REST], [8, C_({ sl: [-26, 0, 158], el: [0, 0, 26], sr: [26, 0, 158], er: [0, 0, 26] }), 'out'], [18, C_({ sl: [56, 0, 158], el: [0, 0, 8], sr: [-56, 0, 158], er: [0, 0, 8] })], [28, C_({ sl: [-26, 0, 158], el: [0, 0, 26], sr: [26, 0, 158], er: [0, 0, 26] })]] },
+  sieger: { k: [[0, REST], [14, C_({ sl: [-34, 0, 150], el: [0, 0, 4], sr: [-20, 0, 6], ch: [6, 0, 6] }), 'out'], [400, C_({ sl: [-32, 0, 152], el: [0, 0, 4], sr: [-20, 0, 6], ch: [6, 0, 6] })]] },
+  staub: { k: [[0, REST], [10, C_({ sr: [6, 30, 84], er: [0, 0, 122], hd: [0, 24, -6] }), 'out'], [16, C_({ sr: [10, 40, 70], er: [0, 0, 98], hd: [0, 24, -6] })], [22, C_({ sr: [6, 30, 84], er: [0, 0, 122], hd: [0, 24, -6] })], [28, C_({ sr: [10, 40, 70], er: [0, 0, 98], hd: [0, 20, -4] })], [42, REST]] },
+  // Ausweichen
+  matrix: { k: [[0, READY], [9, C_({ pel: [0, 0, 44], sp: [0, 0, 26], ch: [0, 0, 22], hd: [0, 0, -6], sl: [58, 0, -46], el: [0, 0, 8], sr: [-58, 0, -46], er: [0, 0, 8], hl: [16, 0, -4], kl: [0, 0, -92], hr: [-16, 0, -10], kr: [0, 0, -88], ox: .1 }), 'out'], [20, C_({ pel: [0, 0, 50], sp: [0, 0, 28], ch: [0, 0, 24], hd: [0, 0, -10], sl: [104, 0, -20], el: [0, 0, 6], sr: [-72, 0, -70], er: [0, 0, 6], hl: [16, 0, -6], kl: [0, 0, -96], hr: [-16, 0, -12], kr: [0, 0, -92], ox: .12 })], [31, C_({ pel: [0, 0, 46], sp: [0, 0, 26], ch: [0, 0, 22], hd: [0, 0, -8], sl: [70, 0, -64], el: [0, 0, 6], sr: [-106, 0, -14], er: [0, 0, 6], hl: [16, 0, -6], kl: [0, 0, -92], hr: [-16, 0, -12], kr: [0, 0, -88], ox: .1 })], [44, REST]] },
+  duckt: { k: [[0, READY], [6, C_({ sp: [0, 0, -38], ch: [0, 0, -26], hd: [0, 0, 6], sl: [24, 0, 128], el: [0, 0, 118], sr: [-24, 0, 128], er: [0, 0, 118], hl: [24, 0, 104], kl: [0, 0, -140], hr: [-24, 0, 70], kr: [0, 0, -138] }), 'out'], [19, C_({ sp: [0, 0, -36], ch: [0, 0, -24], hd: [0, 14, 16], sl: [24, 0, 122], el: [0, 0, 118], sr: [-24, 0, 122], er: [0, 0, 118], hl: [24, 0, 104], kl: [0, 0, -140], hr: [-24, 0, 70], kr: [0, 0, -138] })], [31, READY]] },
+  spagat: { k: [[0, READY], [6, C_({ sl: [40, 0, 120], sr: [-40, 0, 120], hl: [20, 0, 40], kl: [0, 0, -60], hr: [-20, 0, 40], kr: [0, 0, -60] }), 'out'], [13, C_({ pel: [0, 0, -14], ch: [0, 0, -8], sl: [70, 0, 70], el: [0, 0, 4], sr: [-70, 0, 70], er: [0, 0, 4], hl: [82, 0, 48], kl: [0, 0, -4], hr: [-82, 0, 48], kr: [0, 0, -4] }), 'out'], [19, C_({ sl: [60, 0, 60], sr: [-60, 0, 60], hl: [40, 0, 34], kl: [0, 0, -40], hr: [-40, 0, 34], kr: [0, 0, -40] })], [28, READY]] },
+  rad: { turn: [2, 27], k: [[0, READY], [5, C_({ sl: [-12, 0, 172], el: [0, 0, 4], sr: [12, 0, 172], er: [0, 0, 4], hl: [30, 0, 6], hr: [-30, 0, 6], kl: [0, 0, -4], kr: [0, 0, -4] }), 'out'], [14, C_({ sl: [-16, 0, 176], el: [0, 0, 2], sr: [16, 0, 176], er: [0, 0, 2], hl: [62, 0, 2], hr: [-62, 0, 2], kl: [0, 0, -2], kr: [0, 0, -2] })], [25, C_({ sl: [-20, 0, 150], sr: [20, 0, 150], hl: [26, 0, 10], hr: [-26, 0, 10], kl: [0, 0, -20], kr: [0, 0, -20] })], [34, READY]] },
+  dreht: { spin: [0, 22], k: [[0, READY], [6, C_({ sl: [6, 0, 70], el: [0, 0, 100], sr: [-6, 0, 70], er: [0, 0, 100], hl: [4, 0, 10], kl: [0, 0, -16], hr: [-8, 0, 40], kr: [0, 0, -84] }), 'out'], [16, C_({ sl: [40, 0, 40], el: [0, 0, 40], sr: [-40, 0, 40], er: [0, 0, 40], hl: [4, 0, 6], kl: [0, 0, -10], hr: [-6, 0, 20], kr: [0, 0, -50] })], [28, REST]] },
+};
+function crewPose(f, t, time) {
+  const c = CREW[f.move] || CREW.schaut, end = c.k.at(-1)[0]; if (c.loop !== undefined && t > end) t = c.loop + (t - c.loop) % (end - c.loop); track(c.k, t, 0); const u = ([a, b]) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  if (c.turn) tmp[J.pel] += 360 * u(c.turn) * (f.dir || 1); if (c.spin) tmp[RY] += 360 * u(c.spin) * (f.dir || 1); tmp[J.ch + 2] += Math.sin(time * 2.1) * 1.2; return tmp;
+}
 export const ART_NAMES = Object.keys(ARTS), SIGN_LEN = 130;
 
 const SALTO = [[0, P.guard], [2.5, P.salto0, 'out'], [6, P.salto1, 'out'], [10, P.salto2], [14, P.salto2], [18, P.salto0], [21, P.crouch], [28, P.guard]], HOPS = [[0, P.guard], [2.5, P.salto0, 'out'], [7, P.air, 'out'], [13, P.air], [17, P.salto0], [27, P.guard]];
@@ -320,10 +348,11 @@ function poseBase(f, t, time, walk, loc) {
     case 'attack': { // Fehlschlag: er taumelt vornüber und fängt sich erst wieder
       const m = MOVES[f.move], over = t - m.start - m.active - m.rec * .6, len = m.rec * .4 + (f.lag || 0) + (heavyOf(m) ? 14 : 0); track(ART[loc.art]?.K[f.move] || KEYS[f.move], t); if (f.connected === false && over > 0 && (f.lag || heavyOf(m))) { const k = s(Math.PI * Math.min(1, over / len)) * .85; for (let i = 0; i < SIZE; i++) if (i !== RY) tmp[i] += (P.rRunter[i] - tmp[i]) * k; } return tmp;
     }
+    case 'crew': case 'stunt': return crewPose(f, t, time);
     case 'sign': track(SIGN[loc.art] || SIGN.strasse, t); return tmp;
     case 'cineA': return track(scenePose(loc).a, t);
     case 'cineD': return track(scenePose(loc).d, t);
-    case 'walk': { // Die Schritte selbst macht motion.js, hier nur Rumpf und Arme
+    case 'walk': if (loc.crew) { tmp.set(REST); const w = Math.sin(walk * 5.2); tmp[J.sl + 2] += w * 24; tmp[J.sr + 2] -= w * 24; tmp[J.el + 2] += 14 + w * 8; tmp[J.er + 2] += 14 - w * 8; tmp[J.ch + 1] += w * 5; return tmp; } { // Die Schritte selbst macht motion.js, hier nur Rumpf und Arme
       tmp.set(P.guard); const ph = walk * 6.2; tmp[J.kl + 2] -= 8; tmp[J.kr + 2] -= 8; tmp[J.hl + 2] += 4; tmp[J.hr + 2] += 4;
       tmp[J.sl + 2] += s(ph) * 4; tmp[J.sr + 2] -= s(ph) * 4; tmp[J.sp + 1] += s(ph) * 6; tmp[J.ch + 1] -= s(ph) * 3; tmp[J.pel] += s(ph) * 2.5; tmp[J.el + 2] += s(ph * 2) * 3; tmp[J.er + 2] -= s(ph * 2) * 3; return tmp;
     }
@@ -376,4 +405,4 @@ export const poseTime = (f, t) => { if (f.state !== 'attack' || !f.tell) return 
 // Wie hoch springt er beim Ausweichen (nur im Bild, für die Kampflogik bleibt er am Boden)?
 export const flipLift = (f, t) => Math.sin(Math.PI * clamp((t - 2) / (f.stun ? 15 : 17), 0, 1)) * (f.stun ? .36 : .62);
 // Wie schnell wird in einen neuen Zustand übergeblendet (in Schritten)?
-export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airhit: 3, bstun: 3, shoot: 4, fly: 12, jump: 8, down: 7, ko: 7, getup: 6, dash: 6, flip: 4, run: 9, broken: 6 }[state] ?? 12);
+export const blendTime = state => ({ cineA: 4, cineD: 3, attack: 4, hit: 3, airhit: 3, bstun: 3, shoot: 4, fly: 12, jump: 8, down: 7, ko: 7, getup: 6, dash: 6, flip: 4, run: 9, broken: 6, stunt: 5, crew: 10 }[state] ?? 12);
