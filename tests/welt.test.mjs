@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { step, dirBits, distance, IN } from '../js/sim/fight.js';
 import { missionController } from '../js/sim/controllers.js';
 import { innen, inWand, sicht, strasseBei, VIELECKE } from '../js/sim/karte.js';
-import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt } from '../js/sim/welt.js';
+import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt, passt, standVon, cleanStand } from '../js/sim/welt.js';
+import { Room } from '../js/net/room.js';
 import { STADT, BAHN, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
 
 const held = (xp = 0) => ({ id: 'riko', el: 'fire', weapon: 'faust', xp, pkt: {} }), run = (s, n, f = () => 0) => { const ev = []; for (let k = 0; k < n; k++) { step(s, ...s.f.map((_, i) => i < s.q.n ? f(s, i) : 0)); ev.push(...s.events); } return ev; };
@@ -84,4 +85,20 @@ test('Karte: Was man sieht, passt zu jedem Kiez und deckt auch die Grenze ab', a
   const { KARTEN, STRASSEN } = await import('../js/sim/karte.js'), B = await Promise.all(KARTEN.map(k => import(`../js/data/karten/${k.id}_bild.js`).then(m => m.default)));
   B.forEach((b, i) => { assert.equal(b.id, KARTEN[i].id); for (const n of ['haeuser', 'boden', 'laternen', 'baeume', 'schilder', 'laeden']) assert.ok(b[n].length, n); });
   const boden = B.flatMap(b => b.boden), da = (x, z) => boden.some(([, , , a]) => innen(a, x * 10, z * 10)); for (const S of STRASSEN) for (const l of S.linien) for (let i = 0; i < l.length; i += 2) { const k = KARTEN[S.kiez]; if (l[i] > k.x0 + 1 && l[i] < k.x1 - 1 && l[i + 1] > k.z0 + 1 && l[i + 1] < k.z1 - 1) assert.ok(da(l[i], l[i + 1]) || da(l[i] + .4, l[i + 1] + .3), `Loch im Boden bei ${S.name} ${l[i]}/${l[i + 1]}`); }
+});
+test('Dazukommen: der Stand bleibt, der Neue steht daneben, und alle rechnen gleich weiter', () => {
+  const s = createWelt({ team: [held(800), held(90)], welt: { stufe: 1, licht: 40 }, seed: 5 }); run(s, 60); assert.ok(passt(s)); s.q.zahl = 2; s.q.neu = 7; s.q.rudel[3] = { n: 1, t: 0 }; s.f[1].hp = 500; s.f[1].roll = 1;
+  // Platz 0 war inzwischen der Computer: Platz 1 rückt auf, einer ist neu
+  const o = cleanStand(JSON.parse(JSON.stringify(standVon(s, [1, -1]))), 2), mk = () => createWelt({ team: [held(90), held(3000)], welt: { stufe: 1, licht: 40 }, seed: 9, stand: o }), a = mk(), b = mk();
+  assert.equal(a.q.zahl, 2); assert.equal(a.q.neu, 0); assert.equal(a.q.licht, 40); assert.deepEqual(a.q.rudel, { 3: { n: 1, t: 0 } }); assert.equal(a.q.phase, 'fight'); assert.ok(Math.hypot(a.f[0].x - s.f[1].x, a.f[0].z - s.f[1].z) < .1); assert.equal(a.f[0].hp, 500); assert.equal(a.f[0].roll, 1); assert.equal(a.f[1].hp, a.f[1].maxHp); assert.ok(a.f[1].wl > a.f[0].wl); assert.ok(Math.hypot(a.f[1].x - a.f[0].x, a.f[1].z - a.f[0].z) < 6);
+  run(a, 300); run(b, 300); assert.deepEqual(a, b);
+  for (const [k, v] of [['tor', 1], ['phase', 'fade'], ['steht', 5]]) { const c = structuredClone(a); c.q[k] = v; assert.ok(!passt(c, true), k); } const c = structuredClone(a); c.f[0].fahrt = 3; assert.ok(!passt(c, true));
+  assert.equal(cleanStand(null, 2), null); const q = cleanStand({ stufe: 1e9, licht: -4, rudel: { 0: { n: 99, t: 1e9 }, x: 1 }, p: [[1e9, 'a', 7], 'x', null, 1] }, 3); assert.equal(q.p.length, 3); assert.equal(q.p[1], null); assert.equal(q.p[0][0], 5000); assert.equal(q.licht, 0); assert.deepEqual(Object.keys(q.rudel), ['0']); createWelt({ team: [held(), held(), held()], stand: q });
+});
+test('Raum: in eine laufende Welt kommt man dazu, in einen Kampf nicht', () => {
+  const mk = mode => { const seen = [], sent = [], r = new Room({ update() {}, match: i => seen.push(i), world: () => ({ stufe: 1, licht: 5 }), adopt() {}, note() {} }, 'x'); r.link_ = { send: (p, m) => sent.push([p, m]) }; r.host = true; r.nextId = 1; r.players = [{ id: 0, name: 'A' }]; r.opts.mode = mode; r.accept('b', { t: 'hi', v: 'x', who: { name: 'B' } }); r.start(); return { r, seen, sent }; };
+  const k = mk('street'); k.r.accept('c', { t: 'hi', v: 'x', who: { name: 'C' } }); assert.equal(k.sent.at(-1)[1].t, 'no'); assert.equal(k.r.players.length, 2);
+  const { r, seen, sent } = mk('welt'); assert.deepEqual(r.run, [0, 1]); r.accept('c', { t: 'hi', v: 'x', who: { name: 'C' } }); assert.equal(sent.at(-1)[1].t, 'lobby'); assert.deepEqual(r.wartet, []); r.accept('c', { t: 'me', who: { name: 'CC', welt: { licht: 9, stufe: 2 } } }); r.accept('c', { t: 'ready', v: true }); assert.deepEqual(r.wartet.map(p => p.name), ['CC']);
+  r.lost(1); let L = null; const licht = []; const los = () => r.einlass(l => { L = l; return { licht: 10, stufe: 1, p: l.map(() => null) }; }, n => { licht.push(n.map(p => p.name)); return n.length * 9; }); los(); assert.deepEqual(L, [0, -1]); assert.deepEqual(seen.at(-1).p.map(p => p.name), ['A', 'CC']); assert.equal(seen.at(-1).stand.licht, 19); assert.equal(seen.at(-1).stand.stufe, 2); assert.equal(seen.at(-1).no, 2); assert.deepEqual(r.run, [0, 2]); assert.deepEqual(licht, [['CC']]);
+  r.accept('b', { t: 'ready', v: true }); los(); assert.deepEqual(L, [0, 1, -1]); assert.deepEqual(licht[1], [], 'wer schon da war, bringt sein Licht nicht zweimal mit'); for (const x of ['d', 'e']) { r.accept(x, { t: 'hi', v: 'x', who: { name: x } }); r.accept(x, { t: 'ready', v: true }); } assert.equal(r.wartet.length, 1, 'höchstens vier'); los(); assert.equal(r.live.p.length, 4); assert.equal(r.wartet.length, 0);
 });

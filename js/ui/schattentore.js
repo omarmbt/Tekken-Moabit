@@ -12,6 +12,8 @@ const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', energie: '🔋' },
 
 const wo = K => K.name === K.teil ? K.name : `${K.name} in ${K.teil}`;
 
+export const NACHTS = ['huscher', 'klinge', 'glut', 'brocken'].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe })); // stehen als fertige Figuren bereit
+
 export class Schattentore {
   // o: konto, view, sound, hud, toast, state() -> laufender Zustand, me(), online(), start(), friends(), join(), weiter(), name()
   constructor(o) {
@@ -24,7 +26,10 @@ export class Schattentore {
   welt() { return zusammen(wallet.welt, this.o.konto.welten()); }
 
   // ---- Während man in der Welt ist ----
-  begin(s) { this.live = true; wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(['huscher', 'klinge', 'glut', 'brocken'].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe }))); }
+  begin(s) { this.live = true; wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(NACHTS); }
+  // Ein Freund kommt dazu: erst abrechnen, was bis hierher gesammelt ist (der Stand des Gastgebers gilt), dann ohne Unterbrechung weiter
+  abrechnen(o) { const q = this.o.state().q, me = this.o.me(); q.neu = o.neu; q.kills = o.kills; q.stufe = Math.max(q.stufe, o.stufe); if (o.xp) q.xp[me] = o.xp; this.save(true); }
+  weiter() { this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.gaeste = null; this.zuletzt = ''; this.wf = null; this.o.view.wegpunkt = null; }
   end() { if (!this.live) return; this.save(true); this.live = false; this.reden = []; this.satz = null; $('talk').hidden = true; document.body.classList.remove('welt', 'draussen'); this.route = this.o.view.wegpunkt = null; this.blick = false; this.o.view.guests([], 0); }
   // Mein Anteil: Erfahrung ganz, Licht wird in der Gruppe geteilt
   save(jetzt) {

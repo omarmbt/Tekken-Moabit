@@ -95,6 +95,7 @@ export class View {
       if (this.ids[i] !== id && bank && i >= s.q.n) { // offene Welt und Straßenkampf: Schatten kommen und gehen ständig. Fertige Figuren warten auf der Bank, statt jedes Mal neu gebaut zu werden.
         const B = this.bank ||= []; if (old) { old.show(false); B.push([this.ids[i], old]); while (B.length > 9) B.shift()[1].dispose(); } const k = B.findIndex(b => b[0] === id); this.ids[i] = id; this.looks[i] = JSON.stringify(look); this.views[i] = k >= 0 ? B.splice(k, 1)[0][1] : this.rest_(look, f); return;
       }
+      const b = this.ids[i] !== id && bank ? (this.bank || []).findIndex(q => q[0] === id) : -1; if (b >= 0) { const v = this.bank.splice(b, 1)[0][1]; if (old) { old.show(false); this.bank.push([this.ids[i], old]); } this.ids[i] = id; this.looks[i] = JSON.stringify(look); this.views[i] = v; return; } // ein Freund kommt dazu: steht schon fertig bereit
       if (this.ids[i] !== id) { // neue Figur: die alte bleibt sichtbar, bis alle Teile geladen sind
         this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0);
         this.loading = Promise.all([this.loading, v.ready.then(() => { old?.dispose(); this.prime(); })]);
