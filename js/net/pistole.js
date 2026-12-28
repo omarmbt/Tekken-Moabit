@@ -3,7 +3,9 @@
 // Zu Beginn jedes Online-Kampfs unterschreibt das Gerät genau diesen Kampf. Jedes andere Gerät prüft das selbst, ohne Unterschrift nimmt es die Pistole nicht an.
 import { newKey, keyFrom, secretOf, toHex, isKey, sign, verify } from './nostr.js';
 
-export const OWNERS = []; // Freischalt-Codes der Geräte des Besitzers (Handy, PC)
+export const OWNERS = [ // Freischalt-Codes der Geräte des Besitzers (öffentlich, kein Geheimnis)
+  '1b951b629a8b1bde093225fa6d7a6107118b69c31e3f1f202140db055d8b4318', // Gerät 1, 28.12.2026
+];
 const BOX = 'pistole', enc = new TextEncoder();
 export const newSalt = () => toHex(crypto.getRandomValues(new Uint8Array(8))), cleanSalt = s => /^[0-9a-f]{16}$/.test(s) ? s : ''; // Zufallszahl je Gerät und Besuch: eine alte Unterschrift passt nie zu einem neuen Kampf
 
