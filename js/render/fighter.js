@@ -12,7 +12,7 @@ const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
 const NODES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
 // Punkte, die nicht unter den Boden dürfen: [Teil, Versatz, Radius]
 const GROUND = [['al', [-.06, -.095, 0], 0], ['al', [.19, -.095, 0], 0], ['ar', [-.06, -.095, 0], 0], ['ar', [.19, -.095, 0], 0], ['kl', [0, 0, 0], .07], ['kr', [0, 0, 0], .07], ['pel', [0, 0, 0], .13], ['ch', [0, .1, 0], .15], ['hd', [0, .13, 0], .11]];
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'cineD', 'fly', 'hero']);
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'cineD', 'fly', 'hero', 'crew', 'stunt']);
 // Wo greift die zweite Hand (Meter entlang der Waffe)? Klinge von wo bis wo (für die Schlagspur)?
 const GRIP = { hammer: -.3, stab: .46 }, EDGE = { schwert: [.35, 1.1], hammer: [.5, .86], stab: [.45, .98], bogen: [.2, .72], box: null };
 const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4();
@@ -75,7 +75,7 @@ export class FighterView {
   // camYaw = Blickrichtung der Kamera: die Figur steht spiegelverkehrt, wenn man sonst nur ihren Rücken sähe
   // fin = Waffe, deren Waffen-Spezial gerade als Szene läuft, sonst null
   update(f, p, sub, time, dt, shake, camYaw, el, level = 2, fin = null) {
-    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.fin = fin; L.pose = this.look.pose; L.art = this.look.art;
+    const key = f.state + (f.move || '') + (f.state === 'shoot' ? f.shot : ''), L = this.loc; L.el = el; L.level = level; L.fin = fin; L.pose = this.look.pose; L.art = this.look.art; L.crew = this.look.crew;
     const speed = Math.hypot(f.vx, f.vz) || 1e-6, k = 1 - Math.exp(-dt * 12), slow = Math.min(1, speed / .03);
     L.f += ((f.vx * f.fx + f.vz * f.fz) / speed * slow - L.f) * k; L.l += ((f.vx * -f.fz + f.vz * f.fx) / speed * slow * this.flip - L.l) * k;
     if (f.state === 'walk') this.walk += dt * 60 * speed * (L.f < -.3 ? -1 : 1); else if (f.state === 'run') this.walk += dt * 60 * speed;
@@ -107,7 +107,7 @@ export class FighterView {
   // Mimik: böser Blick im Kampf, Schreien beim Schlag, verzerrtes Gesicht bei Treffern
   mimic(f, sub, time, dt) {
     const S = f.state, t = f.sf + sub, u = this.mat.userData, F = u.face.value, M = u.mouth.value, L = this.look, seedT = time + (this.nodes.pel.id % 7) * .6, blink = seedT % 3.4 < .13 ? 1 : 0; let a = .8, p = 0, c = blink, o = 0, cl = 1, k = 14;
-    if (S === 'hero' || S === 'idle0') a = [.75, .45, .2][L.smile] ?? .5; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
+    if (L.crew) { a = L.crew === 'schiri' ? .3 : 0; if (f.talk) { o = .18 + .4 * Math.abs(Math.sin(time * 9.5) * Math.sin(time * 4.1)); cl = .0; k = 30; } else if (S === 'stunt') { o = .6; cl = 0; a = .1; } } else if (S === 'hero' || S === 'idle0') a = [.75, .45, .2][L.smile] ?? .5; else if (S === 'win') { a = 0; o = L.pose === 'verbeugen' ? 0 : .55; cl = .0; c = blink; }
     else if (S === 'attack' || S === 'throwA' || S === 'shoot') { a = 1; const big = S === 'throwA' || f.move && /hook|spin|high|air|upper|throw/.test(f.move); o = t > 3 && t < 22 ? big ? .8 : .42 : .2; cl = big ? 0 : 1; k = 24; }
     else if (S === 'sign') { a = 1; o = t % 13 < 7 ? .5 : .1; } else if (S === 'cineA' || S === 'duel') { a = 1; o = S === 'duel' || t > 26 && t < 116 ? .85 : .3; cl = o > .5 ? 0 : 1; }
     else if (['hit', 'airhit', 'cineD', 'held'].includes(S)) { a = .2; p = 1; c = S === 'cineD' && t % 40 > 26 ? .25 : .92; o = f.hitLevel === 'low' || S === 'held' ? .45 : .8; cl = o < .6 ? 1 : 0; k = 40; }
