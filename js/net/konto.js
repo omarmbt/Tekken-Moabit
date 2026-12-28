@@ -10,6 +10,7 @@ import { cleanKonter } from '../sim/konterspiel.js';
 import { cleanWelt } from '../data/welt.js';
 import { cleanLook } from '../data/looks.js';
 import { elOf } from '../data/elements.js';
+import { cleanWho } from './room.js';
 
 const KIND = 30078, START = 1000, MAX = 4000, FRIENDS = 60, RING = 600; // KIND: Einträge, von denen immer nur der neueste zählt. RING: so lange gilt eine Einladung (Sekunden)
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', enc = new TextEncoder(), dec = new TextDecoder();
@@ -57,8 +58,8 @@ export function cleanAccount(o) {
 
 export class Konto {
   // on: change(), ring({ name, code, pub }), busy() -> true, solange gekämpft wird. app trennt Testdaten vom echten Spiel.
-  constructor({ on = {}, urls = RELAYS, app = 'tekken-moabit', box = globalThis.localStorage, version = '' } = {}) { Object.assign(this, { on, urls, app, box, version, me: null, cards: new Map(), theirs: new Map(), rung: new Map(), queue: [], worlds: new Map(), known: new Set(), secrets: new Map() }); let o = null; try { o = cleanAccount(JSON.parse(box.getItem('konto'))); } catch { /* privat */ } if (o) this.use(o); }
-  use(o) { this.me = o; this.key = keyFrom(o.d); this.pub = toHex(this.key.pub); this.code = codeOf(this.pub); }
+  constructor({ on = {}, urls = RELAYS, app = 'tekken-moabit', box = globalThis.localStorage, version = '' } = {}) { Object.assign(this, { on, urls, app, box, version, me: null, cards: new Map(), theirs: new Map(), rung: new Map(), queue: [], worlds: new Map(), known: new Set(), secrets: new Map(), ghosts: new Map() }); let o = null; try { o = cleanAccount(JSON.parse(box.getItem('konto'))); } catch { /* privat */ } if (o) this.use(o); }
+  use(o) { this.me = o; this.key = keyFrom(o.d); this.pub = toHex(this.key.pub); this.code = codeOf(this.pub); this.post = { pub: this.pub, sig: '', to: [] }; try { const q = JSON.parse(this.box.getItem('geistpost')); if (q?.pub === this.pub && Array.isArray(q.to)) this.post = { pub: q.pub, sig: String(q.sig), to: q.to.filter(isKey) }; } catch { /* leer */ } }
   store() { try { this.box.setItem('konto', JSON.stringify(this.me)); } catch { /* privat */ } }
   get active() { return !!this.me; }
   get online() { return !!this.pool?.online; }
@@ -73,10 +74,10 @@ export class Konto {
   // ---- Leitung ----
   connect() {
     if (!this.me || this.pool) return; const t = this.app; this.pool = new Pool(this.urls, e => this.push(e), () => { this.changed(); this.heal(); }); this.healed = false; this.found = new Set(); this.alt = []; this.buch = new Set(); this.weltLoad();
-    this.pool.sub('ich', { kinds: [KIND], authors: [this.pub], limit: 200 }); this.pool.sub('post', { kinds: [KIND], '#p': [this.pub], '#t': [t + '-freund', t + '-ruf'], limit: 200 }); this.watchFriends();
+    this.pool.sub('ich', { kinds: [KIND], authors: [this.pub], limit: 200 }); this.pool.sub('post', { kinds: [KIND], '#p': [this.pub], '#t': [t + '-freund', t + '-ruf', t + '-geist'], limit: 300 }); this.watchFriends();
   }
   watchFriends() { const L = this.friends().map(f => f.pub).sort(); if (!this.pool) return; if (L.length) this.pool.sub('karten', { kinds: [KIND], authors: L, '#t': [this.app + '-rang'], limit: L.length }); else this.pool.unsub('karten'); if (L.length) this.pool.sub('welten', { kinds: [KIND], authors: L, '#t': [this.app + '-welt'], limit: L.length }); else this.pool.unsub('welten'); }
-  close() { this.pool?.close(); this.pool = null; this.cards.clear(); this.worlds.clear(); this.theirs.clear(); this.known.clear(); this.queue = []; }
+  close() { this.pool?.close(); this.pool = null; this.cards.clear(); this.worlds.clear(); this.ghosts.clear(); this.theirs.clear(); this.known.clear(); this.queue = []; }
   wake() { this.pool?.wake(); }
 
   // Eingang: erst grob prüfen, dann die Unterschrift. Während eines Kampfs wartet die Prüfung, damit nichts ruckelt.
@@ -94,6 +95,7 @@ export class Konto {
       const o = JSON.parse(e.content), c = { pub: from, at: e.created_at, name: cleanName(o.n) || 'GAST', pts: cleanPoints(o.p), won: int(o.w, 0, 1e6), lost: int(o.l, 0, 1e6), sack: cleanSack(o.b), konter: cleanKonter(o.k) };
       if (mine) { this.found.add('karte'); if (c.at > this.me.at) { Object.assign(this.me, { name: c.name, pts: c.pts, won: c.won, lost: c.lost, sack: Math.max(c.sack, this.me.sack || 0), konter: Math.max(c.konter, this.me.konter || 0), at: c.at }); this.store(); } } else if (!(this.cards.get(from)?.at >= c.at)) this.cards.set(from, c);
     } else if (what === 'welt') this.weltTake(e, mine);
+    else if (what === 'geist') { if (mine) this.found.add('geist:' + to); else if (to === this.pub && !(this.ghosts.get(from)?.at >= e.created_at) && (this.ghosts.has(from) || this.ghosts.size < 200)) this.ghosts.set(from, { ...cleanWho(JSON.parse(await this.open(from, e.content))), at: e.created_at }); }
     else if (what === 'freund') {
       const o = JSON.parse(e.content), s = ['yes', 'no', 'x'].includes(o.s) ? o.s : 'no';
       if (mine) { this.found.add(to); if (isKey(to) && !(this.me.rel[to]?.at >= e.created_at)) { this.me.rel[to] = { s, at: e.created_at, name: cleanName(o.f) }; this.store(); this.watchFriends(); } }
@@ -109,7 +111,7 @@ export class Konto {
   card() { const m = this.me; m.at = Math.max(now(), m.at + 1); this.store(); this.changed(); return this.send([['d', this.app + ':karte'], ['t', this.app + '-rang'], ['t', this.app + '-' + this.code]], JSON.stringify({ n: m.name, p: m.pts, w: m.won, l: m.lost, b: m.sack || 0, k: m.konter || 0 }), m.at); }
   relate(pub, s, name = '') { const r = this.me.rel[pub] = { s, at: Math.max(now(), (this.me.rel[pub]?.at || 0) + 1, (this.theirs.get(pub)?.at || 0) + 1), name: cleanName(name) || this.nameOf(pub) }; this.store(); this.watchFriends(); this.changed(); return this.send([['d', this.app + ':freund:' + pub], ['p', pub], ['t', this.app + '-freund']], JSON.stringify({ s, n: this.me.name, f: r.name }), r.at); }
   // Weiterleiter dürfen alte Einträge vergessen. Was beim Start dort fehlt, wird einmal neu geschickt.
-  heal() { if (this.healed || !this.me || !this.pool?.finished('ich') || this.queue.length || this.working) return; this.healed = true; if (!this.found.has('karte')) this.card(); if (!this.found.has('welt')) this.on.welt?.(null); for (const w of this.worlds.values()) if (this.alt.includes(w.roh.id) && this.weltFreund(w.pub)) this.pool.publish(w.roh); for (const [p, r] of Object.entries(this.me.rel)) if (r.s === 'yes' && !this.found.has(p)) this.relate(p, 'yes', r.name); }
+  heal() { if (this.healed) { this.geistPost(); return; } if (!this.me || !this.pool?.finished('ich') || this.queue.length || this.working) return; this.healed = true; if (!this.found.has('karte')) this.card(); if (!this.found.has('welt')) this.on.welt?.(null); for (const w of this.worlds.values()) if (this.alt.includes(w.roh.id) && this.weltFreund(w.pub)) this.pool.publish(w.roh); for (const [p, r] of Object.entries(this.me.rel)) if (r.s === 'yes' && !this.found.has(p)) this.relate(p, 'yes', r.name); this.post.to = this.post.to.filter(p => this.found.has('geist:' + p)); this.geistPost(); }
 
   // ---- Schattentore: das gemeinsame Buch der Welt. Jeder schreibt nur seinen eigenen Eintrag, daraus rechnet jedes Gerät dieselbe Welt aus (zusammen in data/welt.js). ----
   // Die unterschriebenen Einträge der Freunde merkt sich das Gerät und reicht sie nach, falls die Weiterleiter sie vergessen haben. So hält jeder die Welt der anderen mit am Leben.
@@ -139,10 +141,22 @@ export class Konto {
     for (;;) { const c = hit(); if (c || Date.now() - t0 > ms || this.pool?.finished('suche') && !this.queue.length && !this.working && Date.now() - t0 > 1500) { this.pool?.unsub('suche'); return c || null; } await new Promise(r => setTimeout(r, 100)); }
   }
 
+  // ---- Freundes-Geist: der eigene Kämpfer liegt für jeden Freund verschlüsselt bereit, damit der auch dann gegen ihn kämpfen kann, wenn man selbst nicht da ist ----
+  // o = Kämpfer wie für den Raum (cleanWho), sig = woran man eine echte Änderung erkennt. Verschickt wird nur, was der Freund noch nicht hat.
+  geist(o, sig = JSON.stringify(o)) { this.mein = { o, sig }; this.geistPost(); }
+  async geistPost() {
+    if (!this.me || !this.mein || !this.healed || !this.online) return; const { o, sig } = this.mein; if (this.post.sig !== sig) this.post = { pub: this.pub, sig, to: [] }; const P = this.post, L = this.friends().filter(f => !P.to.includes(f.pub)); if (!L.length) return; P.to.push(...L.map(f => f.pub));
+    for (const f of L) try { this.geistAt = Math.max(now(), (this.geistAt || 0) + 1); await this.send([['d', this.app + ':geist:' + f.pub], ['p', f.pub], ['t', this.app + '-geist']], await this.seal(f.pub, o), this.geistAt); } catch { P.to = P.to.filter(p => p !== f.pub); }
+    try { if (this.post === P) this.box.setItem('geistpost', JSON.stringify(P)); } catch { /* voll oder privat */ }
+  }
+  // Freunde, deren Kämpfer da ist. Wer noch keinen Geist geschickt hat, aber in Schattentore spielt, tritt mit seiner Figur von dort an, ohne Werte.
+  geister() { return this.friends().map(f => { const w = this.worlds.get(f.pub), g = this.ghosts.get(f.pub) || w && cleanWho({ look: w.look, el: w.el }); return { pub: f.pub, name: f.name, who: g ? { ...g, name: f.name } : null }; }); }
+
   // ---- Einladung in den Raum: nur für den Freund lesbar, sonst könnte jeder den Raumcode sehen ----
   async secret(pub) { let k = this.secrets.get(this.pub + pub); if (!k) this.secrets.set(this.pub + pub, k = await shared(this.key, pub)); return k; }
   async open(pub, text) { const d = raw(text); return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, await this.secret(pub), d.slice(12))); }
-  async invite(pub, room) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.secret(pub), enc.encode(JSON.stringify({ c: room })))), d = new Uint8Array(12 + c.length); d.set(iv); d.set(c, 12); this.ringAt = Math.max(now(), (this.ringAt || 0) + 1); return this.send([['d', this.app + ':ruf:' + pub], ['p', pub], ['t', this.app + '-ruf'], ['expiration', String(this.ringAt + RING)]], b64(d), this.ringAt); }
+  async seal(pub, o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.secret(pub), enc.encode(JSON.stringify(o)))), d = new Uint8Array(12 + c.length); d.set(iv); d.set(c, 12); return b64(d); }
+  async invite(pub, room) { const text = await this.seal(pub, { c: room }); this.ringAt = Math.max(now(), (this.ringAt || 0) + 1); return this.send([['d', this.app + ':ruf:' + pub], ['p', pub], ['t', this.app + '-ruf'], ['expiration', String(this.ringAt + RING)]], text, this.ringAt); }
 
   // ---- Rangliste ----
   watchAll(on) { if (!this.pool) return; if (on) this.pool.sub('alle', { kinds: [KIND], '#t': [this.app + '-rang'], limit: 200 }); else this.pool.unsub('alle'); }
