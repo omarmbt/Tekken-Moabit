@@ -112,7 +112,7 @@ export const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dac
 // Licht: [Hauptlicht, Stärke, Himmel, Boden, Stärke, Gegenlicht, Stärke]
 export const LIGHT = { platz: ['#ffdcb0', 3.6, '#8a96d0', '#38344a', 1.0, '#ff7a4a', 3.2], ubahn: ['#eef8f0', 3.3, '#a4bcc0', '#46423a', 1.0, '#ffb04a', 2.4], dach: ['#c4d4ff', 3.3, '#6c80c8', '#302a42', .98, '#ff7a3c', 3.6], spree: ['#fff0d8', 3.4, '#a4bccc', '#5a5c4c', 1.1, '#ffc880', 2.2] };
 
-FOG.stadt = ['#171a30', 14, 74]; LIGHT.stadt = ['#cdd6ff', 3.2, '#7484cc', '#2c2844', 1.05, '#b06aff', 3.4]; // offene Welt, gebaut in stadt.js
+FOG.stadt = ['#1d1c3c', 24, 270]; LIGHT.stadt = ['#cdd6ff', 3.2, '#7484cc', '#2c2844', 1.05, '#b06aff', 3.4]; // offene Welt, gebaut in stadt.js
 // Schauplätze im Boss-Kampf, gebaut in bossarena.js, nicht auswählbar
 FOG.grube = ['#6a4a4c', 26, 88]; LIGHT.grube = ['#ffd9a8', 3.5, '#a49ac8', '#4c3a34', 1.05, '#ff8a4a', 3.2]; FOG.schmiede = ['#2c1216', 24, 84]; LIGHT.schmiede = ['#ffd0a0', 3.2, '#a8707c', '#5a2c1c', 1.05, '#ff6a2a', 4]; FOG.depot = ['#171430', 24, 84]; LIGHT.depot = ['#d4d6ff', 3.3, '#7480cc', '#2c2844', 1.05, '#b06aff', 3.6];
 FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe6c0', 3.4, '#b09c8a', '#46362c', 1.0, '#ffa050', 2.6];

@@ -20,7 +20,8 @@ import { ARENAS } from './arena.js';
 import { ORTE } from './orte.js';
 import { GROSS, PLATZ } from './bossarena.js';
 import { Flaechen, bossEvent } from './flaechen.js';
-import { TORE, HAEUSER } from '../data/welt.js';
+import { TORE, STADT } from '../data/welt.js';
+import { sicht, wandNah } from '../sim/karte.js';
 import { torOffen, torDran, inStadt, zielOrt, wachNah } from '../sim/welt.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
 
@@ -72,7 +73,7 @@ export class View {
   home() { this.kick?.set(0, 0, 0); this.roll = this.koT = this.skidT = 0; this.yaw = 0; this.cx = this.cz = 0; this.dist = 6; this.shake = this.zoom = this.lift = this.cine = this.gagK = 0; this.cam2 = { yaw: 0, d: 5, x: 0, y: 1, z: 0 }; this.fxT = this.auraT = 0; this.layers?.clear(); this.lamp.intensity = 0; this.fx.clear(); }
   setArena(id) {
     if (this.arenaId === id) { this.arena.reset(); return; } const gross = GROSS.includes(id); if (id !== 'stadt' && !gross && !Object.hasOwn(ARENAS, id)) id = 'platz';
-    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; this.tidy(id); this.lights.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [70, 43.5] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.eco(!!this.lite);
+    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.eco(!!this.lite);
   }
   // Nur die letzten vier Arenen bleiben im Speicher (so viele braucht der Straßenkampf), sonst wird es auf dem Handy eng. Grafikprogramme bleiben absichtlich erhalten.
   tidy(id) {
@@ -362,17 +363,10 @@ export class View {
   staff(s, pos, F, dt, E, P) { const c = this.crew; if (!c) return; if (!this.crewOn || this.menu || !Crew.fits(s)) c.hide(); else c.update(s, pos, F, dt, this.time, this.yaw, E, !!this.lite, P); }
   // Wem folgt die Kamera? Zu zweit beiden, zu viert der eigenen Figur und ihrem Ziel. Ist sie K.o., dem Partner.
   // Offene Welt: Wie weit (0 bis 1) reicht der Blick von Figur A in Richtung x, z, bis ein Haus kommt? Mit Abstand für Markisen (1,1 m), dicht an der Wand mit 0,3 m
-  frei(A, dx, dz) {
-    let u = 1; dx ||= 1e-6; dz ||= 1e-6;
-    for (const h of HAEUSER) {
-      const r = A.x > h.x0 - 1.1 && A.x < h.x1 + 1.1 && A.z > h.z0 - 1.1 && A.z < h.z1 + 1.1 ? .3 : 1.1, x0 = (h.x0 - r - A.x) / dx, x1 = (h.x1 + r - A.x) / dx, z0 = (h.z0 - r - A.z) / dz, z1 = (h.z1 + r - A.z) / dz;
-      const a = Math.max(Math.min(x0, x1), Math.min(z0, z1)), b = Math.min(Math.max(x0, x1), Math.max(z0, z1)); if (a < b && b > 0) u = Math.min(u, Math.max(0, a));
-    }
-    return u;
-  }
+  frei(A, dx, dz) { return sicht(A.x, A.z, dx, dz, wandNah(A.x, A.z) < 1.1 ? .3 : 1.1); }
   // Blickrichtung mit freier Sicht, möglichst nah an der gewünschten
   freiYaw(A, want) {
-    let best = want, top = -9; for (const o of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4, 1.8, -1.8, 2.4, -2.4, Math.PI]) { const y = want + o, sx = Math.sin(y) * this.dist, sz = Math.cos(y) * this.dist, x = A.x + sx, z = A.z + sz, eng = HAEUSER.some(h => x > h.x0 - 2.2 && x < h.x1 + 2.2 && z > h.z0 - 2.2 && z < h.z1 + 2.2), q = this.frei(A, sx, sz) - Math.abs(o) * .16 - (eng ? .25 : 0); if (q > top + .01) { top = q; best = y; } }
+    let best = want, top = -9; for (const o of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4, 1.8, -1.8, 2.4, -2.4, Math.PI]) { const y = want + o, sx = Math.sin(y) * this.dist, sz = Math.cos(y) * this.dist, x = A.x + sx, z = A.z + sz, eng = wandNah(x, z) < 2.2, q = this.frei(A, sx, sz) - Math.abs(o) * .16 - (eng ? .25 : 0); if (q > top + .01) { top = q; best = y; } }
     return best;
   }
   // Steht trotzdem ein Haus im Weg, rückt die Kamera davor und dafür etwas höher
@@ -391,7 +385,7 @@ export class View {
     const q = s.q?.welt && !this.menu ? s.q : null, L = this.loot; if (!q && !L) return;
     if (!L) { const h = new THREE.Shape(); h.moveTo(0, -.2); h.bezierCurveTo(-.34, .02, -.2, .3, 0, .12); h.bezierCurveTo(.2, .3, .34, .02, 0, -.2); const g = new THREE.ExtrudeGeometry(h, { depth: .07, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }); g.center(); g.deleteAttribute('uv'); const herz = merge([[g, '#ff3b5a']]), toonM = toon({ emissive: '#5a0a18' }), can = this.can.children[0]; this.loot = Array.from({ length: 8 }, () => { const o = new THREE.Group(); o.add(new THREE.Mesh(herz, toonM), new THREE.Mesh(can.geometry, can.material)); o.visible = false; this.scene.add(o); return o; }); }
     this.loot.forEach((o, k) => { const b = q?.beute[k]; o.visible = !!b && b.t < 1e8; if (!o.visible) return; o.children[0].visible = b.art === 'herz'; o.children[1].visible = b.art === 'dose'; const u = Math.min(1, b.t / 25); o.position.set(b.x, .55 + Math.sin(this.time * 3 + k) * .06 + Math.sin(u * Math.PI) * .7, b.z); o.rotation.y = this.time * 2.4 + k; if (Math.random() < dt * 5) this.fx.glow(b.x, .55, b.z, 1.1, b.art === 'herz' ? '#ff5a7a' : '#ffd76a', .3, 2); });
-    if (!q || q.tor >= 0 || !this.arena.stand) return; const dran = torDran(q); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
+    if (!q || q.tor >= 0 || !this.arena.stand) return; const dran = torDran(q); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
   }
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
   marks(s, pos) {
@@ -450,12 +444,13 @@ export class View {
     const riese = !!s.q?.boss && !this.menu, weitest = riese ? 19 : 16.5, fit = Math.max(0, (weitest * tan * this.cam.aspect - 1.1) / Math.max(1, sep) - .5), four = s.f.length > 2 && !s.free, lean = this.me === 0 || this.me === 1 || four && this.me >= 0 ? Math.min(fit, .24 * Math.min(1, Math.max(0, sep - 1.2) / 2.5)) : 0, wa = .5 + (this.me === 1 && !four ? -lean : lean);
     let want = Math.min(weitest, Math.max(((riese ? 7.2 : 2.95) + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep * (1 + 2 * lean) + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))); const k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
     if (four && !this.menu) { let far = 0; if (!this.ruhig) s.f.forEach((f, i) => { if (f.hp > 0 && (!s.q?.welt || Math.hypot(pos[i].x - A.x, pos[i].z - A.z) < 7) && !(s.r && Math.hypot(pos[i].x - A.x, pos[i].z - A.z) > 5)) far = Math.max(far, Math.abs((pos[i].x - this.cx) * this.fx.rx + (pos[i].z - this.cz) * this.fx.rz)); }); want = Math.max(want, Math.min(riese ? 15 : 11.5, (2 * far + 1.4) / (2 * tan * this.cam.aspect))); if (!mine && s.cines.length) want = Math.min(12.5, want * 1.18); } // die anderen beiden möglichst mit ins Bild
-    if (this.low) want = want * 1.3; if (this.ruhig) want = 7.4; this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
+    if (this.low) want = want * 1.3; if (this.ruhig) want = 8.6; this.weitsicht = (this.weitsicht || 0) + ((this.ruhig ? 1 : 0) - (this.weitsicht || 0)) * (1 - Math.exp(-dt * 1.6)); // in Ruhe schaut die Kamera höher, damit man die Häuser sieht
+    this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
     const d = this.dist * (1 - .07 * this.zoom), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
     const look = h * (this.low ? .45 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * (riese ? .36 : .1); // Boss-Kampf: höher und weiter weg, damit man die Flächen am Boden sieht
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
-    P.set(this.cx + sn * d + cs * sx, look + up + sy, this.cz + cs * d - sn * sx); T.set(this.cx + cs * sx * .5, look + sy, this.cz - sn * sx * .5);
+    P.set(this.cx + sn * d + cs * sx, look + up + sy, this.cz + cs * d - sn * sx); T.set(this.cx + cs * sx * .5, look + sy, this.cz - sn * sx * .5); if (this.weitsicht > .01) { P.y -= .55 * this.weitsicht; T.y += .75 * this.weitsicht; }
     if (this.replay && !mine) { const y = this.yaw + Math.sin(this.replay * 1.4) * .55, rd = d * .8; P.set(this.cx + Math.sin(y) * rd, look + .45, this.cz + Math.cos(y) * rd); }
     P.add(this.kick); T.addScaledVector(this.kick, .7);
     if (this.koT > 0 && !mine && !this.replay && !this.menu) { const u = this.koT, e = Math.min(1, (1.5 - u) * 5) * Math.min(1, u * 1.6), q = e * e * (3 - 2 * e), y = this.yaw + .42, kd = Math.max(4, d * .72); P.lerp(this.v.set(this.cx + Math.sin(y) * kd, .95 + top * .5, this.cz + Math.cos(y) * kd), q); T.lerp(this.v.set(this.cx, .95 + top * .55, this.cz), q); } // K.o.: nah heran und tief
@@ -475,7 +470,7 @@ export class View {
         const y = Math.atan2(f.fx, f.fz) + (i ? .12 : -.12) - C.t, off = m.off ? .275 * 2 * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect * C.d : 0; P.set(pos[i].x + Math.sin(y) * C.d, C.y + .09 * C.d, pos[i].z + Math.cos(y) * C.d); T.set(pos[i].x, C.y, pos[i].z); const ox = Math.cos(y) * off, oz = -Math.sin(y) * off; P.x += ox; P.z += oz; T.x += ox; T.z += oz; }
     }
     // Kamera bleibt vor den Häuserfronten
-    const weit = this.arenaId === 'stadt', gross = GROSS.includes(this.arenaId), limX = weit ? 90 : gross ? 34 : this.arenaId === 'gym' ? 11.6 : 20; P.x = Math.max(-limX, Math.min(limX, P.x)); if (this.arenaId === 'gym') P.y = Math.min(5.6, P.y); const lim = weit ? 70 : gross ? 30 : this.arenaId === 'gym' ? 8.8 : this.arenaId === 'ubahn' ? 15 : 17.6; P.z = Math.max(-lim, Math.min(lim, P.z)); if (this.arenaId === 'ubahn') P.y = Math.min(6, P.y); if (weit && !this.menu) this.vorWand(A, P, dt); this.cam.lookAt(T); if (this.roll && !this.menu) this.cam.rotateZ(this.roll);
+    const weit = this.arenaId === 'stadt', gross = GROSS.includes(this.arenaId), limX = weit ? STADT.x + 20 : gross ? 34 : this.arenaId === 'gym' ? 11.6 : 20; P.x = Math.max(-limX, Math.min(limX, P.x)); if (this.arenaId === 'gym') P.y = Math.min(5.6, P.y); const lim = weit ? STADT.z + 20 : gross ? 30 : this.arenaId === 'gym' ? 8.8 : this.arenaId === 'ubahn' ? 15 : 17.6; P.z = Math.max(-lim, Math.min(lim, P.z)); if (this.arenaId === 'ubahn') P.y = Math.min(6, P.y); if (weit && !this.menu) this.vorWand(A, P, dt); this.cam.lookAt(T); if (this.roll && !this.menu) this.cam.rotateZ(this.roll);
     if (this.dim.visible) { this.dim.material.opacity = this.cine * (mine?.level === 1 ? .42 : mine?.level === 3 || mine?.id === 'dark' ? .82 : .62); this.dim.rotation.y = dimYaw; this.dim.position.set(T.x - Math.sin(dimYaw) * 2.6, 12, T.z - Math.cos(dimYaw) * 2.6); }
     if (this.flicker > 0) { this.flicker -= dt; const q = this.flicker > 0 && Math.sin(this.time * 47) * Math.sin(this.time * 13) > .2; this.r.toneMappingExposure = 1; this.lights.dimTo(q ? .45 : 1); }
     // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.

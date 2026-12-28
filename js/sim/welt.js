@@ -4,16 +4,13 @@
 // q.phase: start | fight | fade | lost. q.xp = Erfahrung je Freund, q.neu = in dieser Runde gesammeltes Licht, q.rudel = { n: wer noch da ist (Bits), t: Schritte bis sie wiederkommen }
 import { createState, distance, newFighter, set, LOCK, POWER } from './fight.js';
 import { MISSION, SLOTS, SCALE } from './mission.js';
-import { STADT, HAEUSER, DINGE, LAGER, ANFANG, RUDEL, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
+import { kasten, raus } from './karte.js';
+import { STADT, SPAETI, LAGER, ANFANG, RUDEL, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
 
-export const WELT = { sehen: 26, weg: 38, wach: 7.5, wieder: 60 * 70, sprint: 1.5, tor: 1.5, warten: 50, heim: 90, start: 70 };
-const WAND = [...HAEUSER, ...DINGE], R = .36;
+export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, tor: 1.5, warten: 50, heim: 90, start: 70 };
+kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
+export { raus, inWand } from './karte.js';
 export const inStadt = s => !!s.q?.welt && s.q.tor < 0;
-// Aus Häusern und Autos hinausschieben. Liefert die Achse der Wand oder null.
-export function raus(f, r = R) {
-  let hit = null; for (const w of WAND) { if (w.h === undefined && f.y > 2.4) continue; const a = f.x - (w.x0 - r), b = w.x1 + r - f.x, c = f.z - (w.z0 - r), d = w.z1 + r - f.z; if (a <= 0 || b <= 0 || c <= 0 || d <= 0) continue; const m = Math.min(a, b, c, d); if (m === a) { f.x -= a; hit = 'x'; } else if (m === b) { f.x += b; hit = 'x'; } else if (m === c) { f.z -= c; hit = 'z'; } else { f.z += d; hit = 'z'; } } return hit;
-}
-export const inWand = (x, y, z) => WAND.some(w => (w.h ?? 1.3) > y && x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1);
 
 // Level und Punkte wirken lassen. Leben steigt anteilig mit.
 export function wachsen(f, xp, pkt) {
@@ -89,7 +86,8 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   if (q.tor >= 0) { imTor(s); return; }
   streifen(s, team); const ruhe = i => !wachNah(s, i, 11);
   team.forEach((f, i) => {
-    const still = ruhe(i); f.sprint = still && f.state === 'run' && f.sf > 24 ? WELT.sprint : 1; if (f.hp <= 0 || !still) return;
+    const still = ruhe(i); f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(WELT.sprint, 1 + (f.sf - 24) / 60) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
+    if (f.hp <= 0 || !still) return;
     const heim = distance(f, LAGER) < LAGER.r; if (f.hp < f.maxHp && s.frame % 6 === 0) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * (heim ? .02 : .003)));
   });
   const S = STUFEN[q.stufe]; if (S.art === 'geh' && team.some(f => f.hp > 0 && distance(f, LAGER) < 4)) weiter(s); if (S.art === 'licht' && q.licht >= S.n) weiter(s);

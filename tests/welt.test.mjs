@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { step, dirBits, distance, IN } from '../js/sim/fight.js';
 import { missionController } from '../js/sim/controllers.js';
+import { innen, inWand, sicht, strasseBei, VIELECKE } from '../js/sim/karte.js';
 import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt } from '../js/sim/welt.js';
-import { STADT, HAEUSER, DINGE, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
+import { STADT, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
 
 const held = (xp = 0) => ({ id: 'riko', el: 'fire', weapon: 'faust', xp, pkt: {} }), run = (s, n, f = () => 0) => { const ev = []; for (let k = 0; k < n; k++) { step(s, ...s.f.map((_, i) => i < s.q.n ? f(s, i) : 0)); ev.push(...s.events); } return ev; };
 
@@ -13,10 +14,14 @@ test('Welt: jeder beginnt bei Level 0, Level folgt aus der Erfahrung', () => {
 });
 test('Welt: Orte liegen frei, kein Rudel und kein Tor steckt in einer Wand', () => {
   for (const p of [...RUDEL, ...TORE, LAGER, ANFANG]) { const f = { x: p.x, y: 0, z: p.z }; assert.equal(raus(f), null, `${p.name || p.x + '/' + p.z}`); assert.ok(Math.abs(p.x) < STADT.x && Math.abs(p.z) < STADT.z); }
-  for (const r of [...HAEUSER, ...DINGE]) assert.ok(r.x1 > r.x0 && r.z1 > r.z0); for (const t of TORE) for (const w of [...t.folge, t.chef]) assert.ok(SCHATTEN[w]); for (const r of RUDEL) for (const w of r.wer) assert.ok(SCHATTEN[w]);
+  assert.ok(RUDEL.length > 50); for (const t of TORE) for (const w of [...t.folge, t.chef]) assert.ok(SCHATTEN[w]); for (const r of RUDEL) for (const w of r.wer) assert.ok(SCHATTEN[w]);
 });
 test('Welt: durch Häuser geht niemand', () => {
-  const s = createWelt({ team: [held()], ort: { x: 0, z: 10 } }); run(s, 60 * 12, () => dirBits(1, -1) | 0); const f = s.f[0]; for (const r of HAEUSER) assert.ok(f.x <= r.x0 || f.x >= r.x1 || f.z <= r.z0 || f.z >= r.z1); assert.ok(Math.abs(f.x) <= STADT.x && Math.abs(f.z) <= STADT.z);
+  for (const [dx, dz] of [[1, -1], [-1, 0], [1, 1], [0, 1]]) { const s = createWelt({ team: [held()], ort: { x: LAGER.x, z: LAGER.z } }); s.q.rudel.forEach(r => { r.n = 0; }); for (let k = 0; k < 60 * 15; k++) { run(s, 1, () => dirBits(dx, dz) | 0); const f = s.f[0]; assert.ok(!inWand(f.x, 0, f.z), `${f.x}/${f.z}`); assert.ok(Math.abs(f.x) <= STADT.x && Math.abs(f.z) <= STADT.z); } assert.ok(distance(s.f[0], LAGER) > 8); }
+});
+test('Karte: nie im Haus, nie in der Spree, die Sicht endet vor der Wand', () => {
+  let n = 0; for (let k = 0; k < 6000; k++) { const f = { x: (k * 37 % 679) - 339, y: 0, z: (k * 53 % 709) - 354 }, war = inWand(f.x, 0, f.z); raus(f); assert.ok(!inWand(f.x, 0, f.z)); if (war) n++; for (const w of VIELECKE) if (w.art === 'wasser') assert.ok(!innen(w.p, f.x, f.z)); } assert.ok(n > 1500);
+  const u = sicht(LAGER.x, LAGER.z, 200, 0); assert.ok(u > 0 && u < 1 && !inWand(LAGER.x + 200 * u, 0, LAGER.z)); assert.equal(strasseBei(0, -64), 'Turmstraße');
 });
 test('Welt: Geschichte läuft weiter, wenn man bei Nuri ankommt', () => {
   const s = createWelt({ team: [held()] }); assert.equal(s.q.stufe, 0); s.f[0].x = LAGER.x; s.f[0].z = LAGER.z; const ev = run(s, 60); assert.equal(s.q.stufe, 1); assert.ok(ev.some(e => e.type === 'stufe' && e.n === 1)); assert.ok(zielOrt(s));
@@ -41,3 +46,13 @@ test('Welt: alle Geräte rechnen dieselbe gemeinsame Welt aus, die Reihenfolge i
   assert.deepEqual([x.stufe, x.licht, x.zu.wurzel.von, x.zu.asche.von], [5, 43, 'B', 'B']); assert.deepEqual([y.stufe, y.licht, y.zu.wurzel.von, y.zu.asche.von], [5, 43, 'B', 'B']);
 });
 test('Welt: Punkte wirken, Leben bleibt anteilig', () => { const f = { hp: 500, maxHp: 1000 }; wachsen(f, 0, { kraft: 2, leben: 5, tempo: 1, energie: 1 }); assert.equal(f.maxHp, 1200); assert.equal(f.hp, 600); assert.ok(f.mDmg > 1.05 && f.mSpeed > 1 && f.mEnergy > 1); });
+
+test('Wegweiser: Jedes Tor, Nuri und jeder Schatten ist zu Fuß erreichbar, der Weg führt nie durch ein Haus', async () => {
+  const { wegfeld, weg, voraus, raus: wand } = await import('../js/sim/karte.js'), { ANFANG, LAGER, TORE, RUDEL } = await import('../js/data/welt.js');
+  const feld = wegfeld(ANFANG.x, ANFANG.z);
+  for (const o of [LAGER, ...TORE, ...RUDEL]) {
+    const w = weg(feld, o.x, o.z); assert.ok(w && w.meter < 1500, `kein Weg von ${o.x}, ${o.z}`);
+    for (let i = 2; i < w.p.length - 2; i += 2) assert.ok(!wand({ x: w.p[i], y: 0, z: w.p[i + 1] }, .4), `Weg im Haus bei ${w.p[i]}, ${w.p[i + 1]}`);
+    const v = voraus(w.p); assert.ok(!wand({ x: v.x, y: 0, z: v.z }, .4));
+  }
+});
