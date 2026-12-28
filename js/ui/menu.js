@@ -36,7 +36,7 @@ const MODI = ['npc', 'arcade', 'tutorial', 'training', 'gym', 'sack', 'konter', 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
-  return { p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), last: cleanLast(o.last), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), stufe: [0, 1, 2].includes(o.stufe) ? o.stufe : 0, last: cleanLast(o.last), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {

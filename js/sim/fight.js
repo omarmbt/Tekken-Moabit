@@ -129,7 +129,7 @@ export const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1, st
 // Säcke und Hülle (still) rechnen kaum mit: Sie werden nicht weggestoßen, gehen nie K.o. und lassen sich endlos treffen.
 export const BAGS = [[5.4, -2.6], [-5.4, -2.6], [5.4, 2.6], [-5.4, 2.6]], ACTS = ['fight', 'calm', 'block', 'still', 'bag'], BAG_STUN = 48, BAG_DOWN = [60, 104]; // Sekundenbruchteile, in denen die Kombo weiterläuft | liegt am Boden, dann hängt ein neuer
 const CREW = [[1.1, 0], [.5, -2.3], [.5, 2.3]], still = f => !!(f.bag || f.shell);
-export const TEMPO = [1, .5, .25], BOSS_ACTS = ['fight', 'still', 'drill'], BOSS_MOVES = ['b_smash', 'b_sweep', 'b_stomp', 'b_leap', 'b_charge', 'b_rain', 'b_ring'];
+export const TEMPO = [1, .5, .25], BOSS_ACTS = ['fight', 'still', 'drill'], BOSS_MOVES = ['b_smash', 'b_sweep', 'b_stomp', 'b_leap', 'b_charge', 'b_rain', 'b_ring', 'b_halb'];
 const word = v => typeof v === 'string' && /^\w{1,24}$/.test(v) ? v : '';
 export const cleanGym = o => ({ crew: [0, 1, 2, 3].includes(o?.crew) ? o.crew : 0, act: ACTS.includes(o?.act) ? o.act : 'fight', fill: [0, 1, 2, 3].includes(o?.fill) ? o.fill : 3, hurt: !!o?.hurt, limit: !!o?.limit, arms: ARMS_MODE.includes(o?.arms) ? o.arms : 0,
   // Kreativmodus: foe = Gegner (Schlüssel aus FIGHTERS, leer = der aus dem Kampf), el = sein Element, weap = meine Waffe bei arms 2 (leer = die eigene), aura = immer an, tempo = Zeitlupe

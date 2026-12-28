@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { step, IN, dirBits, bodyOf, FLIP, BOSS_MOVES } from '../js/sim/fight.js';
-import { createBoss, bossHurt, BOSSE, BOSS, PLATZ } from '../js/sim/boss.js';
+import { STUFE, cleanStufe, createBoss, bossHurt, BOSSE, BOSS, PLATZ } from '../js/sim/boss.js';
 import { missionController } from '../js/sim/controllers.js';
 import { MOVES } from '../js/data/moves.js';
 import { cleanTrain } from '../js/net/room.js';
@@ -80,4 +80,25 @@ test('Am Riesen hoch: perfekt ausgewichen, hochgerannt, oben draufgeschlagen, si
 test('Am Riesen hoch: Freunde schlagen weiter, stirbt der Riese dabei, kommt der Kletterer heil herunter', () => {
   let r = klettern(4, { n: 2, look: (s, t) => { if (t === 60) { assert.equal(s.f[2].state, 'kontD'); const h = s.f[2].hp; bossHurt(s, 1, 2, MOVES.jab, { who: 1, to: 2, x: 0, y: 1, z: 0 }, 1); assert.ok(s.f[2].hp < h); assert.equal(s.f[2].state, 'kontD'); } } }); assert.equal(r.H.length, KLETTER.max + 1);
   r = klettern(4, { look: (s, t) => { if (t === 80) s.f[1].hp = 1; } }); assert.equal(r.s.konter.length, 0); assert.equal(r.s.f[0].y, 0); assert.ok(['won'].includes(r.s.q.phase), r.s.q.phase);
+});
+test('Halbzeit: bei halbem Leben kommt genau einmal der eigene Angriff, immer mit Warnung und sicherem Platz', () => {
+  for (const boss in BOSSE) {
+    const s = live(1, boss), b = s.f[1]; s.f[0].x = -11; s.f[0].z = 0; b.x = 0; b.z = 0; b.cool = 0; b.hp = b.maxHp * .49; const ev = [], Z = new Map();
+    for (let t = 0; t < 420; t++) { s.f[0].hp = 1000; step(s, 0); ev.push(...s.events); for (const z of s.q.zones) if (!Z.has(z.id)) Z.set(z.id, { ...z, move: b.move }); if ([...Z.values()].some(z => z.move === 'b_halb') && b.state !== 'attack') b.cool = 1e9; }
+    assert.equal(ev.filter(e => e.type === 'halbzeit').length, 1, boss); assert.ok(s.q.halb); const L = [...Z.values()].filter(z => z.move === 'b_halb'); assert.ok(L.length > 1 && L.length < 40, boss + L.length);
+    for (const z of L) assert.ok(z.at >= 30, boss + ' Warnung ' + z.at);
+    const zeiten = [...new Set(L.map(z => z.at))]; for (const at of zeiten) { let frei = 0; for (let x = -10; x <= 10; x += .5) for (let z = -7; z <= 7; z += .5) if (L.every(q => { if (Math.abs(q.at - at) > 3) return true; const l = Math.hypot(x - q.x, z - q.z); return l > q.r + .3 || l < (q.r0 || 0) - .3; })) frei++; assert.ok(frei > 40, boss + ' sichere Plätze ' + frei); }
+  }
+});
+const taumel = (n, look = () => {}, tipp = () => true) => { const s = live(n), b = s.f[n]; b.x = b.z = 0; s.f.slice(0, n).forEach((f, i) => { f.x = [-1.9, 1.9, 0, 0][i]; f.z = [0, 0, 1.9, -1.9][i]; f.hp = f.maxHp; }); b.state = 'broken'; b.sf = 0; b.guard = 0; s.q.auf = 0; const ev = []; for (let t = 0; t < 700; t++) { look(s, t); step(s, ...s.f.slice(0, n).map((_, i) => t % 6 === 0 && tipp(i, t) ? IN.PUNCH : 0)); ev.push(...s.events); } return { s, ev, zu: ev.filter(e => e.type === 'gemeinsam'), S: ev.filter(e => e.type === 'hit' && e.schluss) }; };
+test('Team-Abschluss: wer beim Taumeln nah ist und tippt, klettert mit, alle schlagen zusammen zu', () => {
+  for (const n of [1, 2, 4]) { const r = taumel(n); assert.equal(r.zu.length, n > 1 ? 1 : 0); assert.equal(r.S.length, n, `${n} Schlusshiebe`); assert.equal(r.s.konter.length, 0); r.s.f.slice(0, n).forEach(f => { assert.equal(f.y, 0); assert.ok(f.hp > 0); }); assert.notEqual(r.s.f[n].state, 'broken'); if (n > 1) assert.equal(r.zu[0].n, n); }
+  const a = taumel(1).S[0].dmg, z = taumel(2).S[0].dmg; assert.ok(z > a * 1.4, `${a} ${z}`);
+  assert.equal(taumel(2, () => {}, i => !i).S.length, 1, 'wer nicht tippt, bleibt unten');
+  const tot = taumel(2, s => { if (s.konter.length > 1 && s.konter.every(c => c.p === 'hit')) s.f[2].hp = Math.min(s.f[2].hp, 1); }); assert.equal(tot.s.konter.length, 0); assert.equal(tot.s.q.phase, 'won'); tot.s.f.slice(0, 2).forEach(f => assert.equal(f.y, 0));
+});
+test('Aufhelfen: zu zweit doppelt so schnell, Helfer bekommen Energie, Stufen werden geprüft', () => {
+  const zeit = k => { const s = live(4); s.q.lives = 0; const f = s.f[0]; f.x = -9; f.z = 0; f.hp = 0; f.state = 'ko'; f.sf = 0; s.f.slice(1, 4).forEach((o, i) => { o.x = i < k ? -9 + (i ? -.8 : .8) : 9; o.z = i < k ? 0 : i * 2; o.energy = 0; }); for (let t = 1; t < 400; t++) { step(s); const e = s.events.find(e => e.type === 'helped'); if (e) { assert.ok(e.by >= 1 && s.f[e.by].energy >= 25); assert.equal(s.f[3].energy, 0); return t; } } return 1e9; };
+  const a = zeit(1), b = zeit(2); assert.ok(a < 400 && b < a * .65, `${a} ${b}`);
+  assert.deepEqual([0, 1, 2, 3, '1', null, undefined, {}].map(cleanStufe), [0, 1, 2, 0, 0, 0, 0, 0]); const L = STUFE.map((_, stufe) => createBoss({ team: freunde(2), boss: 'glut', seed: 1, stufe }).f[2].maxHp); assert.ok(L[0] < L[1] && L[1] < L[2]);
 });

@@ -57,6 +57,8 @@ export function bossEvent(V, e, s) {
   }
   if (e.type === 'bzug') { if (e.move === 'b_roar') { fx.ring(f.x, f.z, el.light, .5, 16, .8); fx.glow(f.x, 3, f.z, 8, el.light, .5); V.shake = .16; } else if (e.move === 'b_leap') fx.dust(f.x, f.z, 10); return true; }
   if (e.type === 'bwand') { fx.dust(e.x, e.z, 16, undefined, 5); fx.glow(e.x, 1.6, e.z, 5, '#ffffff', .2); beben(e.x, e.z, .26); return true; }
+  if (e.type === 'halbzeit') { fx.ring(f.x, f.z, el.light, .6, 22, 1); fx.ring(f.x, f.z, '#ffffff', .3, 12, .7); fx.dust(f.x, f.z, 16, undefined, 7); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; fx.rock(f.x + Math.cos(a) * 1.5, .3, f.z + Math.sin(a) * 1.5, Math.cos(a) * 4, 5 + Math.random() * 3, Math.sin(a) * 4, 1, 1.1); } V.dent(f.x, f.z, 3, f.el); V.shake = .24; V.zoom = 1; return true; }
+  if (e.type === 'gemeinsam') { fx.glow(f.x, f.y + 1, f.z, 5, '#ffe9a0', .4); V.zoom = 1; return true; }
   if (e.type === 'taumel') { fx.guardBreak({ x: e.x, y: 2.4, z: e.z }); fx.ring(e.x, e.z, '#ffd21f', .5, 14, .7); fx.glow(e.x, 2.4, e.z, 7, '#ffe9a0', .4); V.zoom = 1; V.shake = Math.max(V.shake, .16); return true; }
   if (e.type === 'bossda') { fx.ring(f.x, f.z, el.light, .5, 14, .9); fx.dust(f.x, f.z, 18, undefined, 6); V.shake = .2; return true; }
   return false;

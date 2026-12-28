@@ -7,7 +7,7 @@ import { cleanName, cleanStats } from '../data/profile.js';
 import { cleanPoints } from './konto.js';
 import { cleanRules, cleanGym, FIELD, teamOf } from '../sim/fight.js';
 import { SLOTS } from '../sim/mission.js';
-import { BOSSE } from '../sim/boss.js';
+import { BOSSE, cleanStufe } from '../sim/boss.js';
 import { cleanWelt } from '../data/welt.js';
 import { cleanStand } from '../sim/welt.js';
 import { cleanRumble, rumbleSeats } from '../sim/rumble.js';
@@ -29,7 +29,7 @@ export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanL
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier), 'team' (2 gegen 2), 'street' (zusammen gegen die Bande), 'boss' (zusammen gegen einen Riesen, welcher steht in boss), 'welt' oder 'rumble' (jeder gegen jeden). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];
-const cleanOpts = o => ({ arena: String(o?.arena), items: !!o?.items, fair: !!o?.fair, mode: ['team', 'street', 'boss', 'welt', 'rumble'].includes(o?.mode) ? o.mode : 'duell', boss: Object.hasOwn(BOSSE, String(o?.boss)) ? o.boss : 'beton', bots: BOTS.includes(o?.bots) ? o.bots : 'medium', crew: [1, 2, 3].includes(o?.crew) ? o.crew : 0, rules: cleanRules(o?.rules), rumble: cleanRumble(o?.rumble) }); // crew = Computer-Kämpfer im Gym
+const cleanOpts = o => ({ arena: String(o?.arena), items: !!o?.items, fair: !!o?.fair, mode: ['team', 'street', 'boss', 'welt', 'rumble'].includes(o?.mode) ? o.mode : 'duell', boss: Object.hasOwn(BOSSE, String(o?.boss)) ? o.boss : 'beton', stufe: cleanStufe(o?.stufe), bots: BOTS.includes(o?.bots) ? o.bots : 'medium', crew: [1, 2, 3].includes(o?.crew) ? o.crew : 0, rules: cleanRules(o?.rules), rumble: cleanRumble(o?.rumble) }); // crew = Computer-Kämpfer im Gym
 // Riesen-Training im Raum, Werte wie in cleanGym
 export const cleanTrain = o => { const { bact, bmove, hurt, fill, aura, arms, weap } = cleanGym(o); return { boss: Object.hasOwn(BOSSE, String(o?.boss)) ? o.boss : 'beton', bact, bmove, hurt, fill, aura, arms, weap }; };
 const cleanSides = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, MAX_PLAYERS).filter(([k, v]) => /^\d+$/.test(k) && [0, 1, 2].includes(v)));

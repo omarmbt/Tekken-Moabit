@@ -224,6 +224,7 @@ const ATTACK = {
   b_charge: m => [[0, P.guard], [3, P.crouch, 'out'], [5, P.crouch], [m.start, LUNGE.faust, 'hit'], [m.start + m.active, LUNGE.faust], [m.start + m.active + 14, P.crouch, 'out'], [m.start + m.active + m.rec, P.guard]],
   b_rain: m => [[0, P.guard], [5, P.crouch, 'out'], [m.start * .62, P.crouch], [m.start, P.ham0, 'out'], [m.start + m.active, P.ham0], [m.start + m.active + m.rec, P.guard]],
   b_ring: m => [[0, P.guard], [5, P.spread, 'out'], [m.start * .62, P.spread], [m.start, P.crouch, 'hit'], [m.start + m.rec * .6, P.crouch], [m.start + m.active + m.rec, P.guard]],
+  b_halb: m => [[0, P.guard], [5, P.spread, 'out'], [m.start * .4, P.ham0, 'out'], [m.start * .7, P.ham0], [m.start, STOMPED.faust, 'hit'], [m.start + m.rec * .6, STOMPED.faust], [m.start + m.active + m.rec, P.guard]],
   b_roar: m => [[0, P.guard], [5, P.crouch, 'out'], [m.start * .62, P.crouch], [m.start, P.spread, 'hit'], [m.start + m.active, P.spread], [m.start + m.active + m.rec, P.guard]],
 };
 const CINE_A = [[0, P.spec1], [20, P.spec1], [32, P.upper0], [40, P.upper1, 'out'], [54, P.upper1], [58, P.apunch0], [62, P.apunch1, 'out'], [66, P.apunch1], [72, P.airL, 'out'], [76, P.airL], [82, P.apunch1, 'out'], [85, P.apunch1], [94, P.ham0], [96, P.ham0], [100, P.ham1, 'out'], [112, P.ham1], [122, P.air], [130, P.crouch], [138, P.crouch], [152, P.guard]];
@@ -490,6 +491,7 @@ export function konterPose(q, f, sub, before) {
   if (q.riese && mine && q.p !== 'wait') { // am Riesen hoch: tilt kippt die Figur, sodass die Füße an seinem Körper laufen
     const R = KLETTER; if (q.p === 'lauf') { const u = clamp((t - R.an + 3) / 7, 0, 1); return as('run', t, { vx: f.fx * .15, vz: f.fz * .15, tilt: 78 * u }); }
     if (q.p === 'end' && t >= R.wind + 12) { const u = clamp((t - R.wind - 12) / (R.end - R.wind - 14), 0, 1); return as('flip', 4 + u * 14, { stun: 0, kein: true }); }
+    if (q.p === 'warte') return as('sign', t, { state: 'idle', tilt: 22 });
     const at = q.p === 'end' ? R.wind : K.blow, move = kletterMove(f.weapon, q.p === 'end' ? 0 : q.n), m = MOVES[move]; return as('attack', t < at ? m.start + 1 - (at - t) / at * m.start * (q.p === 'end' ? .95 : .62) : m.start + 1 + (t - at) * .5, { move, connected: t >= at, lag: 0, tilt: q.p === 'end' ? 22 * (1 - Math.min(1, t / 10)) : 22 });
   }
   if (!mine) { // der Gekonterte
