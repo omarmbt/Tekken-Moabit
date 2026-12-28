@@ -56,6 +56,7 @@
   "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.24",
   "./js/sim/fight.js": "./js/sim/fight.js?v=5.24",
   "./js/sim/mission.js": "./js/sim/mission.js?v=5.24",
+  "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.24",
   "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.24",
   "./js/ui/audio.js": "./js/ui/audio.js?v=5.24",
   "./js/ui/coach.js": "./js/ui/coach.js?v=5.24",
@@ -138,7 +139,7 @@
       <button type="button" class="tile t1" data-go="tutorial" data-i="🎓"><b>Tutorial</b><span id="tutinfo"></span></button>
       <button type="button" class="tile t2" data-go="training" data-i="🎯"><b>Training</b><span id="traininfo"></span></button>
       <button type="button" class="tile t3" data-go="arcade" data-i="🏆"><b>Arcade</b><span id="arcinfo"></span></button>
-      <button type="button" class="tile t4" data-go="online" data-i="🌍"><b>Online mit Freunden</b><span>1 gegen 1, 2 gegen 2 oder Turnier</span></button>
+      <button type="button" class="tile t4" data-go="online" data-i="🌍"><b>Online mit Freunden</b><span>1 gegen 1, 2 gegen 2, Turnier oder Rumble</span></button>
       <button type="button" class="tile t5" data-go="mini" data-i="🎮"><b>Minispiele</b><span id="miniinfo"></span></button>
     </div>
     <div class="row"><button type="button" data-fighter="title" data-i="🥋">Mein Kämpfer</button><button type="button" data-go="shop" id="hshop" data-i="🛍️">Shop <span class="coin" id="hcoins"></span><i id="hgift" hidden>🎁</i></button><button type="button" data-go="rang" data-i="🏅">Rangliste</button><button type="button" data-go="freunde" data-i="👥">Freunde <em class="badge" hidden></em></button><button type="button" data-go="tasks" data-i="📋">Aufgaben</button><button type="button" data-go="more" data-i="☰">Mehr</button></div>
@@ -174,7 +175,7 @@
 
   <section class="screen" id="m-mini" hidden>
     <h2>Minispiele</h2>
-    <div class="tiles minis"><button type="button" class="tile t2" data-go="sack" data-i="🥊"><b>Sandsack-Rekord</b><span id="sackinfo"></span></button><button type="button" class="tile t3" data-go="strasse" data-i="🏙️"><b>Straßenkampf Moabit</b><span id="streetinfo"></span></button><button type="button" class="tile t0" disabled data-i="👹"><b>Boss-Kampf</b><span>Kommt bald</span></button></div>
+    <div class="tiles minis"><button type="button" class="tile t2" data-go="sack" data-i="🥊"><b>Sandsack-Rekord</b><span id="sackinfo"></span></button><button type="button" class="tile t3" data-go="strasse" data-i="🏙️"><b>Straßenkampf Moabit</b><span id="streetinfo"></span></button><button type="button" class="tile t4" data-go="rumble" data-i="👑"><b>Kiez-Rumble</b><span id="rumbleinfo"></span></button><button type="button" class="tile t0" disabled data-i="👹"><b>Boss-Kampf</b><span>Kommt bald</span></button></div>
     <button type="button" class="back" data-go="title">Zurück</button>
   </section>
 
@@ -191,6 +192,14 @@
     <div class="big3" id="tnums"></div>
     <p class="hint" id="ttext"></p>
     <div class="row"><button class="big" type="button" id="tgo" data-i="▶️"></button><button type="button" id="tfriends" data-i="👥">Mit Freunden</button><button type="button" data-fighter="strasse" data-i="🥋">Kämpfer</button><button type="button" class="back" id="tback">Zurück</button></div>
+  </section>
+
+  <section class="screen" id="m-rumble" hidden>
+    <h2 id="ktitle"></h2>
+    <p class="hint" id="ktext"></p>
+    <div id="ksets"><div class="sets"><button type="button" id="ktotal"></button><button type="button" id="kring"></button><button type="button" id="klevel"></button><button type="button" id="krounds"></button><button type="button" id="ktempo"></button><button type="button" id="khp"></button><button type="button" id="karms"></button><button type="button" id="kitems"></button><button type="button" id="karena"></button></div><p class="hint" id="kinfo"></p></div>
+    <ol id="klist"></ol>
+    <div class="row"><button class="big" type="button" id="kgo" data-i="▶️"></button><button type="button" id="kfriends" data-i="👥">Mit Freunden</button><button type="button" id="kfight" data-fighter="rumble" data-i="🥋">Kämpfer</button><button type="button" id="kset" data-i="🔧">Einstellen</button><button type="button" class="back" id="kback">Zurück</button></div>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -268,7 +277,7 @@
 
   <section class="screen" id="m-online" hidden>
     <h2>Mit Freunden</h2>
-    <p class="hint">1 gegen 1, Turnier mit bis zu 8 Spielern oder 2 gegen 2 im Team. Eure Handys finden sich über freie Vermittler, verschlüsselt mit dem Raumcode, und verbinden sich wenn möglich direkt. Das andere Gerät kann dabei deine Internet-Adresse sehen. Spiel nur mit Leuten, die du kennst.</p>
+    <p class="hint">1 gegen 1, Turnier mit bis zu 8 Spielern 2 gegen 2 im Team oder Rumble, jeder gegen jeden. Eure Handys finden sich über freie Vermittler, verschlüsselt mit dem Raumcode, und verbinden sich wenn möglich direkt. Das andere Gerät kann dabei deine Internet-Adresse sehen. Spiel nur mit Leuten, die du kennst.</p>
     <div class="row"><button class="big" type="button" id="ocreate" data-i="🏠">Raum öffnen</button><input id="ocode" maxlength="6" size="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Raumcode"><button type="button" id="ojoin" data-i="🔑">Beitreten</button></div>
     <div class="row"><button type="button" data-fighter="online" data-i="🥋">Kämpfer wählen</button><button type="button" data-go="title">Zurück</button></div>
     <p class="hint" id="oinfo" role="status"></p>

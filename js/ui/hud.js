@@ -3,6 +3,7 @@ import { ELEMENTS, mixName } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { MOVES, SHOTS, SIDE_COST, ART_NAMES, artOf } from '../data/moves.js';
 import { STREETS } from '../sim/mission.js';
+import { remaining, zoneWait, outside, RUMBLE } from '../sim/rumble.js';
 import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
 // Name eines Spezialangriffs: Stufe des Elements oder Waffen-Spezial
@@ -19,11 +20,12 @@ export class Hud {
     // Zu viert: Spezialangriffe der anderen nur als kleine Zeile, das große Banner gehört den Beteiligten
     const me = this.me, out = this.n > 2 && ['cine', 'team', 'duel'].includes(e.type) && ![e.who, e.to, e.mate].includes(this.watch ? -1 : eyeOf(s, me));
     if (out) { const n = i => (FIGHTERS[s.f[i].id] || FIGHTERS.riko).name; this.note(e.type === 'duel' ? `Strahlenduell: ${n(e.who)} gegen ${n(e.to)}` : `${n(e.who)}: ${e.type === 'team' ? mixName(e.id, e.id2) : cineName(e)}`, side(s, e.who) === side(s, me), true); return; }
+    if (s.r) this.rumble(e, s);
     if (e.type === 'street') this.banner(STREETS[e.n].name, '#ffd21f'); if (e.type === 'cleared' && !e.last) this.banner('Weiter nach rechts!', '#7dffb0'); if (e.type === 'cleared' && e.last) this.banner('Moabit gehört euch!', '#7dffb0'); if (e.type === 'arrive' && e.boss) this.banner(FIGHTERS[s.f[e.who].id].name + '!', '#ff6a4a');
     if (e.type === 'helped') this.note(e.who === me ? 'Weiter geht es!' : `${(FIGHTERS[s.f[e.who].id] || FIGHTERS.riko).name} steht wieder`, true); if (e.type === 'beaten') this.banner('Geschlagen!', '#ff6a4a');
     if (e.type === 'cine' || (e.type === 'power' && e.who === me)) { const el = ELEMENTS[e.id || this.el]; this.banner(e.id ? cineName(e) : el.name + '-Aura!', el.light); }
     if (e.type === 'round') this.banner(e.last ? 'Letzte Runde' : 'Runde ' + e.n); if (e.type === 'go') { this.banner('Kampf!', '#ff6a4a'); $('ko').classList.remove('show'); this.koT = 0; } if (e.type === 'time') this.banner(e.who < 0 ? 'Unentschieden' : 'Zeit um!');
-    if (e.type === 'rage') this.banner(e.who === me ? 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech') this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'duel') this.banner('Strahlenduell!', '#ffffff');
+    if (e.type === 'rage' && !(s.r && e.who !== me && s.f[me].tg !== e.who)) this.banner(e.who === me ? 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech') this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'duel') this.banner('Strahlenduell!', '#ffffff');
     if (e.type === 'cine' && e.who === me) this.special = cineName(e); if (e.type === 'poor' && e.who === me && !this.watch) this.note(`Zu wenig Energie, du brauchst ${SIDE_COST}`);
     if (e.type === 'hit' && e.who === me) {
       $('move').textContent = e.move === 'special' ? this.special : (e.surge ? ELEMENTS[this.el].name + ' + ' : '') + (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
@@ -37,8 +39,16 @@ export class Hud {
       // Der Balken des Getroffenen zuckt, je härter desto mehr
       const b = $('hp' + this.slot?.indexOf(e.to ?? 1 - e.who))?.parentNode; if (b) { b.classList.remove('ouch', 'hard'); void b.offsetWidth; b.classList.add(e.power >= 9 ? 'hard' : 'ouch'); }
       if (e.ko && s.q) { if (e.to === me && !this.watch) this.banner(s.q.lives ? 'Gleich stehst du wieder' : s.q.n > 1 ? 'Ein Freund kann dir aufhelfen' : 'K.O.'); else if (e.to < s.q.n) this.note('Hilf auf: stell dich daneben!', true, true); }
+      else if (e.ko && s.r) { if (e.who === me && !this.watch) { $('ko').classList.add('show'); this.koT = 1; } }
       else if (e.ko) { $('ko').classList.add('show'); this.koT = 1.5; if (e.to === me && !this.watch && s.f[mateOf(s, me)]?.hp > 0) this.banner('Dein Partner kämpft weiter'); }
     }
+  }
+  // Kiez-Rumble: nur melden, was mich angeht oder die Runde verändert
+  rumble(e, s) {
+    const me = this.watch ? -1 : this.me, n = i => (FIGHTERS[s.f[i].id] || FIGHTERS.riko).name;
+    if (e.type === 'out') { if (e.who === me) this.banner(`Raus! Platz ${e.place}`, '#ff6a4a'); else if (e.by === me && me >= 0) this.note(`${n(e.who)} ist raus: +1 Punkt, etwas Leben zurück`, true); else this.note(`${n(e.who)} ist raus${e.by >= 0 ? `, von ${n(e.by)}` : ''}`, false, true); }
+    else if (e.type === 'zone') this.banner(e.final ? 'Jetzt brennt es überall!' : 'Der Ring wird enger!', '#ff8a3a'); else if (e.type === 'rwin') this.banner(e.who < 0 ? 'Unentschieden' : e.who === me ? 'Du gewinnst die Runde!' : `${n(e.who)} gewinnt die Runde`, e.who === me ? '#7dffb0' : '#ffd21f');
+    else if (e.type === 'burn' && e.who === me && outside(s, s.f[me])) this.note('Zurück in den Ring!'); else if (e.type === 'arrive') this.note(`${n(e.who)} rückt nach`, false, true);
   }
   // Beim Laden einmal jeden Zustand der Anzeige unsichtbar blass zeigen. Der Browser baut Farbverläufe, Leuchten und Schrift erst beim ersten Zeigen, das stockt sonst mitten im Kampf.
   warm(state) {
@@ -57,10 +67,10 @@ export class Hud {
     }; requestAnimationFrame(step);
   }
   // Welche Kämpfer stehen links und rechts oben? Zu viert: ich und mein Ziel groß, die beiden Partner klein darunter
-  slots(s) { if (s.f.length < 3) return [0, 1]; const t = s.f[this.me].tg; return side(s, this.me) && !s.free ? [t, this.me] : [this.me, t]; }
+  slots(s) { if (s.f.length < 3) return [0, 1]; if (s.r) { const i = eyeOf(s, this.me); return [i, s.f[i].tg]; } const t = s.f[this.me].tg; return side(s, this.me) && !s.free ? [t, this.me] : [this.me, t]; }
   label(s) { this.slot.forEach((n, i) => { const f = s.f[n], el = ELEMENTS[f.el], m = s.f[mateOf(s, n)]; $('name' + i).textContent = f.bag ? 'Boxsack' : (FIGHTERS[f.id] || FIGHTERS.riko).name; $('el' + i).textContent = f.bag ? '' : el.name; $('el' + i).style.color = el.light; if (m) $('mn' + i).textContent = (FIGHTERS[m.id] || FIGHTERS.riko).name; }); }
   reset(s) {
-    this.ghost = s.f.map(f => f.hp); this.last = {}; this.n = s.f.length; this.assist = 0; this.el = s.f[this.me].el; const B = document.body.classList; B.toggle('match', s.match); B.toggle('mission', !!s.q); $('mates').replaceChildren(...(s.q && s.q.n > 1 ? s.f.slice(0, s.q.n).map((f, i) => { const d = document.createElement('div'), n = document.createElement('span'), u = document.createElement('u'), b = document.createElement('i'); d.hidden = i === this.me && !this.watch; n.textContent = (FIGHTERS[f.id] || FIGHTERS.riko).name; u.append(b); d.append(n, u); return d; }) : [])); B.toggle('team', this.n > 2 && !s.free); B.remove('joinin'); $('banner').classList.remove('show'); $('duel').hidden = true; this.special = ELEMENTS[this.el].moves[0]; $('mark').hidden = true;
+    this.ghost = s.f.map(f => f.hp); this.last = {}; this.n = s.f.length; this.assist = 0; this.el = s.f[this.me].el; const B = document.body.classList; B.toggle('match', s.match); B.toggle('mission', !!s.q || !!s.r); B.toggle('rumble', !!s.r); $('mates').replaceChildren(...(s.q && s.q.n > 1 ? s.f.slice(0, s.q.n).map((f, i) => { const d = document.createElement('div'), n = document.createElement('span'), u = document.createElement('u'), b = document.createElement('i'); d.hidden = i === this.me && !this.watch; n.textContent = (FIGHTERS[f.id] || FIGHTERS.riko).name; u.append(b); d.append(n, u); return d; }) : [])); B.toggle('team', this.n > 2 && !s.free); B.remove('joinin'); $('banner').classList.remove('show'); $('duel').hidden = true; this.special = ELEMENTS[this.el].moves[0]; $('mark').hidden = true;
     this.slot = this.slots(s); this.label(s);
     for (const b of ['btnSpecial', 'btnKi']) { $(b).style.setProperty('--el', ELEMENTS[this.el].color); $(b).firstElementChild.dataset.i = ELEMENTS[this.el].icon; }
     $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
@@ -80,6 +90,10 @@ export class Hud {
       if (m) { this.set('mh' + i, 'transform', `scaleX(${(m.hp / m.maxHp).toFixed(3)})`); this.set('ml' + i, 'text', m.hp <= 0 ? 'K.o.' : levelOf(m) ? String(levelOf(m)) : ''); const out = m.hp <= 0; if (this.last['mo' + i] !== out) { this.last['mo' + i] = out; $('mini' + i).classList.toggle('out', out); } }
     });
     if (s.q) { const q = s.q, left = q.left + s.f.filter((f, i) => i >= q.n && f.hp > 0).length, none = !!s.f[s.f[this.me].tg]?.out; this.set('mname', 'text', STREETS[q.stage].name); this.set('minfo', 'text', q.phase === 'clear' ? 'Lauf zum grünen Licht' : `Straße ${q.stage + 1} von ${STREETS.length} · ${q.phase === 'start' ? 'gleich geht es los' : left === 1 ? 'noch 1 Gegner' : `noch ${left} Gegner`}${q.n < 2 ? ` · ${'❤️'.repeat(q.lives + 1)}` : ''}`); if (this.last.none !== none) { this.last.none = none; document.body.classList.toggle('nofoe', none); } [...$('mates').children].forEach((d, i) => { const f = s.f[i], v = (f.hp > 0 ? f.hp / f.maxHp : f.help / 80).toFixed(2), k = 'mt' + i; if (this.last[k] === v + (f.hp > 0)) return; this.last[k] = v + (f.hp > 0); d.classList.toggle('out', f.hp <= 0); d.lastChild.firstChild.style.transform = `scaleX(${v})`; }); }
+    if (s.r) { // oben in der Mitte: wer noch dabei ist und was der Ring macht
+      const r = s.r, w = zoneWait(s), b = r.board[r.who[this.me]], sec = Math.ceil(w / 60), none = !!s.f[S[1]].out; this.set('mname', 'text', `Noch ${remaining(s)} von ${r.total}`); if (this.last.none !== none) { this.last.none = none; document.body.classList.toggle('nofoe', none); }
+      this.set('minfo', 'text', `Runde ${s.round} von ${r.rounds}${this.watch ? '' : ` · ${b.pts} ${b.pts === 1 ? 'Punkt' : 'Punkte'}`}${s.phase !== 'fight' || w < 0 ? '' : w > 0 ? sec <= 15 ? ` · Ring enger in ${sec} s` : '' : r.zone > RUMBLE.small ? ' · Ring wird enger' : ' · Endspurt'}`); const hot = !this.watch && s.f[this.me].hp > 0 && s.phase === 'fight' && outside(s, s.f[this.me]); if (this.last.hot !== hot) { this.last.hot = hot; document.body.classList.toggle('burning', hot); }
+    }
     const offer = !this.watch && s.cines.some(c => c.wait > 0 && c.ally === this.me), eye = this.watch ? -1 : eyeOf(s, this.me), D = duelOf(s, eye); if (this.last.offer !== offer) { this.last.offer = offer; document.body.classList.toggle('joinin', offer); }
     if (s.match) { const c = Math.ceil(s.clock / 60), h = !!s.time && c <= 10; this.set('clock', 'text', s.time ? String(c) : '∞'); if (this.last.hurry !== h) { this.last.hurry = h; $('clock').classList.toggle('low', h); } }
     const du = !!D; if (this.last.duel !== du) { this.last.duel = du; $('duel').hidden = !du; } if (du) this.set('duelbar', 'transform', `scaleX(${Math.max(.04, Math.min(.96, .5 + (D.n[0] - D.n[1]) / DUEL.lead / 2)).toFixed(3)})`);

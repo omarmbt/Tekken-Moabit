@@ -14,6 +14,7 @@ import { CAGE } from './arena.js';
 import { Crew } from './crew.js';
 import { contact } from './impact.js';
 import { Craters, GROUND } from './crater.js';
+import { RUMBLE } from '../sim/rumble.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -33,6 +34,9 @@ export class View {
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshBasicMaterial({ color: '#0d0820', transparent: true, opacity: 0, depthWrite: false, fog: false })); this.dim.renderOrder = 1;
     this.dim.material.onBeforeCompile = s => { s.vertexShader = 'varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y + 12.;'); s.fragmentShader = 'varying float vUp;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(-.1, 1.7, vUp);'); }; // unten weich auslaufen, sonst steht eine harte Kante auf dem Boden
     this.dim.visible = false; this.scene.add(this.dim);
+    // Kiez-Rumble: außerhalb des Rings glüht der Boden. Eine Fläche, der Grafikchip malt Rand und Glut
+    this.zone = new THREE.Mesh(new THREE.PlaneGeometry(CAGE.x * 2, CAGE.z * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff4a1a', transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -3 })); const ZU = this.zone.userData = { uR: { value: 12 }, uT: { value: 0 } }; this.zone.position.y = .036; this.zone.renderOrder = 1; this.zone.visible = false; this.scene.add(this.zone);
+    this.zone.material.onBeforeCompile = s => { Object.assign(s.uniforms, ZU); s.vertexShader = 'varying vec2 vP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xz;'); s.fragmentShader = 'varying vec2 vP; uniform float uR, uT;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat q = length(vP) - uR, a = atan(vP.y, vP.x), g = sin(a * 23. + uT * 2.) * sin(vP.x * 3.1 - uT * 1.3) * sin(vP.y * 2.7 + uT); diffuseColor.a = smoothstep(0., .12, q) * (.2 + .13 * g + .3 * exp(-q * 1.6)) + .95 * smoothstep(.09, .03, abs(q)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .85, .3), smoothstep(.1, .02, abs(q)));'); };
     this.lamp = new THREE.PointLight('#ff7a2f', 0, 9, 1.4); this.scene.add(this.lamp);
     // Item: leuchtende Energie-Dose mit Lichtsäule
     const can = merge([[cyl(.13, .13, .36, 20), '#ffd21f'], [cyl(.132, .132, .1, 20), '#17121f', [0, .02, 0]], [cyl(.1, .13, .05, 20), '#d6dbe8', [0, .205, 0]], [cyl(.13, .1, .05, 20), '#d6dbe8', [0, -.205, 0]], [blob(.09, .02, .05, .7, 8), '#8f97ab', [.02, .235, 0]], ...[-1, 1].flatMap(q => [[blob(.09, .13, .03, .4, 8), '#e5383b', [-.012, .045, q * .125], [0, 0, 24]], [blob(.09, .13, .03, .4, 8), '#e5383b', [.02, -.035, q * .125], [0, 0, 24]]])]);
@@ -62,7 +66,8 @@ export class View {
   smash(x, z, r) { for (const p of this.arena.smash(x, z, r)) { for (let i = 0; i < 9; i++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: p.x, y: .2 + Math.random() * .4, z: p.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 2 + Math.random() * 3, g: 11, size: .1 + Math.random() * .1, life: .6, color: p.color, depth: true, order: 4 }); } for (let i = 0; i < 3; i++) { const a = Math.random() * 6.3; this.fx.rock(p.x, .3, p.z, Math.cos(a) * 2.6, 3 + Math.random() * 2, Math.sin(a) * 2.6, .42, 1); } this.fx.dust(p.x, p.z, 6); this.onSmash?.(); } }
   // Figuren passend zum Zustand aufbauen, nur wenn sich etwas geändert hat
   cast(s) {
-    while (this.views.length > s.f.length) { this.views.pop()?.dispose(); this.ids.pop(); this.looks.pop(); } // von vier zurück auf zwei
+    if (!s.r && this.bench?.size) { for (const v of this.bench.values()) v.dispose(); this.bench.clear(); } while (this.views.length > s.f.length) { this.views.pop()?.dispose(); this.ids.pop(); this.looks.pop(); } // von vier zurück auf zwei
+    if (s.r) this.swap(s);
     s.f.forEach((f, i) => {
       if (f.bag || f.shell) { const id = f.bag ? `sack,${f.hx},${f.hz}` : 'leer'; if (this.ids[i] !== id) { this.views[i]?.dispose(); this.ids[i] = id; this.looks[i] = ''; this.views[i] = new BagView(this.scene, f); } return; }
       const look = !i && this.menu?.look || (FIGHTERS[f.id] || FIGHTERS.riko).look, /* menu.look: Anprobe im Shop */ id = [f.id, f.el, f.w0, look.sex, look.figur].join(), old = this.views[i];
@@ -74,6 +79,16 @@ export class View {
   }
   // Ansager und Schiedsrichter: beim Laden gebaut, damit im Kampf nichts stockt
   setCrew(on) { this.crewOn = on; if (on && !this.crew && this.primed) { const c = new Crew(this.scene); c.ready.then(() => { this.crew = c; this.prime(); }, () => {}); } else if (!on) this.crew?.hide(); }
+  // Rumble: wer nachrückt, kommt fertig gebaut von der Bank, wer raus ist, setzt sich dorthin. So wird mitten im Kampf nie eine Figur gebaut.
+  swap(s) {
+    const B = this.bench ||= new Map(), key = f => { const L = (FIGHTERS[f.id] || FIGHTERS.riko).look; return [f.id, f.el, f.w0, L.sex, L.figur].join(); }, sit = (id, v) => { if (!v) return; if (B.has(id)) { v.dispose(); return; } v.show(false); B.set(id, v); };
+    const W = s.f.map(key), all = new Set([...W, ...s.r.board.map(b => key({ id: b.id, el: b.el, w0: b.weapon }))]), move = W.map((id, i) => i).filter(i => this.ids[i] !== W[i] && this.views[i] && all.has(this.ids[i]));
+    for (const i of move) { sit(this.ids[i], this.views[i]); this.views[i] = null; this.ids[i] = ''; } for (const [id, v] of B) if (!all.has(id)) { v.dispose(); B.delete(id); }
+    W.forEach((id, i) => { const v = B.get(id); if (this.ids[i] === id || !v) return; B.delete(id); this.views[i]?.dispose(); this.views[i] = v; this.ids[i] = id; this.looks[i] = JSON.stringify(v.look); v.first = true; v.wear = 0; v.show(true); });
+    for (const b of s.r.board) if (!b.man) { const f = { id: b.id, el: b.el, w0: b.weapon }, id = key(f); if (this.ids.includes(id) || B.has(id) || s.f.some(q => key(q) === id)) continue; const v = new FighterView(this.scene, FIGHTERS[b.id].look, ELEMENTS[b.el], b.weapon); v.show(false); B.set(id, v); this.loading = Promise.all([this.loading, v.ready.then(() => this.prime())]); }
+    if (s.arms === 1) for (const v of B.values()) v.prepare(DROPS).catch(() => {});
+  }
+  zone_(s) { const on = !!s.r && !this.menu && s.phase !== 'intro' && s.r.zone < RUMBLE.wide, U = this.zone.userData; this.zone.visible = on; if (!on) { U.uR.value = 12; return; } U.uR.value += (s.r.zone - U.uR.value) * .2; U.uT.value = this.time; }
   setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
   // Schatten an oder aus. Die Zahl der Schattenlichter steckt fest in jedem Grafikprogramm: meldet man das Licht mitten im Kampf ab, baut der Grafikchip alle neu und das Bild steht mehrere Sekunden.
   // Deshalb bleibt es angemeldet, der Schatten wird nur nicht mehr gezeichnet und wiegt nichts. Ganz abgemeldet wird es nur vor dem ersten Bild.
@@ -127,7 +142,10 @@ export class View {
     if (e.type === 'cine') { this.fx.ring(f.x, f.z, el.light, .4, 11, .6); this.fx.ring(f.x, f.z, el.color, .2, 7, .8); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); }
   }
   show_(e, s) {
-    if (['hit', 'block', 'break'].includes(e.type)) e = this.impact(e, s); if (e.type === 'hit' && e.ko && !sceneOf(s, eyeOf(s, this.me ?? 0)) && !s.free && !s.q && s.f.every((q, i) => (i ^ (e.to ?? 1 - e.who)) & 1 || q.hp <= 0)) this.koT = 1.5; // erst wenn das ganze Team liegt
+    if (e.type === 'burn') { const f = s.f[e.who]; for (let k = 0; k < 4 * this.fx.k; k++) this.fx.spawn('fire', { x: f.x + (Math.random() - .5) * .5, y: Math.max(0, f.y) + Math.random() * .9, z: f.z + (Math.random() - .5) * .5, vy: 1.5, size: .34, grow: -.4, life: .4, aspect: .7, depth: true, order: 3 }); return; }
+    if (['zone', 'rwin', 'rdone'].includes(e.type)) { if (e.type === 'zone') this.shake = Math.max(this.shake, .1); else if (e.who >= 0) { const f = s.f[e.who], el = ELEMENTS[f.el]; this.fx.ring(f.x, f.z, el.light, .4, 10, .7); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); } return; }
+    if (e.type === 'out') { const f = s.f[e.who]; this.fx.ring(f.x, f.z, '#ffffff', .3, 7, .5); if (e.by >= 0) { const q = s.f[e.by]; this.fx.ring(q.x, q.z, '#ffd21f', .25, 6, .5); this.fx.glow(q.x, 1, q.z, 2.6, '#ffd21f', .3); } return; }
+    if (['hit', 'block', 'break'].includes(e.type)) e = this.impact(e, s); if (e.type === 'hit' && e.ko && !sceneOf(s, eyeOf(s, this.me ?? 0)) && !s.free && !s.q && !s.r && s.f.every((q, i) => (i ^ (e.to ?? 1 - e.who)) & 1 || q.hp <= 0)) this.koT = 1.5; // erst wenn das ganze Team liegt
     const f = s.f[e.who], to = e.to ?? 1 - e.who, el = f && ELEMENTS[f.el]; // Item-Ereignisse gehören zu keinem Kämpfer
     if (e.type === 'slam') this.smash(e.x, e.z, [0, 1.6, 2.4, 4][e.level]); else if (e.type === 'fence') this.smash(e.x, e.z, 1.25); else if (e.type === 'fizzle') this.smash(e.x, e.z, .9); else if (e.type === 'land' && e.hard) this.smash(f.x, f.z, .9);
     if (e.type === 'parry') { this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .7, grow: 3, life: .2 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 2.4, '#fff3c0', .2); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
@@ -286,7 +304,7 @@ export class View {
 
   staff(s, pos, F, dt, E, P) { const c = this.crew; if (!c) return; if (!this.crewOn || this.menu || !Crew.fits(s)) c.hide(); else c.update(s, pos, F, dt, this.time, this.yaw, E, !!this.lite, P); }
   // Wem folgt die Kamera? Zu zweit beiden, zu viert der eigenen Figur und ihrem Ziel. Ist sie K.o., dem Partner.
-  focus(s, pos) { if (s.f.length < 3) return pos; const i = eyeOf(s, Math.max(0, this.me ?? 0)); if (s.q && s.f[s.f[i].tg].out) return [pos[i], { x: pos[i].x + 2.4, y: pos[i].y, z: pos[i].z }]; return [pos[i], pos[s.f[i].tg]]; } // Straße frei: Blick nach rechts
+  focus(s, pos) { if (s.f.length < 3) return pos; const i = eyeOf(s, Math.max(0, this.me ?? 0)); if ((s.q || s.r) && s.f[s.f[i].tg].out) return [pos[i], { x: pos[i].x + 2.4, y: pos[i].y, z: pos[i].z }]; return [pos[i], pos[s.f[i].tg]]; } // Straße frei: Blick nach rechts
   // Ausgang im Straßenkampf: grüne Lichtsäule rechts, dazu ein Pfeil am Bildrand
   way(s) {
     const on = s.q?.phase === 'clear' && !this.menu; if (!on && !this.door) return; if (!this.door) { this.door = this.beam.clone(); this.door.material = this.beam.material.clone(); this.door.material.color.set('#7dffb0'); this.door.scale.set(2.6, 1, 2.6); this.door.position.set(8.4, 2.5, 0); this.scene.add(this.door); }
@@ -294,12 +312,12 @@ export class View {
   }
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
   marks(s, pos) {
-    const on = s.f.length > 2 && !s.free && !this.menu && !sceneOf(s, eyeOf(s, this.me ?? 0)); if (!on && !this.discs) return; this.discs ||= [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const m = new THREE.Mesh(k !== 4 ? new THREE.RingGeometry(.36, .44, 40) : new THREE.RingGeometry(.5, .56, 4, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; this.scene.add(m); return m; });
-    this.discs.forEach((m, k) => { const i = k < 4 ? k : k > 4 ? k - 1 : this.me >= 0 ? s.f[this.me]?.tg ?? -1 : -1, f = s.f[i]; m.visible = on && !!f && f.hp > 0 && !sceneOf(s, i) && (k !== 4 || s.f[this.me].hp > 0); if (!m.visible) return; m.position.set(pos[i].x, .035 - GROUND.at(pos[i].x, pos[i].z) * .85, pos[i].z); m.material.color.set(k !== 4 && i === this.me ? '#ffd21f' : sideOf(s, i) ? '#3d9bff' : '#ff5a4a'); if (k === 4) { m.rotation.z = this.time * 1.6; m.scale.setScalar(1 + Math.sin(this.time * 6) * .06); } });
+    const on = s.f.length > 2 && !s.free && !this.menu && !sceneOf(s, eyeOf(s, this.me ?? 0)); if (!on && !this.discs) return; this.discs ||= [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => { const m = new THREE.Mesh(k !== 4 ? new THREE.RingGeometry(.36, .44, 40) : new THREE.RingGeometry(.5, .56, 4, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; this.scene.add(m); return m; });
+    this.discs.forEach((m, k) => { const i = k < 4 ? k : k > 4 ? k - 1 : this.me >= 0 ? s.f[this.me]?.tg ?? -1 : -1, f = s.f[i]; m.visible = on && !!f && f.hp > 0 && !sceneOf(s, i) && (k !== 4 || s.f[this.me].hp > 0); if (!m.visible) return; m.position.set(pos[i].x, .035 - GROUND.at(pos[i].x, pos[i].z) * .85, pos[i].z); m.material.color.set(k !== 4 && i === this.me ? '#ffd21f' : !s.r && sideOf(s, i) ? '#3d9bff' : '#ff5a4a'); if (k === 4) { m.rotation.z = this.time * 1.6; m.scale.setScalar(1 + Math.sin(this.time * 6) * .06); } });
   }
   render(s, prev, alpha, dt, animDt = dt) {
     this.time += animDt; this.cast(s);
-    if (!s.gym && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
+    if (!s.gym && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
     const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.craters.update(animDt, !!this.menu); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
     if (rest && !this.menu && !mine) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) B = { x: A.x + (B.x - A.x) * 2.6 / d, y: A.y, z: A.z + (B.z - A.z) * 2.6 / d }; } // weit weg: nur der eigenen Figur folgen
@@ -316,8 +334,8 @@ export class View {
       this.views[i].aim = this.menu || s.f[f.tg]?.bag || s.f[f.tg]?.shell ? null : this.views[f.tg ?? 1 - i] || null;
       if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
       const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD'].includes(f.state);
-      if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match); else this.views[i].wear = 0;
-      const won = s.match && s.winner === teamOf(i) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
+      if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match || !!s.r); else this.views[i].wear = 0;
+      const won = (s.r ? s.winner === i : s.match && s.winner === teamOf(i)) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : f, pos[i], s.stop > 0 || still(i) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
       if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
       const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
@@ -345,7 +363,7 @@ export class View {
     // Die Kamera folgt der eigenen Figur (me), der Gegner bleibt immer mit im Bild. Zuschauer sehen die Mitte.
     const fit = Math.max(0, (16.5 * tan * this.cam.aspect - 1.1) / Math.max(1, sep) - .5), four = s.f.length > 2 && !s.free, lean = this.me === 0 || this.me === 1 || four && this.me >= 0 ? Math.min(fit, .24 * Math.min(1, Math.max(0, sep - 1.2) / 2.5)) : 0, wa = .5 + (this.me === 1 && !four ? -lean : lean);
     let want = Math.min(16.5, Math.max((2.95 + Math.max(0, top - .3) * .7 + Math.max(0, Math.abs(A.y - B.y) - 1) * .75) / (2 * tan), (sep * (1 + 2 * lean) + (this.replay ? 2.6 : 4.5)) / (2 * tan * this.cam.aspect))); const k = 1 - Math.exp(-dt * 6), ck = 1 - Math.exp(-dt * 8);
-    if (four && !this.menu) { let far = 0; s.f.forEach((f, i) => { if (f.hp > 0) far = Math.max(far, Math.abs((pos[i].x - this.cx) * this.fx.rx + (pos[i].z - this.cz) * this.fx.rz)); }); want = Math.max(want, Math.min(11.5, (2 * far + 1.4) / (2 * tan * this.cam.aspect))); if (!mine && s.cines.length) want = Math.min(12.5, want * 1.18); } // die anderen beiden möglichst mit ins Bild
+    if (four && !this.menu) { let far = 0; s.f.forEach((f, i) => { if (f.hp > 0 && !(s.r && Math.hypot(pos[i].x - A.x, pos[i].z - A.z) > 5)) far = Math.max(far, Math.abs((pos[i].x - this.cx) * this.fx.rx + (pos[i].z - this.cz) * this.fx.rz)); }); want = Math.max(want, Math.min(11.5, (2 * far + 1.4) / (2 * tan * this.cam.aspect))); if (!mine && s.cines.length) want = Math.min(12.5, want * 1.18); } // die anderen beiden möglichst mit ins Bild
     if (this.low) want = want * 1.3; this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
     const d = this.dist * (1 - .07 * this.zoom), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
@@ -377,7 +395,7 @@ export class View {
     const hot = Math.max(s.cine || s.duel || s.cines.length || s.duels.length ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), s.phase === 'over' || s.phase === 'done' || !four && s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = E ? 1 : this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
-    this.showItem(s, dt); this.showArm(s, dt); this.marks(s, pos); this.way(s);
+    this.showItem(s, dt); this.showArm(s, dt); this.zone_(s); this.marks(s, pos); this.way(s);
     const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ this.r.render(this.scene, this.cam);
   }
 }
