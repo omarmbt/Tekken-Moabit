@@ -1,6 +1,7 @@
 // Bereich „Minispiele“: Auswahl und Sandsack-Rekord mit eigener Rangliste. Die Regeln stehen in sim/sandsack.js.
 import { wallet } from '../data/profile.js';
 import { STREETS } from '../sim/mission.js';
+import { Streckenkarte } from './streckenkarte.js';
 import { BOSSE } from '../sim/boss.js';
 import { ELEMENTS } from '../data/elements.js';
 import { RING, cleanRumble } from '../sim/rumble.js';
@@ -51,14 +52,14 @@ export class Minis {
     $('kinfo').textContent = `Dauert etwa ${min} ${min === 1 ? 'Minute' : 'Minuten'}.${q.ring === 8 ? ' Acht zugleich brauchen ein flottes Handy.' : ''}`;
   }
   drawStreet() {
-    const r = this.run, N = STREETS.length; $('ttitle').textContent = !r ? 'Straßenkampf Moabit' : r.won ? 'Moabit gehört euch!'.replace('euch', r.online ? 'euch' : 'dir') : `Auf Straße ${r.done + 1} war Schluss`;
-    $('tnums').replaceChildren(...(r ? [[`${r.done}/${N}`, 'Straßen'], [r.kills, 'Gegner besiegt'], [clock(r.time), 'Zeit'], ...(r.watch ? [] : [[r.coins, 'Taler', 'gold']])] : []).map(([v, t, c]) => { const d = el('div', c || ''); d.append(el('b', '', v), el('span', '', t)); return d; }));
-    $('ttext').textContent = r ? (r.fresh ? r.won ? 'Neue Bestzeit!' : 'So weit warst du noch nie.' : wallet.streetT ? `Deine Bestzeit: ${clock(wallet.streetT)}` : `Dein Rekord: ${wallet.street} von ${N} Straßen`) : `Vier Straßen, auf jeder eine Bande, am Ende wartet der ${'Kiezbaron'}. Ist die Straße frei, lauf nach rechts zum grünen Licht. Allein stehst du zweimal wieder auf. Zusammen hilft ihr einander auf: kurz neben den Freund stellen.`;
+    const r = this.run, N = STREETS.length; $('ttitle').textContent = !r ? 'Straßenkampf Moabit' : r.won ? 'Moabit gehört euch!'.replace('euch', r.online ? 'euch' : 'dir') : `Schluss: ${STREETS[r.done].name}`; $('tkarte').hidden = $('tquelle').hidden = !!r; if (!r) Streckenkarte.route($('tkarte'), this.o.plan, wallet.route);
+    $('tnums').replaceChildren(...(r ? [[`${r.done}/${N}`, 'Etappen'], [r.kills, 'Gegner besiegt'], [clock(r.time), 'Zeit'], ...(r.watch ? [] : [[r.coins, 'Taler', 'gold']])] : []).map(([v, t, c]) => { const d = el('div', c || ''); d.append(el('b', '', v), el('span', '', t)); return d; }));
+    $('ttext').textContent = r ? (r.fresh ? r.won ? 'Neue Bestzeit!' : 'So weit warst du noch nie.' : wallet.routeT ? `Deine Bestzeit: ${clock(wallet.routeT)}` : `Dein Rekord: ${wallet.route} von ${N} Etappen`) : `Von der Markthalle bis zur Spree, durch die echten Straßen von Moabit. Unterwegs warten ${N} Aufgaben, am Ende der Kiezbaron. Folge dem grünen Licht. Allein stehst du zweimal wieder auf, zusammen hilft ihr einander auf.${wallet.routeT ? ` Bestzeit: ${clock(wallet.routeT)}.` : ''}`;
     $('tgo').textContent = r?.online ? 'Zurück zum Raum' : r ? 'Noch einmal' : 'Allein losziehen'; for (const id of ['tfriends', 'tback']) $(id).hidden = !!r?.online; document.querySelector('[data-fighter=strasse]').hidden = !!r?.online;
   }
   draw() {
     if (this.screen === 'title' || this.screen === 'mini') $('miniinfo').textContent = $('sackinfo').textContent = wallet.sack ? `Sandsack-Rekord: ${wallet.sack}` : '30 Sekunden, die längste Kombo zählt';
-    $('streetinfo').textContent = wallet.streetT ? `Bestzeit ${clock(wallet.streetT)}` : wallet.street ? `Bis Straße ${wallet.street} geschafft` : 'Allein oder mit Freunden gegen die Bande'; if (this.screen === 'strasse') this.drawStreet(); { const n = Object.values(wallet.boss).filter(Boolean).length; $('bossinfo').textContent = n ? `${n} von ${Object.keys(BOSSE).length} Riesen besiegt` : 'Drei Riesen, allein oder mit Freunden'; } if (this.screen === 'boss') this.drawBoss(); $('rumbleinfo').textContent = wallet.rumble ? `${wallet.rumble}-mal gewonnen` : 'Jeder gegen jeden, bis zu 20 Kämpfer'; if (this.screen === 'rumble') this.drawRumble();
+    $('streetinfo').textContent = wallet.routeT ? `Bestzeit ${clock(wallet.routeT)}` : wallet.route ? `Bis Etappe ${wallet.route} geschafft` : 'Durch die echten Straßen, allein oder mit Freunden'; if (this.screen === 'strasse') this.drawStreet(); { const n = Object.values(wallet.boss).filter(Boolean).length; $('bossinfo').textContent = n ? `${n} von ${Object.keys(BOSSE).length} Riesen besiegt` : 'Drei Riesen, allein oder mit Freunden'; } if (this.screen === 'boss') this.drawBoss(); $('rumbleinfo').textContent = wallet.rumble ? `${wallet.rumble}-mal gewonnen` : 'Jeder gegen jeden, bis zu 20 Kämpfer'; if (this.screen === 'rumble') this.drawRumble();
     if (this.screen !== 'sack') return; const r = this.result, k = this.o.konto;
     $('stitle').textContent = !r ? 'Sandsack-Rekord' : r.fresh ? `Neuer Rekord: ${r.n}!` : `${hits(r.n)} am Stück`;
     $('stext').textContent = r ? `${r.fresh ? '' : `Dein Rekord: ${wallet.sack}. `}+${r.coins} Taler.` : 'Du hast 30 Sekunden. Triff den Sack so oft du kannst, ohne lange Pause. Wechsle ab: Ein Schlag zählt nur, wenn er nicht unter deinen letzten vier war. Spezial zum Schluss bringt 3 Treffer je Stufe.';

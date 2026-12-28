@@ -12,7 +12,7 @@ kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 for (const b of BAHN) kasten(b.x, b.z - 1.9, 0, 1.7, 1.5, 1.2); // Treppen der U-Bahnhöfe, man steht davor (nach Süden)
 export { raus, inWand } from './karte.js';
 const raus = (s, f) => schieb(f, undefined, s.q.offen);
-export const inStadt = s => !!s.q?.welt && s.q.tor < 0;
+export const inStadt = s => !!s.q && (s.q.welt ? s.q.tor < 0 : !!s.q.route); // auch der Straßenkampf läuft auf der echten Karte
 
 // Level und Punkte wirken lassen. Leben steigt anteilig mit.
 export function wachsen(f, xp, pkt) {

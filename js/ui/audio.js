@@ -87,11 +87,11 @@ export class Sound {
       case 'duel': this.duck(.4, .8); this.loud(() => { this.noise(.7, 1.2, 'bandpass', 400, 3800); this.tone(.5, 1.1, 'sawtooth', 80, 520); }); break;
       case 'duelend': this.duck(.7, .4); this.loud(() => { this.noise(1, .8, 'lowpass', 3200, 60); this.tone(1, .7, 'sine', 160, 26); }); break;
       case 'round': this.bell(); this.bell(.2); break;
-      case 'go': case 'show': this.stab('go'); this.tone(.9, .6, 'sine', 110, 30); this.loud(() => this.noise(.5, .3, 'lowpass', 2600, 120)); break;
+      case 'go': case 'show': case 'street': case 'dieb': this.stab('go'); this.tone(.9, .6, 'sine', 110, 30); this.loud(() => this.noise(.5, .3, 'lowpass', 2600, 120)); break;
       case 'time': [0, .22, .44].forEach(d => this.bell(d)); break;
       case 'match': this.stab('win', .65); break;
       case 'crate': this.noise(.7, .22, 'lowpass', 2200, 300); this.noise(.4, .12, 'highpass', 1500, 900, .04); this.tone(.4, .14, 'square', 180, 60); break;
-      case 'coin': [988, 1319].forEach((f, i) => this.tone(.14, .3, 'square', f, f, i * .08)); break;
+      case 'coin': case 'paket': case 'erwischt': [988, 1319].forEach((f, i) => this.tone(.14, .3, 'square', f, f, i * .08)); break;
       case 'break': this.duck(.45, .15); [2100, 1500, 2700].forEach((f, i) => this.tone(.2, .26, 'triangle', f * r, f * .5, i * .03)); this.loud(() => { this.noise(1, .36, 'highpass', 1500, 600); this.tone(.9, .32, 'sine', 180, 34); }); break;
       case 'jump2': this.noise(.2, .16, 'bandpass', 700, 1900); this.tone(.1, .12, 'sine', 380, 720); break;
       case 'fire': if (e.kind === 'arrow') { this.noise(.45, .12, 'highpass', 1800, 700); this.tone(.3, .08, 'triangle', 420, 140); } else this.loud(() => { this.tone(.4, .2, 'sawtooth', 820 * r, 110); this.noise(.3, .18, 'bandpass', 1700, 400); }); break;

@@ -1,6 +1,8 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
 import { IN, FLIP, dirBits, distance, levelOf, bodyOf, side as teamSide, sceneOf, duelOf } from './fight.js';
+import { streetOf, KREIS, PAKET } from './mission.js';
+import { aufRoute, punkt } from './route.js';
 import { MOVES, SHOTS, SIDE_COST, artOf, warnOf } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
@@ -20,12 +22,22 @@ export function missionController(seed, helper = 'medium') {
   const L = {}, by = k => L[k] ||= npcController(k, seed), to = (f, o) => { const x = o.x - f.x, z = o.z - f.z, d = Math.sqrt(x * x + z * z) || 1; return dirBits(x / d, z / d); };
   // Offene Welt: schlafende Schatten bleiben stehen, Helfer ohne Gegner laufen dem Ersten hinterher. -1 = normal kämpfen
   const welt = (s, i) => { const q = s.q, f = s.f[i]; if (i >= q.n) return f.wach ? -1 : 0; if (!s.f[f.tg].out && s.f[f.tg].hp > 0 && distance(f, s.f[f.tg]) < 9) return -1; const o = s.f.find((g, k) => k < q.n && k !== i && g.hp > 0); return o && distance(f, o) > 2.4 ? to(f, o) : 0; };
+  // Straßenkampf unterwegs: Der Dieb läuft die Route entlang, Helfer folgen dem Ersten, der Erste geht voran
+  const route = (s, i) => {
+    const q = s.q, f = s.f[i], vor = () => to(f, punkt(aufRoute(f.x, f.z).d + 5)); if (i >= q.n) return q.phase === 'jagd' ? vor() : 0;
+    if (q.phase === 'jagd' && !s.f[q.n].out && distance(f, s.f[q.n]) < 9) return to(f, s.f[q.n]); if (i) return distance(f, s.f[0]) > 2.2 ? to(f, s.f[0]) : 0; const S = streetOf(s); return distance(f, S) < 3 ? 0 : vor();
+  };
+  // Straßenkampf im Kreis: Pakete aufheben oder den Platz halten, wenn gerade niemand dicht dran ist
+  const aufgabe = (s, i) => {
+    const q = s.q, f = s.f[i], S = streetOf(s); if (S.art === 'halten') return s.f.some((g, k) => k < q.n && k !== i && g.hp > 0 && distance(g, S) < KREIS.r - .4) || distance(f, S) < KREIS.r - .8 ? -1 : to(f, S);
+    let best = null, d = 99; for (const p of q.pakete) if (p.t < PAKET.t) { const v = distance(f, p); if (v < d) { d = v; best = p; } } return !best ? -1 : d < PAKET.near - .3 ? 0 : to(f, best);
+  };
   return {
     read(s, i) {
-      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'clear'].includes(q.phase)) return 0; if (q.boss) return (L.boss ||= bossController(seed, helper)).read(s, i); if (q.welt) { const r = welt(s, i); if (r >= 0) return r; }
+      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'weg', 'jagd'].includes(q.phase)) return 0; if (q.boss) return (L.boss ||= bossController(seed, helper)).read(s, i); if (q.welt) { const r = welt(s, i); if (r >= 0) return r; } if (q.phase !== 'fight') return quiet ? route(s, i) : 0;
       if (i < q.n) {
         const hurt = s.f.find((o, k) => k < q.n && k !== i && o.hp <= 0 && o.state === 'ko'), gap = s.f.reduce((m, o, k) => k >= q.n && o.hp > 0 ? Math.min(m, distance(f, o)) : m, 99);
-        if (hurt && quiet && gap > 1.7) return distance(f, hurt) > .9 ? to(f, hurt) : 0; if (q.phase === 'clear') return quiet && f.x < 6 ? dirBits(1, 0) : 0; return by(helper).read(s, i);
+        if (hurt && quiet && gap > 1.7) return distance(f, hurt) > .9 ? to(f, hurt) : 0; if (q.route && quiet && gap > 1.6) { const r = aufgabe(s, i); if (r >= 0) return r; } return by(helper).read(s, i);
       }
       const S = f.ai || s.q.level?.[f.chief ? 1 : 0] || 'medium', o = s.f[f.tg], d = distance(f, o); if (o.hp <= 0) return 0;
       const ahead = s.f.filter((g, k) => k >= q.n && k !== i && g.hp > 0 && g.tg === f.tg && (distance(g, o) < d - .05)).length;

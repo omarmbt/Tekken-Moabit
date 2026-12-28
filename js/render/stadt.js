@@ -223,7 +223,9 @@ export function buildStadt(world, lights) {
   return {
     root: scene, props: [], crowd: new Crowd(), env, eco(on) { for (const o of extra) o.visible = !on; }, audience() {}, reset() {}, smash: () => [], rattle() {},
     // Stand der Tore: 0 noch nicht aufgegangen, 1 offen, 2 geschlossen (flackert schwach weiter). ziel = Tor, zu dem die Geschichte führt
-    stand(L, ziel) { L.forEach((n, i) => { const o = tore[i]; o.ziel = i === ziel; if (o.stand === n) return; o.stand = n; o.g.visible = n > 0; licht(i, n === 2); }); },
+    stand(L, ziel) { kreis.visible = true; L.forEach((n, i) => { const o = tore[i]; o.ziel = i === ziel; if (o.stand === n) return; o.stand = n; o.g.visible = n > 0; licht(i, n === 2); }); },
+    // Straßenkampf: dieselben Straßen ohne Tore und Lager, alle Laternen an
+    kiez() { this.kieze(1); TORE.forEach((_, k) => licht(k, true)); for (const o of tore) { o.stand = -1; o.g.visible = false; } kreis.visible = false; },
     // Welche Kieze sind offen? Zwischen zwei offenen verschwindet der Nebel
     kieze(bits) { if (bits === offen) return; offen = bits; for (const [o, a, b] of waende) o.visible = !!(bits & a) !== !!(bits & b); },
     // Gleich steigt jemand dort aus der U-Bahn: schon einmal bauen, solange es dunkel ist. null = angekommen
