@@ -90,6 +90,7 @@ import { ORTE, feld } from './orte.js';
 import { NATUR } from './natur.js';
 import { fuse } from './form.js';
 import { buildStadt } from './stadt.js';
+import { GROSS, buildBossArena } from './bossarena.js';
 // Kleinkram für Straßen, auch für die offene Welt (stadt.js)
 export const car = (add, x, z, col) => {
   add(blob(3.5, .62, 1.45, .4, 18), col, [x, .36, z]); add(blob(1.95, .72, 1.25, .5, 16), '#1d2340', [x - .12, .86, z]); add(blob(1.7, .14, 1.2, .5, 14), col, [x - .12, 1.18, z]); add(box(.09, .5, 1.27), col, [x - .1, .92, z]);
@@ -112,6 +113,8 @@ export const FOG = { platz: ['#2c222c', 13, 50], ubahn: ['#14161c', 11, 40], dac
 export const LIGHT = { platz: ['#ffdcb0', 3.6, '#8a96d0', '#38344a', 1.0, '#ff7a4a', 3.2], ubahn: ['#eef8f0', 3.3, '#a4bcc0', '#46423a', 1.0, '#ffb04a', 2.4], dach: ['#c4d4ff', 3.3, '#6c80c8', '#302a42', .98, '#ff7a3c', 3.6], spree: ['#fff0d8', 3.4, '#a4bccc', '#5a5c4c', 1.1, '#ffc880', 2.2] };
 
 FOG.stadt = ['#171a30', 14, 74]; LIGHT.stadt = ['#cdd6ff', 3.2, '#7484cc', '#2c2844', 1.05, '#b06aff', 3.4]; // offene Welt, gebaut in stadt.js
+// Schauplätze im Boss-Kampf, gebaut in bossarena.js, nicht auswählbar
+FOG.grube = ['#6a4a4c', 26, 88]; LIGHT.grube = ['#ffd9a8', 3.5, '#a49ac8', '#4c3a34', 1.05, '#ff8a4a', 3.2]; FOG.schmiede = ['#2c1216', 24, 84]; LIGHT.schmiede = ['#ffd0a0', 3.2, '#a8707c', '#5a2c1c', 1.05, '#ff6a2a', 4]; FOG.depot = ['#171430', 24, 84]; LIGHT.depot = ['#d4d6ff', 3.3, '#7480cc', '#2c2844', 1.05, '#b06aff', 3.6];
 FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe6c0', 3.4, '#b09c8a', '#46362c', 1.0, '#ffa050', 2.6];
 Object.assign(SKY, feld('sky')); Object.assign(FOG, feld('fog')); Object.assign(LIGHT, feld('light'));
 export function buildLights(scene) {
@@ -122,7 +125,7 @@ export function buildLights(scene) {
 }
 
 export function buildArena(world, id, lights) {
-  if (id === 'stadt') return buildStadt(world, lights); // offene Welt
+  if (id === 'stadt') return buildStadt(world, lights); if (GROSS.includes(id)) return buildBossArena(world, id, lights); // offene Welt und Boss-Kampf
   const scene = new THREE.Group(); world.add(scene); seed = 21; const city = id === 'platz', wild = NATUR[id], { sun, rim } = lights;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 32, 16, 0, Math.PI * 2, 0, Math.PI * .6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvasTexture(1024, 512, (c, W, H) => {
     const g = c.createLinearGradient(0, 0, 0, H); (SKY[id] || [[0, '#151823'], [1, '#2a2f3f']]).forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); if (wild) { wild.sky(c, W, H); return; }

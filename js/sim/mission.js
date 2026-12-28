@@ -57,13 +57,15 @@ export function missionStep(s) { // einmal je Schritt, nach dem Kampf
     q.wait = team.some(f => f.hp > 0 && f.x > MISSION.exit) ? q.wait + 1 : 0; if (q.wait >= MISSION.wait) go(q, 'fade');
   } else if (q.phase === 'fade') { if (q.t >= MISSION.fade) { q.stage++; enter(s); go(q, 'start'); } }
   else if (q.t >= 110) { s.phase = 'done'; s.winner = q.phase === 'won' ? 0 : 1; }
-  if (!['fight', 'clear'].includes(q.phase)) return;
-  // Aufhelfen: ein Freund bleibt kurz neben dem Liegenden stehen. Allein steht man einmal von selbst wieder auf.
-  let up = 0; team.forEach((f, i) => {
+  if (['fight', 'clear'].includes(q.phase) && !aufhelfen(s) && !q.lives) { go(q, 'lost'); s.events.push({ type: 'beaten' }); }
+}
+// Aufhelfen: ein Freund bleibt kurz neben dem Liegenden stehen. Allein steht man einmal von selbst wieder auf. Gilt auch im Boss-Kampf. false = alle liegen
+export function aufhelfen(s) {
+  const q = s.q, team = s.f.slice(0, q.n); let up = 0; team.forEach((f, i) => {
     if (f.hp > 0) { up++; return; } if (f.state !== 'ko') { up += f.state === 'cineD'; return; }
     const near = team.some((o, k) => k !== i && o.hp > 0 && o.y <= 0 && ['idle', 'walk', 'block', 'crouch'].includes(o.state) && distance(o, f) < MISSION.near); f.help = near ? f.help + 1 : Math.max(0, f.help - 1);
-    const self = q.lives > 0 && f.sf >= 100; if (self) q.lives--; else if (f.help < MISSION.help) return;
+    const self = q.lives > 0 && f.sf >= 100 && (!q.solo || !i); if (self) q.lives--; else if (f.help < MISSION.help) return;
     f.hp = Math.round(f.maxHp * (self ? .6 : MISSION.back)); f.help = 0; f.raged = false; f.guard = 100; set(f, 'getup'); f.safe = LOCK.safe; up++; s.events.push({ type: 'helped', who: i });
   });
-  if (!up && !q.lives && team.every(f => f.state === 'ko' && f.sf >= 60)) { go(q, 'lost'); s.events.push({ type: 'beaten' }); }
+  return up > 0 || !team.every(f => f.state === 'ko' && f.sf >= 60);
 }

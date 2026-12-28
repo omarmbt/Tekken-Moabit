@@ -23,9 +23,9 @@ export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts), ...(o?.welt ? { welt: cleanWelt(o.welt), wid: String(o.wid ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 4) } : {}), salt: cleanSalt(o?.salt) });
 
-// Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier), 'team' (2 gegen 2), 'street' (zusammen gegen die Bande) oder 'rumble' (jeder gegen jeden). bots = Stärke der Computergegner
+// Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier), 'team' (2 gegen 2), 'street' (zusammen gegen die Bande), 'boss' (zusammen gegen einen Riesen, welcher steht in boss), 'welt' oder 'rumble' (jeder gegen jeden). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];
-const cleanOpts = o => ({ arena: String(o?.arena), items: !!o?.items, fair: !!o?.fair, mode: ['team', 'street', 'welt', 'rumble'].includes(o?.mode) ? o.mode : 'duell', bots: BOTS.includes(o?.bots) ? o.bots : 'medium', crew: [1, 2, 3].includes(o?.crew) ? o.crew : 0, rules: cleanRules(o?.rules), rumble: cleanRumble(o?.rumble) }); // crew = Computer-Kämpfer im Gym
+const cleanOpts = o => ({ arena: String(o?.arena), items: !!o?.items, fair: !!o?.fair, mode: ['team', 'street', 'boss', 'welt', 'rumble'].includes(o?.mode) ? o.mode : 'duell', boss: Object.hasOwn(BOSSE, String(o?.boss)) ? o.boss : 'beton', bots: BOTS.includes(o?.bots) ? o.bots : 'medium', crew: [1, 2, 3].includes(o?.crew) ? o.crew : 0, rules: cleanRules(o?.rules), rumble: cleanRumble(o?.rumble) }); // crew = Computer-Kämpfer im Gym
 const cleanSides = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, MAX_PLAYERS).filter(([k, v]) => /^\d+$/.test(k) && [0, 1, 2].includes(v)));
 
 // Nur für Tests: eigener Vermittler über ?vermittler=localhost:9001, mit &umweg=1 ohne direkte Verbindung
@@ -33,14 +33,14 @@ const local = () => { const q = new URLSearchParams(location.search), m = /^(loc
 // Dieselbe Kennung nach dem Neuladen, damit man in den Raum zurückfindet
 const myId = () => { try { let i = sessionStorage.getItem('geraet'); if (!/^[a-f0-9]{12}$/.test(i || '')) sessionStorage.setItem('geraet', i = randomId()); return i; } catch { return randomId(); } };
 
-const seatsOf = L => L.rumble ? rumbleSeats(L.p.length, L.opts.rumble) : L.p.length + (L.coop ? SLOTS[L.p.length - 1] : 0); // Kämpfer im laufenden Spiel, auch die Gegnerplätze
+const seatsOf = L => L.rumble ? rumbleSeats(L.p.length, L.opts.rumble) : L.p.length + (L.coop ? L.opts.mode === 'boss' ? 1 : SLOTS[L.p.length - 1] : 0); // Kämpfer im laufenden Spiel, auch die Gegnerplätze
 
 export class Room {
   // on: update(), match(info), input(p, paket), feed(from, listen), emote(name, text), forfeit(winner), adopt(platz, name), out(), closed(text)
   constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = cleanOpts({ arena: 'platz', items: true, fair: true }); this.sides = {}; this.bracket = null; this.live = null; this.ready = new Set(); this.places = new Map(); this.me = 0; this.conns = new Map(); this.matchNo = 0; }
   get isHost() { return this.host === true; }
   get team() { return this.opts.mode === 'team'; }
-  get coop() { return ['street', 'welt'].includes(this.opts.mode); } // zusammen gegen den Computer, bis zu vier Freunde
+  get coop() { return ['street', 'boss', 'welt'].includes(this.opts.mode); } // zusammen gegen den Computer, bis zu vier Freunde
   get rumble() { return this.opts.mode === 'rumble'; } // jeder gegen jeden, alle im Raum spielen mit
   seat(id) { return this.live ? this.live.p.findIndex(q => q.id === id) : -1; } // Platz im laufenden Kampf, -1 = schaut zu
   get link() { return location.origin + location.pathname + location.search + '#raum=' + this.code; }

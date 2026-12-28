@@ -1,6 +1,8 @@
 // Bereich „Minispiele“: Auswahl und Sandsack-Rekord mit eigener Rangliste. Die Regeln stehen in sim/sandsack.js.
 import { wallet } from '../data/profile.js';
 import { STREETS } from '../sim/mission.js';
+import { BOSSE } from '../sim/boss.js';
+import { ELEMENTS } from '../data/elements.js';
 import { RING, cleanRumble } from '../sim/rumble.js';
 import { LEVELS } from '../sim/controllers.js';
 import { ARENAS } from '../render/arena.js';
@@ -12,16 +14,27 @@ export class Minis {
   // o: cfg und keep() Einstellungen, fight() Rumble allein, melee() Rumble mit Freunden, konto, start() startet den Sandsack-Rekord, join() führt zum Mitmachen, street() Straßenkampf allein, friends() mit Freunden, room() zurück in den Raum
   constructor(o) {
     this.o = o; this.all = false; this.screen = ''; this.result = this.run = null; $('tgo').onclick = () => { const r = this.run; this.run = null; if (r?.online) o.room(); else o.street(); }; $('tfriends').onclick = () => o.friends(); $('tback').onclick = () => document.querySelector('[data-go=mini]').click(); $('sgo').onclick = () => o.start(); $('sjoin').onclick = () => o.join();
+    this.fall = null; $('bgo').onclick = () => { const r = this.fall; this.fall = null; if (r?.online) o.room(); else o.boss(this.riese); }; $('bfriends').onclick = () => o.crew(this.riese); $('bwechsel').onclick = () => { this.fall = null; this.draw(); }; $('bback').onclick = () => document.querySelector('[data-go=mini]').click();
     this.host = this.score = null; $('kgo').onclick = () => { const h = this.host, r = this.score; if (h) { this.host = null; o.lobby(); return; } this.score = null; if (r?.online) o.room(); else o.fight(); }; $('kfriends').onclick = () => o.melee(); $('kset').onclick = () => { this.score = null; this.draw(); }; $('kback').onclick = () => document.querySelector('[data-go=mini]').click();
     const step = (k, L) => { const q = this.rules, i = L.indexOf(q[k]), v = { ...q, [k]: L[(i + 1) % L.length] }; if (k === 'total' && q.ring === q.total) v.ring = Math.min(8, v.total); const c = cleanRumble(v); if (this.host) this.host.set(c); else { o.cfg.rumble = { ...c, arena: v.arena }; o.keep(); } this.draw(); };
     for (const [k, L] of [['total', RING.total], ['ring', RING.ring], ['level', RING.level], ['rounds', RING.rounds], ['tempo', RING.tempo], ['hp', RING.hp], ['arms', [0, 1, 2]], ['items', [true, false]], ['arena', ['zufall', ...Object.keys(ARENAS)]]]) $('k' + k).onclick = () => step(k, k === 'ring' ? L.filter(v => v <= this.rules.total) : L);
     for (const [id, all] of [['sfriends', false], ['sall', true]]) $(id).onclick = () => { this.all = all; this.draw(); };
   }
-  show(screen) { if (screen !== 'sack') this.result = null; if (screen !== 'strasse') this.run = null; if (screen !== 'rumble') this.score = this.host = null; this.screen = screen; if (screen === 'sack' && wallet.sack) this.o.konto.sack(wallet.sack); this.draw(); }
+  show(screen) { if (screen !== 'sack') this.result = null; if (screen !== 'strasse') this.run = null; if (screen !== 'boss') this.fall = null; if (screen !== 'rumble') this.score = this.host = null; this.screen = screen; if (screen === 'sack' && wallet.sack) this.o.konto.sack(wallet.sack); this.draw(); }
   // Ergebnis eines Durchgangs: { n, fresh, coins }
   end(r) { this.result = r; }
   // Ergebnis im Straßenkampf: { won, done, kills, time, coins, fresh, online, watch }
   street(r) { this.run = r; }
+  // Ergebnis im Boss-Kampf: { id, won, left (Rest in Prozent), time, dmg, coins, fresh, online, watch }
+  boss(r) { this.fall = r; }
+  get riese() { return Object.hasOwn(BOSSE, this.o.cfg.boss || '') ? this.o.cfg.boss : 'beton'; }
+  drawBoss() {
+    const r = this.fall, T = wallet.boss, id = r ? r.id : this.riese, B = BOSSE[id]; $('btitle').textContent = !r ? 'Boss-Kampf' : r.won ? `${B.name} ist besiegt!` : `${B.name} war zu stark`;
+    $('bnums').replaceChildren(...(r ? [[clock(r.time), 'Zeit'], r.won ? null : [r.left + ' %', 'Leben übrig'], ...(r.watch ? [] : [[r.dmg.toLocaleString('de-DE'), 'dein Schaden'], [r.coins, 'Taler', 'gold']])].filter(Boolean) : []).map(([v, t, c]) => { const d = el('div', c || ''); d.append(el('b', '', v), el('span', '', t)); return d; }));
+    $('bwahl').replaceChildren(...(r ? [] : Object.entries(BOSSE).map(([k, q]) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--c', ELEMENTS[q.el].color); b.setAttribute('aria-pressed', k === id); b.append(el('b', '', q.name), el('span', '', q.titel), el('small', '', T[k] ? `Besiegt in ${clock(T[k])}` : 'Noch nicht besiegt')); b.onclick = () => { this.o.cfg.boss = k; this.o.keep(); this.draw(); }; return b; })));
+    $('btext').textContent = r ? r.fresh ? 'Neue Bestzeit!' : r.won ? `Deine Bestzeit: ${clock(T[id])}` : 'Tipp: ' + B.tipp : `Rot am Boden heißt: gleich kracht es. ${B.tipp} Ist seine Standkraft leer, taumelt er und steckt mehr ein. Allein hilft dir ein Computer, liegt einer von euch, stell dich kurz daneben.`;
+    $('bgo').textContent = r?.online ? 'Zurück zum Raum' : r ? 'Noch einmal' : 'Zum Kampf'; $('bwechsel').hidden = !r || r.online; for (const k of ['bfriends', 'bback']) $(k).hidden = !!r?.online; document.querySelector('[data-fighter=boss]').hidden = !!r;
+  }
   // Ergebnis im Rumble: { place, coins, online, list: [{ name, me, man, pts, ko, wins }] }
   rumble(r) { this.score = r; }
   get rules() { return this.host ? this.host.get() : this.o.cfg.rumble; }
@@ -45,7 +58,7 @@ export class Minis {
   }
   draw() {
     if (this.screen === 'title' || this.screen === 'mini') $('miniinfo').textContent = $('sackinfo').textContent = wallet.sack ? `Sandsack-Rekord: ${wallet.sack}` : '30 Sekunden, die längste Kombo zählt';
-    $('streetinfo').textContent = wallet.streetT ? `Bestzeit ${clock(wallet.streetT)}` : wallet.street ? `Bis Straße ${wallet.street} geschafft` : 'Allein oder mit Freunden gegen die Bande'; if (this.screen === 'strasse') this.drawStreet(); $('rumbleinfo').textContent = wallet.rumble ? `${wallet.rumble}-mal gewonnen` : 'Jeder gegen jeden, bis zu 20 Kämpfer'; if (this.screen === 'rumble') this.drawRumble();
+    $('streetinfo').textContent = wallet.streetT ? `Bestzeit ${clock(wallet.streetT)}` : wallet.street ? `Bis Straße ${wallet.street} geschafft` : 'Allein oder mit Freunden gegen die Bande'; if (this.screen === 'strasse') this.drawStreet(); { const n = Object.values(wallet.boss).filter(Boolean).length; $('bossinfo').textContent = n ? `${n} von ${Object.keys(BOSSE).length} Riesen besiegt` : 'Drei Riesen, allein oder mit Freunden'; } if (this.screen === 'boss') this.drawBoss(); $('rumbleinfo').textContent = wallet.rumble ? `${wallet.rumble}-mal gewonnen` : 'Jeder gegen jeden, bis zu 20 Kämpfer'; if (this.screen === 'rumble') this.drawRumble();
     if (this.screen !== 'sack') return; const r = this.result, k = this.o.konto;
     $('stitle').textContent = !r ? 'Sandsack-Rekord' : r.fresh ? `Neuer Rekord: ${r.n}!` : `${hits(r.n)} am Stück`;
     $('stext').textContent = r ? `${r.fresh ? '' : `Dein Rekord: ${wallet.sack}. `}+${r.coins} Taler.` : 'Du hast 30 Sekunden. Triff den Sack so oft du kannst, ohne lange Pause. Wechsle ab: Ein Schlag zählt nur, wenn er nicht unter deinen letzten vier war. Spezial zum Schluss bringt 3 Treffer je Stufe.';

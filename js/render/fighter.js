@@ -40,7 +40,7 @@ export class FighterView {
   // Aussehen (neu) aufbauen. Teile kommen aus dem Zwischenspeicher, deshalb geht das im Editor sofort.
   async reshape(look) {
     const turn = this.turn = (this.turn || 0) + 1; this.look = look; const model = await loadModel(look, this.weapon); if (turn !== this.turn || this.gone) return;
-    const a = assemble(model), first = !this.meshes.length; this.tall = a.tall;
+    const a = assemble(model), first = !this.meshes.length; this.tall = a.tall * (look.big || 1);
     for (const n of a.names) { const [par, pos] = a.joints[n], b = this.nodes[n]; b.position.set(...pos); (par ? this.nodes[par] : this.body).add(b); } this.nodes.pel.position.set(0, 0, 0);
     this.len = a.len || LEN; this.nodes.hd.scale.setScalar(a.map ? 1.05 : look.sex === 'f' ? 1.14 : 1.1); // Kopf etwas größer als in echt, wie im Anime
     const U = this.mat.userData, f = look.sex === 'f', z = .82 + look.eyes * .36; U.eye.value.set((f ? .0262 : .0252) * (.93 + look.eyes * .14), (f ? .0262 : .0192) * z, f ? .10 : .07, f ? 1 : 0); U.tear.value = f || a.map ? 0 : 1; if (a.map && this.mat.map !== a.map) { this.mat.map = a.map; this.hairMat = this.mat.clone(); this.hairMat.userData = this.mat.userData; this.hairMat.onBeforeCompile = this.mat.onBeforeCompile; this.hairMat.map = a.hair; } U.iris.value.set(look.eye); U.hair.value.set(look.hair);

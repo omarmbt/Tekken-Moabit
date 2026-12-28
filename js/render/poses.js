@@ -214,6 +214,15 @@ const ATTACK = {
   fkick: strike(P.fk0, P.fk1), ukick: strike(P.ax0, P.ax1, { hold: 5 }), bkick: strike(P.bk0, P.bk1, { hold: 4, end: P.spin2 }), knee: strike(P.kn0, P.kn1), kick2: strike(P.k20, P.high1),
   hop: () => [[0, P.crouch], [5, P.hop, 'out'], [30, P.air]], tornado: m => [[0, P.hop], [4, P.tor0], [m.start + 2, P.tor1, 'hit'], [m.start + m.active, P.tor1], [m.start + m.active + m.rec + 3, spinY(P.air, 360)]],
   special: strike(P.spec0, P.spec1, { hold: 9 }),
+  // Riesen im Boss-Kampf: groß ausholen, einschlagen, unten bleiben (dann ist Platz zum Zuschlagen)
+  b_smash: m => [[0, P.guard], [5, P.ham0, 'out'], [m.start * .62, P.ham0], [m.start, STOMPED.faust, 'hit'], [m.start + m.rec * .6, STOMPED.faust], [m.start + m.active + m.rec, P.guard]],
+  b_sweep: m => [[0, P.guard], [5, spinY(P.hook0, -70), 'out'], [m.start * .62, spinY(P.hook0, -80)], [m.start + 3, spinY(P.hook1, 330), 'hit'], [m.start + 20, spinY(P.guard, 360)], [m.start + m.active + m.rec, spinY(P.guard, 360)]],
+  b_stomp: m => [[0, P.guard], [5, P.kn1, 'out'], [m.start * .62, P.kn1], [m.start, P.crouch, 'hit'], [m.start + m.rec * .6, P.crouch], [m.start + m.active + m.rec, P.guard]],
+  b_leap: m => [[0, P.guard], [6, P.crouch, 'out'], [13, P.crouch], [18, P.ham0, 'out'], [m.start - 6, P.ham0], [m.start, STOMPED.faust, 'hit'], [m.start + m.rec * .6, STOMPED.faust], [m.start + m.active + m.rec, P.guard]],
+  b_charge: m => [[0, P.guard], [3, P.crouch, 'out'], [5, P.crouch], [m.start, LUNGE.faust, 'hit'], [m.start + m.active, LUNGE.faust], [m.start + m.active + 14, P.crouch, 'out'], [m.start + m.active + m.rec, P.guard]],
+  b_rain: m => [[0, P.guard], [5, P.crouch, 'out'], [m.start * .62, P.crouch], [m.start, P.ham0, 'out'], [m.start + m.active, P.ham0], [m.start + m.active + m.rec, P.guard]],
+  b_ring: m => [[0, P.guard], [5, P.spread, 'out'], [m.start * .62, P.spread], [m.start, P.crouch, 'hit'], [m.start + m.rec * .6, P.crouch], [m.start + m.active + m.rec, P.guard]],
+  b_roar: m => [[0, P.guard], [5, P.crouch, 'out'], [m.start * .62, P.crouch], [m.start, P.spread, 'hit'], [m.start + m.active, P.spread], [m.start + m.active + m.rec, P.guard]],
 };
 const CINE_A = [[0, P.spec1], [20, P.spec1], [32, P.upper0], [40, P.upper1, 'out'], [54, P.upper1], [58, P.apunch0], [62, P.apunch1, 'out'], [66, P.apunch1], [72, P.airL, 'out'], [76, P.airL], [82, P.apunch1, 'out'], [85, P.apunch1], [94, P.ham0], [96, P.ham0], [100, P.ham1, 'out'], [112, P.ham1], [122, P.air], [130, P.crouch], [138, P.crouch], [152, P.guard]];
 const CINE_D = [[0, P.hitHigh], [9, P.hitHigh], [30, P.flyA, 'lin'], [52, P.flyB, 'lin'], [61, P.flyB], [63, P.flyHit], [70, P.flyB], [73, P.flyHit], [80, P.flyB], [83, P.flyHit], [92, P.flyB], [99, P.flyB], [101, P.flyHit], [110, P.lyingB]];

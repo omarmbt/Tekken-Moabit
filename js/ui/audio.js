@@ -65,6 +65,11 @@ export class Sound {
       case 'power': this.duck(.5, .4); this.loud(() => { [73, 110, 147].forEach((f, i) => this.tone(.35, .9, 'sawtooth', f, f * 2, i * .05)); this.noise(.6, .9, 'bandpass', 250, 3200); }); this.tone(.8, .5, 'sine', 95, 28); break;
       case 'rush': this.loud(() => { this.noise(.4, .3, 'bandpass', 500, 3000); this.tone(.3, .28, 'sawtooth', 110, 420); }); break;
       case 'quake': this.tone(.3, .3, 'sawtooth', 70, 240); this.noise(.25, .28, 'bandpass', 300, 1400); break;
+      case 'bossda': this.duck(.7, 1); this.loud(() => { this.tone(1, 1.6, 'sawtooth', 44, 92); this.tone(.6, 1.5, 'sawtooth', 58, 130, .05); this.noise(.7, 1.4, 'lowpass', 900, 90); }); break; // Riesen: tief und langsam
+      case 'bzug': if (e.move === 'b_roar') break; this.loud(() => { this.tone(.5, .5, 'sawtooth', 52 * r, 118); this.noise(.3, .45, 'bandpass', 180, 900); }); break;
+      case 'bkrach': { const k = e.fall ? .5 : 1; if (!e.fall) this.duck(.5, .2); this.loud(() => this.noise(.8 * k, .3 + .4 * k, 'lowpass', 2000 * r, 50)); this.tone(k, .3 + .4 * k, 'sine', 84 * r, 22); break; }
+      case 'bwand': this.duck(.6, .3); this.loud(() => { this.noise(1, .6, 'lowpass', 3000, 60); this.tone(1, .6, 'sine', 90, 22); }); [523, 731, 988].forEach((f, i) => this.tone(.14, .4, 'triangle', f * .7, f * .6, i * .03)); break;
+      case 'taumel': this.duck(.7, .5); [660, 880, 1320, 1760].forEach((f, i) => this.tone(.18, .5, 'triangle', f, f, i * .06)); this.tone(1, .6, 'sine', 120, 26); this.loud(() => this.noise(.8, .5, 'lowpass', 2400, 80)); break;
       case 'quakehit': this.loud(() => this.noise(.7, .4, 'lowpass', 2200, 60)); this.tone(.9, .5, 'sine', 100, 26); break;
       case 'poor': this.tone(.12, .09, 'square', 180, 120); break;
       case 'surge': this.loud(() => { this.tone(.35, .26, 'sawtooth', 90, 560); this.noise(.3, .24, 'bandpass', 500, 3200); }); break;

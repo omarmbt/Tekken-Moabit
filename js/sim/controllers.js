@@ -1,6 +1,6 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
-import { IN, FLIP, dirBits, distance, levelOf, side as teamSide, sceneOf, duelOf } from './fight.js';
+import { IN, FLIP, dirBits, distance, levelOf, bodyOf, side as teamSide, sceneOf, duelOf } from './fight.js';
 import { MOVES, SHOTS, SIDE_COST, artOf, warnOf } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
@@ -22,7 +22,7 @@ export function missionController(seed, helper = 'medium') {
   const welt = (s, i) => { const q = s.q, f = s.f[i]; if (i >= q.n) return f.wach ? -1 : 0; if (!s.f[f.tg].out && s.f[f.tg].hp > 0 && distance(f, s.f[f.tg]) < 9) return -1; const o = s.f.find((g, k) => k < q.n && k !== i && g.hp > 0); return o && distance(f, o) > 2.4 ? to(f, o) : 0; };
   return {
     read(s, i) {
-      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'clear'].includes(q.phase)) return 0; if (q.welt) { const r = welt(s, i); if (r >= 0) return r; }
+      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'clear'].includes(q.phase)) return 0; if (q.boss) return (L.boss ||= bossController(seed, helper)).read(s, i); if (q.welt) { const r = welt(s, i); if (r >= 0) return r; }
       if (i < q.n) {
         const hurt = s.f.find((o, k) => k < q.n && k !== i && o.hp <= 0 && o.state === 'ko'), gap = s.f.reduce((m, o, k) => k >= q.n && o.hp > 0 ? Math.min(m, distance(f, o)) : m, 99);
         if (hurt && quiet && gap > 1.7) return distance(f, hurt) > .9 ? to(f, hurt) : 0; if (q.phase === 'clear') return quiet && f.x < 6 ? dirBits(1, 0) : 0; return by(helper).read(s, i);
@@ -31,6 +31,31 @@ export function missionController(seed, helper = 'medium') {
       const ahead = s.f.filter((g, k) => k >= q.n && k !== i && g.hp > 0 && g.tg === f.tg && (distance(g, o) < d - .05)).length;
       if (ahead >= ((q.stage || f.wl > 5) && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.1 ? dirBits(-x, -z) : d > 3 ? dirBits(x, z) : dirBits(-z * a, x * a); }
       return by(S).read(s, i);
+    },
+  };
+}
+// Helfer im Boss-Kampf: raus aus roten Flächen, über Wellen springen, Freunden aufhelfen und zuschlagen, wenn Platz ist. Je schwächer, desto öfter übersieht er etwas.
+export function bossController(seed, helper = 'medium') {
+  const L = LEVELS[helper], sieht = {}; let r = seed * 7919 % 2147483646 + 1, tapped = false, rest = 20, side = 1, sideT = 0, string = 0;
+  const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, press = b => { tapped = true; return b; };
+  return {
+    read(s, i) {
+      const q = s.q, f = s.f[i], b = s.f[q.n]; if (i >= q.n || f.hp <= 0 || q.phase !== 'fight') return 0; if (tapped) { tapped = false; return 0; }
+      const free = ['idle', 'walk', 'run', 'block'].includes(f.state), bx = b.x - f.x, bz = b.z - f.z, dist = Math.sqrt(bx * bx + bz * bz) || 1, ux = bx / dist, uz = bz / dist, edge = bodyOf(b) + .95, go = (v, w) => dirBits(ux * v - uz * w, uz * v + ux * w);
+      let weg = 0; for (const z of q.zones) {
+        sieht[z.id] ??= rnd() < .55 + L.block * .5; const left = z.at - z.t; if (!sieht[z.id] || z.t < L.late * 2) continue;
+        const dx = f.x - z.x, dz = f.z - z.z, d = Math.sqrt(dx * dx + dz * dz) || .01;
+        if (z.art === 'welle') { if (left <= 0 && d > z.r && d - z.r < z.v * 9 && d < z.max && f.y <= 0 && free) return press(IN.JUMP); continue; }
+        if (z.art === 'bahn') { const vor = dx * z.fx + dz * z.fz, quer = dz * z.fx - dx * z.fz; if (vor > -1 && Math.abs(quer) < z.w + .8) { const k = quer >= 0 ? 1 : -1; weg = dirBits(-z.fz * k, z.fx * k); if (z.t >= z.at && dist < 3 && Math.abs(quer) < z.w && free && f.stam > FLIP.cost && !f.tired) return press(IN.DODGE | weg); } continue; }
+        const drin = d < z.r + .35 && (!z.r0 || d > z.r0 - .3); if (!drin) continue; const rein = z.r0 && z.r - d > d - z.r0 || z.art === 'ring' && z.r > 9, k = rein ? -1 : 1; weg = d < .1 ? dirBits(-ux, -uz) : dirBits(dx / d * k, dz / d * k);
+        if (left > 0 && left < 8 && free && f.stam > FLIP.cost && !f.tired) return press(IN.DODGE | weg);
+      }
+      if (weg) return weg;
+      const hurt = s.f.find((o, k) => k < q.n && k !== i && o.hp <= 0 && o.state === 'ko'); if (hurt && free) { const dx = hurt.x - f.x, dz = hurt.z - f.z, d = Math.sqrt(dx * dx + dz * dz); return d > .8 ? dirBits(dx / d, dz / d) : 0; }
+      if (f.state === 'attack') { const m = MOVES[f.move]; if (f.connected && string > 0 && f.sf >= m.start + 2 && rnd() < L.combo) { string--; return press(rnd() < .6 ? IN.PUNCH : IN.KICK); } return 0; }
+      if (!free) return 0; if (s.item && rnd() < .9 && distance(f, s.item) < 5) { const dx = s.item.x - f.x, dz = s.item.z - f.z, d = Math.sqrt(dx * dx + dz * dz) || 1; return dirBits(dx / d, dz / d); }
+      if (rest > 0) rest--; if (--sideT < 0) { sideT = 50 + rnd() * 90; side = rnd() < .5 ? 1 : -1; } if (dist > edge) return go(1, dist < 4 ? side * .35 : 0); if (b.state === 'broken') rest = 0; if (rest > 0) return go(0, side);
+      rest = (L.rest[0] + rnd() * (L.rest[1] - L.rest[0])) * .45; string = 1 + Math.floor(rnd() * 3); if (levelOf(f) > 0 && rnd() < L.special * .5) return press(IN.SPECIAL); return press(rnd() < .65 ? IN.PUNCH : IN.KICK);
     },
   };
 }

@@ -35,19 +35,19 @@ export class Motion {
 
   // Beine: Füße stehen fest, Knie und Hüfte richten sich danach
   legs(view, f, p, dt) {
-    const { thigh: THIGH, shin: SHIN } = view.len, REACH = THIGH + SHIN - .008, N = view.nodes, root = view.root, big = dt > .2, d = Math.max(dt, 1e-5), tall = view.tall; inv.copy(root.matrixWorld).invert();
+    const { thigh: THIGH, shin: SHIN } = view.len, REACH = THIGH + SHIN - .008, N = view.nodes, root = view.root, big = dt > .2, d = Math.max(dt, 1e-5), tall = view.tall, G_ = view.look.big || 1; /* Riesen machen große, langsamere Schritte */ inv.copy(root.matrixWorld).invert();
     if (this.px !== null && dt > 0 && !big) { const e = 1 - Math.exp(-dt * 18); this.vx += ((p.x - this.px) / d - this.vx) * e; this.vz += ((p.z - this.pz) / d - this.vz) * e; } if (big) this.vx = this.vz = 0; this.px = p.x; this.pz = p.z;
     const speed = Math.hypot(this.vx, this.vz), stand = p.y < .02 && STAND.has(f.state), M = f.state === 'attack' ? MOVES[f.move] : null, end = M ? M.start + M.active + 7 : 0, air = p.y > .3;
     const legs = [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']], fk = [];
     for (let i = 0; i < 2; i++) {
       const F = this.foot[i], A = N[legs[i][2]].getWorldPosition(V()), kicks = M && M.limb === 'footR' && i === 1 && f.sf < end, want = stand && !kicks ? 1 : 0; fk.push(A);
-      if (F.w < .04 && want || big || Math.hypot(A.x - F.x, A.z - F.z) > 1.1) { F.x = A.x; F.z = A.z; F.u = 1; }
+      if (F.w < .04 && want || big || Math.hypot(A.x - F.x, A.z - F.z) > 1.1 * G_) { F.x = A.x; F.z = A.z; F.u = 1; }
       F.w += (want - F.w) * (big ? 1 : 1 - Math.exp(-dt * (want ? 16 : 26))); F.up = 0; F.want = want;
     }
     for (let i = 0; i < 2 && dt > 0; i++) {
       const F = this.foot[i], G = this.foot[1 - i], A = fk[i]; if (!F.want) continue; const err = Math.hypot(A.x - F.x, A.z - F.z);
-      if (F.u >= 1) { const lim = M ? .09 : speed > .4 ? .12 : f.state === 'idle' ? .07 : .10, later = Math.hypot(fk[1 - i].x - G.x, fk[1 - i].z - G.z) > err + .02 && G.want; if (err > lim && (G.u >= 1 && !later || err > .42)) { F.u = 0; F.fx = F.x; F.fz = F.z; F.err = err; F.dur = M ? .085 : Math.max(.115, .21 - speed * .035); } }
-      if (F.u < 1) { F.u = Math.min(1, F.u + dt / F.dur); const lead = F.dur * (1 - F.u) + (speed > .4 ? F.dur * .55 : 0), s = smooth(F.u); F.x = F.fx + (A.x + this.vx * lead - F.fx) * s; F.z = F.fz + (A.z + this.vz * lead - F.fz) * s; F.up = Math.sin(Math.PI * F.u) * (.035 + .11 * Math.min(1, F.err * 1.6)); }
+      if (F.u >= 1) { const lim = (M ? .09 : speed > .4 ? .12 : f.state === 'idle' ? .07 : .10) * G_, later = Math.hypot(fk[1 - i].x - G.x, fk[1 - i].z - G.z) > err + .02 && G.want; if (err > lim && (G.u >= 1 && !later || err > .42 * G_)) { F.u = 0; F.fx = F.x; F.fz = F.z; F.err = err; F.dur = (M ? .085 : Math.max(.115, .21 - speed * .035)) * Math.sqrt(G_); } }
+      if (F.u < 1) { F.u = Math.min(1, F.u + dt / F.dur); const lead = F.dur * (1 - F.u) + (speed > .4 ? F.dur * .55 : 0), s = smooth(F.u); F.x = F.fx + (A.x + this.vx * lead - F.fx) * s; F.z = F.fz + (A.z + this.vz * lead - F.fz) * s; F.up = Math.sin(Math.PI * F.u) * (.035 + .11 * Math.min(1, F.err * 1.6)) * G_; }
     }
     // Hüfte so weit senken, dass beide Füße den Boden erreichen
     let need = 0; const T = [];
