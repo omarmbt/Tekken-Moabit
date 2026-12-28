@@ -422,7 +422,7 @@ test('Raum: der Kampf startet nur, wenn der Gastgeber drückt', async () => {
 
 // ---- Shop und Geschenke ----
 import { EXTRAS, GIFT } from '../js/data/extras.js';
-import { OPTIONS } from '../js/data/looks.js';
+import { OPTIONS, fitsSex } from '../js/data/looks.js';
 test('Shop: jedes Teil gibt es wirklich, fremdes Aussehen wird geprüft', () => {
   for (const [key, x] of Object.entries(EXTRAS)) { const [k, v] = key.split(':'); assert.ok(OPTIONS[k].some(([q]) => q === v), key); assert.ok(x.price > 0 || x.gate, key); assert.equal(cleanLook({ sex: 'f', [k]: v })[k], v); }
   assert.equal(cleanLook({ spark: 'gibtsnicht' }).spark, 'normal'); assert.equal(cleanLook({}).spark, 'normal');
@@ -438,6 +438,11 @@ test('Shop: Sets bringen ihre Kopfbedeckung mit, Frauen-Teile bleiben bei Frauen
   const sets = Object.entries(EXTRAS).filter(([, x]) => x.set); assert.equal(sets.length, 5);
   for (const [key, x] of sets) { const hat = 'hat:' + x.set; assert.ok(EXTRAS[hat].gate); P.wallet.owned = []; P.wallet.coins = x.price; assert.ok(!P.owns(hat)); assert.ok(!P.buy(hat)); assert.ok(P.buy(key)); assert.ok(P.owns(hat)); assert.equal(P.wallet.coins, 0); }
   P.wallet.owned = []; const m = cleanLook({ sex: 'm', outfit: 'nachtfalke', hat: 'niqab' }), f = cleanLook({ sex: 'f', outfit: 'nachtfalke', hat: 'niqab' }); assert.equal(m.outfit, 'kampfanzug'); assert.equal(m.hat, ''); assert.equal(f.outfit, 'nachtfalke'); assert.equal(f.hat, 'niqab');
+});
+test('Hijab und Niqab tragen nur weibliche Figuren: Editor, alte Stände, online, Vorlagen und alle Gegner', async () => {
+  for (const hat of ['hijab', 'niqab']) { assert.equal(cleanLook({ sex: 'm', hat }).hat, ''); assert.equal(cleanLook({ hat }).hat, ''); assert.equal(cleanLook({ sex: 'f', hat }).hat, hat); assert.ok(!fitsSex('hat', hat, 'm')); assert.ok(fitsSex('hat', hat, 'f')); }
+  const seen = []; for (const m of ['fighters', 'welt', 'extras']) seen.push(await import(`../js/data/${m}.js`)); for (const m of ['mission', 'boss', 'rumble', 'welt']) seen.push(await import(`../js/sim/${m}.js`));
+  let n = 0; const done = new Set(), walk = o => { if (!o || typeof o !== 'object' || done.has(o)) return; done.add(o); if (o.look) { n++; assert.ok(o.look.sex === 'f' || !['hijab', 'niqab'].includes(o.look.hat), o.name); } Object.values(o).forEach(walk); }; seen.forEach(m => Object.values(m).forEach(walk)); assert.ok(n > 15);
 });
 test('Level-Geschenk: je Level eins, Taler oder ein neues Teil, nie doppelt', () => {
   P.wallet.gifts = 0; P.wallet.coins = 0; P.wallet.owned = []; const f = { level: 1, xp: 0 }, up = P.gainXp(f, 300); assert.ok(up >= 2); assert.equal(P.wallet.gifts, up); assert.equal(P.gainXp({ level: 1, xp: 0 }, 5), 0); assert.equal(P.wallet.gifts, up);

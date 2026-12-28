@@ -179,5 +179,5 @@ def gloves(s):
 
 which, only = sys.argv[1:2] or ['m', 'f', 'w'], sys.argv[2:]
 for n, B in (('m', M), ('f', F)):
-    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); sets(s); (crew(s) if n == 'm' else None); quiver(s); gloves(s); s.build(n, only)
+    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); sets(s); (crew(s) if n == 'm' else None); quiver(s); gloves(s); s.parts = [q for q in s.parts if n == 'f' or q['group'] != 'hijab']; s.build(n, only) # Hijab nur für Frauen
 if 'w' in which: s = Figure('w', M); weapons(s); s.build('w', only)
