@@ -27,7 +27,7 @@ export class Minis {
   get rules() { return this.host ? this.host.get() : this.o.cfg.rumble; }
   drawRumble() {
     const r = this.score, q = this.rules, host = !!this.host, show = (id, on) => { $(id).hidden = !on; }, tile = (k, i, t, v) => { $('k' + k).dataset.i = i; $('k' + k).replaceChildren(el('small', '', t), el('b', '', v)); };
-    $('ktitle').textContent = !r ? 'Kiez-Rumble' : !r.place ? 'Der Rumble ist vorbei' : r.place === 1 ? 'Du bist der König vom Kiez!' : `Platz ${r.place} von ${r.list.length}`;
+    $('ktitle').textContent = !r ? 'Kiez-Rumble' : !r.place ? 'Der Rumble ist vorbei' : r.place === 1 ? 'Du bist der König vom Kiez!' : `Du bist auf Platz ${r.place}`;
     show('ksets', !r); show('klist', !!r); show('kset', !!r && !r.online); show('kfriends', !r && !host); show('kback', !host && !r?.online); show('karena', !host); show('kfight', !r && !host);
     $('ktext').textContent = r ? `Punkte: 1 je K.o., 3 für den Sieg in der Runde.${r.place ? ` +${r.coins} Taler.` : ''}${r.rito ? ` Rito hat eingesteckt und hat jetzt Kampfkraft ${r.rito}.` : ''}` : 'Jeder gegen jeden, der Letzte gewinnt die Runde. Ein K.o. bringt 1 Punkt und etwas Leben, der Rundensieg 3 Punkte. Nach einer Weile wird der Ring enger, draußen brennt es.';
     $('kgo').textContent = host ? 'Fertig' : r?.online ? 'Zurück zum Raum' : r ? 'Noch einmal' : 'Los geht es'; $('kgo').dataset.i = host ? '✅' : '▶️';
