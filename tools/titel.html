@@ -1,12 +1,14 @@
 <!-- So wird assets/titel.webp gezeichnet: Buchstaben selbst entworfen (GLYPH), nur "U9 crew" nutzt die Schrift Sedgwick Ave Display (SIL Open Font License, hier nicht enthalten).
-     Neu bauen: npm i @fontsource/sedgwick-ave-display, Seite öffnen, Bild der Leinwand auf 1050x602 verkleinern und als WebP speichern. -->
+     Neu bauen: npm i @fontsource/sedgwick-ave-display, Seite öffnen, Bild der Leinwand auf 1050x602 verkleinern und als WebP speichern.
+     Mit ?symbol in der Adresse entsteht das App-Symbol (TM mit Krone, Quadrat), mit ?symbol=rund mit mehr Rand für runde Symbole. -->
 <meta charset="utf-8"><style>
 @font-face{font-family:B;src:url(node_modules/@fontsource/sedgwick-ave-display/files/sedgwick-ave-display-latin-400-normal.woff2)}
 body{margin:0;background:transparent}</style><canvas id="c" width="1500" height="860"></canvas><script>
 (async () => {
 await document.fonts.load('100px B', 'U');
 let sd = 11; const R = () => (sd = sd * 48271 % 2147483647) / 2147483647;
-const W = 1500, H = 860, INK = '#0b0713', c = document.getElementById('c').getContext('2d');
+const ICON = new URLSearchParams(location.search).get('symbol'), cv = document.getElementById('c'); if (ICON !== null) cv.width = cv.height = 1024;
+const W = cv.width, H = cv.height, INK = '#0b0713', c = cv.getContext('2d');
 const layer = () => { const o = document.createElement('canvas'); o.width = W; o.height = H; return o.getContext('2d'); };
 
 // Buchstaben als Ecken, Feld rund 100 breit und 140 hoch. Weitere Listen sind Löcher.
@@ -69,21 +71,11 @@ const face = (q, s, cols, i) => { const all = s.rings[0], xs = all.map(p => p[0]
 const star = (q, x, y, r) => { for (const [col, k] of [[INK, 1.5], ['#fff', 1]]) { q.fillStyle = col; q.beginPath(); for (let i = 0; i < 8; i++) { const an = i*Math.PI/4, m = (i%2 ? .2 : 1)*r*k; q.lineTo(x + Math.cos(an)*m, y + Math.sin(an)*m); } q.fill(); } };
 const drip = (q, x, y, l, w, col) => { q.lineCap = 'round'; for (const [k, z] of [[INK, w+11], [col, w]]) { q.strokeStyle = q.fillStyle = k; q.lineWidth = z; q.beginPath(); q.moveTo(x, y); q.lineTo(x, y+l); q.stroke(); q.beginPath(); q.arc(x, y+l, z*.66, 0, 7); q.fill(); } q.strokeStyle = 'rgba(255,255,255,.8)'; q.lineWidth = w*.25; q.beginPath(); q.moveTo(x-w*.2, y+l*.55); q.lineTo(x-w*.2, y+l); q.stroke(); };
 
-// --- Hintergrund: Farbnebel auf Ziegeln
-const fog = layer(); const spray = (x, y, r, col, n) => { for (let k = 0; k < 7; k++) { const a = k*.9 + R(), px = x + Math.cos(a)*r*.36, py = y + Math.sin(a)*r*.27, pr = r*(.5 + R()*.25), g = fog.createRadialGradient(px, py, 0, px, py, pr); g.addColorStop(0, col+'b0'); g.addColorStop(.55, col+'60'); g.addColorStop(1, col+'00'); fog.fillStyle = g; fog.fillRect(px-pr, py-pr, 2*pr, 2*pr); }
-  fog.fillStyle = col; for (let i = 0; i < n; i++) { const a = R()*7, d = r*(.6 + R()*.45); fog.globalAlpha = .35 + R()*.55; fog.beginPath(); fog.arc(x + Math.cos(a)*d, y + Math.sin(a)*d*.75, R()*R()*6 + .8, 0, 7); fog.fill(); } fog.globalAlpha = 1; };
-spray(290, 300, 280, '#00c2c7', 170); spray(760, 230, 330, '#ff2f92', 190); spray(1220, 340, 280, '#ff8a00', 170); spray(400, 640, 270, '#7a2cff', 160); spray(1060, 650, 290, '#00a2ff', 170);
-fog.globalCompositeOperation = 'source-atop'; for (let r = 0; r < 22; r++) for (let k = -1; k < 14; k++) { const x = k*118 + (r%2)*59, y = r*41; fog.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '10,0,40'},${.03 + R()*.13})`; fog.fillRect(x+3, y+3, 112, 35); fog.fillStyle = 'rgba(10,4,30,.42)'; fog.fillRect(x, y, 118, 3.5); fog.fillRect(x, y, 3.5, 41); }
-// Rand weich auslaufen lassen, sonst sieht man die Bildkante
-fog.globalCompositeOperation = 'destination-out'; for (const [x, y, w, h, gx, gy] of [[0,0,W,70,0,70], [0,H-70,W,70,0,-70], [0,0,70,H,70,0], [W-70,0,70,H,-70,0]]) { const sx = gx < 0 ? W : 0, sy = gy < 0 ? H : 0, g = fog.createLinearGradient(sx, sy, sx+gx, sy+gy); g.addColorStop(0, '#000'); g.addColorStop(.12, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); fog.fillStyle = g; fog.fillRect(x, y, w, h); }
-c.drawImage(fog.canvas, 0, 0);
+// Krone mit Steinen
+const crown = (x0, y0, size, rot) => { c.save(); c.translate(x0, y0); c.rotate(rot); c.scale(size, size); const s = 62; for (const [col, w] of [[INK, 34], ['#fff', 20], [INK, 9]]) { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); for (const p of [[-1,0],[-1.25,-.9],[-.5,-.42],[0,-1.2],[.5,-.42],[1.25,-.9],[1,0]]) c.lineTo(p[0]*s, p[1]*s); c.closePath(); c.stroke(); }
+const cg = c.createLinearGradient(0, -80, 0, 0); cg.addColorStop(0, '#fff7a8'); cg.addColorStop(.5, '#ffd21f'); cg.addColorStop(1, '#ff8a00'); c.fillStyle = cg; c.fill(); c.fillStyle = 'rgba(120,40,0,.45)'; c.fillRect(-s*.98, -14, s*1.96, 6); for (const [x, col] of [[-36,'#00d5da'],[0,'#ff2f92'],[36,'#00d5da']]) { c.fillStyle = INK; c.beginPath(); c.arc(x, -27, 9, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x, -27, 6, 0, 7); c.fill(); } c.restore(); };
 
-// --- Schriftzug
 const TOP = ['#fffbd0', '#ffe036', '#ff9a00', '#ff2f7d', '#a516ff'], LOW = ['#f2fffb', '#4dfbd6', '#00c4f5', '#1673ff', '#4a22ff'];
-const top = word('TEKKEN', 222, 412, 1.6, 1.74, -.035, [[1.2,-5,14], [.98,3,0], [1.04,-3,4], [1,4,-6], [.98,-3,4], [1.13,4,2]]);
-const low = word('MOABIT', 238, 730, 1.62, 1.68, -.035, [[1.14,-4,10], [.97,4,-2], [1.03,-3,4], [1,3,-4], [1.03,-3,4], [1.14,5,4]]);
-const plain = (...g) => ({ rings: g.map(k => outline(k, (x, y) => [x, y], .03)) });
-const arrowR = plain([1130,330, 1290,300, 1362,196, 1308,204, 1402,44, 1462,206, 1414,200, 1350,340, 1140,410]), arrowL = plain([360,400, 190,420, 112,510, 100,618, 44,606, 116,778, 206,632, 160,626, 180,560, 236,500, 370,490]);
 // Kleine Lücken zwischen den Buchstaben schwarz füllen: alles, was von außen nicht erreichbar ist
 const solid = (q, ink) => { const m = ink.getImageData(0, 0, W, H), d = m.data, seen = new Uint8Array(W*H), todo = [], go = i => { if (!seen[i] && d[i*4+3] < 128) { seen[i] = 1; todo.push(i); } };
   for (let x = 0; x < W; x++) { go(x); go((H-1)*W + x); } for (let y = 0; y < H; y++) { go(y*W); go(y*W + W-1); }
@@ -93,6 +85,28 @@ const solid = (q, ink) => { const m = ink.getImageData(0, 0, W, H), d = m.data, 
 const group = (shapes, van, depth, light, dark, paint) => { const base = layer(), ink = layer(), back = block(layer(), shapes, van, depth, light, dark);
   for (const [col, w] of [[INK, 56], ['#fff', 44], [INK, 28]]) { const q = w < 30 ? ink : base; q.strokeStyle = q.fillStyle = col; q.lineWidth = w; q.lineJoin = 'miter'; q.miterLimit = 2.2; shapes.forEach((s, i) => { for (const g of [s.rings, back[i]]) { trace(q, [g[0]]); q.fill(); q.stroke(); } }); }
   const q = base; solid(q, ink); block(q, shapes, van, depth, light, dark); shapes.forEach((s, i) => paint(q, s, i)); c.drawImage(q.canvas, 0, 0); };
+
+// --- Hintergrund: Farbnebel auf Ziegeln
+const fog = layer(); const spray = (x, y, r, col, n) => { for (let k = 0; k < 7; k++) { const a = k*.9 + R(), px = x + Math.cos(a)*r*.36, py = y + Math.sin(a)*r*.27, pr = r*(.5 + R()*.25), g = fog.createRadialGradient(px, py, 0, px, py, pr); g.addColorStop(0, col+'b0'); g.addColorStop(.55, col+'60'); g.addColorStop(1, col+'00'); fog.fillStyle = g; fog.fillRect(px-pr, py-pr, 2*pr, 2*pr); }
+  fog.fillStyle = col; for (let i = 0; i < n; i++) { const a = R()*7, d = r*(.6 + R()*.45); fog.globalAlpha = .35 + R()*.55; fog.beginPath(); fog.arc(x + Math.cos(a)*d, y + Math.sin(a)*d*.75, R()*R()*6 + .8, 0, 7); fog.fill(); } fog.globalAlpha = 1; };
+if (ICON !== null) { const z = ICON === 'rund' ? .7 : 1; // nur das App-Symbol
+  const bg = c.createRadialGradient(512, 512, 0, 512, 512, 720); bg.addColorStop(0, '#3a2470'); bg.addColorStop(1, '#150e24'); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  spray(230, 400, 330, '#00c2c7', 90); spray(780, 330, 340, '#ff2f92', 90); spray(560, 840, 320, '#7a2cff', 80);
+  fog.globalCompositeOperation = 'source-atop'; for (let y = 0; y < H; y += 92) { fog.fillStyle = 'rgba(10,4,30,.4)'; fog.fillRect(0, y, W, 7); for (let x = (y/92%2)*120; x < W; x += 240) fog.fillRect(x, y, 7, 92); }
+  c.drawImage(fog.canvas, 0, 0); c.translate(512*(1-z), 512*(1-z)); c.scale(z, z);
+  group(word('TM', 128, 812, 2.92, 3.15, -.04, [[1.08,-4,10], [1,4,-6]]), [512, 1500], .085, '#d0268f', '#2a0c52', (q, s, i) => face(q, s, i ? LOW : TOP, i));
+  crown(305, 312, 2, -.16); star(c, 890, 340, 64); document.body.dataset.ok = 1; return; }
+spray(290, 300, 280, '#00c2c7', 170); spray(760, 230, 330, '#ff2f92', 190); spray(1220, 340, 280, '#ff8a00', 170); spray(400, 640, 270, '#7a2cff', 160); spray(1060, 650, 290, '#00a2ff', 170);
+fog.globalCompositeOperation = 'source-atop'; for (let r = 0; r < 22; r++) for (let k = -1; k < 14; k++) { const x = k*118 + (r%2)*59, y = r*41; fog.fillStyle = `rgba(${R() < .5 ? '255,255,255' : '10,0,40'},${.03 + R()*.13})`; fog.fillRect(x+3, y+3, 112, 35); fog.fillStyle = 'rgba(10,4,30,.42)'; fog.fillRect(x, y, 118, 3.5); fog.fillRect(x, y, 3.5, 41); }
+// Rand weich auslaufen lassen, sonst sieht man die Bildkante
+fog.globalCompositeOperation = 'destination-out'; for (const [x, y, w, h, gx, gy] of [[0,0,W,70,0,70], [0,H-70,W,70,0,-70], [0,0,70,H,70,0], [W-70,0,70,H,-70,0]]) { const sx = gx < 0 ? W : 0, sy = gy < 0 ? H : 0, g = fog.createLinearGradient(sx, sy, sx+gx, sy+gy); g.addColorStop(0, '#000'); g.addColorStop(.12, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); fog.fillStyle = g; fog.fillRect(x, y, w, h); }
+c.drawImage(fog.canvas, 0, 0);
+
+// --- Schriftzug
+const top = word('TEKKEN', 222, 412, 1.6, 1.74, -.035, [[1.2,-5,14], [.98,3,0], [1.04,-3,4], [1,4,-6], [.98,-3,4], [1.13,4,2]]);
+const low = word('MOABIT', 238, 730, 1.62, 1.68, -.035, [[1.14,-4,10], [.97,4,-2], [1.03,-3,4], [1,3,-4], [1.03,-3,4], [1.14,5,4]]);
+const plain = (...g) => ({ rings: g.map(k => outline(k, (x, y) => [x, y], .03)) });
+const arrowR = plain([1130,330, 1290,300, 1362,196, 1308,204, 1402,44, 1462,206, 1414,200, 1350,340, 1140,410]), arrowL = plain([360,400, 190,420, 112,510, 100,618, 44,606, 116,778, 206,632, 160,626, 180,560, 236,500, 370,490]);
 group([arrowR], [760, 900], .07, '#0a8f9c', '#0c2f52', (q, s) => face(q, s, ['#d8fffb', '#22e6df', '#00a8c8'], 0));
 group([arrowL], [760, 1100], .06, '#b34a00', '#4a1238', (q, s) => face(q, s, ['#ffd21f', '#ff8a00', '#ff4a1f'], 0));
 group(top, [760, 860], .1, '#d0268f', '#2a0c52', (q, s, i) => face(q, s, TOP, i));
@@ -100,10 +114,7 @@ group(low, [760, 1240], .085, '#2b62ff', '#1a0f52', (q, s, i) => face(q, s, LOW,
 
 for (const [x, y, l, w, k] of [[318,778,34,13,'#4a22ff'], [640,768,48,12,'#4a22ff'], [868,758,34,10,'#4a22ff'], [1122,746,52,13,'#4a22ff']]) drip(c, x, y, l, w, k);
 
-// Krone mit Steinen
-c.save(); c.translate(262, 118); c.rotate(-.2); const s = 62; for (const [col, w] of [[INK, 34], ['#fff', 20], [INK, 9]]) { c.strokeStyle = col; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); for (const p of [[-1,0],[-1.25,-.9],[-.5,-.42],[0,-1.2],[.5,-.42],[1.25,-.9],[1,0]]) c.lineTo(p[0]*s, p[1]*s); c.closePath(); c.stroke(); }
-const cg = c.createLinearGradient(0, -80, 0, 0); cg.addColorStop(0, '#fff7a8'); cg.addColorStop(.5, '#ffd21f'); cg.addColorStop(1, '#ff8a00'); c.fillStyle = cg; c.fill(); c.fillStyle = 'rgba(120,40,0,.45)'; c.fillRect(-s*.98, -14, s*1.96, 6); for (const [x, col] of [[-36,'#00d5da'],[0,'#ff2f92'],[36,'#00d5da']]) { c.fillStyle = INK; c.beginPath(); c.arc(x, -27, 9, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(x, -27, 6, 0, 7); c.fill(); } c.restore();
-
+crown(262, 118, 1, -.2);
 star(c, 1392, 462, 50); star(c, 590, 112, 32); star(c, 118, 330, 30); star(c, 1050, 84, 24); star(c, 1330, 640, 24);
 c.save(); c.translate(1262, 812); c.rotate(-.1); c.font = '70px B'; c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 18; c.strokeText('U9 crew', 0, 0); c.fillStyle = '#fff'; c.fillText('U9 crew', 0, 0); c.strokeStyle = '#ff2f92'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(6, 22); c.quadraticCurveTo(90, 8, 190, 20); c.stroke(); c.restore();
 document.body.dataset.ok = 1; })()</script>
