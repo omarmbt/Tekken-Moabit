@@ -113,6 +113,7 @@ export class FighterView {
     else if (['hit', 'airhit', 'cineD', 'held'].includes(S)) { a = .2; p = 1; c = S === 'cineD' && t % 40 > 26 ? .25 : .92; o = f.hitLevel === 'low' || S === 'held' ? .45 : .8; cl = o < .6 ? 1 : 0; k = 40; }
     else if (S === 'block' || S === 'bstun') { a = 1; o = S === 'bstun' ? .5 : .2; c = Math.max(c, S === 'bstun' ? .5 : .2); }
     else if (S === 'broken') { a = 0; p = .7; c = .45 + Math.sin(time * 6) * .2; o = .5; cl = 0; } else if (S === 'ko' || S === 'down') { a = 0; p = .55; c = 1; o = .35; cl = 0; }
+    if (!L.crew && f.talk) { o = .16 + .36 * Math.abs(Math.sin(time * 9.5) * Math.sin(time * 4.1)); cl = 0; k = 30; } if (f.fear) { a = 0; p = .35; c = blink; o = .6; cl = 0; }
     if (f.rage > 0 && !p) { a = 1.15; o = Math.max(o, .35); }
     if (dt > .5) k = 99; const e = 1 - Math.exp(-dt * k), set = (i, v) => F.setComponent(i, F.getComponent(i) + (v - F.getComponent(i)) * e); set(0, a); set(1, p); F.z += (c - F.z) * (1 - Math.exp(-dt * Math.max(k, 34))); set(3, o); const sm = [0, .55, 1][L.smile] ?? 0; M.x = .0095 * sm; M.y = .0215 + .007 * sm; M.z += (cl - M.z) * e; u.gaze.value.set(Math.sin(seedT * .7) > .92 ? .12 : 0, 0);
   }

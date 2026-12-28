@@ -27,10 +27,10 @@ export class Kommentar {
   update(dt, s, view, on) {
     const E = $('speech'), C = view.crew; if (!on || !C?.live) { if (!E.hidden || this.next) this.reset(); if (C) C.talk = false; return; }
     if (C.dodged) { C.dodged = ''; if (Math.random() < .5) this.say('ref', 2, {}, .5); }
-    this.rest -= dt; this.left -= dt; const q = this.next, quiet = B.contains('cine') || B.contains('replay') || $('eff').classList.contains('show') || $('ko').classList.contains('show');
+    this.rest -= dt; this.left -= dt; const q = this.next, quiet = B.contains('gag') || B.contains('cine') || B.contains('replay') || $('eff').classList.contains('show') || $('ko').classList.contains('show');
     if (q && (q.wait -= dt) <= 0 && !quiet && (this.rest <= 0 || q.w >= 9)) { this.next = null; E.textContent = q.text; E.hidden = false; E.classList.remove('pop'); void E.offsetWidth; E.classList.add('pop'); this.left = SHOW + q.text.length * .02; this.rest = GAP; this.x = null; }
     else if (q && q.wait < 0 && !B.contains('cine') && (q.old -= dt) < 0) this.next = null;
-    if (this.left <= 0 && !E.hidden) E.hidden = true; C.talk = !E.hidden; if (E.hidden) return; E.classList.toggle('off', B.contains('cine') || B.contains('replay'));
+    if (this.left <= 0 && !E.hidden) E.hidden = true; C.talk = !E.hidden; if (E.hidden) return; E.classList.toggle('off', B.contains('gag') || B.contains('cine') || B.contains('replay'));
     // Neben dem Kopf des Ansagers, möglichst nach außen, weg von den Kämpfern. Ist er nicht im Bild: oben in der Mitte
     const W = innerWidth, H = innerHeight, p = C.head(view.cam), w = E.offsetWidth, h = E.offsetHeight, wide = B.contains('intro'), stage = wide && C.host.act !== 'zeigt' && C.host.act !== 'jubelt', seen = p && p.x > .02 && p.x < .98 && p.y > .02 && p.y < .6 && (stage || !wide), lo = W * (wide ? .03 : .27), hi = W * .96, top = wide ? 14 : 62, gap = H * (stage ? .13 : .06);
     const px = seen ? p.x * W : W / 2, left = px - gap - w, right = px + gap, side = !seen ? '' : stage || (px < W / 2 || right + w > hi) && left > lo ? 'l' : right + w <= hi ? 'r' : '', x = side === 'l' ? Math.max(lo, left) : side ? Math.max(lo, right) : Math.max(lo, Math.min(hi - w, px - w / 2)), y = side ? Math.max(top, Math.min(H * (stage ? .5 : .28), p.y * H + H * (stage ? .1 : .05) - h / 2)) : top;

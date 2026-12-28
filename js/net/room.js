@@ -12,6 +12,7 @@ import { TEMPLATES, FIXED, statsOf } from '../data/fighters.js';
 import { cleanHurt } from '../data/rito.js';
 import { MOVES } from '../data/moves.js';
 import { isBot } from './gymbots.js';
+import { cleanSalt, cleanProof } from './pistole.js';
 import { createBracket, nextMatch, report } from './bracket.js';
 
 export const GYM_STATES = ['idle', 'walk', 'run', 'block', 'dash', 'jump', 'attack', 'hit', 'airhit', 'down', 'getup', 'bstun', 'fly', 'cineA', 'flip'];
@@ -19,7 +20,7 @@ export const MAX_PLAYERS = 8, EMOTES = ['💪 Stark!', '😂 Haha!', '🤝 Respe
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts) });
+export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: ELEMENTS[o?.el] ? o.el : 'fire', ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts), salt: cleanSalt(o?.salt) });
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier), 'team' (2 gegen 2), 'street' (zusammen gegen die Bande) oder 'rumble' (jeder gegen jeden). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];
@@ -83,6 +84,7 @@ export class Room {
     if (m.t === 'ready') { this.setReady(!!m.v, q.id); return; } if (m.t === 'bag') { this.bagScore(m.n, q.id); return; }
     if (m.t === 'in' && p >= 0 && m.m === L.no) { if (m.p !== p) return; this.on.input(p, m); if (L.rumble) { this.box.set(p, m); return; } for (const o of L.p) if (o.id > 0 && o.id !== q.id) this.toOne(o.id, m, true); }
     else if (m.t === 'me' && !L && !this.bracket) { const i = this.players.findIndex(x => x.id === q.id); if (i >= 0) { this.players[i] = { id: q.id, ...cleanWho(m.who) }; this.lobby(); } }
+    else if (m.t === 'gun' && p >= 0 && m.m === L.no) this.gun(p, m, q.id);
     else if (m.t === 'emote') this.emote(m.k, q.id);
     else if (m.t === 'quit' && p >= 0) this.lost(p);
   }
@@ -129,6 +131,8 @@ export class Room {
   send(p) { const L = this.live; if (!L) return; const m = { t: 'in', m: L.no, ...p }; if (this.isHost) { for (const o of L.p) if (o.id > 0) this.toOne(o.id, m, true); } else this.up(m, true); }
   // Rumble: viele Kämpfer, darum bündelt der Gastgeber alle Tasten in einem Paket je Mitspieler. Sonst gingen über tausend Nachrichten je Sekunde raus.
   sendAll(list) { const L = this.live; if (!L) return; if (!this.isHost) { for (const p of list) this.send(p); return; } for (const p of list) this.box.set(p.p, p); for (const [i, o] of L.p.entries()) if (o.id > 0) { const b = [...this.box.values()].filter(p => p.p !== i).map(({ p, f, i, c, l, a }) => ({ p, f, i, c, l, a })); if (b.length) this.toOne(o.id, { t: 'ins', m: L.no, b }, true); } this.box.clear(); }
+  // Nachweis für die Pistole (pistole.js): an alle weitergeben, prüfen muss ihn jeder selbst
+  gun(p, o, from = this.me) { const L = this.live, q = cleanProof(o); if (!L || !q) return; const m = { t: 'gun', m: L.no, p, ...q }; if (!this.isHost) { this.up(m); return; } for (const [peer, c] of this.conns) if (c.id !== from) this.link_.send(peer, m); if (from !== this.me) this.on.gun(L.no, p, q); }
   quit() { if (this.isHost) { const p = this.seat(0); if (p >= 0) this.forfeit(this.live.coop || this.live.rumble ? 1 : 1 - teamOf(p)); } else this.up({ t: 'quit' }); }
   emote(k, from = 0) {
     k = Math.floor(k); if (!(k >= 0 && k < EMOTES.length)) return; if (!this.isHost) { this.up({ t: 'emote', k }); return; }
@@ -145,6 +149,7 @@ export class Room {
     else if (m.t === 'match' && Array.isArray(m.info?.p) && (m.info.rumble ? m.info.p.length > 0 && m.info.p.length <= MAX_PLAYERS : m.info.coop ? m.info.p.length > 0 && m.info.p.length < 5 : m.info.p.length === (m.info.team ? 4 : 2))) { const i = m.info; this.live = { no: Number(i.no), team: !!i.team, coop: !!i.coop, rumble: !!i.rumble, p: i.p.map(who), seed: Math.floor(Number(i.seed)) || 1, opts: cleanOpts(i.opts) }; this.on.match(this.live); }
     else if (m.t === 'in' && L && m.m === L.no) { if (Number.isInteger(m.p) && m.p >= 0 && m.p < seatsOf(L) && m.p !== this.seat(this.me)) this.on.input(m.p, m); }
     else if (m.t === 'ins' && L && m.m === L.no && Array.isArray(m.b)) { for (const q of m.b.slice(0, MAX_PLAYERS)) if (Number.isInteger(q?.p) && q.p >= 0 && q.p < seatsOf(L) && q.p !== this.seat(this.me)) this.on.input(q.p, q); }
+    else if (m.t === 'gun') { const q = cleanProof(m); if (q && Number.isInteger(m.p)) this.on.gun(Number(m.m), m.p, q); }
     else if (m.t === 'out') this.on.out();
     else if (m.t === 'feed' && L && m.no === L.no) { if (Array.isArray(m.l) && m.l.length === seatsOf(L)) this.on.feed(m.f, m.l); }
     else if (m.t === 'result') { this.live = null; this.on.update(); this.on.result(m.winner ? 1 : 0); }
