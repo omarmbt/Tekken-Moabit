@@ -5,6 +5,7 @@ import { poseFor, poseTime, flipLift, sideLift, blendTime, gripFor, runLift, SIZ
 import { Motion } from './motion.js';
 import { Ragdoll } from './ragdoll.js';
 import { Strike, reactionOf } from './impact.js';
+import { Spiegel } from './spiegel.js';
 import { FINALES, MOVES, SHOTS } from '../data/moves.js';
 import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial } from './model.js';
 
@@ -48,7 +49,7 @@ export class FighterView {
     const skeleton = new THREE.Skeleton(a.names.map(n => this.nodes[n]), a.inverses); const old = this.meshes, was = this.lod; this.meshes = [];
     for (const [mat, main] of [[this.mat, true], [this.auraMat, false], [this.inkMat, false]]) { const m = new THREE.SkinnedMesh(a.geometry, mat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = main; if (mat === this.auraMat) { m.visible = !!this.auraOn; m.renderOrder = 2; } if (mat === this.inkMat) m.visible = this.ink !== false; this.root.add(m); this.meshes.push(m); }
     if (a.map) { const m = new THREE.SkinnedMesh(a.hairGeo, this.hairMat); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.receiveShadow = true; this.root.add(m); if (this.hairMesh) { this.root.remove(this.hairMesh); this.hairMesh.geometry.dispose(); } this.hairMesh = m; if (first) m.visible = false; if (!['faust', 'box'].includes(this.weapon) && !this.kit) { const w = this.weapon; this.prepare([w]).then(() => { this.held = null; this.arm(w); }).catch(() => {}); } }
-    const sm = this.shade = new THREE.SkinnedMesh(a.low, SHADE); sm.bind(skeleton, new THREE.Matrix4()); sm.frustumCulled = false; sm.castShadow = true; this.root.add(sm); this.meshes.push(sm); this.lod = [a.geometry, a.far];
+    const sm = this.shade = new THREE.SkinnedMesh(a.low, SHADE); sm.bind(skeleton, new THREE.Matrix4()); sm.frustumCulled = false; sm.castShadow = true; this.root.add(sm); this.meshes.push(sm); this.lod = [a.geometry, a.far]; if (this.mirror) this.root.remove(this.mirror); this.root.add(this.mirror = Spiegel.mesh(a.far, skeleton));
     for (const m of old) { this.root.remove(m); } if (old[0]) { for (const g of was) g.dispose(); old[3].geometry.dispose(); old[0].skeleton.dispose(); } if (first) { this.first = this.fresh = true; this.meshes[0].visible = this.meshes[2].visible = this.shade.visible = false; }
   }
   // Aufgehobene Waffe in die Hand geben oder wegnehmen. Die Formen werden vorab gebaut, damit es im Kampf nicht ruckelt.

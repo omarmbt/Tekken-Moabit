@@ -15,7 +15,7 @@ import { Crew } from './crew.js';
 import { contact } from './impact.js';
 import { gagPose, konterPose } from './poses.js';
 import { konterOf } from '../sim/konter.js';
-import { Craters, GROUND } from './crater.js';
+import { Craters, GROUND } from './crater.js'; import { Truemmer } from './truemmer.js'; import { Spiegel } from './spiegel.js';
 import { RUMBLE } from '../sim/rumble.js';
 import { ARENAS } from './arena.js';
 import { ORTE } from './orte.js';
@@ -42,7 +42,7 @@ export class View {
     this.scene.environment = this.env = pm.fromScene(env, .03).texture;
     const cold = new THREE.Scene(); cold.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#2a3a58'], [.4, '#5a7088'], [.5, '#a8b8b8'], [.54, '#46525e'], [1, '#2c3a3c']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })), ...env.children.slice(1).map(m => { const k = m.clone(); k.material = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dfeaff').multiplyScalar(5) }); return k; })); this.envCold = pm.fromScene(cold, .03).texture; pm.dispose(); // kühler Himmel für Sturm, Dschungel und Bergnacht, gleiche Größe, darum ohne neue Grafikprogramme
     this.arrows = Array.from({ length: 6 }, () => { const g = new THREE.Group(), a = new THREE.Mesh(merge([[cyl(.008, .008, .8, 6), '#c9a877', [0, 0, 0], [0, 0, 90]], [cyl(.001, .022, .08, 8), '#d6dbe8', [.43, 0, 0], [0, 0, -90]], [blob(.14, .07, .006, .5, 6), '#ffffff', [-.34, 0, 0]], [blob(.14, .006, .07, .5, 6), '#ffffff', [-.34, 0, 0]]]), toon()); g.add(a); g.visible = false; this.scene.add(g); return g; });
-    this.lights = buildLights(this.scene); this.arenas = {}; this.setArena(start); this.fx = new Effects(this.scene); this.craters = new Craters(this.scene, CAGE.x, CAGE.z); this.craters.use(this.arenaId); this.blow = [];
+    this.lights = buildLights(this.scene); this.arenas = {}; this.setArena(start); this.fx = new Effects(this.scene); this.craters = new Craters(this.scene, CAGE.x, CAGE.z); this.craters.use(this.arenaId); this.teile = new Truemmer(this.scene); this.blow = [];
     // Verdunkelt bei Spezialangriffen alles hinter den Kämpfern, dazu Licht in der Farbe des Elements
     this.dim = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshBasicMaterial({ color: '#0d0820', transparent: true, opacity: 0, depthWrite: false, fog: false })); this.dim.renderOrder = 1;
     this.dim.material.onBeforeCompile = s => { s.vertexShader = 'varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y + 12.;'); s.fragmentShader = 'varying float vUp;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(-.1, 1.7, vUp);'); }; // unten weich auslaufen, sonst steht eine harte Kante auf dem Boden
@@ -66,7 +66,7 @@ export class View {
   prime() {
     if (!this.spare) { // Materialarten, die nur in manchen Arenen vorkommen: so stockt es nicht beim Wechsel
       const skin = g => { g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count * 4), 4)); g.setAttribute('skinWeight', new THREE.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(63), 4, true)); const m = new THREE.SkinnedMesh(g, toon()), b = new THREE.Bone(); m.add(b); m.bind(new THREE.Skeleton([b])); m.castShadow = true; return m; }, g = this.spare = new THREE.Group(), q = blob(.1, .1, .1, 1, 6), c = merge([[q, '#ffffff']]); g.position.y = -60; g.visible = false; this.scene.add(g);
-      g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial()), new THREE.Mesh(c, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), new THREE.Mesh(c, toon({ transparent: true })), /* Boxsack vor der Kamera */ new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.tex.glow, depthWrite: false })), /* Löwen */ skin(c));
+      g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial()), new THREE.Mesh(c, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), new THREE.Mesh(c, toon({ transparent: true })), /* Boxsack vor der Kamera */ new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.tex.peng, depthWrite: false })), /* Löwen */ skin(c));
     }
     const r = this.r, B = [], en = this.fx.en, E = this.primed ? [] : [0, 1, 2, 3].map(k => ['prime' + k, en.get('prime' + k, k, 'fire')]); if (!this.primed) for (const t of Object.values(this.fx.tex)) if (t?.isTexture) r.initTexture(t);
     for (const add of [false, true]) this.fx.spawn('shock', { x: 0, y: -60, z: 0, add, life: .02, floor: -99 });
@@ -77,14 +77,14 @@ export class View {
   home() { this.kick?.set(0, 0, 0); this.roll = this.koT = this.skidT = 0; this.yaw = 0; this.cx = this.cz = 0; this.dist = 6; this.shake = this.zoom = this.lift = this.cine = this.gagK = 0; this.cam2 = { yaw: 0, d: 5, x: 0, y: 1, z: 0 }; this.fxT = this.auraT = 0; this.layers?.clear(); this.lamp.intensity = 0; this.fx.clear(); }
   setArena(id) {
     if (this.arenaId === id) { this.arena.reset(); return; } const gross = GROSS.includes(id); if (id !== 'stadt' && !gross && !Object.hasOwn(ARENAS, id)) id = 'platz';
-    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.env.calm = !!this.calm; this.arena.eco(!!this.lite);
+    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); Spiegel.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); this.teile?.clear(); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.env.calm = !!this.calm; this.arena.eco(!!this.lite);
   }
   // Nur die letzten vier Arenen bleiben im Speicher (so viele braucht der Straßenkampf), sonst wird es auf dem Handy eng. Grafikprogramme bleiben absichtlich erhalten.
   tidy(id) {
     const Q = this.recent = [id, ...(this.recent || []).filter(k => k !== id)]; if (Q.length < 5) return; const a = this.arenas[Q.pop()], old = Object.keys(this.arenas).find(k => this.arenas[k] === a); if (!a) return; delete this.arenas[old]; this.scene.remove(a.root);
     a.root.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); for (const m of [o.material].flat()) if (m) for (const k of ['map', 'roughnessMap', 'bumpMap', 'emissiveMap']) m[k]?.dispose(); });
   }
-  smash(x, z, r) { for (const p of this.arena.smash(x, z, r)) { for (let i = 0; i < 9; i++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: p.x, y: .2 + Math.random() * .4, z: p.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 2 + Math.random() * 3, g: 11, size: .1 + Math.random() * .1, life: .6, color: p.color, depth: true, order: 4 }); } for (let i = 0; i < 3; i++) { const a = Math.random() * 6.3; this.fx.rock(p.x, .3, p.z, Math.cos(a) * 2.6, 3 + Math.random() * 2, Math.sin(a) * 2.6, .42, 1); } this.fx.dust(p.x, p.z, 6); this.onSmash?.(); } }
+  smash(x, z, r) { for (const p of this.arena.smash(x, z, r)) { for (let i = 0; i < 9; i++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: p.x, y: .2 + Math.random() * .4, z: p.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 2 + Math.random() * 3, g: 11, size: .1 + Math.random() * .1, life: .6, color: p.color, depth: true, order: 4 }); } this.teile.k = this.fx.k; this.teile.kiste(p.x, p.z, x, z, !['ubahn', 'gym'].includes(this.arenaId), ORTE[this.arenaId]?.dust); this.fx.dust(p.x, p.z, 6); this.onSmash?.(); } }
   // Figuren passend zum Zustand aufbauen, nur wenn sich etwas geändert hat
   cast(s) {
     const bank = s.q?.welt || s.q?.route; if (this.bank?.length && !bank) { for (const [, v] of this.bank) v.dispose(); this.bank = null; }
@@ -123,15 +123,16 @@ export class View {
   setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
   // Schatten an oder aus. Die Zahl der Schattenlichter steckt fest in jedem Grafikprogramm: meldet man das Licht mitten im Kampf ab, baut der Grafikchip alle neu und das Bild steht mehrere Sekunden.
   // Deshalb bleibt es angemeldet, der Schatten wird nur nicht mehr gezeichnet und wiegt nichts. Ganz abgemeldet wird es nur vor dem ersten Bild.
-  shadows(on) { const m = this.r.shadowMap, sun = this.lights.sun; this.shaded = m.autoUpdate = on; sun.shadow.intensity = on ? 1 : 0; if (on) sun.castShadow = m.enabled = true; else if (!this.primed) sun.castShadow = m.enabled = false; }
+  shadows(on) { const m = this.r.shadowMap, sun = this.lights.sun; this.halb = false; this.shaded = m.autoUpdate = on; sun.shadow.intensity = on ? 1 : 0; if (on) sun.castShadow = m.enabled = true; else if (!this.primed) sun.castShadow = m.enabled = false; }
   // Bleibender Schaden am Boden. k = Stärke: 0 harter Aufschlag, 1 bis 3 Stufe des Spezialangriffs, 4 Teamangriff. In der Wiederholung ist der Krater schon da, dort fliegt nur Schutt.
   dent(x, z, k, el, el2) {
     if (!(this.replay > 0)) { const c = this.craters.hit(x, z, k, el, el2); this.fx.sweep(c.x, c.z, c.r1); x = c.x; z = c.z; }
-    const n = Math.round([3, 5, 8, 11, 14][k] * this.fx.k), s = [.2, .3, .42, .55, .6][k]; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5, v = 1.4 + k * .5 + Math.random() * 1.6; this.fx.rock(x + Math.cos(a) * s, .1, z + Math.sin(a) * s, Math.cos(a) * v, 2.4 + k * .9 + Math.random() * 2, Math.sin(a) * v, s * (.45 + Math.random() * .6), .8 + k * .12); }
+    this.teile.k = this.fx.k; if (!(this.replay > 0)) this.fx.fels.color.set(this.craters.look.side).multiplyScalar(1.9); this.teile.platten(x, z, Math.max(.4, [.42, .8, 1.25, 1.95, 2.35][k]), k, this.craters.look);
+    const n = Math.round([3, 4, 5, 7, 9][k] * this.fx.k), s = [.2, .3, .42, .55, .6][k]; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5, v = 1.4 + k * .5 + Math.random() * 1.6; this.fx.rock(x + Math.cos(a) * s, .1, z + Math.sin(a) * s, Math.cos(a) * v, 2.4 + k * .9 + Math.random() * 2, Math.sin(a) * v, s * (.45 + Math.random() * .6), .8 + k * .12); }
     this.fx.dust(x, z, 4 + k * 3, { platz: '#aab0c4', ubahn: '#cfc6b4', dach: '#a8a2b8', spree: '#cbb08a', gym: '#c4a784' }[this.arenaId] || ORTE[this.arenaId]?.dust, 2.4 + k); if (k > 1) for (let i = 0; i < 5 * this.fx.k; i++) { const a = Math.random() * 6.3; this.fx.fog(x + Math.cos(a) * s, .3, z + Math.sin(a) * s, .7 + k * .25, '#a89c98', { vx: Math.cos(a) * (1 + k * .4), vz: Math.sin(a) * (1 + k * .4), vy: .7, life: 1.1, alpha: .4 }); }
   }
   // Neuer Kampf: alles wieder heil. Zwischen den Runden bleibt der Schaden.
-  mend() { this.craters.clear(); this.arena.reset(); this.blow.length = 0; for (const v of this.views || []) if (v) v.wear = 0; }
+  mend() { this.craters.clear(); this.teile.clear(); this.arena.reset(); this.blow.length = 0; for (const v of this.views || []) if (v) v.wear = 0; }
   // Sparsame Grafik: einfache Auflösung, keine Schatten
   // Ruhiger Modus: kein Wackeln, sanftere Lichter, kein Blinken, kein Blitzlicht
   setCalm(on) { this.calm = this.fx.calm = on; this.arena.env.calm = on; }
@@ -150,6 +151,8 @@ export class View {
     r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(look.main, 1); const m = r.shadowMap, au = m.autoUpdate, nu = m.needsUpdate; m.autoUpdate = m.needsUpdate = false; r.render(sc, cam); c.getContext('2d').drawImage(r.domElement, 0, 0, size, size); m.autoUpdate = au; m.needsUpdate = nu; r.setClearColor(0, 1); this.resize(); v.dispose();
     return c.toDataURL('image/jpeg', .9);
   }
+  // Schattenbild eng um die Kämpfer legen: gleiche Kosten, aber bis zu doppelt so scharf
+  sonne(s, sep, dt) { if (GROSS.includes(this.arenaId)) return; const c = this.lights.sun.shadow.camera, want = this.menu ? this.menu.mode === 'title' ? 4.6 : 2.3 : s.f.length > 2 ? 4.6 : Math.min(4.6, Math.max(3, sep / 2 + 2.3)), k = Math.abs(want - c.right) < .02 || dt > .2 ? want : c.right + (want - c.right) * (1 - Math.exp(-dt * 5)); if (c.right === k) return; c.left = c.bottom = -k; c.right = c.top = k; c.updateProjectionMatrix(); }
   // Läuft es zu langsam, wird die Auflösung schrittweise gesenkt, zuletzt der Schatten abgeschaltet.
   watch(dt) {
     if (dt > .2) return;
@@ -157,6 +160,7 @@ export class View {
     const avg = this.slow / this.samples; this.slow = this.samples = 0;
     if (avg < .0205) { this.bad = 0; return; } if (++this.bad < 2) return; this.bad = 0; // erst nach zwei langsamen Messungen in Folge, sonst kostet ein kurzer Hänger dauerhaft die Schatten
     if (this.quality > 1) { this.quality = Math.max(1, this.quality - .35); this.resize(); }
+    else if (this.shaded && !this.halb) { this.halb = true; this.r.shadowMap.autoUpdate = false; } // Zwischenstufe: Schatten nur in jedem zweiten Bild neu, das sieht man kaum
     else if (this.shaded) { this.shadows(false); this.lite = true; this.arena.eco(true); }
     else if (!this.stufe) { this.stufe = 1; this.fx.k = .5; this.quality = .8; this.resize(); } else return;
     this.onSlow?.();
@@ -224,7 +228,7 @@ export class View {
     }
     else if (e.type === 'arm') { this.fx.glow(e.x, .6, e.z, 2.4, '#ff9a4c', .4); }
     else if (e.type === 'armed') { this.fx.ring(e.x, e.z, '#ff9a4c', .2, 6, .4); this.fx.glow(e.x, 1, e.z, 2, '#ffb070', .25); }
-    else if (e.type === 'wbreak') { for (let k = 0; k < 9; k++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 1 + Math.random() * 3, g: 10, size: .06 + Math.random() * .06, life: .6, color: k % 2 ? '#aab0bd' : '#5a4030', depth: true, order: 4 }); } this.fx.glow(e.x, e.y, e.z, 1.6, '#ffffff', .15); }
+    else if (e.type === 'wbreak') { this.teile.waffe(this.views[e.who]?.held || this.views[e.who]?.weapon, e.x, e.y, e.z, f.fx, f.fz); for (let k = 0; k < 9; k++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 1 + Math.random() * 3, g: 10, size: .06 + Math.random() * .06, life: .6, color: k % 2 ? '#aab0bd' : '#5a4030', depth: true, order: 4 }); } this.fx.glow(e.x, e.y, e.z, 1.6, '#ffffff', .15); }
     else if (e.type === 'disarm') this.fx.glow(e.x, 1, e.z, 1.8, '#ff9a4c', .25);
     else if (e.type === 'block') this.fx.block(e);
     else if (e.type === 'fire') shotBurst(this.fx, f.el, el, e.x, e.y, e.z, e.kind === 'blast' ? 1 : .55);
@@ -426,7 +430,7 @@ export class View {
     const K = this.menu ? null : konterOf(s, eyeOf(s, this.me ?? 0)), slowed = K?.p === 'wait'; if (slowed && s.f.length < 3) animDt *= .3; // Konter-Moment: Zeitlupe. Sind andere dabei, laufen die im Bild normal weiter
     this.time += animDt; this.cast(s);
     if (!s.gym && (!s.q?.welt || this.menu) && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || konterOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
-    const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.ruhig = !this.menu && inStadt(s) && (s.q.route ? !['fight', 'lost'].includes(s.q.phase) : !wachNah(s, Math.max(0, this.me ?? 0), 9)); this.craters.update(animDt, !!this.menu, this.fx); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
+    const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.ruhig = !this.menu && inStadt(s) && (s.q.route ? !['fight', 'lost'].includes(s.q.phase) : !wachNah(s, Math.max(0, this.me ?? 0), 9)); this.craters.update(animDt, !!this.menu, this.fx); this.teile.update(animDt); this.teile.zeig(!this.menu); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
     if (rest && !this.menu && !mine) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) B = { x: A.x + (B.x - A.x) * 2.6 / d, y: A.y, z: A.z + (B.z - A.z) * 2.6 / d }; } // weit weg: nur der eigenen Figur folgen
     const dx = B.x - A.x, dz = B.z - A.z, sep = Math.hypot(dx, dz), slow = mine ? 0 : 1;
@@ -472,7 +476,7 @@ export class View {
     if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], this.blade(i, f.weapon), f.state === 'attack' && f.sf > 3 && f.sf < 22, f.state === 'attack' && f.surge > 0 && f.sf < MOVES[f.move].start + 8); } });
     if (!this.menu && !mine && s.stop <= 0 && (this.skidT += animDt) > .05) { this.skidT = 0; for (const f of s.f) if (['hit', 'bstun'].includes(f.state) && f.y <= 0 && Math.hypot(f.vx, f.vz) > .022) this.fx.skid(f.x, f.z, f.vx, f.vz); }
     this.gag(Q, gt, puff); this.ground_(s, pos);
-    this.cinema(s, pos, dt, alpha, mine); this.fx.update(dt, this.cam, s.stop > 0);
+    this.cinema(s, pos, dt, alpha, mine); this.fx.gpu.bodies(this.views); this.fx.update(dt, this.cam, s.stop > 0);
 
     const tan = Math.tan(this.cam.fov * Math.PI / 360), top = Math.max(A.y, B.y, 0);
     // Die Kamera folgt der eigenen Figur (me), der Gegner bleibt immer mit im Bild. Zuschauer sehen die Mitte.
@@ -510,10 +514,11 @@ export class View {
     if (this.flicker > 0) { this.flicker -= dt; const q = this.flicker > 0 && Math.sin(this.time * 47) * Math.sin(this.time * 13) > .2; this.r.toneMappingExposure = 1; this.lights.dimTo(q ? .45 : 1); }
     // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.
     const hot = Math.max(s.cine || s.duel || s.cines.length || s.duels.length ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), Q || s.phase === 'over' || s.phase === 'done' || !four && s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = E ? 1 : this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
+    Spiegel.update(this.views, this.time, !this.lite); this.sonne(s, sep, dt);
     const env = this.arena.env; env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })), this.crew?.live ? this.crew.people : []);
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
     this.flaechen.update(s, alpha, this.time, animDt, this.fx, !!this.menu); this.showItem(s, dt); this.showArm(s, dt); this.welt(s, dt); this.scooter(s, pos); this.zone_(s); this.marks(s, pos); this.way(s, pos);
-    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big * (q.look?.big || 1) / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ this.r.render(this.scene, this.cam);
+    const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big * (q.look?.big || 1) / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ if (this.halb && this.shaded) this.r.shadowMap.needsUpdate = (this.takt = !this.takt); this.r.render(this.scene, this.cam);
   }
 }
