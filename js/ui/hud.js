@@ -2,7 +2,7 @@
 import { ELEMENTS, mixName } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { MOVES, SHOTS, SIDE_COST, ART_NAMES, artOf } from '../data/moves.js';
-import { STREETS, KREIS, DIEB, paketeDa, foesLeft } from '../sim/mission.js';
+import { STREETS, GANG, KREIS, DIEB, streetOf, zeitDa, paketeDa, foesLeft } from '../sim/mission.js';
 import { aufRoute } from '../sim/route.js';
 import { bossOf } from '../sim/boss.js';
 import { remaining, zoneWait, outside, RUMBLE } from '../sim/rumble.js';
@@ -23,7 +23,7 @@ export class Hud {
     const me = this.me, out = this.n > 2 && ['cine', 'team', 'duel'].includes(e.type) && ![e.who, e.to, e.mate].includes(this.watch ? -1 : eyeOf(s, me));
     if (out) { const n = i => (FIGHTERS[s.f[i].id] || FIGHTERS.riko).name; this.note(e.type === 'duel' ? `Strahlenduell: ${n(e.who)} gegen ${n(e.to)}` : `${n(e.who)}: ${e.type === 'team' ? mixName(e.id, e.id2) : cineName(e)}`, side(s, e.who) === side(s, me), true); return; }
     if (s.r) this.rumble(e, s); if (s.q?.boss && this.boss(e, s)) return;
-    if (e.type === 'arrive' && s.q?.welt && !e.boss) return; if (e.type === 'street') { const S = STREETS[e.n]; this.banner(S.name + '!', '#ffd21f'); this.note(S.art === 'pakete' ? 'Stell dich kurz auf jedes Paket' : S.art === 'halten' ? 'Bleib im gelben Kreis, bis er voll ist' : S.boss ? S.ziel : 'Besieg die ganze Bande', true); } if (e.type === 'cleared' && !e.last) { this.banner('Geschafft!', '#7dffb0'); this.note('Weiter zum grünen Licht', true); }
+    if (e.type === 'arrive' && s.q?.welt && !e.boss) return; if (e.type === 'street') { const S = streetOf(s); this.banner(S.name + '!', '#ffd21f'); this.note(S.art === 'chef' ? `Besieg ${GANG[S.who[0]].name}, dann hauen alle ab` : S.tipp, true); } if (e.type === 'spaet') this.banner('Zeit um! Verstärkung kommt', '#ff6a4a'); if (e.type === 'cleared' && !e.last) { this.banner('Geschafft!', '#7dffb0'); this.note('Weiter zum grünen Licht', true); }
     if (e.type === 'dieb') { this.banner('Haltet den Dieb!', '#ff8a3a'); this.note('Lauf durch und bleib dran', true); } if (e.type === 'erwischt') { this.banner('Erwischt!', '#7dffb0'); this.note(`${DIEB.lohn} Gegner weniger an der nächsten Ecke`, true); } if (e.type === 'entkommen') this.banner('Entwischt! Er holt Verstärkung', '#ff6a4a'); if (e.type === 'paket') this.note(e.left ? e.left === 1 ? 'Gesichert! Noch 1 Paket' : `Gesichert! Noch ${e.left} Pakete` : 'Alle Pakete gesichert!', true); if (e.type === 'cleared' && e.last) this.banner('Moabit gehört euch!', '#7dffb0'); if (e.type === 'arrive' && e.boss) this.banner(FIGHTERS[s.f[e.who].id].name + '!', '#ff6a4a');
     if (e.type === 'helped') this.note(e.who === me ? 'Weiter geht es!' : `${(FIGHTERS[s.f[e.who].id] || FIGHTERS.riko).name} steht wieder`, true); if (e.type === 'beaten') this.banner('Geschlagen!', '#ff6a4a');
     if (e.type === 'cine' || (e.type === 'power' && e.who === me)) { const el = ELEMENTS[e.id || this.el]; this.banner(e.id ? cineName(e) : el.name + '-Aura!', el.light); }
@@ -86,9 +86,9 @@ export class Hud {
     $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
   // Straßenkampf: was gerade zu tun ist
   etappe(s) {
-    const q = s.q, S = STREETS[q.stage], f = s.f[this.me], left = foesLeft(s), wo = `${q.stage + 1} von ${STREETS.length}`; if (q.phase === 'jagd') { const d = s.f[q.n]; return d.out ? 'Hinterher!' : `Hinterher! Noch ${Math.max(1, Math.round(Math.hypot(d.x - f.x, d.z - f.z)))} m`; }
+    const q = s.q, S = streetOf(s), f = s.f[this.me], left = foesLeft(s), wo = `${q.stage + 1} von ${STREETS.length}`; if (q.phase === 'jagd') { const d = s.f[q.n]; return d.out ? 'Hinterher!' : `Hinterher! Noch ${Math.max(1, Math.round(Math.hypot(d.x - f.x, d.z - f.z)))} m`; }
     if (q.phase !== 'fight') return ['won', 'lost'].includes(q.phase) ? `Etappe ${wo}` : q.wait > 0 && q.n > 1 ? 'Warte auf deine Freunde' : `Etappe ${wo} · ${Math.max(5, Math.round(Math.abs(S.d - aufRoute(f.x, f.z).d) / 5) * 5)} m`;
-    return S.art === 'pakete' ? `Noch ${paketeDa(s)} ${paketeDa(s) === 1 ? 'Paket' : 'Pakete'}` : S.art === 'halten' ? `Halte den Kreis: noch ${Math.max(0, Math.ceil((KREIS.t - q.halt) / 60))} s` : `${S.ziel} · ${left === 1 ? 'noch 1 Gegner' : `noch ${left} Gegner`}`;
+    return S.art === 'pakete' ? `Noch ${paketeDa(s)} ${paketeDa(s) === 1 ? 'Paket' : 'Pakete'}` : S.art === 'halten' ? `Halte den Kreis: noch ${Math.max(0, Math.ceil((KREIS.t - q.halt) / 60))} s` : S.art === 'chef' ? `Besieg ${GANG[S.who[0]].name}, den Boss der Bande` : S.art === 'eile' && !q.spaet ? `Noch ${Math.max(0, Math.ceil(zeitDa(s) / 60))} s · ${left === 1 ? 'noch 1 Gegner' : `noch ${left} Gegner`}` : S.art === 'eile' ? `Verstärkung ist da · ${left === 1 ? 'noch 1 Gegner' : `noch ${left} Gegner`}` : `${S.ziel} · ${left === 1 ? 'noch 1 Gegner' : `noch ${left} Gegner`}`;
   }
   // Zeiger zum Item am Bildrand
   mark(m) {
