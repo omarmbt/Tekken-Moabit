@@ -7,7 +7,7 @@ import { MISSION, SLOTS, SCALE } from './mission.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
 import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
 
-export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, tor: 1.5, warten: 50, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
+export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
 kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 for (const b of BAHN) kasten(b.x, b.z - 1.9, 0, 1.7, 1.5, 1.2); // Treppen der U-Bahnhöfe, man steht davor (nach Süden)
 export { raus, inWand } from './karte.js';
@@ -25,7 +25,7 @@ export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null
   const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1] + 1 /* der letzte Platz gehört den starken Läufern */, s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
   s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'bolt', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
-  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0 };
+  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0, auf: -1 /* Tor, das gerade aufgeht */, wer: -1 /* wer es öffnet */, knopf: false };
   for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; s.f[i].umstieg = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
 }
 // ---- Dazukommen: Wer in eine laufende Welt will, für den fangen alle im selben Augenblick mit demselben Stand neu an ----
@@ -73,6 +73,11 @@ const frei = s => s.f.findIndex((f, i) => i >= s.q.n && i < s.f.length - 1 && f.
 // Nächste Stufe der Geschichte. Schon Erreichtes (Licht) zählt sofort.
 function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; q.offen = offenBei(q.stufe); s.events.push({ type: 'stufe', n: q.stufe }); }
 export const torOffen = (q, t) => { const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t); return q.stufe >= k; };
+// Warum ist ein Tor noch zu? Kurz und so, dass man weiß, was zu tun ist
+export function torGrund(q, t) {
+  const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t), S = STUFEN[q.stufe], vor = STUFEN.slice(q.stufe, k).find(o => o.art === 'tor');
+  return vor ? `Erst das ${TORE[vor.tor].name} schließen` : S.art === 'licht' ? `Sammelt noch ${Math.max(1, S.n - q.licht)} Licht` : S.art === 'jagd' ? `Erst noch ${Math.max(1, S.n - q.zahl)} Schatten vertreiben` : 'Erst zurück zu Nuri';
+}
 export const torDran = q => { const S = STUFEN[q.stufe]; return S.art === 'tor' ? S.tor : -1; };
 // Wo geht es weiter? Für Zeiger und Karte
 export function zielOrt(s, i = 0) { // i = für welchen Spieler
@@ -129,7 +134,7 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && !s.f[i].tot) lohn(s, i);
   aufheben(s, team); hilfe(s, team); if (q.phase !== 'fight') return;
   if (q.tor >= 0) { imTor(s); return; }
-  streifen(s, team); laufen(s, team); const ruhe = i => !wachNah(s, i, 11);
+  streifen(s, team); laufen(s, team); const ruhe = i => !wachNah(s, i, 11); tasten(s, team);
   team.forEach((f, i) => {
     const still = ruhe(i); roller(s, f, i, still); bahn(s, f, i, still);
     f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 26 : 60)) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
@@ -137,9 +142,22 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
     const heim = LICHTER.some(l => distance(f, l) < l.r); if (f.hp < f.maxHp && s.frame % 6 === 0) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * (heim ? .02 : .003)));
   });
   const S = STUFEN[q.stufe]; if (S.art === 'geh' && team.some(f => f.hp > 0 && distance(f, LAGER) < 4)) weiter(s); if (S.art === 'licht' && q.licht >= S.n) weiter(s); if (S.art === 'kiez' && team.some(f => f.hp > 0 && !f.fahrt && kiezBei(f.x, f.z) === S.kiez)) weiter(s);
-  // Durch ein Tor: kurz davor stehen bleiben, alle gehen zusammen hinein
-  const t = TORE.findIndex((T, k) => torOffen(q, k) && team.some((f, i) => f.hp > 0 && f.y <= 0 && distance(f, T) < WELT.tor && ruhe(i))); if (t < 0) { q.steht = 0; return; }
-  if (++q.steht >= WELT.warten) { q.steht = 0; q.ziel = t; go(q, 'fade'); }
+  oeffnen(s, team);
+}
+// ---- Durch ein Tor: in den Kreis davor laufen oder in der Nähe den Knopf (Taste ROLL) drücken. Alle gehen zusammen hinein, wer geht oder angegriffen wird, bricht ab. ----
+export const torBei = f => TORE.findIndex(T => distance(f, T) < WELT.torNah); // auch verschlossene
+export const torBereit = (s, i) => { const t = torBei(s.f[i]); return t >= 0 && torOffen(s.q, t) && s.f[i].hp > 0 && !s.f[i].fahrt && !wachNah(s, i, 11) ? t : -1; };
+export const torZeit = s => s.f.slice(0, s.q.n).every(f => distance(f, TORE[s.q.auf]) < WELT.dabei) ? WELT.warten : WELT.holen;
+function tasten(s, team) { // vor einem offenen Tor heißt ROLL „Hineingehen“, noch einmal gedrückt „Abbrechen“
+  const q = s.q; team.forEach((f, i) => { if (!f.umstieg) return; const t = torBereit(s, i); if (t < 0) return; f.umstieg = false; if (q.auf < 0) starten(s, t, i, true); else if (q.wer === i && q.knopf) halt(s); });
+}
+function starten(s, t, i, knopf) { const q = s.q; q.auf = t; q.wer = i; q.knopf = knopf; q.steht = 0; s.events.push({ type: 'toran', who: i, n: t, weit: torZeit(s) > WELT.warten }); }
+function halt(s) { const q = s.q; q.auf = q.wer = -1; q.knopf = false; q.steht = 0; }
+function oeffnen(s, team) {
+  const q = s.q, imKreis = (i, t) => team[i].y <= 0 && distance(team[i], TORE[t]) < WELT.tor;
+  if (q.auf >= 0 && (torBereit(s, q.wer) !== q.auf || !q.knopf && !imKreis(q.wer, q.auf))) halt(s);
+  if (q.auf < 0) { const i = team.findIndex((f, k) => { const t = torBereit(s, k); return t >= 0 && imKreis(k, t); }); if (i < 0) return; starten(s, torBei(team[i]), i, false); }
+  if (++q.steht >= torZeit(s)) { const t = q.auf; halt(s); q.ziel = t; go(q, 'fade'); }
 }
 // E-Scooter: Taste ROLL steigt auf und ab. Sobald Schatten aufwachen oder man kämpft, springt man von selbst ab.
 export const darfRollen = (s, i) => inStadt(s) && s.q.stufe >= 1 && s.f[i].hp > 0 && !wachNah(s, i, 11);
@@ -156,7 +174,7 @@ function bahn(s, f, i, still) {
   const n = bahnhofBei(f); if (n < 0) { if (f.bahn > 0 || BAHN.every(b => distance(f, b) > 3.4)) f.bahn = 0; return; } if (f.bahn < 0 || f.hp <= 0 || !still || f.state !== 'idle') { if (f.bahn > 0) f.bahn = 0; return; }
   const offen = BAHN.map((b, k) => k).filter(k => q.offen >> BAHN[k].kiez & 1); if (offen.length < 2) return; if (++f.bahn < WELT.bahn) return; f.nach = offen[(offen.indexOf(n) + 1) % offen.length]; f.fahrt = 1; f.roll = 0; s.events.push({ type: 'einsteigen', who: i, n: f.nach });
 }
-const draussen = t => ({ x: TORE[t].x, z: TORE[t].z + 2.2 });
+const draussen = t => ({ x: TORE[t].x, z: TORE[t].z + 3 });
 function imTor(s) {
   const q = s.q, T = TORE[q.tor]; for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && s.f[i].state === 'ko' && s.f[i].sf >= MISSION.out) weg(s, i);
   const da = s.f.filter((f, i) => i >= q.n && !f.out).length; if (q.reihe.length && s.frame % 20 === 0) { const chef = q.reihe.length === 1, i = frei(s); if (i >= 0 && da < (q.n === 1 ? s.f[0].wl > T.lv + 1 ? 2 : 1 : s.f.length - q.n - 1) && !(chef && da)) { const k = i - q.n; stell(s, i, q.reihe.shift(), chef ? T.lv + 1 : T.lv, 8.4, [0, -2.4, 2.4][k % 3], chef); } }

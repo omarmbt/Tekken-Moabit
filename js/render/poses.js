@@ -364,6 +364,18 @@ export const CREW = {
   rad: { turn: [2, 27], k: [[0, READY], [5, C_({ sl: [-12, 0, 172], el: [0, 0, 4], sr: [12, 0, 172], er: [0, 0, 4], hl: [30, 0, 6], hr: [-30, 0, 6], kl: [0, 0, -4], kr: [0, 0, -4] }), 'out'], [14, C_({ sl: [-16, 0, 176], el: [0, 0, 2], sr: [16, 0, 176], er: [0, 0, 2], hl: [62, 0, 2], hr: [-62, 0, 2], kl: [0, 0, -2], kr: [0, 0, -2] })], [25, C_({ sl: [-20, 0, 150], sr: [20, 0, 150], hl: [26, 0, 10], hr: [-26, 0, 10], kl: [0, 0, -20], kr: [0, 0, -20] })], [34, READY]] },
   dreht: { spin: [0, 22], k: [[0, READY], [6, C_({ sl: [6, 0, 70], el: [0, 0, 100], sr: [-6, 0, 70], er: [0, 0, 100], hl: [4, 0, 10], kl: [0, 0, -16], hr: [-8, 0, 40], kr: [0, 0, -84] }), 'out'], [16, C_({ sl: [40, 0, 40], el: [0, 0, 40], sr: [-40, 0, 40], er: [0, 0, 40], hl: [4, 0, 6], kl: [0, 0, -10], hr: [-6, 0, 20], kr: [0, 0, -50] })], [28, REST]] },
 };
+// Wählbare Auftritte (look.auftritt), sonst zeigt die Kampfkunst ihre Folge (SIGN)
+const ZEIG = C_({ pel: [0, 0, 0], ch: [0, -22, 4], hd: [0, 14, -2], sr: [-4, 0, 94], er: [0, 0, 4], sl: [24, 0, -16], el: [0, 0, 62], hl: [10, 0, 24], kl: [0, 0, -26], hr: [-10, 0, -16], kr: [0, 0, -8] }), WINK = C_({ ch: [0, -20, 2], hd: [0, 12, -4], sr: [-14, 0, 78], er: [0, 0, 78], sl: [24, 0, -16], el: [0, 0, 62], hl: [10, 0, 24], kl: [0, 0, -26], hr: [-10, 0, -16], kr: [0, 0, -8] });
+const KNIE = C_({ sp: [0, 0, -26], ch: [0, 10, -20], hd: [0, 0, 18], sl: [46, 0, -30], el: [0, 0, 30], sr: [-10, 0, 30], er: [0, 0, 6], hl: [16, 0, 92], kl: [0, 0, -108], hr: [-10, 0, 6], kr: [0, 0, -104] });
+const AUFTRITT = {
+  verneigen: [[0, P.hero], [18, P.bow, 'inout'], [62, P.bow], [88, P.guard, 'inout'], [130, P.guard]],
+  ruf: [[0, P.hero], [16, P.crouch, 'out'], [40, P.crouch], [48, P.spread, 'out'], [84, P.spread], [98, P.muskel1, 'out'], [130, P.muskel1]],
+  ansage: [[0, P.hero], [14, ZEIG, 'out'], [54, ZEIG], [64, WINK, 'out'], [72, ZEIG, 'inout'], [80, WINK, 'inout'], [88, ZEIG, 'inout'], [96, WINK, 'inout'], [114, P.guard, 'out'], [130, P.guard]],
+  einschlag: [[0, P.ham0], [9, P.ham0], [16, KNIE, 'hit'], [66, KNIE], [92, P.hero, 'inout'], [106, P.muskel2, 'out'], [130, P.muskel2]],
+  wirbel: [[0, P.hero], [10, P.kick0, 'out'], [20, P.high1, 'out'], [30, spinY(P.spin0, 200), 'lin'], [40, spinY(P.spin1, 360), 'out'], [50, spinY(P.kick0, 360), 'out'], [60, spinY(P.high1, 360), 'out'], [72, spinY(P.spin0, 560), 'lin'], [84, spinY(P.spin1, 720), 'out'], [104, spinY(P.guard, 720), 'out'], [130, spinY(P.guard, 720)]],
+  lauern: [[0, P.hero], [18, P.crouch, 'inout'], [40, C_({ sp: [0, 26, -30], ch: [0, 20, -18], hd: [0, -20, 34], sl: [40, 0, 40], el: [0, 0, 60], sr: [-40, 0, 40], er: [0, 0, 60], hl: [24, 0, 74], kl: [0, 0, -100], hr: [-24, 0, 50], kr: [0, 0, -96] }), 'inout'], [66, C_({ sp: [0, -26, -30], ch: [0, -20, -18], hd: [0, 24, 34], sl: [40, 0, 40], el: [0, 0, 60], sr: [-40, 0, 40], er: [0, 0, 60], hl: [24, 0, 60], kl: [0, 0, -96], hr: [-24, 0, 62], kr: [0, 0, -98] }), 'inout'], [84, P.crouch, 'inout'], [92, P.spread, 'out'], [130, P.spread]],
+  tanz: [[0, P.hero], [12, P.tanz1, 'out'], [26, P.tanz2, 'out'], [40, P.tanz1, 'out'], [54, P.tanz2, 'out'], [70, spinY(P.tanz1, 360), 'lin'], [84, spinY(P.tanz2, 360), 'out'], [104, spinY(P.jubel, 360), 'out'], [130, spinY(P.jubel, 360)]],
+};
 function crewPose(f, t, time) {
   const c = CREW[f.move] || CREW.schaut, end = c.k.at(-1)[0]; if (c.loop !== undefined && t > end) t = c.loop + (t - c.loop) % (end - c.loop); track(c.k, t, 0); const u = ([a, b]) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   if (c.turn) tmp[J.pel] += 360 * u(c.turn) * (f.dir || 1); if (c.spin) tmp[RY] += 360 * u(c.spin) * (f.dir || 1); tmp[J.ch + 2] += Math.sin(time * 2.1) * 1.2; return tmp;
@@ -403,7 +415,7 @@ function poseBase(f, t, time, walk, loc) {
       const m = MOVES[f.move], over = t - m.start - m.active - m.rec * .6, len = m.rec * .4 + (f.lag || 0) + (heavyOf(m) ? 14 : 0); track(m.cost || m.art ? sideOf(f)[m.art ? 'art' : f.move] : ART[loc.art]?.K[f.move] || KEYS[f.move], t); if (f.connected === false && over > 0 && (f.lag || heavyOf(m))) { const k = s(Math.PI * Math.min(1, over / len)) * .85; for (let i = 0; i < SIZE; i++) if (i !== RY) tmp[i] += (P.rRunter[i] - tmp[i]) * k; } return tmp;
     }
     case 'crew': case 'stunt': return crewPose(f, t, time);
-    case 'sign': track(SIGN[loc.art] || SIGN.strasse, t); return tmp;
+    case 'sign': track(AUFTRITT[loc.auf] || SIGN[loc.art] || SIGN.strasse, t); return tmp;
     case 'cineA': return track(scenePose(loc).a, t);
     case 'cineD': return track(scenePose(loc).d, t);
     case 'walk': if (loc.crew) { tmp.set(REST); const w = Math.sin(walk * 5.2); tmp[J.sl + 2] += w * 24; tmp[J.sr + 2] -= w * 24; tmp[J.el + 2] += 14 + w * 8; tmp[J.er + 2] += 14 - w * 8; tmp[J.ch + 1] += w * 5; return tmp; } { // Die Schritte selbst macht motion.js, hier nur Rumpf und Arme

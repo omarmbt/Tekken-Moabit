@@ -2,6 +2,7 @@
 // Später kann hier eine Online-Speicherung andocken: load() und store() sind die einzigen Zugriffe.
 import { cleanWelt } from './welt.js';
 import { cleanWeg, cleanMeister, meisterVon } from './baum.js';
+import { cleanKar } from './karriere.js';
 import { cleanGut } from './weisheit.js';
 import { FIGHTERS, TEMPLATES, SLOTS, RATING } from './fighters.js';
 import { cleanHurt, feed } from './rito.js';
@@ -19,7 +20,7 @@ export function cleanStats(o, free = LEVEL_MAX - 1) { const r = {}; for (const k
 function cleanSlot(o) {
   if (!o || typeof o !== 'object') return null;
   const level = Math.max(1, Math.min(LEVEL_MAX, Math.floor(o.level) || 1)), stats = cleanStats(o.stats, level - 1);
-  return { name: cleanName(o.name) || 'NEU', look: cleanLook(o.look), level, xp: Math.max(0, Math.min(need(level) - 1, Math.floor(o.xp) || 0)), stats, wins: Math.max(0, Math.floor(o.wins) || 0), weg: cleanWeg(o.weg) };
+  return { name: cleanName(o.name) || 'NEU', look: cleanLook(o.look), level, xp: Math.max(0, Math.min(need(level) - 1, Math.floor(o.xp) || 0)), stats, wins: Math.max(0, Math.floor(o.wins) || 0), weg: cleanWeg(o.weg), kar: cleanKar(o.kar, o.wins) };
 }
 // Gemeinsam für alle drei Kämpfer: Taler, Freigeschaltetes, Arcade-Fortschritt, Tagesaufgaben
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(v) || 0));

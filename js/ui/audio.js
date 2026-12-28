@@ -57,6 +57,7 @@ export class Sound {
     const r = .92 + Math.random() * .16, P = this.pitch || [120, 200], me = P[e.who], ot = P[e.to ?? 1 - e.who];
     if (me && opt.voice) { if (e.type === 'whoosh' && Math.random() < .35) this.shout(me, 'hit'); else if (e.type === 'cine' || e.type === 'rage' || e.type === 'duel') this.shout(me, 'big'); else if (e.type === 'hit' && (e.ko || e.power >= 9 && Math.random() < .6)) this.shout(ot, e.ko ? 'ko' : 'hurt'); }
     switch (e.type) {
+      case 'spray': this.tone(.12, .03, 'square', 2100, 1500); this.tone(.1, .03, 'square', 1800, 1300, .06); this.noise(.34, .55, 'highpass', 5200, 3400, .09); this.noise(.16, .5, 'bandpass', 7200, 5200, .1); break; // Kugel klackert, dann zischt die Dose
       case 'whoosh': this.noise(.75, .13, 'bandpass', 520 * r, 2700 * r); this.noise(.4, .09, 'lowpass', 900, 200); break;
       case 'special': this.loud(() => { this.tone(.4, .34, 'sawtooth', 62, 380); this.noise(.35, .36, 'bandpass', 300, 3400); }); break;
       case 'hit': { // Schichten: Knall, Klatschen und Bauch (beide angezerrt), bei harten Treffern ein tiefer Nachschlag, dazu wird die Musik kurz leiser. Tritte klingen dumpfer, Klingen hell.
