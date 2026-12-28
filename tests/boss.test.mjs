@@ -1,7 +1,7 @@
 // Boss-Kampf: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { step, IN, dirBits, bodyOf, FLIP } from '../js/sim/fight.js';
+import { step, IN, dirBits, bodyOf, FLIP, BOSS_MOVES } from '../js/sim/fight.js';
 import { createBoss, bossHurt, BOSSE, BOSS, PLATZ } from '../js/sim/boss.js';
 import { missionController } from '../js/sim/controllers.js';
 import { MOVES } from '../js/data/moves.js';
@@ -41,4 +41,26 @@ test('Boss-Kampf: allein hat man einen zweiten Versuch, ohne Aufhelfen ist Schlu
 });
 test('Boss-Kampf: Computer mit Computer, wie ausgewogen ist es?', () => {
   const out = []; for (const id in BOSSE) for (const [n, lv] of [[2, 'medium'], [2, 'strong'], [4, 'medium']]) { let w = 0, T = 0, hp = 0; for (let k = 1; k <= 5; k++) { const [s, t] = kampf(n, id, k * 7, lv); assert.equal(s.phase, 'done', 'hängt ' + id); w += +(s.winner === 0); T += t; hp += s.f[n].hp / s.f[n].maxHp; } out.push(`${id} ${n}x ${lv}: ${w}/5, ${Math.round(T / 300)} s, Rest ${Math.round(hp * 20)} %`); } console.log('Boss ' + out.join(' | '));
+});
+
+// ---- Freies Training gegen Riesen ----
+const ueben = (o = {}, boss = 'beton', n = 1) => createBoss({ team: freunde(n), boss, seed: 4, train: { act: 'fight', move: 'b_smash', hurt: true, fill: 0, aura: false, arms: 0, ...o } });
+test('Riesen-Training: endet nie, beide stehen mit vollem Leben wieder auf', () => {
+  for (const boss in BOSSE) {
+    const s = ueben({}, boss, 2), N = [1, 2].map(k => missionController(k, 'medium')); let auf = 0, wieder = 0;
+    for (let t = 0; t < 9000; t++) { if (t % 1500 === 1400) s.f[2].hp = Math.min(s.f[2].hp, 1); if (t % 900 === 100) for (const f of s.f.slice(0, 2)) f.hp = Math.min(f.hp, 1); step(s, N[0].read(s, 0), N[1].read(s, 1)); for (const e of s.events) { if (e.type === 'helped') { auf++; assert.equal(s.f[e.who].hp, s.f[e.who].maxHp); } if (e.type === 'wieder') { wieder++; assert.equal(s.f[2].hp, s.f[2].maxHp); } } assert.notEqual(s.phase, 'done'); assert.equal(s.q.phase, t < 49 ? 'start' : 'fight'); }
+    assert.ok(auf > 0, boss + ' auf ' + auf); assert.ok(wieder > 1, boss + ' wieder ' + wieder);
+  }
+});
+test('Riesen-Training: Übungsmodus macht nur den gewählten Angriff, der Riese behält sein Leben', () => {
+  for (const boss in BOSSE) for (const move of BOSS_MOVES) {
+    const s = ueben({ act: 'drill', move, hurt: false }, boss), seen = new Set(); let n = 0, hits = 0;
+    for (let t = 0; t < 2400; t++) { step(s, t % 30 === 0 ? IN.PUNCH : 0); for (const e of s.events) { if (e.type === 'bzug') { n++; seen.add(e.move); } if (e.type === 'hit' && e.to === 0) hits++; } if (!s.stop) assert.ok(s.f[1].hp > s.f[1].maxHp * .9); }
+    for (let t = 0; t < 40; t++) step(s); assert.equal(s.f[1].hp, s.f[1].maxHp); assert.deepEqual([...seen], [move], boss); assert.ok(n >= 4, boss + ' ' + move + ' ' + n); assert.ok(hits > 0, 'wer stehen bleibt, wird getroffen: ' + move); assert.equal(s.f[0].hp, s.f[0].maxHp);
+  }
+});
+test('Riesen-Training: vermöbeln lassen, Spezial und Aura immer bereit, eigene Waffe erlaubt', () => {
+  const s = ueben({ act: 'still', fill: 3, aura: true, arms: 2 }), ev = []; assert.equal(s.f[0].weapon, 'schwert');
+  for (let t = 0; t < 3000; t++) { const [f, o] = s.f, d = Math.hypot(o.x - f.x, o.z - f.z); step(s, d > bodyOf(o) + 1 ? dirBits(o.x - f.x, o.z - f.z) : t % 2 ? IN.PUNCH : 0); ev.push(...s.events); assert.equal(s.f[0].energy > 299, true); assert.ok(s.f[0].power > 0); }
+  assert.ok(!ev.some(e => e.type === 'bzug')); assert.ok(ev.some(e => e.type === 'taumel')); assert.ok(ev.filter(e => e.type === 'hit' && e.to === 1).length > 30); assert.equal(s.f[0].hp, s.f[0].maxHp);
 });

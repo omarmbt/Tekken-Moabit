@@ -90,7 +90,7 @@ export class View {
     if (!s.r && this.bench?.size) { for (const v of this.bench.values()) v.dispose(); this.bench.clear(); } while (this.views.length > s.f.length) { this.views.pop()?.dispose(); this.ids.pop(); this.looks.pop(); } // von vier zurück auf zwei
     if (s.r) this.swap(s);
     s.f.forEach((f, i) => {
-      if (f.bag || f.shell) { const id = f.bag ? `sack,${f.hx},${f.hz}` : 'leer'; if (this.ids[i] !== id) { this.views[i]?.dispose(); this.ids[i] = id; this.looks[i] = ''; this.views[i] = new BagView(this.scene, f); } return; }
+      if (f.bag || f.shell) { const id = f.bag ? `sack,${f.hx},${f.hz},${!!f.fuss}` : 'leer'; if (this.ids[i] !== id) { this.views[i]?.dispose(); this.ids[i] = id; this.looks[i] = ''; this.views[i] = new BagView(this.scene, f); } return; }
       const look = !i && this.menu?.look || (FIGHTERS[f.id] || FIGHTERS.riko).look, /* menu.look: Anprobe im Shop */ id = [f.id, f.el, f.w0, look.sex, look.figur].join(), old = this.views[i];
       if (this.ids[i] !== id && bank && i >= s.q.n) { // offene Welt und Straßenkampf: Schatten kommen und gehen ständig. Fertige Figuren warten auf der Bank, statt jedes Mal neu gebaut zu werden.
         const B = this.bank ||= []; if (old) { old.show(false); B.push([this.ids[i], old]); while (B.length > 9) B.shift()[1].dispose(); } const k = B.findIndex(b => b[0] === id); this.ids[i] = id; this.looks[i] = JSON.stringify(look); this.views[i] = k >= 0 ? B.splice(k, 1)[0][1] : this.rest_(look, f); return;

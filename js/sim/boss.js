@@ -28,16 +28,18 @@ export const bossOf = s => BOSSE[s.q.boss];
 // Leben je nach Zahl der Freunde, dazu Ausholzeit (tell) und Schaden je Angriff
 const HP = 9600, MEHR = .5, TELL = { b_smash: 46, b_sweep: 50, b_stomp: 40, b_leap: 34, b_charge: 58, b_rain: 30, b_ring: 78, b_roar: 26 }, DMG = { smash: 120, sweep: 100, welle: 62, leap: 135, charge: 110, rain: 78, ring: 118, glut: 9 };
 
-export function createBoss({ team, boss = 'beton', solo = false, seed = 1 }) {
-  if (!Object.hasOwn(BOSSE, boss)) boss = 'beton'; const B = BOSSE[boss], n = Math.max(1, Math.min(4, team.length)), dress = p => ({ ...p, weapon: 'faust' });
-  const s = createState({ p1: dress(team[0]), p2: { id: 'riko', el: 'fire' }, refill: false, items: true, limit: false, rules: { arms: 1 }, seed }); s.field = PLATZ;
+// train: freies Training { act: fight (kämpft richtig) | still (steht nur da) | drill (macht immer nur move), move, hurt, fill, aura, arms }. Endet nie: Wer umfällt, steht wieder auf.
+export function createBoss({ team, boss = 'beton', solo = false, seed = 1, train = null }) {
+  if (!Object.hasOwn(BOSSE, boss)) boss = 'beton'; const B = BOSSE[boss], n = Math.max(1, Math.min(4, team.length)), dress = p => train?.arms === 2 ? p : { ...p, weapon: 'faust' };
+  const s = createState({ p1: dress(team[0]), p2: { id: 'riko', el: 'fire' }, refill: false, items: true, limit: false, rules: { arms: train ? train.arms : 1 }, seed }); s.field = PLATZ;
   s.f = team.slice(0, n).map((p, k) => newFighter(dress(p), 0, 2, [-7 - (k > 1 ? 1.4 : 0), n < 2 ? 0 : (k % 2 ? 1 : -1) * 1.6])); s.f.push(newFighter({ id: 'boss_' + boss, el: B.el, weapon: 'faust', bulk: HP / 1000 * B.hp * (1 + MEHR * (n - 1)) }, 1, 2, [4.5, 0]));
   s.f.forEach((f, i) => { f.help = 0; f.tg = i < n ? n : 0; }); Object.assign(s.f[n], { big: B.big, chief: true, raged: true, wut: 0, cool: 40, last: '', treu: 0 });
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 }));
-  s.q = { n, boss, stage: 0, phase: 'start', t: 0, solo: !!solo, lives: n === 1 ? 2 : solo || n < 4 ? 1 : 0, time: 0, zones: [], zid: 0 }; return s;
+  s.q = { n, boss, stage: 0, phase: 'start', t: 0, solo: !!solo, lives: n === 1 ? 2 : solo || n < 4 ? 1 : 0, time: 0, zones: [], zid: 0 }; if (train) { Object.assign(s.q, { train: { act: train.act, move: train.move }, solo: false, lives: 1 }); Object.assign(s, { soft: !train.hurt, fill: train.fill, aura: !!train.aura }); } return s;
 }
 
 // ---- Der Riese denkt ----
+const NAH = { b_smash: 4.2, b_sweep: 3.4 }; // Übungsmodus: so nah geht er vorher heran
 const lebt = (s, j) => s.f[j].hp > 0, wahl = (s, a, b) => a + random(s) * (b - a);
 function flaeche(s, z) { const F = fieldOf(s); z.x = clamp(z.x, F.x); z.z = clamp(z.z, F.z); s.q.zones.push({ id: ++s.q.zid, t: 0, mask: 0, ...z }); }
 function drehen(f, o, k) { // langsam, damit man hinter ihn kommt
@@ -48,15 +50,16 @@ export function bossControl(s, i) {
   if (f.state === 'ko' || f.state === 'airhit' || f.hp <= 0) return;
   if (f.state === 'broken') { if (f.sf >= BOSS.broken) { f.guard = 100; f.cool = 18; set(f, 'idle'); } return; }
   f.guard = Math.min(100, f.guard + .03);
-  if (f.state === 'attack') return schlag(s, i);
+  if (f.state === 'attack') return schlag(s, i); if (f.state === 'getup' && f.sf < 40) return;
   if (q.phase !== 'fight') { if (f.state !== 'idle') set(f, 'idle'); return; }
   if (!lebt(s, f.tg) || --f.treu <= 0) { // Ziel: meist der Nächste, manchmal ein anderer, damit alle aufpassen
     const L = []; for (let j = 0; j < q.n; j++) if (lebt(s, j)) L.push(j); if (!L.length) { if (f.state !== 'idle') set(f, 'idle'); return; }
     L.sort((a, b) => distance(f, s.f[a]) - distance(f, s.f[b])); f.tg = L[random(s) < .6 ? 0 : Math.floor(random(s) * L.length)]; f.treu = 200;
   }
-  const o = s.f[f.tg], d = distance(f, o), wut = BOSS.wut.filter(p => f.hp <= f.maxHp * p).length; drehen(f, o, .07 + .02 * f.wut);
+  if (q.train?.act === 'still') { if (f.state !== 'idle') set(f, 'idle'); return; }
+  const o = s.f[f.tg], d = distance(f, o), nur = q.train?.act === 'drill' ? q.train.move : '', wut = BOSS.wut.filter(p => f.hp <= f.maxHp * p).length; drehen(f, o, .07 + .02 * f.wut);
   if (wut > f.wut) { f.wut = wut; f.rage = 1e6; s.events.push({ type: 'rage', who: i, heal: 0 }); return beginne(s, i, 'b_roar', d); }
-  if (--f.cool <= 0) {
+  if (--f.cool <= 0 && nur) { if (d <= (NAH[nur] || 99)) return beginne(s, i, nur, d); } else if (f.cool <= 0) {
     const L = B.liste.filter(([id, a, b, , w]) => d >= a && d <= b && f.wut >= w && id !== f.last); let r = random(s) * L.reduce((n, l) => n + l[3], 0), k = 0; while (k < L.length - 1 && (r -= L[k][3]) > 0) k++; if (L[k]) return beginne(s, i, L[k][0], d);
   }
   const near = bodyOf(f) + 1, want = d > near + (f.state === 'walk' ? 0 : .5) ? 'walk' : 'idle'; if (f.state !== want) set(f, want); if (want === 'walk') { const v = B.speed * (1 + .16 * f.wut) * Math.min(1, f.sf / 14); f.vx = f.fx * v; f.vz = f.fz * v; }
@@ -80,7 +83,7 @@ function schlag(s, i) {
   const f = s.f[i], m = MOVES[f.move], end = m.start + m.active;
   if (f.move === 'b_leap' && f.sf >= 0 && f.sf <= m.start) { const u = f.sf / m.start; f.x = f.ax + (f.bx - f.ax) * u; f.z = f.az + (f.bz - f.az) * u; f.y = u < 1 ? 4 * 4.2 * u * (1 - u) : 0; f.vy = f.y > 0 ? G : 0; }
   if (f.move === 'b_charge' && f.sf >= m.start && f.sf < end) {
-    const v = .27; f.vx = f.fx * v; f.vz = f.fz * v; for (let j = 0; j < s.q.n; j++) if (!(f.mask >> j & 1) && distance(f, s.f[j]) < bodyOf(f) + .6 && s.f[j].y < 2) { f.mask |= 1 << j; const dx = s.f[j].x - f.x, dz = s.f[j].z - f.z, q = dx * -f.fz + dz * f.fx >= 0 ? 1 : -1; if (treffe(s, i, j, DMG.charge, f.fx * .6 - f.fz * q * .8, f.fz * .6 + f.fx * q * .8)) f.connected = true; }
+    const v = .27; f.vx = f.fx * v; f.vz = f.fz * v; for (let j = 0; j < s.q.n; j++) if (!(f.mask >> j & 1) && distance(f, s.f[j]) < bodyOf(f) + .85 /* mehr als der Abstand, auf dem die Körper sich halten, sonst schiebt er nur */ && s.f[j].y < 2) { f.mask |= 1 << j; const dx = s.f[j].x - f.x, dz = s.f[j].z - f.z, q = dx * -f.fz + dz * f.fx >= 0 ? 1 : -1; if (treffe(s, i, j, DMG.charge, f.fx * .6 - f.fz * q * .8, f.fz * .6 + f.fx * q * .8)) f.connected = true; }
     const F = fieldOf(s); if (Math.abs(f.x + f.vx) > F.x - .5 || Math.abs(f.z + f.vz) > F.z - .5) { f.vx = f.vz = 0; f.sf = end; f.lag = 26; wanken(s, i, f.tg, BOSS.wand); s.events.push({ type: 'bwand', who: i, x: f.x + f.fx, z: f.z + f.fz }); if (f.state !== 'attack') return; }
   }
   if (f.sf >= end + m.rec * (1 - .12 * f.wut) + f.lag) { f.move = null; f.lag = 0; f.cool = Math.round(bossOf(s).takt * (1 - .2 * f.wut) * wahl(s, .7, 1.2)); set(f, 'idle'); }
@@ -136,7 +139,17 @@ function flaechen(s) {
   }
   q.zones = q.zones.filter(z => !z.aus);
 }
+// Freies Training: kein Sieg, kein Ende. Alle stehen nach kurzer Zeit mit vollem Leben wieder auf.
+export const PAUSE = { start: 50, ich: 80, riese: 150 };
+function trainStep(s) {
+  const q = s.q, b = s.f[q.n]; q.t++; q.lives = 1;
+  if (q.phase === 'start') { if (q.t === 1) s.events.push({ type: 'bossda', who: q.n, id: q.boss }); if (q.t >= PAUSE.start) { go(q, 'fight'); s.events.push({ type: 'go' }); } return; }
+  if (b.hp > 0) { flaechen(s); if (q.train.act === 'drill') b.hp = b.maxHp; }
+  else if (b.state === 'ko' && b.sf >= PAUSE.riese) { Object.assign(b, { hp: b.maxHp, guard: 100, wut: 0, rage: 0, raged: true, cool: 50, last: '', y: 0 }); set(b, 'getup'); s.events.push({ type: 'wieder', who: q.n }); }
+  s.f.slice(0, q.n).forEach((f, i) => { if (f.hp > 0 || f.state !== 'ko' || f.sf < PAUSE.ich) return; f.hp = f.maxHp; f.raged = false; f.guard = 100; set(f, 'getup'); f.safe = LOCK.safe; s.events.push({ type: 'helped', who: i }); });
+}
 export function bossStep(s) {
+  if (s.q.train) return trainStep(s);
   const q = s.q, b = s.f[q.n]; q.t++; if (q.phase !== 'won' && q.phase !== 'lost') q.time++;
   if (q.phase === 'start') { if (q.t === 1) s.events.push({ type: 'bossda', who: q.n, id: q.boss }); if (q.t >= BOSS.start) { go(q, 'fight'); s.events.push({ type: 'go' }); } return; }
   if (q.phase !== 'fight') { if (q.t >= BOSS.end) { s.phase = 'done'; s.winner = q.phase === 'won' ? 0 : 1; } return; }
