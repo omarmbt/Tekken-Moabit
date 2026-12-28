@@ -702,3 +702,6 @@ test('Online: auch die neuen Knöpfe kommen beim anderen an', () => {
 test('Haltungen: Szenen aller Waffen sind vollständig', () => {
   for (const w of Object.keys(ART_NAMES)) for (let t = 0; t <= 152; t += 4) for (const state of ['cineA', 'cineD']) { const a = poseFor({ state, weapon: w, sf: t, stun: 0, y: 0, vx: 0, vz: 0, fx: 1, fz: 0 }, t, 1, 0, { f: 0, l: 0, el: 'fire', level: 2, fin: w }); assert.ok([...a].every(Number.isFinite), w + state + t); }
 });
+test('Kämpfer löschen: nur eigene, der Platz ist danach leer, Taler bleiben', () => {
+  const old = FIGHTERS.p2, coins = P.wallet.coins; FIGHTERS.p2 = { name: 'WEG', look: cleanLook({}), level: 3, xp: 0, stats: P.cleanStats(null), wins: 0 }; assert.ok(!P.removeSlot('riko')); assert.ok(FIGHTERS.riko); assert.ok(P.removeSlot('p2')); assert.equal(FIGHTERS.p2, null); assert.ok(!P.removeSlot('p2')); assert.equal(P.wallet.coins, coins); FIGHTERS.p2 = old;
+});

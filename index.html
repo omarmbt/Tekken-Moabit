@@ -103,6 +103,7 @@
 
 <div id="ring" role="alertdialog" aria-labelledby="ringtext" hidden><b id="ringtext"></b><button type="button" id="ringyes">Beitreten</button><button type="button" id="ringno">Nein</button></div>
 <div id="toast" role="status"></div>
+<div id="sure" role="alertdialog" aria-modal="true" aria-labelledby="suretitle" aria-describedby="suretext" hidden><div><b id="suretitle"></b><p id="suretext"></p><div class="row"><button type="button" id="sureyes" data-i="🗑️">Für immer löschen</button><button type="button" class="big" id="sureno">Behalten</button></div></div></div>
 <div id="gift" hidden><b id="gifttitle"></b><button type="button" id="giftbox" aria-label="Geschenk auspacken"><span id="gifticon">🎁</span></button><span id="gifttext"></span><div class="row"><button type="button" id="giftwear">Gleich anziehen</button><button type="button" class="big" id="giftok">Weiter</button></div></div>
 <div id="over"><b id="overtext"></b><div class="emotes chips"></div></div>
 
@@ -190,7 +191,7 @@
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
-    <div class="head"><h2><i class="step">1</i>Dein Kämpfer</h2><button type="button" id="edit" data-i="✏️">Anpassen</button></div>
+    <div class="head"><h2><i class="step">1</i>Dein Kämpfer</h2><div class="own" id="own"><button type="button" id="edit" data-i="✏️">Anpassen</button><button type="button" id="fdel" data-i="🗑️" aria-label="Kämpfer löschen"></button></div></div>
     <div class="cards" id="p1fig"></div>
     <div class="kk" id="p1kk"></div>
     <p class="hint" id="p1info"></p>

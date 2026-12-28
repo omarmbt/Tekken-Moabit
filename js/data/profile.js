@@ -25,6 +25,7 @@ export let wallet = cleanWallet(null);
 const KEY = 'profil';
 export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); wallet = cleanWallet(o?.wallet); if (refund(o?.wallet)) store(); }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, slots: SLOTS.map(k => FIGHTERS[k]), wallet })); return true; } catch { return false; } }
+export function removeSlot(k) { if (!SLOTS.includes(k) || !FIGHTERS[k]) return false; FIGHTERS[k] = null; store(); return true; } // für immer weg
 export const owns = key => !EXTRAS[key] || wallet.owned.includes(key) || key.startsWith('hat:') && wallet.owned.some(o => EXTRAS[o]?.set === key.slice(4));
 export function buy(key) { const e = EXTRAS[key]; if (!e?.price || owns(key) || wallet.coins < e.price) return false; wallet.coins -= e.price; wallet.owned.push(key); store(); return true; }
 // Geschenk auspacken: Taler oder ein noch fehlendes Teil. rnd = Zufall (für Tests austauschbar)
