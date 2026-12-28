@@ -109,6 +109,7 @@ export class Sound {
       case 'dash': this.noise(.18, .14, 'bandpass', 900, 380); break;
       case 'land': this.tone(e.hard ? .7 : .25, e.hard ? .2 : .09, 'sine', 120, 38); this.noise(e.hard ? .4 : .14, .12, 'lowpass', 800, 160); break;
       case 'kodown': [392, 311, 262].forEach((f, i) => this.tone(.16, .22, 'square', f, f * .98, .1 + i * .13)); break;
+      case 'helped': case 'cleared':
       case 'revive': [523, 659, 784].forEach((f, i) => this.tone(.1, .12, 'triangle', f, f, i * .07)); break;
     }
   }

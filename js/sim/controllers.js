@@ -1,6 +1,6 @@
 // Wer steuert einen Kämpfer? Jeder Controller liefert pro Schritt nur eine Zahl mit Eingaben (siehe IN und dirBits).
 // Später kommt hier der Online-Spieler dazu, ohne die Kampflogik zu ändern.
-import { IN, FLIP, dirBits, distance, levelOf, teamOf, sceneOf, duelOf } from './fight.js';
+import { IN, FLIP, dirBits, distance, levelOf, side as teamSide, sceneOf, duelOf } from './fight.js';
 import { MOVES, SHOTS, warnOf } from '../data/moves.js';
 
 export const humanController = input => ({ read: () => input.read() });
@@ -15,6 +15,23 @@ export const LEVELS = {
   strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11 },
   boss:   { name: 'Sehr stark', rest: [6, 20],   block: .84, dodge: .14, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .32, grab: .3, mash: .135 },
 };
+// Gemeinsam gegen den Computer: Gegner greifen nie alle zugleich an, Helfer richten Gefallene wieder auf.
+export function missionController(seed, helper = 'medium') {
+  const L = {}, by = k => L[k] ||= npcController(k, seed), to = (f, o) => { const x = o.x - f.x, z = o.z - f.z, d = Math.sqrt(x * x + z * z) || 1; return dirBits(x / d, z / d); };
+  return {
+    read(s, i) {
+      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'clear'].includes(q.phase)) return 0;
+      if (i < q.n) {
+        const hurt = s.f.find((o, k) => k < q.n && k !== i && o.hp <= 0 && o.state === 'ko'), gap = s.f.reduce((m, o, k) => k >= q.n && o.hp > 0 ? Math.min(m, distance(f, o)) : m, 99);
+        if (hurt && quiet && gap > 1.7) return distance(f, hurt) > .9 ? to(f, hurt) : 0; if (q.phase === 'clear') return quiet && f.x < 6 ? dirBits(1, 0) : 0; return by(helper).read(s, i);
+      }
+      const S = s.q.level?.[f.chief ? 1 : 0] || 'medium', o = s.f[f.tg], d = distance(f, o); if (o.hp <= 0) return 0;
+      const ahead = s.f.filter((g, k) => k >= q.n && k !== i && g.hp > 0 && g.tg === f.tg && (distance(g, o) < d - .05)).length;
+      if (ahead >= (q.stage && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.1 ? dirBits(-x, -z) : d > 3 ? dirBits(x, z) : dirBits(-z * a, x * a); }
+      return by(S).read(s, i);
+    },
+  };
+}
 const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick', 'kick'], ['kick'], ['punch', 'punch'], ['kick', 'punch', 'kick'], ['punch', 'kick', 'punch'], ['punch', 'kick', 'kick'], ['kick', 'kick', 'jump', 'kick']];
 const BIT = { jump: IN.JUMP, punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
 
@@ -47,7 +64,7 @@ export function npcController(level, seed = 7) {
 
       if (f.state === 'broken') return 0;
       // Geschosse: rechtzeitig blocken oder ausweichen
-      const inc = s.shots.find(p => (s.free ? p.to === i : teamOf(p.who) !== teamOf(i)) && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
+      const inc = s.shots.find(p => (s.free ? p.to === i : teamSide(s, p.who) !== teamSide(s, i)) && p.id !== shotSeen && Math.hypot(p.x - f.x, p.z - f.z) < 1.5 + L.smart);
       if (inc && f.y <= 0) { shotSeen = inc.id; const q = rnd(); if (q < L.block) { guard = Math.max(guard, 12); sharp = rnd() < L.parry / L.block; } else if (q < L.block + L.dodge) dodge = 1; }
       // Ki-Bomben und Pfeile auf Abstand oder gegen Fliegende
       if (volley > 0 && ['idle', 'walk', 'run', 'shoot', 'fly', 'jump'].includes(f.state)) { if (f.state === 'shoot' && f.sf < SHOTS[f.shot].next - 2) return 0; volley--; return press(f.weapon === 'bogen' && dist > 2.2 ? IN.PUNCH : IN.KI); }
