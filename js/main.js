@@ -2,6 +2,9 @@
 import { createState, step } from './sim/fight.js';
 import { humanController, npcController, calmController, missionController } from './sim/controllers.js';
 import { createMission, GANG, STREETS } from './sim/mission.js';
+import { createWelt } from './sim/welt.js';
+import { TORE, STUFEN, cleanWelt, zusammen } from './data/welt.js';
+import { Schattentore, FIGUREN } from './ui/schattentore.js';
 import { View } from './render/view.js';
 import { Input } from './ui/input.js';
 import { Sound } from './ui/audio.js';
@@ -30,18 +33,18 @@ import { GymBots, BOT } from './net/gymbots.js';
 import { icon } from './ui/staerke.js';
 import { RATING, powerOf, crownsOf, nextCrown, wayText, talentStage, TALENTS } from './data/power.js';
 import { Session } from './net/rollback.js';
-import { Konto, extraOf } from './net/konto.js';
+import { Konto, extraOf, codeOf } from './net/konto.js';
 import { Social } from './ui/freunde.js';
 
 const $ = id => document.getElementById(id), STEP = 1 / 60;
 const TEST = new URLSearchParams(location.search).has('test'); // nur für automatische Tests: Zeit läuft nicht von allein
-Object.assign(FIGHTERS, GANG); // die Bande aus dem Straßenkampf, nicht auswählbar
+Object.assign(FIGHTERS, GANG, FIGUREN); // die Bande aus dem Straßenkampf, nicht auswählbar
 const COINS = { weak: 8, medium: 15, strong: 25, boss: 40, online: 25 };
 
 async function start() {
   await Promise.all(['900 italic 40px "Barlow Condensed"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f, 'Ä'))).catch(() => {});
   load(); const cfg = loadSettings(), view = new View($('scene')), input = new Input($('controls')), sound = new Sound(), replay = new Replay(), tips = new Tips(), talk = new Kommentar(), body = document.body.classList;
-  let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, seen = '', gym = null, shop = null, street = false;
+  let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, seen = '', gym = null, shop = null, street = false, welt = null, inWelt = false;
   const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name), sides = () => s.f.length > 2 ? ['Team Rot', 'Team Blau'] : names();
   const pitch = L => (L.sex === 'f' ? 215 : 128) * (1.12 - L.tall * .12 - L.broad * .1);
   function begin(state, me) { // gemeinsamer Anfang für alle Kampfarten
@@ -59,7 +62,7 @@ async function start() {
     view.setArena(a ? a.arena : coach ? 'gym' : cfg.arena); view.arena.audience(!coach); const me = humanController(input); controllers = coach ? [{ read: st => coach.me(st, me.read()) }, { read: st => coach.foe(st) }] : [me, npcController(a ? a.level : cfg.level, rnd())];
     begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, limit: !coach, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
   }
-  const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => street ? streetStart() : gym?.solo ? gymStart(true, !!gym.game) : newFight(); newFight();
+  const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => inWelt ? weltStart() : street ? streetStart() : gym?.solo ? gymStart(true, !!gym.game) : newFight(); newFight();
 
   const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2600); };
   function giveXp(k) { const f = FIGHTERS[cfg.p1.id], got = Math.round(xp * k); xp = 0; if (!f?.stats || !got) return null; const from = { level: f.level, xp: f.xp }, up = gainXp(f, got); store(); return { got, up, from, f }; }
@@ -75,10 +78,10 @@ async function start() {
   }
 
   function present(events) { // Ereignisse zeigen und hörbar machen
-    for (const e of events) { if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e, s); talk.event(e, s); sound.play(e.type === 'kodown' && s.q ? { ...e, small: !s.f[e.who].chief } : e); if (!net) reward(e); if (e.type === 'hit' && e.ko) slowmo = net || s.q ? 0 : .9; if (e.type === 'hit' && (e.to ?? 1 - e.who) === hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
+    for (const e of events) { if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e, s); welt?.event(e, s); talk.event(e, s); sound.play(e.type === 'kodown' && s.q ? { ...e, small: !s.f[e.who].chief } : e); if (!net) reward(e); if (e.type === 'hit' && e.ko) slowmo = net || s.q ? 0 : .9; if (e.type === 'hit' && (e.to ?? 1 - e.who) === hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
     if (s.match) replay.add(s);
   }
-  function tick() { prev = pos(); step(s, ...s.f.map((_, i) => controllers[i].read(s, i))); present(s.events); if (coach) coach.after(s, s.events); if (gym) gymStep(s.events); if (s.phase === 'done' && !ended) if (s.q) streetEnd(s.winner); else finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); }
+  function tick() { prev = pos(); step(s, ...s.f.map((_, i) => controllers[i].read(s, i))); present(s.events); if (s.q?.welt) welt.step(); if (coach) coach.after(s, s.events); if (gym) gymStep(s.events); if (s.phase === 'done' && !ended) if (s.q) streetEnd(s.winner); else finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); }
 
   // Einlauf: Namen einblenden, Bedienung ausblenden
   function intro(e) {
@@ -92,9 +95,9 @@ async function start() {
   function onlineStart(info) {
     const room = lobby.room, q = info.p, me = q.findIndex(p => p.id === room.me), n4 = q.length > 2; sound.unlock(); stage = -1; coach = null; view.low = false; if (gym) gymLeave(); view.low = false; body.remove('coached'); $('coach').hidden = true;
     q.forEach((p, i) => { FIGHTERS['on' + i] = { name: p.name, look: p.look, level: p.level }; }); view.setArena(info.opts.arena); view.arena.audience(true);
-    const who = i => ({ id: 'on' + i, el: q[i].el, weapon: q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats }), coop = !!info.coop, st = coop ? createMission({ team: q.map((_, i) => who(i)), seed: info.seed }) : createState({ p1: who(0), p2: who(1), ...(n4 ? { p3: who(2), p4: who(3) } : {}), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
+    const who = i => ({ id: 'on' + i, el: q[i].el, weapon: q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats }), coop = !!info.coop, st = info.welt ? createWelt({ team: q.map((p, i) => ({ ...who(i), xp: p.welt?.xp || 0, pkt: p.welt?.pkt })), welt: info.welt, seed: info.seed }) : coop ? createMission({ team: q.map((_, i) => who(i)), seed: info.seed }) : createState({ p1: who(0), p2: who(1), ...(n4 ? { p3: who(2), p4: who(3) } : {}), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
     const bots = room.isHost ? [...st.f.keys()].filter(i => !q[i] || q[i].bot) : []; // Computergegner rechnet der Gastgeber für alle
-    net = { p: info.p.slice(), ses: new Session(st, me, bots), npc: Object.fromEntries(bots.map(i => [i, coop ? missionController(rnd()) : npcController(info.opts.bots, rnd())])), level: info.opts.bots, fair: info.opts.fair, team: n4 || coop, coop, local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: st.f.map(() => 0), over: false }; begin(st, Math.max(0, me)); body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${coop ? 'Straßenkampf Moabit' : n4 ? 'Team Rot gegen Team Blau' : `${q[0].name} gegen ${q[1].name}`}` : ''; view.menu = null; setPlaying(true); document.activeElement?.blur();
+    net = { p: info.p.slice(), ses: new Session(st, me, bots), npc: Object.fromEntries(bots.map(i => [i, coop ? missionController(rnd()) : npcController(info.opts.bots, rnd())])), level: info.opts.bots, fair: info.opts.fair, team: n4 || coop, coop, local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: st.f.map(() => 0), over: false }; begin(st, Math.max(0, me)); if (info.welt) { view.setArena('stadt'); welt.begin(s); } body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${info.welt ? 'Offene Welt' : coop ? 'Straßenkampf Moabit' : n4 ? 'Team Rot gegen Team Blau' : `${q[0].name} gegen ${q[1].name}`}` : ''; view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   // ---- Box-Gym: freies Training (solo, auch mit Computer-Kämpfern) und Warteraum im Raum. Dort rechnet jeder nur sich selbst, Schläge tun nicht weh. ----
   const PARTNERS = [...FIXED, ...ARCADE.map(a => a.id)], person = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]) });
@@ -139,7 +142,14 @@ async function start() {
     const st = createMission({ team: [person(cfg.p1)], seed: rnd() }); controllers = st.f.map((_, i) => i ? missionController(rnd()) : humanController(input)); begin(st, 0); view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   function streetPlace(n) { view.setArena(STREETS[n].arena); view.arena.audience(false); view.fx.heal(); view.fx.clear(); view.home(); }
+  // ---- Offene Welt: allein oder im Raum mit Freunden, Regeln in sim/welt.js, Bildschirm in ui/schattentore.js ----
+  function weltStart() {
+    inWelt = true; street = false; net = null; coach = null; stage = -1; if (gym) gymLeave(); view.low = false; body.remove('coached', 'watching', 'waiting'); $('coach').hidden = true; view.setArena('stadt'); const me = person(cfg.p1), W = welt.welt();
+    const st = createWelt({ team: [{ ...me, xp: wallet.welt.xp, pkt: wallet.welt.pkt }], welt: W, seed: rnd() }); controllers = st.f.map((_, i) => i ? missionController(rnd()) : humanController(input)); begin(st, 0); welt.begin(s); view.menu = null; setPlaying(true); document.activeElement?.blur();
+  }
+  function weltEnd() { welt?.end(); inWelt = false; $('fade').style.opacity = 0; }
   function streetDraw() { // Straße wechseln, solange das Bild dunkel ist
+    if (s.q.welt) { const q = s.q, dark = q.phase === 'fade' ? Math.min(1, q.t / 24) : q.phase === 'start' ? Math.max(0, 1 - q.t / 30) : 0, a = q.tor < 0 ? 'stadt' : TORE[q.tor].arena, v = dark.toFixed(2); if (view.arenaId !== a) { view.setArena(a); view.arena.audience(false); view.fx.heal(); view.fx.clear(); view.home(); view.prime(); if (q.tor < 0) view.yaw = Math.PI; } if ($('fade').style.opacity !== v) $('fade').style.opacity = v; return; }
     const q = s.q, dark = q.phase === 'fade' ? Math.min(1, q.t / 24) : q.phase === 'start' ? Math.max(0, 1 - q.t / 30) : 0; if (view.arenaId !== STREETS[q.stage].arena) streetPlace(q.stage); const v = dark.toFixed(2); if ($('fade').style.opacity !== v) $('fade').style.opacity = v;
   }
   function streetEnd(winner) {
@@ -173,10 +183,10 @@ async function start() {
     view.guests(gymPlayers().filter(p => gym.others.has(p.id)).map(p => ({ id: p.id, key: JSON.stringify(p.look) + p.el, look: p.look, el: p.el, f: gym.others.get(p.id) })), dt);
     const names = new Map(gymPlayers().map(p => [p.id, p.name])); tags([...view.mates].map(([id, g]) => ({ x: g.x, y: g.y, z: g.z, text: names.get(id) || '', cls: '' })));
   }
-  const teamDraw = () => tags(s.f.flatMap((f, i) => i === view.me || f.out || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, text: (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + (FIGHTERS[f.id] || FIGHTERS.riko).name + (f.hp <= 0 ? ' braucht Hilfe!' : ''), cls: sideOf(s, i) ? 'b' : 'r' }]));
+  const teamDraw = () => tags(s.f.flatMap((f, i) => i === view.me || f.out || s.q?.welt && (i >= s.q.n && !f.wach || Math.hypot(f.x - s.f[Math.max(0, view.me)].x, f.z - s.f[Math.max(0, view.me)].z) > 22) || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, text: (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + (FIGHTERS[f.id] || FIGHTERS.riko).name + (s.q?.welt ? ' · ' + f.wl : '') + (f.hp <= 0 ? ' braucht Hilfe!' : ''), cls: sideOf(s, i) ? 'b' : 'r' }]).concat(s.q?.welt && s.q.tor < 0 && welt.tags || []));
   function onlineTick() {
     const N = net, S = N.ses, room = lobby.room; if (!room) return; prev = pos(); const watch = !S.own.size; let ev = S.tick(p => p === N.local ? controllers[0].read(s, p) : N.npc[p].read(S.s, p)); if (watch) for (let k = Math.min(3, Math.floor((S.safe - S.cur) / 20)); ev && k-- > 0;) ev.push(...(S.tick() || []));
-    s = S.s; if (ev) { N.stuck = 0; present(ev); } else N.stuck++; N.n++;
+    s = S.s; if (ev) { N.stuck = 0; present(ev); if (s.q?.welt) welt.step(); } else N.stuck++; N.n++;
     if (N.over) return; if (N.n % 2 === 0) for (const p of S.own) room.send(S.packet(p));
     const wait = !watch && N.stuck > 45; if (wait !== N.wait) { N.wait = wait; body.toggle('waiting', wait); if (wait) $('overtext').textContent = N.team ? 'Warte auf die anderen …' : 'Warte auf den anderen …'; }
     for (const p of S.others) N.seen[p]++; // Schritte ohne Nachricht
@@ -186,7 +196,7 @@ async function start() {
       for (const p of S.others) if (N.seen[p] > 900) { if (!N.team) toast('Verbindung verloren'); room.lost(p); if (!N.team) return; } // 15 Sekunden Stille
     } else if (N.local >= 0 && Math.min(...S.others.map(p => N.seen[p])) > 1500) { lobby.leave(); $('oinfo').textContent = 'Die Verbindung ist abgebrochen.'; menu.show('online'); }
   }
-  function onlineEnd(winner) { if (!net || net.over) return; net.over = true; body.remove('waiting'); if (s.q) streetEnd(winner); else finish(winner); }
+  function onlineEnd(winner) { if (!net || net.over) return; net.over = true; body.remove('waiting'); if (s.q?.welt) toLobby(); else if (s.q) streetEnd(winner); else finish(winner); }
 
   // ---- Ende eines Kampfs: K.o. in Zeitlupe, dann Ergebnis ----
   const TABLE = [['Treffer', 'hits'], ['Schaden', 'dmg'], ['Längste Kombo', 'best'], ['Perfekte Blocks', 'parry'], ['Griffe', 'grab'], ['Spezialtreffer', 'special'], ['Ki-Treffer', 'ki']];
@@ -229,17 +239,17 @@ async function start() {
   $('rko').onclick = () => watchKo(false); $('rclip').onclick = async () => { if (ended.file) { const r = await shareFile(ended.file); if (r === 'gespeichert') toast('Clip gespeichert'); } else watchKo(true); };
   $('rmenu').onclick = () => { count = null; stage = -1; if (net) { net = null; lobby.leave(); } restart(); menu.show('title'); };
   $('rnext').onclick = () => { count = null; if (net) { toLobby(); return; } if (ended.next >= ARCADE.length) { stage = -1; restart(); menu.show('arcade'); return; } const same = stage === ended.next; stage = ended.next; go(!same || stage >= 0 && ended.won); };
-  function toLobby() { net = null; body.remove('watching', 'waiting'); restart(); setPlaying(false); menu.show('lobby'); lobby.draw(); }
+  function toLobby() { if (welt?.live) weltEnd(); net = null; body.remove('watching', 'waiting'); restart(); setPlaying(false); menu.show('lobby'); lobby.draw(); }
   addEventListener('pointerdown', () => { if (film && !film.stop && film.t > .3) filmEnd(); });
 
-  const mood = () => film ? '' : !playing ? (document.hidden ? '' : 'menu') : s.phase !== 'done' && s.f.some(f => f.hp < f.maxHp * .3 && f.hp > 0) ? 'hot' : 'fight';
+  const mood = () => film ? '' : !playing ? (document.hidden ? '' : 'menu') : s.q?.welt && welt.ruhe > 5 ? 'menu' : s.phase !== 'done' && s.f.some(f => f.hp < f.maxHp * .3 && f.hp > 0) ? 'hot' : 'fight';
   function frame(dt) {
     tips.update(dt, playing && gym && !gym.game ? 'gym' : menu?.screen === 'lobby' ? 'raum' : ''); sound.beat(mood()); sound.crowd(playing || film ? view.mood || 0 : -1); if (film) { filmFrame(dt); return; } let speed = 1; if (playing && slowmo > 0) { slowmo -= dt; speed = .3; }
     if (count && menu?.screen === 'result') countStep(dt); const live = net && !net.over, run = playing || live;
     if (run) { input.yaw = view.yaw; input.flying = !!s.f[hud.me]?.flying; acc += Math.min(dt, .1) * speed; const N = net; while (acc >= STEP && !film && N === net && (!ended || net)) { acc -= STEP; if (net) { if (net.over) break; onlineTick(); } else tick(); } if (acc > STEP) acc = 0; if (playing) hud.update(s, dt); if (film) return; }
     if (run || view.menu) view.render(s, prev, Math.min(1, acc / STEP), dt, dt * speed);
     talk.update(dt, s, view, playing);
-    if (s.q && (playing || live)) streetDraw(); if (gym && playing) gymDraw(dt); else if (playing && s.f.length > 2) teamDraw(); if (playing) hud.mark(view.mark);
+    if (s.q && (playing || live)) streetDraw(); if (s.q?.welt && welt.live && playing) welt.draw(s, dt); if (gym && playing) gymDraw(dt); else if (playing && s.f.length > 2) teamDraw(); if (playing) hud.mark(view.mark);
   }
   const portrait = matchMedia('(orientation: portrait)');
   const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.25, (now - last) / 1000 || 0); last = now; if ((!portrait.matches || net) && !document.hidden) { frame(Math.min(dt, .1)); if (playing && !opt.eco) view.watch(dt); } };
@@ -270,23 +280,23 @@ async function start() {
   let queue = Promise.resolve();
   const setPlaying = on => { playing = on; if (on) menu.screen = ''; input.enabled = on; input.clear(); document.body.classList.toggle('playing', on); $('menu').hidden = on; };
   // Rangliste und Freunde. Nur für Tests: eigener Weiterleiter über ?weiterleiter=localhost:9002
-  const node = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URLSearchParams(location.search).get('weiterleiter') || ''), konto = new Konto({ ...(node ? { urls: [`ws://${node[0]}`], app: 'tm-test' } : {}), on: { change: () => { social?.draw(); minis?.draw(); }, ring: c => social?.invited(c), busy: () => playing } }); let social = null, minis = null;
+  const node = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URLSearchParams(location.search).get('weiterleiter') || ''), konto = new Konto({ ...(node ? { urls: [`ws://${node[0]}`], app: 'tm-test' } : {}), on: { welt: o => { if (o) { const w = wallet.welt, neu = Object.values(w.pkt).some(Boolean) ? w.pkt : o.pkt; wallet.welt = cleanWelt({ xp: Math.max(w.xp, o.xp), licht: Math.max(w.licht, o.licht), stufe: Math.max(w.stufe, o.stufe), siege: Math.max(w.siege, o.siege), zu: zusammen(w, [o]).zu, pkt: neu }); store(); } else if (wallet.welt.xp) welt?.eintragen(); }, change: () => { social?.draw(); minis?.draw(); welt?.redraw(); }, ring: c => social?.invited(c), busy: () => playing } }); let social = null, minis = null;
   let menu = null; menu = new Menu(cfg, {
     portrait: look => (queue = queue.then(() => view.portrait(look), () => view.portrait(look))),
     ready() { lobby.picked = true; lobby.room.setMe(mine()); lobby.room.setReady(true); gymStart(); }, lesson(i) { drill(LESSONS, i, true); }, drill(i) { drill(DRILLS, i, false); },
     gym: { go() { sound.unlock(); wide(); gymStart(!lobby.active); }, friends() { if (gym) gymLeave(); restart(); menu.show('online'); }, back() { if (gym && !gym.solo) gymStart(false); else menu.show(gym ? 'pause' : 'training'); }, who: n => crewIds(n), room: () => !!lobby?.active, crew: () => !lobby?.active ? null : lobby.room.isHost ? lobby.room.opts.crew : -1, setCrew: n => lobby.room.setOpts({ crew: n }) },
     look(part) { if (part === 'weapon' || part === 'sex' || part === 'stats') restart(); if (view.menu) { view.menu.pose = part === 'pose'; view.menu.aura = part === 'aura'; } },
-    change() { stage = -1; street = false; restart(); sound.play({ type: 'ui' }); },
+    change() { stage = -1; street = false; if (inWelt) weltEnd(); restart(); sound.play({ type: 'ui' }); },
     zoom: k => zoom(k),
     option(k) { applyOpts(); if (k !== 'music' && k !== 'voice') sound.play({ type: 'ui' }); if (k === 'voice' && opt.voice) sound.shout(140, 'big'); },
     arcade(n) { stage = n; coach = null; go(true); },
     toast: t => toast(t),
     konto: o => o ? konto.adopt(o) : konto.export(),
     show(screen) {
-      social?.show(screen); minis?.show(screen); if (menu && menu.screen !== screen) return; // ohne Konto erst zum Mitmachen
+      social?.show(screen); minis?.show(screen); welt?.show(screen); if (menu && menu.screen !== screen) return; // ohne Konto erst zum Mitmachen
       $('update').hidden = !['start', 'title', 'pause'].includes(screen); if (!$('update').hidden) checkUpdate();
       if (screen !== 'pause') { const old = view.menu; view.menu = ['fighter', 'edit', 'shop', 'kraft'].includes(screen) ? { mode: 'p1', off: 1.05, ...(old?.mode === 'p1' && !old.pose ? { turn: old.turn, zoom: old.zoom, c: old.c } : {}) } : screen === 'npc' ? { mode: 'p2', off: 1.05 }  : screen === 'place' ? { mode: 'title' } : ['moves', 'options'].includes(screen) ? view.menu : screen === 'result' ? view.menu : { mode: 'title' }; }
-      if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { $('again').hidden = !!net; $('plevel').hidden = !gym?.solo || !!gym.game; $('quit').textContent = net ? (net.local < 0 ? 'Raum verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : gym?.game ? 'Beenden' : gym ? 'Training beenden' : street ? 'Straßenkampf beenden' : 'Kampf beenden'; }
+      if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { $('again').hidden = !!net || !!s.q?.welt; $('pwelt').hidden = !welt?.live; $('plevel').hidden = !gym?.solo || !!gym.game; $('quit').textContent = net ? (net.local < 0 ? 'Raum verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : gym?.game ? 'Beenden' : gym ? 'Training beenden' : welt?.live ? 'Welt verlassen' : street ? 'Straßenkampf beenden' : 'Kampf beenden'; }
       $('zoom').hidden = !['fighter', 'edit', 'shop', 'kraft'].includes(screen); if (screen === 'fighter') zoom('ganz'); shop?.screen(screen);
       if (!['moves', 'options'].includes(screen) && menu) menu.from = screen;
     },
@@ -301,9 +311,9 @@ async function start() {
   shop = new Shop({ cfg, view, sound, zoom, portrait: look => (queue = queue.then(() => view.portrait(look), () => view.portrait(look))), state: () => s, edit: slot => menu.edit(slot), worn(slot) { menu.pics[slot] = null; } });
   $('cdemo').onclick = () => coach?.show(s); $('cnext').onclick = () => coach?.next();
   const wide = () => { if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); };
-  function go(show) { street = false; sound.unlock(); wide(); newFight(show); view.menu = null; setPlaying(true); document.activeElement?.blur(); }
+  function go(show) { street = false; if (inWelt) weltEnd(); sound.unlock(); wide(); newFight(show); view.menu = null; setPlaying(true); document.activeElement?.blur(); }
   const applyOpts = () => { view.shakeOn = opt.shake; view.setBlood(opt.blood); view.setEco(opt.eco); view.setCrew(opt.crew); document.documentElement.style.setProperty('--k', opt.size); }; applyOpts();
-  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, typ: FIXED.includes(cfg.p1.id) ? cfg.p1.id : undefined, hurt: f.hurt, level: f.level || 1, pts: konto.me?.pts }; };
+  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, typ: FIXED.includes(cfg.p1.id) ? cfg.p1.id : undefined, hurt: f.hurt, level: f.level || 1, pts: konto.me?.pts, welt: wallet.welt, wid: konto.code?.slice(0, 4) }; };
   // Figur im Menü: wischen dreht, zwei Finger oder Mausrad zoomen, Knöpfe springen zu Gesicht, Körper, Beinen
   const fingers = new Map(); let span = 0; const M = $('menu');
   M.addEventListener('pointerdown', e => { if (e.target === M && view.menu && view.menu.mode !== 'title') { fingers.set(e.pointerId, e); M.setPointerCapture(e.pointerId); span = 0; } });
@@ -311,20 +321,22 @@ async function start() {
   for (const t of ['pointerup', 'pointercancel']) M.addEventListener(t, e => { fingers.delete(e.pointerId); span = 0; });
   M.addEventListener('wheel', e => { if (view.menu && view.menu.mode !== 'title' && e.target === M) view.menu.pinch = Math.max(.45, Math.min(1.6, (view.menu.pinch || 1) * (1 + Math.sign(e.deltaY) * .08))); }, { passive: true });
   document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => zoom(b.dataset.zoom); });
-  lobby = new Lobby({ rules: h => menu.rules(h, 'lobby'), version: $('ver').textContent, me: mine, toast, ready: () => { lobby.room.setReady(true); gymStart(); }, gym: gymPlaces, hit: gymHit, bot: (id, h) => gym?.bots?.shove(id, h), drawn: gymText, joined: () => { menu.ctx = 'lobby'; menu.show('fighter'); }, show: x => { if (!playing) menu.show(x); }, match: onlineStart, result: onlineEnd,
+  lobby = new Lobby({ rules: h => menu.rules(h, 'lobby'), version: $('ver').textContent, me: mine, toast, ready: () => { lobby.room.setReady(true); gymStart(); }, gym: gymPlaces, hit: gymHit, bot: (id, h) => gym?.bots?.shove(id, h), drawn: gymText, joined: () => { menu.ctx = 'lobby'; menu.show('fighter'); }, show: x => { if (!playing) menu.show(x); }, match: onlineStart, world: p => { const W = welt.welt(); for (const q of p) if (q.welt) { W.stufe = Math.max(W.stufe, q.welt.stufe); if (q.id !== lobby.room.me && !(q.wid && konto.welten().some(o => codeOf(o.pub).startsWith(q.wid)))) W.licht += q.welt.licht; } return W; }, result: onlineEnd,
     input(p, m) { if (net && !net.over) { net.seen[p] = 0; net.ses.onPacket(p, m); } }, feed(f, L) { if (net) { net.seen.fill(0); L.forEach((l, p) => net.ses.receive(p, f, l)); } },
     adopt(p) { if (net && !net.over) { net.npc[p] = net.coop ? missionController(rnd()) : npcController(net.level, rnd()); net.ses.adopt(p); } }, out() { if (net && !net.over) { toLobby(); toast('Der Computer spielt für dich weiter'); } },
     forfeit(w) { toast(net?.coop ? 'Der Gastgeber hat beendet' : net && net.local >= 0 && teamOf(net.local) === w ? (net.team ? 'Das andere Team gibt auf. Ihr gewinnt!' : 'Der andere ist weg. Du gewinnst!') : net && net.local >= 0 ? 'Aufgegeben' : 'Der Kampf wurde abgebrochen'); if (net && !net.over) s.f.forEach((f, i) => { if (teamOf(i) === w) f.wins = Math.max(s.need, f.wins); }); },
-    closed() { const was = net || gym; net = null; if (gym) gymLeave(); body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
+    closed() { const was = net || gym; if (welt?.live) weltEnd(); net = null; if (gym) gymLeave(); body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
   social = new Social({ konto, show: x => menu.show(x), toast, name: () => FIGHTERS[cfg.p1.id].name, room: () => lobby.room?.code, join: code => { menu.show('online'); lobby.go(code); }, free: () => !playing && !film && !lobby.active && !lobby.busy, sound: () => sound.play({ type: 'level' }) }); if (!TEST || node) konto.connect();
   minis = new Minis({ konto, street() { sound.unlock(); wide(); streetStart(); }, room() { toLobby(); }, friends() { lobby.want = 'street'; if (lobby.active) { lobby.wish(); menu.show('lobby'); } else { $('oinfo').textContent = 'Öffne einen Raum und schick deinen Freunden den Link. Bis zu vier spielen zusammen.'; menu.show('online'); } }, start() { sound.unlock(); wide(); gymStart(true, true); }, join() { social.want = 'sack'; social.rename = false; $('jname').value = FIGHTERS[cfg.p1.id].name; menu.show('mitmachen'); } });
+  welt = new Schattentore({ konto, view, sound, hud, toast, state: () => s, me: () => net ? net.local : 0, online: () => !!net, name: () => konto.me?.name || FIGHTERS[cfg.p1.id].name, fighter: () => ({ look: FIGHTERS[cfg.p1.id].look, el: cfg.p1.el }), start() { sound.unlock(); wide(); weltStart(); }, weiter: () => resume(),
+    friends() { lobby.want = 'welt'; if (lobby.active) { lobby.wish(); menu.show('lobby'); } else { $('oinfo').textContent = 'Öffne einen Raum und schick deinen Freunden den Link. Bis zu vier gehen zusammen in die Welt.'; menu.show('online'); } }, join() { social.want = 'welt'; social.rename = false; $('jname').value = FIGHTERS[cfg.p1.id].name; menu.show('mitmachen'); } });
   view.onSmash = () => sound.play({ type: 'crate' }); view.onNature = k => { if (playing) { naturTon(sound, k); if (opt.crew && view.crew?.live) talk.nature(k); } }; menu.show('start');
   $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
   $('gshare').onclick = () => { $('gshare').blur(); lobby.share(); }; $('gstart').onclick = () => { $('gstart').blur(); lobby.room?.start(); };
   function pause() { if (!playing) return; if (gym && !gym.solo) { gymOut(); return; } setPlaying(false); view.menu = null; menu.screen = ''; menu.show('pause'); }
   function resume() { view.menu = null; setPlaying(true); document.activeElement?.blur(); }
 
-  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { if (net) { if (net.local < 0) { lobby.leave(); menu.show('online'); } else lobby.room.quit(); return; } const to = stage >= 0 ? 'arcade' : coach ? coach.auto ? 'tutorial' : 'training' : gym?.game ? 'sack' : gym ? 'training' : street ? 'strasse' : 'title'; stage = -1; street = false; $('fade').style.opacity = 0; coach?.end(); coach = null; if (gym) gymLeave(); restart(); menu.show(to); };
+  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { if (net) { if (net.local < 0) { lobby.leave(); menu.show('online'); } else lobby.room.quit(); return; } const to = stage >= 0 ? 'arcade' : coach ? coach.auto ? 'tutorial' : 'training' : gym?.game ? 'sack' : gym ? 'training' : inWelt ? 'welt' : street ? 'strasse' : 'title'; stage = -1; street = false; if (inWelt) weltEnd(); $('fade').style.opacity = 0; coach?.end(); coach = null; if (gym) gymLeave(); restart(); menu.show(to); };
   $('plevel').onclick = () => menu.show('gym'); $('gset').onclick = () => { $('gset').blur(); setPlaying(false); view.menu = null; menu.screen = ''; menu.show('gym'); };
   $('pause').onclick = pause; $('resume').onclick = resume; $('reset').onclick = () => { restart(); $('reset').blur(); };
   $('movesback').onclick = $('optsback').onclick = () => menu.show(menu.from || 'title');
@@ -335,13 +347,13 @@ async function start() {
   addEventListener('keydown', e => { if (e.code === 'Escape') { if (playing) pause(); else if (menu.screen === 'pause') resume(); } else if (e.code === 'KeyR' && playing && !s.match && !s.q && !e.ctrlKey && !e.metaKey) restart(); });
   addEventListener('pointerdown', () => sound.unlock());
   for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault());
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) konto.wake(); if (document.hidden && !net) { pause(); ritoGrow(true); } if (document.hidden) { sound.beat(''); sound.crowd(-1); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) konto.wake(); if (document.hidden) welt?.live && welt.save(true); if (document.hidden && !net) { pause(); ritoGrow(true); } if (document.hidden) { sound.beat(''); sound.crowd(-1); } });
 
   const invite = () => { const m = /#raum=([\w]{6})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (lobby.active) return; if (playing) pause(); menu.show('online'); $('ocode').value = m[1].toUpperCase(); $('oinfo').textContent = 'Du bist eingeladen. Wähle deinen Kämpfer und tippe auf Beitreten.'; };
   const befriend = () => { const m = /#freund=([\w]{8})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (lobby.active) return; if (playing) pause(); social.add = m[1].toUpperCase(); menu.show('freunde'); };
   addEventListener('hashchange', invite); invite(); addEventListener('hashchange', befriend); befriend();
   if (/#profil=/.test(location.hash)) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); menu.show('profile'); menu.restore(code); }
   hud.warm(() => s); frame(0); if (TEST) await view.loading; document.body.classList.add('ready'); Promise.resolve(view.loading).then(() => setTimeout(() => view.setCrew(opt.crew), 500));
-  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, talk, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, start: gymStart, street: streetStart, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
+  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, talk, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, start: gymStart, street: streetStart, welt, weltStart, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
 }
 start().catch(err => { console.error(err); $('error').hidden = false; });

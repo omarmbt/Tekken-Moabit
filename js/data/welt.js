@@ -16,7 +16,7 @@ export const SPAETI = { x: -16, z: -3.1 }, LAGER = { x: -16, z: 1.2, r: 7 }, ANF
 export const DINGE = [
   { x0: -18.6, x1: -13.4, z0: -5.9, z1: -4.1, art: 'spaeti' },
   { x0: -56.5, x1: -50.5, z0: -30.4, z1: -28, art: 'container', farbe: '#2f6f8f' }, { x0: -45.5, x1: -39.5, z0: -30.4, z1: -28, art: 'container', farbe: '#8f3f2f' }, { x0: -57, x1: -54.6, z0: -25, z1: -19.4, art: 'container', farbe: '#5a6a3a' },
-  { x0: 7, x1: 13, z0: 28.4, z1: 30.8, art: 'container', farbe: '#c9921f' }, { x0: 22, x1: 25, z0: 28, z1: 31, art: 'bagger' },
+  { x0: 7, x1: 13, z0: 28.4, z1: 30.8, art: 'container', farbe: '#c9921f' }, { x0: 22, x1: 25, z0: 28, z1: 31, art: 'bagger' }, { x0: 6.4, x1: 7.6, z0: 18.9, z1: 20.1, art: 'kran' },
   ...[[-20, -8.2, '#3f7c8f'], [12, -8.2, '#a13f5b'], [44, -8.2, '#e0a02f'], [-50, 8.2, '#5b6fd6'], [20, 8.2, '#3f9c8f'], [50, 8.2, '#7a7f8c'], [-46, 33.2, '#a13f5b'], [-12, 33.2, '#e0a02f'], [16, -33.2, '#5b6fd6'], [48, -33.2, '#2f8f5a']].map(([x, z, farbe]) => ({ x0: x - 1.8, x1: x + 1.8, z0: z - .8, z1: z + .8, art: 'auto', farbe })),
 ];
 

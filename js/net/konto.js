@@ -6,6 +6,9 @@ import { RELAYS, newKey, keyFrom, secretOf, toHex, isKey, verify, shared, eventI
 import { cleanName } from '../data/profile.js';
 import { powerOf, BASE } from '../data/power.js';
 import { cleanSack } from '../sim/sandsack.js';
+import { cleanWelt } from '../data/welt.js';
+import { cleanLook } from '../data/looks.js';
+import { ELEMENTS } from '../data/elements.js';
 
 const KIND = 30078, START = 1000, MAX = 4000, FRIENDS = 60, RING = 600; // KIND: Einträge, von denen immer nur der neueste zählt. RING: so lange gilt eine Einladung (Sekunden)
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', enc = new TextEncoder(), dec = new TextDecoder();
@@ -38,7 +41,7 @@ export class Pool {
   sub(id, filter) { const same = JSON.stringify(this.subs.get(id)) === JSON.stringify(filter); if (same) return; this.subs.set(id, filter); for (const n of this.nodes) { n.done.delete(id); this.tell(n, ['REQ', id, filter]); } }
   unsub(id) { if (this.subs.delete(id)) for (const n of this.nodes) this.tell(n, ['CLOSE', id]); }
   finished(id) { const L = this.nodes.filter(n => n.ok); return L.length > 0 && L.every(n => n.done.has(id)); }
-  publish(e) { this.out.set(e.tags.find(t => t[0] === 'd')[1], e); for (const n of this.nodes) this.tell(n, ['EVENT', e]); }
+  publish(e) { this.out.set(e.pubkey + e.tags.find(t => t[0] === 'd')[1], e); for (const n of this.nodes) this.tell(n, ['EVENT', e]); }
   saved(id) { return this.nodes.some(n => n.got.has(id)); }
   wake() { for (const n of this.nodes) if (!n.ok || n.ws.readyState > 1) { const w = n.ws; n.ws = null; n.ok = false; n.wait = 1000; try { w?.close(); } catch { /* egal */ } this.open(n); } }
   close() { this.closed = true; for (const n of this.nodes) try { n.ws?.close(); } catch { /* egal */ } }
@@ -53,7 +56,7 @@ export function cleanAccount(o) {
 
 export class Konto {
   // on: change(), ring({ name, code, pub }), busy() -> true, solange gekämpft wird. app trennt Testdaten vom echten Spiel.
-  constructor({ on = {}, urls = RELAYS, app = 'tekken-moabit', box = globalThis.localStorage, version = '' } = {}) { Object.assign(this, { on, urls, app, box, version, me: null, cards: new Map(), theirs: new Map(), rung: new Map(), queue: [], known: new Set(), secrets: new Map() }); let o = null; try { o = cleanAccount(JSON.parse(box.getItem('konto'))); } catch { /* privat */ } if (o) this.use(o); }
+  constructor({ on = {}, urls = RELAYS, app = 'tekken-moabit', box = globalThis.localStorage, version = '' } = {}) { Object.assign(this, { on, urls, app, box, version, me: null, cards: new Map(), theirs: new Map(), rung: new Map(), queue: [], worlds: new Map(), known: new Set(), secrets: new Map() }); let o = null; try { o = cleanAccount(JSON.parse(box.getItem('konto'))); } catch { /* privat */ } if (o) this.use(o); }
   use(o) { this.me = o; this.key = keyFrom(o.d); this.pub = toHex(this.key.pub); this.code = codeOf(this.pub); }
   store() { try { this.box.setItem('konto', JSON.stringify(this.me)); } catch { /* privat */ } }
   get active() { return !!this.me; }
@@ -68,11 +71,11 @@ export class Konto {
 
   // ---- Leitung ----
   connect() {
-    if (!this.me || this.pool) return; const t = this.app; this.pool = new Pool(this.urls, e => this.push(e), () => { this.changed(); this.heal(); }); this.healed = false; this.found = new Set();
+    if (!this.me || this.pool) return; const t = this.app; this.pool = new Pool(this.urls, e => this.push(e), () => { this.changed(); this.heal(); }); this.healed = false; this.found = new Set(); this.alt = []; this.buch = new Set(); this.weltLoad();
     this.pool.sub('ich', { kinds: [KIND], authors: [this.pub], limit: 200 }); this.pool.sub('post', { kinds: [KIND], '#p': [this.pub], '#t': [t + '-freund', t + '-ruf'], limit: 200 }); this.watchFriends();
   }
-  watchFriends() { const L = this.friends().map(f => f.pub).sort(); if (!this.pool) return; if (L.length) this.pool.sub('karten', { kinds: [KIND], authors: L, '#t': [this.app + '-rang'], limit: L.length }); else this.pool.unsub('karten'); }
-  close() { this.pool?.close(); this.pool = null; this.cards.clear(); this.theirs.clear(); this.known.clear(); this.queue = []; }
+  watchFriends() { const L = this.friends().map(f => f.pub).sort(); if (!this.pool) return; if (L.length) this.pool.sub('karten', { kinds: [KIND], authors: L, '#t': [this.app + '-rang'], limit: L.length }); else this.pool.unsub('karten'); if (L.length) this.pool.sub('welten', { kinds: [KIND], authors: L, '#t': [this.app + '-welt'], limit: L.length }); else this.pool.unsub('welten'); }
+  close() { this.pool?.close(); this.pool = null; this.cards.clear(); this.worlds.clear(); this.theirs.clear(); this.known.clear(); this.queue = []; }
   wake() { this.pool?.wake(); }
 
   // Eingang: erst grob prüfen, dann die Unterschrift. Während eines Kampfs wartet die Prüfung, damit nichts ruckelt.
@@ -89,7 +92,8 @@ export class Konto {
     if (what === 'karte') {
       const o = JSON.parse(e.content), c = { pub: from, at: e.created_at, name: cleanName(o.n) || 'GAST', pts: cleanPoints(o.p), won: int(o.w, 0, 1e6), lost: int(o.l, 0, 1e6), sack: cleanSack(o.b) };
       if (mine) { this.found.add('karte'); if (c.at > this.me.at) { Object.assign(this.me, { name: c.name, pts: c.pts, won: c.won, lost: c.lost, sack: Math.max(c.sack, this.me.sack || 0), at: c.at }); this.store(); } } else if (!(this.cards.get(from)?.at >= c.at)) this.cards.set(from, c);
-    } else if (what === 'freund') {
+    } else if (what === 'welt') this.weltTake(e, mine);
+    else if (what === 'freund') {
       const o = JSON.parse(e.content), s = ['yes', 'no', 'x'].includes(o.s) ? o.s : 'no';
       if (mine) { this.found.add(to); if (isKey(to) && !(this.me.rel[to]?.at >= e.created_at)) { this.me.rel[to] = { s, at: e.created_at, name: cleanName(o.f) }; this.store(); this.watchFriends(); } }
       else if (to === this.pub && !(this.theirs.get(from)?.at >= e.created_at)) { this.theirs.set(from, { s, at: e.created_at, name: cleanName(o.n) || 'GAST' }); const r = this.me.rel[from]; if (s === 'no' && r?.s === 'yes' && e.created_at > r.at) this.relate(from, 'x', r.name); this.watchFriends(); } // der andere hat die Freundschaft beendet
@@ -104,7 +108,20 @@ export class Konto {
   card() { const m = this.me; m.at = Math.max(now(), m.at + 1); this.store(); this.changed(); return this.send([['d', this.app + ':karte'], ['t', this.app + '-rang'], ['t', this.app + '-' + this.code]], JSON.stringify({ n: m.name, p: m.pts, w: m.won, l: m.lost, b: m.sack || 0 }), m.at); }
   relate(pub, s, name = '') { const r = this.me.rel[pub] = { s, at: Math.max(now(), (this.me.rel[pub]?.at || 0) + 1, (this.theirs.get(pub)?.at || 0) + 1), name: cleanName(name) || this.nameOf(pub) }; this.store(); this.watchFriends(); this.changed(); return this.send([['d', this.app + ':freund:' + pub], ['p', pub], ['t', this.app + '-freund']], JSON.stringify({ s, n: this.me.name, f: r.name }), r.at); }
   // Weiterleiter dürfen alte Einträge vergessen. Was beim Start dort fehlt, wird einmal neu geschickt.
-  heal() { if (this.healed || !this.me || !this.pool?.finished('ich') || this.queue.length || this.working) return; this.healed = true; if (!this.found.has('karte')) this.card(); for (const [p, r] of Object.entries(this.me.rel)) if (r.s === 'yes' && !this.found.has(p)) this.relate(p, 'yes', r.name); }
+  heal() { if (this.healed || !this.me || !this.pool?.finished('ich') || this.queue.length || this.working) return; this.healed = true; if (!this.found.has('karte')) this.card(); if (!this.found.has('welt')) this.on.welt?.(null); for (const w of this.worlds.values()) if (this.alt.includes(w.roh.id) && this.weltFreund(w.pub)) this.pool.publish(w.roh); for (const [p, r] of Object.entries(this.me.rel)) if (r.s === 'yes' && !this.found.has(p)) this.relate(p, 'yes', r.name); }
+
+  // ---- Schattentore: das gemeinsame Buch der Welt. Jeder schreibt nur seinen eigenen Eintrag, daraus rechnet jedes Gerät dieselbe Welt aus (zusammen in data/welt.js). ----
+  // Die unterschriebenen Einträge der Freunde merkt sich das Gerät und reicht sie nach, falls die Weiterleiter sie vergessen haben. So hält jeder die Welt der anderen mit am Leben.
+  welt(w, look, el) { if (!this.me) return null; this.weltAt = Math.max(now(), (this.weltAt || 0) + 1); return this.send([['d', this.app + ':welt'], ['t', this.app + '-welt']], JSON.stringify({ n: this.me.name, x: w.xp, l: w.licht, s: w.stufe, z: w.zu, p: w.pkt, k: w.siege, a: look, e: el }), this.weltAt); }
+  weltTake(e, mine) {
+    const o = JSON.parse(e.content), w = cleanWelt({ xp: o.x, licht: o.l, stufe: o.s, zu: o.z, pkt: o.p, siege: o.k }); if (mine) { this.found.add('welt'); this.weltAt = Math.max(this.weltAt || 0, e.created_at); this.on.welt?.(w); return; } // von meinem anderen Gerät
+    if (this.worlds.get(e.pubkey)?.at >= e.created_at) return; this.worlds.set(e.pubkey, { ...w, at: e.created_at, pub: e.pubkey, name: cleanName(o.n) || 'GAST', look: cleanLook(o.a), el: ELEMENTS[o.e] ? o.e : 'fire', roh: e }); clearTimeout(this.weltT); this.weltT = setTimeout(() => this.weltKeep(), 1500);
+  }
+  weltKeep() { try { this.box.setItem('weltbuch', JSON.stringify(this.welten().slice(0, FRIENDS).map(w => w.roh))); } catch { /* voll oder privat */ } }
+  weltLoad() { try { for (const e of JSON.parse(this.box.getItem('weltbuch')) || []) if (isKey(e?.pubkey) && this.me.rel[e.pubkey]?.s === 'yes') { this.alt.push(e.id); this.buch.add(e.pubkey); this.push(e); } } catch { /* leer */ } }
+  // Aus dem eigenen Buch zählt ein Freund auch dann, wenn gerade keine Verbindung besteht
+  weltFreund(pub) { return this.isFriend(pub) || this.buch.has(pub) && this.me.rel[pub]?.s === 'yes' && !this.theirs.has(pub); }
+  welten() { return this.me ? [...this.worlds.values()].filter(w => this.weltFreund(w.pub)).sort((a, b) => b.xp - a.xp || (a.pub < b.pub ? -1 : 1)) : []; }
 
   // ---- Freunde ----
   nameOf(pub) { return this.cards.get(pub)?.name || this.theirs.get(pub)?.name || this.me.rel[pub]?.name || 'GAST'; }

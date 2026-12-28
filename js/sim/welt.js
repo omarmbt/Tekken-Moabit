@@ -40,9 +40,11 @@ function hinein(s, t) { // durch ein Tor
 }
 // Einen Schatten auf Platz i stellen
 function stell(s, i, id, lv, x, z, chef) {
-  const q = s.q, T = SCHATTEN[id], viele = chef ? 1 + (q.n - 1) * .6 : SCALE[q.n - 1], g = newFighter({ id, el: T.el, weapon: T.waffe, bulk: T.hp * (1 + .07 * lv) * viele }, 1, 2, [x, z]);
+  const q = s.q, T = SCHATTEN[id], viele = chef ? 1 + (q.n - 1) * .75 : SCALE[q.n - 1] * (q.n > 1 ? 1.25 : 1), g = newFighter({ id, el: T.el, weapon: T.waffe, bulk: T.hp * (1 + .07 * lv) * viele }, 1, 2, [x, z]);
   Object.assign(s.f[i], g, { mDmg: T.dmg * (1 + .05 * lv), raged: !chef, out: false, chief: !!chef, tg: 0, help: 0, wl: lv, ai: T.level, wach: q.tor >= 0, tot: false, safe: LOCK.rise }); if (q.tor < 0) raus(s.f[i]); s.events.push({ type: 'arrive', who: i, boss: !!chef });
 }
+// Ist ein wacher Schatten in der Nähe von Platz i? Davon hängen Kamera, Sprint und Heilung ab
+export const wachNah = (s, i, r) => s.f.some((f, k) => k >= s.q.n && !f.out && f.hp > 0 && f.wach && distance(f, s.f[i]) < r);
 const frei = s => s.f.findIndex((f, i) => i >= s.q.n && f.out);
 // Nächste Stufe der Geschichte. Schon Erreichtes (Licht) zählt sofort.
 function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; s.events.push({ type: 'stufe', n: q.stufe }); }
@@ -85,7 +87,7 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && !s.f[i].tot) lohn(s, i);
   aufheben(s, team); hilfe(s, team); if (q.phase !== 'fight') return;
   if (q.tor >= 0) { imTor(s); return; }
-  streifen(s, team); const ruhe = i => !s.f.some((f, k) => k >= q.n && !f.out && f.hp > 0 && f.wach && distance(f, s.f[i]) < 11);
+  streifen(s, team); const ruhe = i => !wachNah(s, i, 11);
   team.forEach((f, i) => {
     const still = ruhe(i); f.sprint = still && f.state === 'run' && f.sf > 24 ? WELT.sprint : 1; if (f.hp <= 0 || !still) return;
     const heim = distance(f, LAGER) < LAGER.r; if (f.hp < f.maxHp && s.frame % 6 === 0) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * (heim ? .02 : .003)));

@@ -89,6 +89,15 @@ import { FLOOR, GROUND } from './crater.js';
 import { ORTE, feld } from './orte.js';
 import { NATUR } from './natur.js';
 import { fuse } from './form.js';
+import { buildStadt } from './stadt.js';
+// Kleinkram für Straßen, auch für die offene Welt (stadt.js)
+export const car = (add, x, z, col) => {
+  add(blob(3.5, .62, 1.45, .4, 18), col, [x, .36, z]); add(blob(1.95, .72, 1.25, .5, 16), '#1d2340', [x - .12, .86, z]); add(blob(1.7, .14, 1.2, .5, 14), col, [x - .12, 1.18, z]); add(box(.09, .5, 1.27), col, [x - .1, .92, z]);
+  for (const wx of [-1.08, 1.08]) { add(cyl(.33, .33, 1.5, 16), '#1b1726', [x + wx, .16, z], [90, 0, 0]); add(cyl(.17, .17, 1.53, 10), '#c9c3cf', [x + wx, .16, z], [90, 0, 0]); }
+  add(blob(.12, .16, .3, .7, 8), '#fff3c4', [x + 1.7, .44, z + .45]); add(blob(.1, .14, .3, .7, 8), '#ff4b3e', [x - 1.7, .44, z + .45]); add(box(.3, .035, .03), '#e8e0e8', [x + .1, .5, z + .73]);
+};
+export const tree = (add, x, z, k = 1) => { add(limb(.09, .15, 4.2), '#4a3040', [x, 4.2, z]); for (let i = 0; i < 9; i++) add(blob(1.6 * k, 1.2 * k, 1.5 * k, .9, 9), pick(['#c4572f', '#d9792e', '#b0413a']), [x + (rnd() - .5) * 2, 4.8 + rnd() * 1.5, z + (rnd() - .5) * 1.4]); };
+export const bins = (add, x, z) => [['#e6b51e', 0], ['#2f6fb0', .75], ['#4a4458', 1.5]].forEach(([c, d]) => { add(box(.62, .95, .62), c, [x + d, .5, z]); add(box(.68, .1, .7), '#2a2438', [x + d, 1.02, z], [4, 0, 0]); });
 export const CAGE = { x: 10.1, z: 7.5 };       // Zaun
 const STREET = { x: 21, z: 18.5 };            // Häuserfronten
 
@@ -113,6 +122,7 @@ export function buildLights(scene) {
 }
 
 export function buildArena(world, id, lights) {
+  if (id === 'stadt') return buildStadt(world, lights); // offene Welt
   const scene = new THREE.Group(); world.add(scene); seed = 21; const city = id === 'platz', wild = NATUR[id], { sun, rim } = lights;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 32, 16, 0, Math.PI * 2, 0, Math.PI * .6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvasTexture(1024, 512, (c, W, H) => {
     const g = c.createLinearGradient(0, 0, 0, H); (SKY[id] || [[0, '#151823'], [1, '#2a2f3f']]).forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); if (wild) { wild.sky(c, W, H); return; }
@@ -180,21 +190,14 @@ export function buildArena(world, id, lights) {
     for (const [list, to] of [[P, g], [N, near]]) if (list.length) { const m = merge(list); const o = new THREE.Mesh(m, toon()); o.receiveShadow = false; to.add(o); }
     sides.push({ near, nx: Math.sin(rot), nz: Math.cos(rot), dist, fence, shake: 0 });
   }
-  const car = (add, x, z, col) => {
-    add(blob(3.5, .62, 1.45, .4, 18), col, [x, .36, z]); add(blob(1.95, .72, 1.25, .5, 16), '#1d2340', [x - .12, .86, z]); add(blob(1.7, .14, 1.2, .5, 14), col, [x - .12, 1.18, z]); add(box(.09, .5, 1.27), col, [x - .1, .92, z]);
-    for (const wx of [-1.08, 1.08]) { add(cyl(.33, .33, 1.5, 16), '#1b1726', [x + wx, .16, z], [90, 0, 0]); add(cyl(.17, .17, 1.53, 10), '#c9c3cf', [x + wx, .16, z], [90, 0, 0]); }
-    add(blob(.12, .16, .3, .7, 8), '#fff3c4', [x + 1.7, .44, z + .45]); add(blob(.1, .14, .3, .7, 8), '#ff4b3e', [x - 1.7, .44, z + .45]); add(box(.3, .035, .03), '#e8e0e8', [x + .1, .5, z + .73]);
-  };
   const lamp = (add, near, x, z) => {
     add(cyl(.05, .07, 4.3, 10), dark, [x, 2.15, z]); add(cyl(.13, .17, .4, 10), dark, [x, .2, z]); add(cyl(.24, .13, .42, 6), '#ffe6a0', [x, 4.5, z]); add(cyl(.05, .3, .2, 6), dark, [x, 4.82, z]); glows.push(glow(near, x, 4.5, z + .1, 3.2));
   };
-  const tree = (add, x, z, k = 1) => { add(limb(.09, .15, 4.2), '#4a3040', [x, 4.2, z]); for (let i = 0; i < 9; i++) add(blob(1.6 * k, 1.2 * k, 1.5 * k, .9, 9), pick(['#c4572f', '#d9792e', '#b0413a']), [x + (rnd() - .5) * 2, 4.8 + rnd() * 1.5, z + (rnd() - .5) * 1.4]); };
   const bike = (add, x, z) => {
     const rod = (x1, y1, x2, y2, c, r = .02) => { const dx = x2 - x1, dy = y2 - y1; add(cyl(r, r, Math.hypot(dx, dy), 8), c, [(x1 + x2) / 2, (y1 + y2) / 2, z], [0, 0, -Math.atan2(dx, dy) * 180 / Math.PI]); }, R = '#e8567a';
     for (const wx of [x, x + 1.05]) { add(torus(.33, .025, 22), '#1b1726', [wx, .34, z]); for (let k = 0; k < 4; k++) add(box(.008, .64, .008), '#b9b2c4', [wx, .34, z], [0, 0, k * 45]); }
     rod(x, .34, x + .3, .8, R); rod(x + .3, .8, x + .88, .8, R); rod(x + .42, .34, x + .88, .8, R); rod(x + .42, .34, x + .27, .9, R); rod(x, .34, x + .42, .34, R); rod(x + .86, .98, x + 1.05, .34, '#d0c8d8'); rod(x + .8, 1, x + 1, 1.03, '#1b1726'); add(blob(.26, .06, .12, .7, 8), '#1b1726', [x + .25, .93, z]);
   };
-  const bins = (add, x, z) => [['#e6b51e', 0], ['#2f6fb0', .75], ['#4a4458', 1.5]].forEach(([c, d]) => { add(box(.62, .95, .62), c, [x + d, .5, z]); add(box(.68, .1, .7), '#2a2438', [x + d, 1.02, z], [4, 0, 0]); });
   const bench = (add, x, z) => { for (const y of [.45, .72, .9]) add(box(1.7, .07, y < .5 ? .42 : .06), '#b0713a', [x, y, y < .5 ? z : z - .22]); for (const q of [-.7, .7]) add(box(.07, .92, .4), dark, [x + q, .45, z - .02]); };
   const banner = (text, w, bg, fg, x, y, g) => { const b = sign(text, w, .72, bg, fg); b.position.set(x, y, .03); g.add(b); };
   const goal = add => {

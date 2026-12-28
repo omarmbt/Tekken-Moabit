@@ -103,7 +103,9 @@
 
 <div id="coach" hidden><div class="ctop"><b id="cname"></b><span id="cprog"></span></div><div id="ckeys"></div><p id="ctext"></p><button id="cdemo" type="button">Zeig es mir</button><button id="cnext" type="button">Nächste Übung</button></div>
 <div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button><p id="gtip" class="tip" hidden></p></div>
-<div id="mission"><b id="mname"></b><span id="minfo"></span></div>
+<div id="mission"><b id="mname"></b><span id="minfo"></span><div id="wep2"><span id="wlv"></span><i><u id="wxp"></u></i></div></div>
+  <canvas id="wmap" width="280" height="184" aria-hidden="true"></canvas>
+  <button type="button" id="talk" hidden><b id="twho"></b><span id="tsay"></span></button>
 <div id="mates"></div>
 <div id="fade"></div>
 <div id="sackn"><b>0</b><span></span></div>
@@ -141,6 +143,7 @@
 
   <section class="screen" id="m-title" hidden>
     <div class="tiles">
+      <button type="button" class="tile t6" data-go="welt" data-i="🌀"><b>Schattentore <em>Erste Version</em></b><span id="weltinfo"></span></button>
       <button type="button" class="tile t0" data-go="fighter" data-i="🥊"><b>Schnelles Spiel</b><span id="qinfo"></span></button>
       <button type="button" class="tile t1" data-go="tutorial" data-i="🎓"><b>Tutorial</b><span id="tutinfo"></span></button>
       <button type="button" class="tile t2" data-go="training" data-i="🎯"><b>Training</b><span id="traininfo"></span></button>
@@ -198,6 +201,15 @@
     <div class="big3" id="tnums"></div>
     <p class="hint" id="ttext"></p>
     <div class="row"><button class="big" type="button" id="tgo" data-i="▶️"></button><button type="button" id="tfriends" data-i="👥">Mit Freunden</button><button type="button" data-fighter="strasse" data-i="🥋">Kämpfer</button><button type="button" class="back" id="tback">Zurück</button></div>
+  </section>
+
+  <section class="screen" id="m-welt" hidden>
+    <div class="head"><h2 id="wtitle"></h2><em class="marke">Erste Version</em></div>
+    <p class="hint" id="wziel"></p>
+    <div class="row"><button class="big" type="button" id="wgo" data-i="🌀"></button><button type="button" id="wfriends" data-i="👥">Mit Freunden</button><button type="button" id="wfighter" data-fighter="welt" data-i="🥋">Kämpfer</button><button type="button" class="back" id="wback" data-back="title">Zurück</button></div>
+    <div class="wcols"><div><p class="wlv"><b id="wlevel"></b><span id="wep"></span></p><div class="xp"><i id="wbar"></i></div><h3><span id="wpkt"></span><button type="button" id="wreset">Neu verteilen</button></h3><div class="ups" id="wstats"></div><p class="hint" id="whint"></p></div>
+    <div><h3>Wer in dieser Welt ist</h3><ul id="wfolk"></ul><p class="hint" id="wshared"></p><button type="button" id="wjoin" data-i="🤝">Mitmachen</button><button type="button" id="wstory" data-i="📖">Was bisher geschah</button></div></div>
+    <div id="wbook" hidden></div>
   </section>
 
   <section class="screen pick" id="m-fighter" hidden>
@@ -258,7 +270,7 @@
   <section class="screen" id="m-pause" hidden>
     <h2>Pause</h2>
     <button class="big" id="resume" type="button" data-i="▶️">Weiterkämpfen</button>
-    <div class="row"><button id="again" type="button" data-i="🔄">Neu starten</button><button id="quit" type="button" data-i="🚪">Kampf beenden</button><button type="button" id="plevel" data-i="🔧">Training einstellen</button></div>
+    <div class="row"><button id="again" type="button" data-i="🔄">Neu starten</button><button id="quit" type="button" data-i="🚪">Kampf beenden</button><button type="button" id="plevel" data-i="🔧">Training einstellen</button><button type="button" id="pwelt" data-go="welt" data-i="💪">Punkte und Geschichte</button></div>
     <div class="row"><button type="button" data-go="moves" data-i="📖">Moves</button><button type="button" data-go="options" data-i="⚙️">Einstellungen</button></div>
   </section>
 
@@ -299,7 +311,7 @@
 
   <section class="screen" id="m-mitmachen" hidden>
     <h2 id="jtitle">Mitmachen</h2>
-    <p class="hint">Für Rangliste und Freunde brauchst du nur einen Spitznamen, kein Passwort. Jeder im Internet kann ihn sehen, dazu deine Punkte, deine Online-Siege und mit wem du befreundet bist. Nimm deshalb nicht deinen vollen Namen.</p>
+    <p class="hint">Für Rangliste und Freunde brauchst du nur einen Spitznamen, kein Passwort. Jeder im Internet kann ihn sehen, dazu deine Punkte, deine Online-Siege, mit wem du befreundet bist und in Schattentore das Aussehen und Level deiner Figur. Nimm deshalb nicht deinen vollen Namen.</p>
     <label class="hint" for="jname">Dein Spitzname</label>
     <div class="row"><input id="jname" maxlength="10" autocomplete="off" spellcheck="false"><button class="big" type="button" id="jgo">Mitmachen</button><button type="button" data-go="title">Zurück</button></div>
   </section>

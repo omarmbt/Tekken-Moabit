@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { step, dirBits, distance, IN } from '../js/sim/fight.js';
+import { missionController } from '../js/sim/controllers.js';
+import { createWelt, raus, wachsen, torOffen, torDran, zielOrt, inStadt } from '../js/sim/welt.js';
+import { STADT, HAEUSER, DINGE, RUDEL, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOENNEN, LEVEL_MAX, XP_MAX, levelOf, cleanWelt, zusammen, freiePunkte } from '../js/data/welt.js';
+
+const held = (xp = 0) => ({ id: 'riko', el: 'fire', weapon: 'faust', xp, pkt: {} }), run = (s, n, f = () => 0) => { const ev = []; for (let k = 0; k < n; k++) { step(s, ...s.f.map((_, i) => i < s.q.n ? f(s, i) : 0)); ev.push(...s.events); } return ev; };
+
+test('Welt: jeder beginnt bei Level 0, Level folgt aus der Erfahrung', () => {
+  assert.equal(levelOf(0).lv, 0); assert.equal(levelOf(XP_MAX).lv, LEVEL_MAX); let last = 0; for (let x = 0; x < 3000; x += 7) { const { lv } = levelOf(x); assert.ok(lv >= last); last = lv; }
+  const s = createWelt({ team: [held(), held(500)] }); assert.equal(s.f[0].wl, 0); assert.ok(s.f[1].wl > 0 && s.f[1].maxHp > s.f[0].maxHp && s.f[1].mDmg > s.f[0].mDmg);
+});
+test('Welt: Orte liegen frei, kein Rudel und kein Tor steckt in einer Wand', () => {
+  for (const p of [...RUDEL, ...TORE, LAGER, ANFANG]) { const f = { x: p.x, y: 0, z: p.z }; assert.equal(raus(f), null, `${p.name || p.x + '/' + p.z}`); assert.ok(Math.abs(p.x) < STADT.x && Math.abs(p.z) < STADT.z); }
+  for (const r of [...HAEUSER, ...DINGE]) assert.ok(r.x1 > r.x0 && r.z1 > r.z0); for (const t of TORE) for (const w of [...t.folge, t.chef]) assert.ok(SCHATTEN[w]); for (const r of RUDEL) for (const w of r.wer) assert.ok(SCHATTEN[w]);
+});
+test('Welt: durch Häuser geht niemand', () => {
+  const s = createWelt({ team: [held()], ort: { x: 0, z: 10 } }); run(s, 60 * 12, () => dirBits(1, -1) | 0); const f = s.f[0]; for (const r of HAEUSER) assert.ok(f.x <= r.x0 || f.x >= r.x1 || f.z <= r.z0 || f.z >= r.z1); assert.ok(Math.abs(f.x) <= STADT.x && Math.abs(f.z) <= STADT.z);
+});
+test('Welt: Geschichte läuft weiter, wenn man bei Nuri ankommt', () => {
+  const s = createWelt({ team: [held()] }); assert.equal(s.q.stufe, 0); s.f[0].x = LAGER.x; s.f[0].z = LAGER.z; const ev = run(s, 60); assert.equal(s.q.stufe, 1); assert.ok(ev.some(e => e.type === 'stufe' && e.n === 1)); assert.ok(zielOrt(s));
+});
+test('Welt: Tor führt in seine Arena, geschlossen geht es zurück und die Geschichte weiter', () => {
+  const s = createWelt({ team: [held(3000)], welt: { stufe: 2 } }); assert.equal(torDran(s.q), 0); assert.ok(torOffen(s.q, 0) && !torOffen(s.q, 1)); s.f[0].x = TORE[0].x; s.f[0].z = TORE[0].z; run(s, 140); assert.equal(s.q.tor, 0); assert.ok(!inStadt(s)); assert.equal(s.field, null);
+  const ev = []; for (let k = 0; k < 4000 && s.q.tor >= 0; k++) { for (let i = 1; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp > 0 && s.f[i].sf > 5) { s.f[i].hp = 0; s.f[i].state = 'ko'; s.f[i].sf = 0; } s.f[0].hp = s.f[0].maxHp; ev.push(...run(s, 1)); }
+  assert.ok(ev.some(e => e.type === 'torzu' && e.neu)); assert.equal(s.q.tor, -1); assert.equal(s.q.stufe, 3); assert.ok(distance(s.f[0], TORE[0]) < 5); assert.ok(s.q.licht >= 25);
+});
+test('Welt: wer verliert, behält seine Erfahrung und steht wieder im Licht', () => {
+  const s = createWelt({ team: [held(200)], welt: { stufe: 4 } }); run(s, 40); Object.assign(s.f[0], { hp: 0, state: 'ko', sf: 0 }); const ev = run(s, 400); assert.ok(ev.some(e => e.type === 'beaten')); assert.equal(s.q.xp[0], 200); assert.ok(s.f[0].hp > 0 && distance(s.f[0], LAGER) < LAGER.r);
+});
+test('Welt: gleicher Start, gleiche Tasten, gleicher Ausgang (online nötig), Zustand passt in JSON', () => {
+  const mk = () => { const s = createWelt({ team: [held(), held(90)], seed: 7 }), c = s.f.map((_, i) => missionController(i + 1)); return { s, c }; }, a = mk(), b = mk();
+  for (let k = 0; k < 1500; k++) { const bits = i => i === 0 ? dirBits(1, k % 400 < 200 ? 0 : -1) | (k % 40 < 2 ? IN.PUNCH : 0) : null; for (const o of [a, b]) step(o.s, ...o.s.f.map((_, i) => bits(i) ?? o.c[i].read(o.s, i))); if (k === 700) b.s = JSON.parse(JSON.stringify(b.s)); } assert.deepEqual(JSON.parse(JSON.stringify(a.s)), JSON.parse(JSON.stringify(b.s)));
+});
+test('Welt: gespeicherte und fremde Einträge werden begrenzt', () => {
+  const w = cleanWelt({ xp: 1e12, licht: -5, stufe: 99, zu: { wurzel: { at: 5, von: '<b>X</b>' }, quatsch: { at: 1 } }, pkt: { kraft: 999, leben: 999, tempo: 999 }, siege: 'x' }); assert.equal(w.xp, XP_MAX); assert.equal(w.licht, 0); assert.equal(w.stufe, STUFEN.length - 1); assert.deepEqual(Object.keys(w.zu), ['wurzel']); assert.ok(!/[<>]/.test(w.zu.wurzel.von)); assert.ok(freiePunkte(w) >= 0); assert.deepEqual(cleanWelt(w), w); assert.deepEqual(cleanWelt(null).pkt, Object.fromEntries(Object.keys(KOENNEN).map(k => [k, 0])));
+});
+test('Welt: alle Geräte rechnen dieselbe gemeinsame Welt aus, die Reihenfolge ist egal', () => {
+  const A = cleanWelt({ licht: 30, stufe: 3, zu: { wurzel: { at: 200, von: 'A' } } }), B = cleanWelt({ licht: 12, stufe: 5, zu: { wurzel: { at: 100, von: 'B' }, asche: { at: 300, von: 'B' } } }), C = cleanWelt({ licht: 1 }); const x = zusammen(A, [B, C]), y = zusammen(C, [A, B]);
+  assert.deepEqual([x.stufe, x.licht, x.zu.wurzel.von, x.zu.asche.von], [5, 43, 'B', 'B']); assert.deepEqual([y.stufe, y.licht, y.zu.wurzel.von, y.zu.asche.von], [5, 43, 'B', 'B']);
+});
+test('Welt: Punkte wirken, Leben bleibt anteilig', () => { const f = { hp: 500, maxHp: 1000 }; wachsen(f, 0, { kraft: 2, leben: 5, tempo: 1, energie: 1 }); assert.equal(f.maxHp, 1200); assert.equal(f.hp, 600); assert.ok(f.mDmg > 1.05 && f.mSpeed > 1 && f.mEnergy > 1); });
