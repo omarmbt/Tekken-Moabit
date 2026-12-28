@@ -4,10 +4,10 @@
 // q.phase: start | fight | fade | lost. q.xp = Erfahrung je Freund, q.neu = in dieser Runde gesammeltes Licht, q.rudel = { n: wer noch da ist (Bits), t: Schritte bis sie wiederkommen }
 import { createState, distance, newFighter, set, LOCK, POWER } from './fight.js';
 import { MISSION, SLOTS, SCALE } from './mission.js';
-import { kasten, raus as schieb, kiezBei } from './karte.js';
-import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
+import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
+import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
 
-export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, tor: 1.5, warten: 50, heim: 90, start: 70, bahn: 45, fahrt: 150 };
+export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, tor: 1.5, warten: 50, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
 kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 for (const b of BAHN) kasten(b.x, b.z - 1.9, 0, 1.7, 1.5, 1.2); // Treppen der U-Bahnhöfe, man steht davor (nach Süden)
 export { raus, inWand } from './karte.js';
@@ -22,10 +22,10 @@ export function wachsen(f, xp, pkt) {
 // team: [{ id, el, weapon, xp, pkt }], welt: { stufe, licht } = Stand der gemeinsamen Welt, ort: { x, z } = wo man weitermacht
 // stand (von standVon): Es geht in einer laufenden Welt weiter, weil jemand dazukommt. stand.p hat je Platz einen Eintrag, null = ist neu.
 export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null }) {
-  const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1], s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
+  const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1] + 1 /* der letzte Platz gehört den starken Läufern */, s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
   s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'bolt', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
-  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], beute: [], bid: 0, steht: 0 };
+  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0 };
   for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; s.f[i].umstieg = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
 }
 // ---- Dazukommen: Wer in eine laufende Welt will, für den fangen alle im selben Augenblick mit demselben Stand neu an ----
@@ -35,16 +35,16 @@ export function passt(s, eilig = false) {
 }
 // Alles, was bleiben muss, als kurze Liste. wer = alte Plätze in neuer Reihenfolge, -1 = ist neu
 export function standVon(s, wer) {
-  const q = s.q, r = v => Math.round(v * 100) / 100; return { stufe: q.stufe, zahl: q.zahl, licht: q.licht, neu: q.neu, kills: q.kills, time: q.time, rudel: structuredClone(q.rudel), p: wer.map(i => { const f = s.f[i]; return f ? [r(f.x), r(f.z), r(f.fx), r(f.fz), Math.round(f.hp), Math.round(f.energy), f.roll ? 1 : 0, f.bahn < 0 ? 1 : 0, f.raged ? 1 : 0, q.xp[i]] : null; }) };
+  const q = s.q, r = v => Math.round(v * 100) / 100; return { stufe: q.stufe, zahl: q.zahl, licht: q.licht, neu: q.neu, kills: q.kills, time: q.time, rudel: structuredClone(q.rudel), tot: { ...q.tot }, p: wer.map(i => { const f = s.f[i]; return f ? [r(f.x), r(f.z), r(f.fx), r(f.fz), Math.round(f.hp), Math.round(f.energy), f.roll ? 1 : 0, f.bahn < 0 ? 1 : 0, f.raged ? 1 : 0, q.xp[i]] : null; }) };
 }
 // Der Stand kommt über die Leitung, darum wird alles begrenzt
 export function cleanStand(o, n) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.p)) return null; const v = (x, a, b) => Math.max(a, Math.min(b, Number(x) || 0)), g = (x, b) => Math.floor(v(x, 0, b)), rudel = {};
   RUDEL.forEach((r, k) => { const R = o.rudel?.[k]; if (R) rudel[k] = { n: g(R.n, (1 << r.wer.length) - 1), t: g(R.t, WELT.wieder) }; });
-  return { stufe: g(o.stufe, STUFEN.length - 1), zahl: g(o.zahl, 999), licht: g(o.licht, 1e6), neu: g(o.neu, 1e5), kills: g(o.kills, 1e5), time: g(o.time, 1e8), rudel, p: Array.from({ length: n }, (_, i) => { const a = o.p[i]; return Array.isArray(a) ? [v(a[0], -5000, 5000), v(a[1], -5000, 5000), v(a[2], -1, 1), v(a[3], -1, 1), g(a[4], 1e5), g(a[5], 300), g(a[6], 1), g(a[7], 1), g(a[8], 1), g(a[9], XP_MAX)] : null; }) };
+  return { stufe: g(o.stufe, STUFEN.length - 1), zahl: g(o.zahl, 999), licht: g(o.licht, 1e6), neu: g(o.neu, 1e5), kills: g(o.kills, 1e5), time: g(o.time, 1e8), rudel, tot: Object.fromEntries(LAEUFER.map((_, k) => [k, g(o.tot?.[k], WELT.wieder * 3)]).filter(([, t]) => t)), p: Array.from({ length: n }, (_, i) => { const a = o.p[i]; return Array.isArray(a) ? [v(a[0], -5000, 5000), v(a[1], -5000, 5000), v(a[2], -1, 1), v(a[3], -1, 1), g(a[4], 1e5), g(a[5], 300), g(a[6], 1), g(a[7], 1), g(a[8], 1), g(a[9], XP_MAX)] : null; }) };
 }
 function weiterMit(s, o) {
-  const q = s.q; if (o.stufe === q.stufe) q.zahl = o.zahl; q.licht = o.licht; q.time = Math.max(3, o.time); q.rudel = structuredClone(o.rudel); go(q, 'fight'); const da = o.p.find(Boolean);
+  const q = s.q; if (o.stufe === q.stufe) q.zahl = o.zahl; q.licht = o.licht; q.time = Math.max(3, o.time); q.rudel = structuredClone(o.rudel); q.tot = { ...o.tot }; go(q, 'fight'); const da = o.p.find(Boolean);
   o.p.slice(0, q.n).forEach((a, i) => {
     const f = s.f[i]; if (a) { q.xp[i] = a[9]; wachsen(f, q.xp[i], q.pkt[i]); [f.x, f.z] = a; if (Math.hypot(a[2], a[3]) > .5) { f.fx = a[2]; f.fz = a[3]; } f.hp = Math.max(1, Math.min(f.maxHp, a[4])); f.energy = a[5]; f.roll = a[6]; f.bahn = -a[7]; f.raged = !!a[8]; } // schon dabei: bleibt, wo er ist
     else if (da) { f.x = da[0] + [0, 1.3, -1.3, 2.6][i]; f.z = da[1] + 1.2; f.bahn = -1; } raus(s, f); // neu: taucht neben den anderen auf
@@ -69,7 +69,7 @@ function stell(s, i, id, lv, x, z, chef) {
 }
 // Ist ein wacher Schatten in der Nähe von Platz i? Davon hängen Kamera, Sprint und Heilung ab
 export const wachNah = (s, i, r) => s.f.some((f, k) => k >= s.q.n && !f.out && f.hp > 0 && f.wach && distance(f, s.f[i]) < r);
-const frei = s => s.f.findIndex((f, i) => i >= s.q.n && f.out);
+const frei = s => s.f.findIndex((f, i) => i >= s.q.n && i < s.f.length - 1 && f.out);
 // Nächste Stufe der Geschichte. Schon Erreichtes (Licht) zählt sofort.
 function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; q.offen = offenBei(q.stufe); s.events.push({ type: 'stufe', n: q.stufe }); }
 export const torOffen = (q, t) => { const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t); return q.stufe >= k; };
@@ -93,15 +93,32 @@ function streifen(s, team) { // Rudel tauchen auf, wenn jemand in die Nähe komm
   for (const k in q.rudel) if (q.rudel[k].t > 0 && --q.rudel[k].t === 0) delete q.rudel[k];
   if (s.frame % 12 === 0) for (const { r, k, d } of RUDEL.map((r, k) => ({ r, k, d: rudelDa(q, k) ? nah(r.x, r.z) : 1e9 })).filter(o => o.d < WELT.sehen).sort((a, b) => a.d - b.d || a.k - b.k)) r.wer.forEach((id, b) => {
     if (!(rudelDa(q, k) >> b & 1) || q.platz.some(p => p && p[0] === k && p[1] === b)) return; let i = frei(s);
-    if (i < 0) { let m = d + 4; s.f.forEach((f, n) => { if (n < q.n || f.wach || f.hp <= 0) return; const v = nah(f.x, f.z); if (v > m) { m = v; i = n; } }); if (i < 0) return; weg(s, i); } // kein Platz: ein weiter entfernter Schatten, der noch schläft, macht Platz
+    if (i < 0) { let m = d + 4; s.f.forEach((f, n) => { if (n < q.n || n === s.f.length - 1 || f.wach || f.hp <= 0) return; const v = nah(f.x, f.z); if (v > m) { m = v; i = n; } }); if (i < 0) return; weg(s, i); } // kein Platz: ein weiter entfernter Schatten, der noch schläft, macht Platz
     stell(s, i, id, r.lv, r.x + (b ? 1.3 : -.4), r.z + (b ? .9 : 0)); q.platz[i - q.n] = [k, b];
   });
   for (let i = q.n; i < s.f.length; i++) {
-    const f = s.f[i], p = q.platz[i - q.n]; if (f.out || !p) continue; const d = nah(f.x, f.z);
+    const f = s.f[i], p = q.platz[i - q.n]; if (f.out || !p || p[0] < 0) continue; const d = nah(f.x, f.z);
     if (f.hp > 0) { if (!f.wach && (d < WELT.wach || f.hp < f.maxHp)) { s.f.forEach((g, k) => { if (k >= q.n && q.platz[k - q.n]?.[0] === p[0]) g.wach = true; }); s.events.push({ type: 'wach', who: i }); } if (d > WELT.weg && !['cineD', 'cineA', 'kontA', 'kontD', 'duel'].includes(f.state)) weg(s, i); }
     else if (f.state === 'ko' && f.sf >= MISSION.out) { const Q = q.rudel[p[0]] ||= { n: rudelDa(q, p[0]), t: 0 }; Q.n &= ~(1 << p[1]); if (!Q.n) Q.t = WELT.wieder; weg(s, i); }
   }
 }
+// ---- Starke Gegner, die frei herumlaufen. Wo einer gerade ist, folgt aus der Zeit, deshalb steht im Zustand nur, wer besiegt ist. ----
+export const laeuferVon = (s, i = s.f.length - 1) => { const p = s.q?.welt && s.q.platz[i - s.q.n]; return p && p[0] < 0 ? LAEUFER[-1 - p[0]] : null; };
+export const laeuferOrt = (q, o) => runde(o, q.time * WELT.gang);
+const frei2 = (a, b, offen) => { const n = Math.ceil(distance(a, b)); for (let k = 1; k < n; k++) if (inWand(a.x + (b.x - a.x) * k / n, 1, a.z + (b.z - a.z) * k / n, offen)) return false; return true; }; // kein Haus dazwischen
+function laufen(s, team) {
+  const q = s.q, i = s.f.length - 1, f = s.f[i], nah = p => team.reduce((m, o) => o.hp > 0 && !o.fahrt ? Math.min(m, distance(o, p)) : m, 1e9); for (const k in q.tot) if (--q.tot[k] <= 0) delete q.tot[k];
+  if (f.out) { if (s.frame % 12) return; let best = -1, d = WELT.fern; LAEUFER.forEach((o, k) => { if (q.tot[k] || !(q.offen >> o.kiez & 1)) return; const v = nah(laeuferOrt(q, o)); if (v > 24 && v < d) { d = v; best = k; } }); if (best < 0) return; const o = LAEUFER[best], p = laeuferOrt(q, o); stell(s, i, o.id, o.lv, p.x, p.z, true); s.events.pop(); q.platz[i - q.n] = [-1 - best, 0]; Object.assign(f, { mSpeed: .84, war: f.maxHp, mued: 0, hx: p.x, hz: p.z }); s.events.push({ type: 'laeufer', who: i }); return; }
+  const o = laeuferVon(s, i); if (f.hp <= 0) { if (f.state === 'ko' && f.sf >= MISSION.out) { q.tot[LAEUFER.indexOf(o)] = WELT.wieder * 3; weg(s, i); } return; } if (['cineD', 'cineA', 'kontA', 'kontD', 'duel'].includes(f.state)) return; const d = nah(f), p = laeuferOrt(q, o);
+  if (f.wach) { f.sprint = 1; if (d > WELT.los || d > 12 && Math.hypot(f.x - f.hx, f.z - f.hz) > WELT.revier) { f.wach = false; f.mued = 300; s.events.push({ type: 'verloren', who: i }); } f.war = f.hp; return; }
+  const weit = distance(f, p); f.sprint = Math.max(.3, Math.min(1.7, weit / 2.5)); if (f.mued > 0) f.mued--; const getroffen = f.hp < f.war; if (!getroffen && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * .004)); f.war = f.hp;
+  if (getroffen || !f.mued && s.frame % 6 === 0 && d < WELT.blick && team.some(a => a.hp > 0 && distance(a, f) < WELT.blick && frei2(a, f, q.offen))) { f.wach = true; f.hx = f.x; f.hz = f.z; s.events.push({ type: 'wach', who: i, stark: true }); return; }
+  if (d > WELT.fern + 20) weg(s, i); else if (weit > 14 && d > 34) { f.x = p.x; f.z = p.z; raus(s, f); } // hängt fest und ist weit weg: weiter auf seiner Runde
+}
+// Wie gefährlich ist der Gegner auf Platz k für den Spieler auf Platz i? 0 leicht, 1 machbar, 2 gefährlich, 3 zu stark. Verglichen wird, wer wen schneller besiegen würde.
+export const GEFAHR = [['leicht', '#7dffb0'], ['machbar', '#ffd21f'], ['gefährlich', '#ff9a3a'], ['zu stark', '#ff4a3a']];
+export function gefahr(s, i, k) { const a = s.f[i], b = s.f[k], v = Math.sqrt(b.maxHp / (b.chief ? 1 + (s.q.n - 1) * .75 : SCALE[s.q.n - 1] * (s.q.n > 1 ? 1.25 : 1)) * b.mDmg / (a.maxHp * a.mDmg)); return v < GRENZEN[0] ? 0 : v < GRENZEN[1] ? 1 : v < GRENZEN[2] ? 2 : 3; }
+export const GRENZEN = [.6, .85, 1.1]; // aus Probekämpfen: unter .6 gewinnt ein mittlerer Computer immer, bei .8 etwa die Hälfte, ab 1.1 fast nie
 function aufheben(s, team) { const q = s.q; for (const b of q.beute) { b.t++; if (b.t < 25) continue; const k = team.findIndex(f => f.hp > 0 && f.y < 1.2 && distance(f, b) < .85); if (k < 0) continue; const f = team[k]; b.t = 1e9; if (b.art === 'herz') f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * .25)); else f.power = POWER.time; s.events.push(b.art === 'herz' ? { type: 'herz', who: k } : { type: 'power', who: k, x: b.x, z: b.z }); } q.beute = q.beute.filter(b => b.t < 60 * 40); }
 
 export function weltStep(s) { // einmal je Schritt, nach dem Kampf
@@ -112,7 +129,7 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && !s.f[i].tot) lohn(s, i);
   aufheben(s, team); hilfe(s, team); if (q.phase !== 'fight') return;
   if (q.tor >= 0) { imTor(s); return; }
-  streifen(s, team); const ruhe = i => !wachNah(s, i, 11);
+  streifen(s, team); laufen(s, team); const ruhe = i => !wachNah(s, i, 11);
   team.forEach((f, i) => {
     const still = ruhe(i); roller(s, f, i, still); bahn(s, f, i, still);
     f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 26 : 60)) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
@@ -142,7 +159,7 @@ function bahn(s, f, i, still) {
 const draussen = t => ({ x: TORE[t].x, z: TORE[t].z + 2.2 });
 function imTor(s) {
   const q = s.q, T = TORE[q.tor]; for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && s.f[i].state === 'ko' && s.f[i].sf >= MISSION.out) weg(s, i);
-  const da = s.f.filter((f, i) => i >= q.n && !f.out).length; if (q.reihe.length && s.frame % 20 === 0) { const chef = q.reihe.length === 1, i = frei(s); if (i >= 0 && da < (q.n === 1 ? s.f[0].wl > T.lv + 1 ? 2 : 1 : s.f.length - q.n) && !(chef && da)) { const k = i - q.n; stell(s, i, q.reihe.shift(), chef ? T.lv + 1 : T.lv, 8.4, [0, -2.4, 2.4][k % 3], chef); } }
+  const da = s.f.filter((f, i) => i >= q.n && !f.out).length; if (q.reihe.length && s.frame % 20 === 0) { const chef = q.reihe.length === 1, i = frei(s); if (i >= 0 && da < (q.n === 1 ? s.f[0].wl > T.lv + 1 ? 2 : 1 : s.f.length - q.n - 1) && !(chef && da)) { const k = i - q.n; stell(s, i, q.reihe.shift(), chef ? T.lv + 1 : T.lv, 8.4, [0, -2.4, 2.4][k % 3], chef); } }
   if (q.reihe.length || da) return;
   const neu = torDran(q) === q.tor; for (let k = 0; k < q.n; k++) { erfahrung(s, k, (40 + 20 * T.lv) * (neu ? 1 : .5)); if (s.f[k].hp <= 0) { s.f[k].hp = 1; set(s.f[k], 'getup'); } s.f[k].hp = Math.max(s.f[k].hp, Math.round(s.f[k].maxHp * .6)); } q.licht += 15; q.neu += 15;
   s.events.push({ type: 'torzu', n: q.tor, neu }); if (neu) weiter(s); q.heim = draussen(q.tor); q.ziel = -1; q.phase = 'sieg'; q.t = 0;

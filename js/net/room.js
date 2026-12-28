@@ -37,7 +37,7 @@ const local = () => { const q = new URLSearchParams(location.search), m = /^(loc
 // Dieselbe Kennung nach dem Neuladen, damit man in den Raum zurückfindet
 const myId = () => { try { let i = sessionStorage.getItem('geraet'); if (!/^[a-f0-9]{12}$/.test(i || '')) sessionStorage.setItem('geraet', i = randomId()); return i; } catch { return randomId(); } };
 
-const seatsOf = L => L.rumble ? rumbleSeats(L.p.length, L.opts.rumble) : L.p.length + (L.coop ? L.opts.mode === 'boss' ? 1 : SLOTS[L.p.length - 1] : 0); // Kämpfer im laufenden Spiel, auch die Gegnerplätze
+const seatsOf = L => L.rumble ? rumbleSeats(L.p.length, L.opts.rumble) : L.p.length + (L.coop ? L.opts.mode === 'boss' ? 1 : SLOTS[L.p.length - 1] + (L.opts.mode === 'welt' ? 1 : 0) : 0); // Kämpfer im laufenden Spiel, auch die Gegnerplätze
 
 export class Room {
   // on: update(), match(info), input(p, paket), feed(from, listen), forfeit(winner), adopt(platz, name), out(), closed(text)

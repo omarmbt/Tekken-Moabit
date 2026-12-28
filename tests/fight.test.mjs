@@ -876,7 +876,7 @@ test('Alte Elemente ziehen um: Luft wird Blitz, Geist wird Dunkelheit, Unsinn wi
 import { mult, MULT_MAX } from '../js/sim/fight.js';
 import { elOf } from '../js/data/elements.js';
 
-// ---- 5.44: schlanker und einfacher ----
+// ---- 5.45: schlanker und einfacher ----
 import { fehlen, AB } from '../js/ui/knoepfe.js';
 import { cleanLay } from '../js/ui/settings.js';
 import { qr } from '../js/ui/qr.js';

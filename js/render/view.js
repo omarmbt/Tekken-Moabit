@@ -26,7 +26,7 @@ import { STREETS, PAKET } from '../sim/mission.js';
 import { aufRoute, punkt } from '../sim/route.js';
 import { TORE, STADT, BAHN } from '../data/welt.js';
 import { sicht, wandNah } from '../sim/karte.js';
-import { torOffen, torDran, inStadt, zielOrt, wachNah } from '../sim/welt.js';
+import { torOffen, torDran, inStadt, zielOrt, wachNah, laeuferVon, gefahr, GEFAHR } from '../sim/welt.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -413,7 +413,7 @@ export class View {
     const q = s.q?.welt && !this.menu ? s.q : null, L = this.loot; if (!q && !L) return;
     if (!L) { const h = new THREE.Shape(); h.moveTo(0, -.2); h.bezierCurveTo(-.34, .02, -.2, .3, 0, .12); h.bezierCurveTo(.2, .3, .34, .02, 0, -.2); const g = new THREE.ExtrudeGeometry(h, { depth: .07, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }); g.center(); g.deleteAttribute('uv'); const herz = merge([[g, '#ff3b5a']]), toonM = toon({ emissive: '#5a0a18' }), can = this.can.children[0]; this.loot = Array.from({ length: 8 }, () => { const o = new THREE.Group(); o.add(new THREE.Mesh(herz, toonM), new THREE.Mesh(can.geometry, can.material)); o.visible = false; this.scene.add(o); return o; }); }
     this.loot.forEach((o, k) => { const b = q?.beute[k]; o.visible = !!b && b.t < 1e8; if (!o.visible) return; o.children[0].visible = b.art === 'herz'; o.children[1].visible = b.art === 'dose'; const u = Math.min(1, b.t / 25); o.position.set(b.x, .55 + Math.sin(this.time * 3 + k) * .06 + Math.sin(u * Math.PI) * .7, b.z); o.rotation.y = this.time * 2.4 + k; if (Math.random() < dt * 5) this.fx.glow(b.x, .55, b.z, 1.1, b.art === 'herz' ? '#ff5a7a' : '#ffd76a', .3, 2); });
-    if (!q || q.tor >= 0 || !this.arena.stand) return; const dran = torDran(q); this.arena.kieze(q.offen); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s, Math.max(0, this.me ?? 0)); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
+    if (!q || q.tor >= 0 || !this.arena.stand) return; { const i = s.f.length - 1, f = s.f[i]; if (!f.out && f.hp > 0 && laeuferVon(s, i) && Math.random() < dt * 9) { const h = Math.random(), a = Math.random() * 6.3; this.fx.glow(f.x + Math.cos(a) * .4, .4 + h * 4.5, f.z + Math.sin(a) * .4, 1.5 - h * .7, GEFAHR[gefahr(s, Math.max(0, this.me ?? 0), i)][1], .8, 2.5); } } /* Leuchten in der Farbe der Gefahr, damit man ihn von weitem sieht */ const dran = torDran(q); this.arena.kieze(q.offen); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s, Math.max(0, this.me ?? 0)); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
   }
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
   marks(s, pos) {
