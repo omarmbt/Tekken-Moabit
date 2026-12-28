@@ -1,6 +1,7 @@
 // Riko, Amal und Rito (der Boxer, eigenes Netz statt Baukasten) sind feste Kämpfer, dazu kommen drei eigene Plätze (profile.js). Bobo und Nala sind Vorlagen im Editor.
 // Aussehen siehe looks.js. Nur Spitznamen, keine vollen Namen (öffentliches Repo).
 import { cleanLook, DEFAULT_LOOK } from './looks.js';
+import { growth } from './rito.js';
 export const HP = 1000;
 export const TEMPLATES = {
   riko: { name: 'RIKO', look: cleanLook({ sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .1, skin: '#c98d63', hair: '#15100f', eye: '#3a2212', art: 'karate', smile: 0, style: 'fade', beard: 'kurz', outfit: 'kampfanzug', main: '#b0242c', second: '#1f1c26', weapon: 'schwert' }) },
@@ -14,7 +15,10 @@ TEMPLATES.endboss = { name: 'FÜRST', look: cleanLook({ sex: 'm', tall: 1, muscl
 // Probekämpfe Computer gegen Computer: jeder gegen jeden zwischen 46 und 54 % Siege. Nach Änderungen neu messen.
 TEMPLATES.riko.typ = { kraft: -2, leben: 2, tempo: -1, energie: 0 }; TEMPLATES.amal.typ = { kraft: -2, leben: -1, tempo: 6, energie: 2 }; TEMPLATES.rito.typ = { kraft: 4, leben: -2, tempo: -4, energie: 0 };
 export const TYPES = { riko: 'zäh, steckt viel ein', amal: 'schnell und wendig', rito: 'schlägt hart zu' };
-export const statsOf = f => f?.stats || f?.typ;
+// Kampfkraft je Punkt, gemessen in Probekämpfen (siehe power.js)
+export const RATING = { kraft: 5, leben: 6, tempo: 2, energie: 2 };
+// hurt trägt profile.js nur bei Rito ein: eingesteckter Schaden, der ihn stärker macht
+export const statsOf = f => f?.stats || (f?.hurt ? growth(f.typ, f.hurt, RATING) : f?.typ);
 export const FIXED = ['riko', 'amal', 'rito'], SLOTS = ['p1', 'p2', 'p3'];
 // Alle spielbaren Kämpfer. Die eigenen Plätze trägt profile.js ein, leere Plätze sind null.
 export const FIGHTERS = { riko: TEMPLATES.riko, amal: TEMPLATES.amal, rito: TEMPLATES.rito, p1: null, p2: null, p3: null, bobo: TEMPLATES.bobo, nala: TEMPLATES.nala, endboss: TEMPLATES.endboss };

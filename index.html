@@ -193,12 +193,18 @@
   <section class="screen pick" id="m-fighter" hidden>
     <div class="head"><h2><i class="step">1</i>Dein Kämpfer</h2><div class="own" id="own"><button type="button" id="edit" data-i="✏️">Anpassen</button><button type="button" id="fdel" data-i="🗑️" aria-label="Kämpfer löschen"></button></div></div>
     <div class="cards" id="p1fig"></div>
-    <div class="kk" id="p1kk"></div>
-    <p class="hint" id="p1info"></p>
+    <button type="button" class="kk" id="p1kk" aria-describedby="kmore"></button>
+    <div class="info"><p class="hint" id="p1info"></p><button type="button" id="kmore">Kampfkraft erklärt</button></div>
     <h3>Element <small id="p1move"></small></h3>
     <div class="chips" id="p1el"></div>
     <p class="hint" id="p1beat"></p>
     <div class="nav"><button type="button" data-back="title">Zurück</button><button type="button" id="quick" data-i="⚡">Sofort kämpfen</button><button class="big" type="button" id="fnext">Weiter</button></div>
+  </section>
+
+  <section class="screen pick" id="m-kraft" hidden>
+    <div class="head"><h2 id="ktitle"></h2></div>
+    <div id="kbody"></div>
+    <div class="nav"><button type="button" data-go="fighter">Zurück</button><button class="big" type="button" id="kedit">Punkte und Werte</button></div>
   </section>
 
   <section class="screen pick" id="m-edit" hidden>
