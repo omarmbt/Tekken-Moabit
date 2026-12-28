@@ -35,6 +35,22 @@ export class Hud {
       if (e.ko) { $('ko').classList.add('show'); this.koT = 1.5; if (e.to === me && !this.watch && s.f[mateOf(s, me)]?.hp > 0) this.banner('Dein Partner kämpft weiter'); }
     }
   }
+  // Beim Laden einmal jeden Zustand der Anzeige unsichtbar blass zeigen. Der Browser baut Farbverläufe, Leuchten und Schrift erst beim ersten Zeigen, das stockt sonst mitten im Kampf.
+  warm(state) {
+    const B = document.body.classList, btn = $('btnSpecial'), all = q => [...document.querySelectorAll(q)], bars = all('#hud .bar'), guards = all('#hud .guard'), keys = all('#controls .btn'), cls = (L, c, on) => L.forEach(e => e.classList.toggle(c, on)), level = (n, fill) => { btn.dataset.level = n; btn.style.setProperty('--fill', fill); }, size = k => { for (const id of ['hp0', 'hp1', 'gh0', 'gh1', 'en0', 'en1', 'gd0', 'gd1', 'flyfill']) $(id).style.transform = `scaleX(${k})`; };
+    const steps = [
+      () => { level(0, '0deg'); size(1); cls(guards, 'show', true); cls([$('combo'), $('last'), $('flybar')], 'show', true); $('hits').textContent = '1234567890'; this.banner('Runde 1'); },
+      () => { level(1, '120deg'); size(.6); cls(bars, 'hard', true); cls([$('combo')], 'bump', true); cls(keys, 'on', true); $('gh0').style.transform = $('gh1').style.transform = 'scaleX(.8)'; },
+      () => { level(2, '240deg'); size(.2); cls(bars, 'hard', false); cls(bars, 'ouch', true); cls(guards, 'low', true); cls(keys, 'on', false); $('duel').hidden = $('mark').hidden = false; $('eff').className = 'show good'; },
+      () => { level(3, '360deg'); size(.01); cls(bars, 'ouch', false); $('ko').classList.add('show'); this.banner('Kampf!', '#ff6a4a'); },
+      () => { size(0); level(0, '40deg'); },
+    ];
+    let n = 0; B.add('warm'); const step = () => {
+      const on = B.contains('playing'); if (!on && n < steps.length * 10) { if (n % 10 === 0) steps[n / 10](); n++; requestAnimationFrame(step); return; }
+      B.remove('warm'); cls([...bars, ...guards, ...keys, $('combo'), $('flybar'), $('eff')], 'show', false); for (const c of ['hard', 'ouch', 'low', 'good', 'bump']) cls([...bars, ...guards, $('eff'), $('combo')], c, false); $('hits').textContent = '0'; $('eff').className = '';
+      if (on) { this.last = {}; $('last').classList.remove('show'); } else this.reset(state()); // hat der Kampf schon begonnen, setzt update() alles neu
+    }; requestAnimationFrame(step);
+  }
   // Welche Kämpfer stehen links und rechts oben? Zu viert: ich und mein Ziel groß, die beiden Partner klein darunter
   slots(s) { if (s.f.length < 3) return [0, 1]; const t = s.f[this.me].tg; return teamOf(this.me) && !s.free ? [t, this.me] : [this.me, t]; }
   label(s) { this.slot.forEach((n, i) => { const f = s.f[n], el = ELEMENTS[f.el], m = s.f[mateOf(s, n)]; $('name' + i).textContent = f.bag ? 'Boxsack' : (FIGHTERS[f.id] || FIGHTERS.riko).name; $('el' + i).textContent = f.bag ? '' : el.name; $('el' + i).style.color = el.light; if (m) $('mn' + i).textContent = (FIGHTERS[m.id] || FIGHTERS.riko).name; }); }

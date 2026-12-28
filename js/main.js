@@ -96,7 +96,7 @@ async function start() {
   function gymOut() { gymLeave(); lobby.room?.setReady(false); restart(); setPlaying(false); menu.show('lobby'); lobby.draw(); }
   const gymPlayers = () => { const r = lobby.room; return r && !gym?.solo ? [...r.players.filter(p => p.id !== r.me && r.ready.has(p.id)), ...(r.ready.has(0) ? roomBots(r.opts.crew) : [])] : []; };
   // Computer im Raum-Gym: bei allen dieselben, deshalb reicht ihre Anzahl. Rechnen und verteilen tut sie der Gastgeber.
-  const roomBots = n => { const E = Object.keys(ELEMENTS); return PARTNERS.slice(0, n).map((id, k) => ({ id: BOT + 1 + k, fig: id, name: FIGHTERS[id].name, look: FIGHTERS[id].look, el: E[(1 + k * 2) % E.length] })); };
+  const roomBots = n => { const E = Object.keys(ELEMENTS); return PARTNERS.filter(id => !FIXED.includes(id)).slice(0, n).map((id, k) => ({ id: BOT + 1 + k, fig: id, name: FIGHTERS[id].name, look: FIGHTERS[id].look, el: E[(1 + k * 2) % E.length] })); };
   function gymBots(room) {
     const n = room.opts.crew, key = [n, cfg.gym.act, cfg.sparring].join(); if (gym.botKey !== key) { gym.botKey = key; gym.bots = n ? new GymBots(roomBots(n).map(b => ({ id: b.fig, el: b.el, weapon: 'faust' })), Array.from({ length: n }, (_, k) => trainer(cfg.gym, k)), cfg.gym.act, rnd()) : null; room.botPlaces([]); }
     if (!gym.bots) return; const people = [{ ...s.f[0], id: room.me }]; for (const [id, o] of gym.others) if (id < BOT) people.push({ ...o, id }); gym.bots.step(people, (to, h, from) => room.gymHit(to, h, from)); if ((gym.n + 1) % 5 === 0) room.botPlaces(gym.bots.list.map(b => [b.id, placeOf(b.st.f[0], sceneOf(b.st, 0)?.level)]));
@@ -294,7 +294,7 @@ async function start() {
   const befriend = () => { const m = /#freund=([\w]{8})/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); if (lobby.active) return; if (playing) pause(); social.add = m[1].toUpperCase(); menu.show('freunde'); };
   addEventListener('hashchange', invite); invite(); addEventListener('hashchange', befriend); befriend();
   if (/#profil=/.test(location.hash)) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); menu.show('profile'); menu.restore(code); }
-  frame(0); if (TEST) await view.loading; document.body.classList.add('ready');
+  hud.warm(() => s); frame(0); if (TEST) await view.loading; document.body.classList.add('ready');
   if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, start: gymStart, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
 }
 start().catch(err => { console.error(err); $('error').hidden = false; });

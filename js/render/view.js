@@ -38,15 +38,19 @@ export class View {
     this.item = new THREE.Group(); this.can = new THREE.Group(); this.can.add(new THREE.Mesh(can, toon({ emissive: '#6a4a00' }))); this.can.scale.setScalar(1.35);
     this.beam = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, 5, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: .2, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.beam.position.y = 2.5;
     this.item.add(this.can, this.beam); this.item.visible = false; this.scene.add(this.item); this.itemFx = 0; this.mark = { on: false, x: 0, y: 0, a: 0 };
-    this.kick = new THREE.Vector3(); this.roll = this.koT = 0; this.shades = []; this.views = [null, null]; this.ids = ['', '']; this.looks = ['', '']; this.loading = null; this.time = 0; this.quality = Math.min(devicePixelRatio || 1, 2); this.slow = this.samples = 0; this.v = new THREE.Vector3(); this.menu = null; this.skidT = 0;
+    this.kick = new THREE.Vector3(); this.roll = this.koT = 0; this.shades = []; this.views = [null, null]; this.ids = ['', '']; this.looks = ['', '']; this.loading = null; this.time = 0; this.quality = Math.min(devicePixelRatio || 1, 2); this.slow = this.samples = this.bad = 0; this.v = new THREE.Vector3(); this.menu = null; this.skidT = 0;
     this.shakeOn = true; this.home(); this.resize(); addEventListener('resize', () => this.resize());
   }
   // Alles schon beim Laden vorbereiten (Leuchtspur, Funken, Abdunklung), sonst ruckelt der erste Schlag
   prime() {
+    if (!this.spare) { // Materialarten, die nur in manchen Arenen vorkommen: so stockt es nicht beim Wechsel
+      const g = this.spare = new THREE.Group(), q = blob(.1, .1, .1, 1, 6), c = merge([[q, '#ffffff']]); g.position.y = -60; g.visible = false; this.scene.add(g);
+      g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial()), new THREE.Mesh(c, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), new THREE.Mesh(c, toon({ transparent: true })), /* Boxsack vor der Kamera */ new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.tex.glow, depthWrite: false })));
+    }
     const r = this.r, B = [], en = this.fx.en, E = this.primed ? [] : [0, 1, 2, 3].map(k => ['prime' + k, en.get('prime' + k, k, 'fire')]); if (!this.primed) for (const t of Object.values(this.fx.tex)) if (t?.isTexture) r.initTexture(t);
     for (const add of [false, true]) this.fx.spawn('shock', { x: 0, y: -60, z: 0, add, life: .02, floor: -99 });
     // Einmal alles Versteckte in eine einzelne Bildecke zeichnen: erst dann baut der Grafikchip seine Programme wirklich fertig
-    const skip = new Set(Object.values(this.arenas).map(a => a.root)); for (const c of this.scene.children) if (!skip.has(c) && !c.isLight) c.traverse(o => { B.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    const skip = new Set(Object.values(this.arenas).filter(a => a !== this.arena).map(a => a.root)); for (const c of this.scene.children) if (!skip.has(c) && !c.isLight) c.traverse(o => { B.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     try { r.setScissorTest(true); r.setScissor(0, 0, 1, 1); r.render(this.scene, this.cam); } finally { r.setScissorTest(false); for (const [o, v, f] of B) { o.visible = v; o.frustumCulled = f; } for (const [k, e] of E) en.drop(k, e); this.primed = true; }
   }
   home() { this.kick?.set(0, 0, 0); this.roll = this.koT = this.skidT = 0; this.yaw = 0; this.cx = this.cz = 0; this.dist = 6; this.shake = this.zoom = this.lift = this.cine = 0; this.cam2 = { yaw: 0, d: 5, x: 0, y: 1, z: 0 }; this.fxT = this.auraT = 0; this.layers?.clear(); this.lamp.intensity = 0; this.fx.clear(); }
@@ -68,6 +72,9 @@ export class View {
     });
   }
   setBlood(on) { BLOOD.value = on ? 1 : 0; this.fx.blood = on; }
+  // Schatten an oder aus. Die Zahl der Schattenlichter steckt fest in jedem Grafikprogramm: meldet man das Licht mitten im Kampf ab, baut der Grafikchip alle neu und das Bild steht mehrere Sekunden.
+  // Deshalb bleibt es angemeldet, der Schatten wird nur nicht mehr gezeichnet und wiegt nichts. Ganz abgemeldet wird es nur vor dem ersten Bild.
+  shadows(on) { const m = this.r.shadowMap, sun = this.lights.sun; this.shaded = m.autoUpdate = on; sun.shadow.intensity = on ? 1 : 0; if (on) sun.castShadow = m.enabled = true; else if (!this.primed) sun.castShadow = m.enabled = false; }
   // Bleibender Schaden am Boden. k = Stärke: 0 harter Aufschlag, 1 bis 3 Stufe des Spezialangriffs, 4 Teamangriff. In der Wiederholung ist der Krater schon da, dort fliegt nur Schutt.
   dent(x, z, k) {
     if (!(this.replay > 0)) { const c = this.craters.hit(x, z, k); this.fx.sweep(c.x, c.z, c.r1); x = c.x; z = c.z; }
@@ -77,7 +84,7 @@ export class View {
   // Neuer Kampf: alles wieder heil. Zwischen den Runden bleibt der Schaden.
   mend() { this.craters.clear(); this.arena.reset(); this.blow.length = 0; for (const v of this.views || []) if (v) v.wear = 0; }
   // Sparsame Grafik: einfache Auflösung, keine Schatten
-  setEco(on) { this.eco = on; this.fx.k = on ? .5 : 1; this.lite = on; this.arena.eco(on); this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.lights.sun.castShadow = this.r.shadowMap.enabled = !on; this.resize(); }
+  setEco(on) { if (this.eco === on) return; this.eco = on; this.fx.k = on ? .5 : 1; this.lite = on; this.arena.eco(on); this.quality = on ? 1 : Math.min(devicePixelRatio || 1, 2); this.shadows(!on); this.resize(); }
   resize() {
     const w = innerWidth, h = innerHeight;
     this.r.setPixelRatio(this.quality); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
@@ -85,20 +92,21 @@ export class View {
   // Kleines Porträt für die Auswahl
   async portrait(look, size = 144) {
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(19, 1, .1, 20), r = this.r; sc.environment = this.env;
-    sc.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 1.2)); const l = new THREE.DirectionalLight('#fff0d8', 2.6); l.position.set(2, 3, 3); const k = new THREE.DirectionalLight('#ff9ac0', 2); k.position.set(-3, 2, -2); sc.add(l, k);
+    // Gleiche Zahl und Art von Lichtern wie in der Arena, dazu Nebel in weiter Ferne: so passen die schon gebauten Grafikprogramme, sonst baut jedes Bild eigene (dauert Sekunden)
+    sc.fog = new THREE.Fog('#000000', 900, 1000); sc.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 1.2), new THREE.PointLight('#ffffff', 0)); const l = new THREE.DirectionalLight('#fff0d8', 2.6); l.position.set(2, 3, 3); const k = new THREE.DirectionalLight('#ff9ac0', 2); k.position.set(-3, 2, -2); sc.add(l, k); l.castShadow = r.shadowMap.enabled; l.shadow.intensity = 0;
     const v = new FighterView(sc, look, ELEMENTS.fire, look.weapon); await v.ready; v.update({ state: 'hero', sf: 0, fx: .4, fz: .9165, vx: 0, vy: 0, vz: 0, energy: 0, power: 0, weapon: look.weapon }, { x: 0, y: 0, z: 0 }, 0, 0, 1, 0, 0, 'fire'); v.trailMesh.visible = false;
     const c = document.createElement('canvas'); c.width = c.height = size; const h = v.nodes.hd.getWorldPosition(new THREE.Vector3()); cam.position.set(h.x + .1, h.y + .14, h.z + 1.95); cam.lookAt(h.x, h.y + .06, h.z);
-    r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(look.main, 1); const sh = r.shadowMap.enabled; r.shadowMap.enabled = false; r.render(sc, cam); c.getContext('2d').drawImage(r.domElement, 0, 0, size, size); r.shadowMap.enabled = sh; r.setClearColor(0, 1); this.resize(); v.dispose();
+    r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(look.main, 1); const m = r.shadowMap, au = m.autoUpdate, nu = m.needsUpdate; m.autoUpdate = m.needsUpdate = false; r.render(sc, cam); c.getContext('2d').drawImage(r.domElement, 0, 0, size, size); m.autoUpdate = au; m.needsUpdate = nu; r.setClearColor(0, 1); this.resize(); v.dispose();
     return c.toDataURL('image/jpeg', .9);
   }
   // Läuft es zu langsam, wird die Auflösung schrittweise gesenkt, zuletzt der Schatten abgeschaltet.
   watch(dt) {
     if (dt > .2) return;
-    this.slow += dt; if (++this.samples < 90) return;
+    this.slow += Math.min(dt, .05); /* ein einzelner Hänger ist kein langsames Gerät */ if (++this.samples < 90) return;
     const avg = this.slow / this.samples; this.slow = this.samples = 0;
-    if (avg < .0205) return;
+    if (avg < .0205) { this.bad = 0; return; } if (++this.bad < 2) return; this.bad = 0; // erst nach zwei langsamen Messungen in Folge, sonst kostet ein kurzer Hänger dauerhaft die Schatten
     if (this.quality > 1) { this.quality = Math.max(1, this.quality - .35); this.resize(); }
-    else if (this.r.shadowMap.enabled) { this.lights.sun.castShadow = false; this.r.shadowMap.enabled = false; this.lite = true; this.arena.eco(true); }
+    else if (this.shaded) { this.shadows(false); this.lite = true; this.arena.eco(true); }
   }
   // Gewicht eines Treffers: Figuren reagieren, die Kamera bekommt einen Stoß in Schlagrichtung. Liefert das Ereignis mit dem sichtbaren Trefferpunkt.
   impact(e, s) {
@@ -226,7 +234,7 @@ export class View {
   // Weicher Schatten direkt unter jedem Kämpfer: er steht damit fest am Boden, auch ohne echte Schatten auf schwachen Geräten
   ground_(s, pos) {
     this.shadeTex ||= canvasTexture(128, 128, c => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, 'rgba(6,4,12,.85)'); g.addColorStop(.45, 'rgba(6,4,12,.42)'); g.addColorStop(1, 'rgba(6,4,12,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
-    pos.forEach((p, i) => { let m = this.shades[i]; if (!m) { m = this.shades[i] = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.shadeTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.position.y = .034; m.renderOrder = 1; this.scene.add(m); } const v = this.views[i], h = v?.nodes.pel; m.visible = !!v?.root.visible && p.y > -.5; if (!m.visible) return; h.getWorldPosition(this.v); const lie = ['down', 'ko'].includes(s.f[i].state), k = Math.max(0, 1 - Math.max(0, p.y) / 3); m.position.x = this.v.x; m.position.z = this.v.z; m.position.y = .034 - GROUND.at(this.v.x, this.v.z) * .92; m.scale.set((lie ? 2 : 1.35) * (.6 + .4 * k), 1, (lie ? 1.3 : 1) * (.6 + .4 * k)); m.rotation.y = v.yaw || 0; m.material.opacity = .75 * k * (this.r.shadowMap.enabled ? .7 : 1); });
+    pos.forEach((p, i) => { let m = this.shades[i]; if (!m) { m = this.shades[i] = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.shadeTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); m.position.y = .034; m.renderOrder = 1; this.scene.add(m); } const v = this.views[i], h = v?.nodes.pel; m.visible = !!v?.root.visible && p.y > -.5; if (!m.visible) return; h.getWorldPosition(this.v); const lie = ['down', 'ko'].includes(s.f[i].state), k = Math.max(0, 1 - Math.max(0, p.y) / 3); m.position.x = this.v.x; m.position.z = this.v.z; m.position.y = .034 - GROUND.at(this.v.x, this.v.z) * .92; m.scale.set((lie ? 2 : 1.35) * (.6 + .4 * k), 1, (lie ? 1.3 : 1) * (.6 + .4 * k)); m.rotation.y = v.yaw || 0; m.material.opacity = .75 * k * (this.shaded ? .7 : 1); });
     for (let i = pos.length; i < this.shades.length; i++) this.shades[i].visible = false;
   }
   // Ein Mitspieler schlägt nach (x, z): der Sack dort schwingt mit
