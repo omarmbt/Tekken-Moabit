@@ -54,6 +54,15 @@ export const RUDEL = (() => {
   return L.map((p, i) => { const lv = p.kiez ? 11 + Math.min(6, Math.floor(weit(p, LICHTER[p.kiez]) / 70)) : weit(p, ANFANG) < 75 ? 0 : Math.min(9, Math.max(0, Math.floor((weit(p, LAGER) - 40) / 36))), B = BANDEN[Math.min(4, Math.floor(lv / 2))]; return { ...p, lv, wer: B[i % B.length] }; });
 })();
 
+// Starke Gegner, die frei durch die Straßen laufen: immer dieselbe Runde (weg = Ecken in Metern), von weitem zu sehen. Vorerst die Wächter der Tore, eigene Figuren folgen.
+export const LAEUFER = [
+  { id: 'wurzel', kiez: 0, lv: 6, weg: [-221, -88, -260, -88, -275, -88, -284, -58, -287, -19, -287, -10, -260, 17, -254, 50, -230, 80, -203, 53, -167, 41, -133, 39, -104, 14, -83, -19, -83, -58, -110, -85, -149, -85, -182, -85] },
+  { id: 'asche', kiez: 0, lv: 11, weg: [256, -1, 271, -4, 298, -31, 325, -58, 340, -58, 304, -67, 265, -70, 256, -70, 238, -103, 238, -134, 235, -97, 233, -77, 226, -40, 226, -1, 227, 26] },
+  { id: 'reif', kiez: 1, lv: 16, weg: [-200, -511, -170, -514, -152, -529, -128, -535, -101, -562, -92, -583, -86, -604, -62, -634, -62, -640, -41, -670, -14, -697, -8, -736, -8, -757, 26, -761, 34, -724, 55, -694, 55, -691, 79, -661, 79, -622, 79, -589, 88, -550, 106, -532, 106, -523, 112, -484, 112, -457, 91, -469, 55, -475, 16, -475, -2, -478, -35, -499, -74, -499, -113, -502, -152, -502, -191, -502, -230, -502, -236, -502, -239, -501] },
+  { id: 'echo', kiez: 1, lv: 21, weg: [-158, -868, -143, -868, -107, -883, -71, -895, -41, -898, -15, -898, -23, -880, -29, -853, -29, -814, -32, -786, -62, -808, -101, -808, -140, -808, -179, -808, -185, -808, -224, -811, -197, -838, -187, -844] },
+].map(o => { const p = o.weg, l = []; let sum = 0; for (let i = 0; i < p.length; i += 2) { l.push(sum); const j = (i + 2) % p.length; sum += Math.hypot(p[j] - p[i], p[j + 1] - p[i + 1]); } return { ...o, l, sum }; });
+export const runde = (o, m) => { m %= o.sum; let i = o.l.length - 1; while (o.l[i] > m) i--; const a = i * 2, b = (a + 2) % o.weg.length, u = (m - o.l[i]) / ((o.l[i + 1] ?? o.sum) - o.l[i] || 1); return { x: o.weg[a] + (o.weg[b] - o.weg[a]) * u, z: o.weg[a + 1] + (o.weg[b + 1] - o.weg[a + 1]) * u }; }; // Ort nach m Metern
+
 // ---- Geschichte, Kapitel 1. Jede Stufe hat ein Ziel. sagt = was Nuri (oder wer sonst) sagt, wenn die Stufe beginnt. ----
 // art: geh (zum Lager), kiez (jemand kommt in diesem Kiez an), jagd (n Schatten vertreiben), tor (Tor nr schließen), licht (n Licht zusammen gesammelt), ende
 export const STUFEN = [

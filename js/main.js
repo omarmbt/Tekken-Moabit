@@ -3,7 +3,7 @@ import { createState, step } from './sim/fight.js';
 import { humanController, npcController, calmController, missionController, rumbleController } from './sim/controllers.js';
 import { createMission, GANG, STREETS } from './sim/mission.js';
 import { createBoss, BOSSE, RIESEN } from './sim/boss.js';
-import { createWelt, WELT, passt, standVon } from './sim/welt.js';
+import { createWelt, WELT, passt, standVon, gefahr, GEFAHR, laeuferVon } from './sim/welt.js';
 import { SCHATTEN, TORE, STUFEN, cleanWelt, zusammen } from './data/welt.js';
 import { Schattentore, FIGUREN, NACHTS } from './ui/schattentore.js';
 import { createRumble, ranking } from './sim/rumble.js';
@@ -255,7 +255,12 @@ async function start() {
     view.guests(gymPlayers().filter(p => gym.others.has(p.id)).map(p => ({ id: p.id, key: JSON.stringify(p.look) + p.el, look: p.look, el: p.el, f: gym.others.get(p.id) })), dt);
     const names = new Map(gymPlayers().map(p => [p.id, p.name])); tags([...view.mates].map(([id, g]) => ({ x: g.x, y: g.y, z: g.z, text: names.get(id) || '', cls: '' })));
   }
-  const teamDraw = () => tags(s.f.flatMap((f, i) => i === view.me || f.out || f.big || s.q?.welt && (i >= s.q.n && !f.wach || Math.hypot(f.x - s.f[Math.max(0, view.me)].x, f.z - s.f[Math.max(0, view.me)].z) > 22) || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, hp: s.r ? f.hp / f.maxHp : undefined, text: s.r && f.cpu && s.f[Math.max(0, view.me)].tg !== i ? '' : (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + (FIGHTERS[f.id] || FIGHTERS.riko).name + (s.q?.welt ? ' · ' + f.wl : '') + (f.hp <= 0 ? ' braucht Hilfe!' : ''), cls: s.r ? 'r' + (i === (s.f[view.me]?.tg ?? -1) ? '' : ' far') : sideOf(s, i) ? 'b' : 'r' }]).concat(s.q?.welt && s.q.tor < 0 && welt.tags || []));
+  // Offene Welt: Name und Level in der Farbe der Gefahr. Schlafende sieht man erst aus der Nähe, die starken Läufer von weitem.
+  function feindTag(f, i) {
+    const me = Math.max(0, view.me), a = s.f[me], d = Math.hypot(f.x - a.x, f.z - a.z), o = laeuferVon(s, i); if (!view.views[i] || f.hp <= 0 || d > (o ? WELT.fern : f.wach ? 22 : 15) || sceneOf(s, me)) return []; const g = gefahr(s, me, i);
+    return [{ ...view.views[i].root.position, y: f.y - .1, top: 146, cls: 'g' + g + (o ? ' stark' : ''), text: `${a.tg === i && f.wach ? '▼ ' : ''}${FIGHTERS[f.id].name} · ${f.wl}${o ? ` · ${GEFAHR[g][0]}${d > 20 ? ` · ${Math.round(d / 5) * 5} m` : ''}` : ''}` }];
+  }
+  const teamDraw = () => tags(s.f.flatMap((f, i) => s.q?.welt && i >= s.q.n && !f.out ? feindTag(f, i) : i === view.me || f.out || f.big || s.q?.welt && (i >= s.q.n && !f.wach || Math.hypot(f.x - s.f[Math.max(0, view.me)].x, f.z - s.f[Math.max(0, view.me)].z) > 22) || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, hp: s.r ? f.hp / f.maxHp : undefined, text: s.r && f.cpu && s.f[Math.max(0, view.me)].tg !== i ? '' : (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + (FIGHTERS[f.id] || FIGHTERS.riko).name + (s.q?.welt ? ' · ' + f.wl : '') + (f.hp <= 0 ? ' braucht Hilfe!' : ''), cls: s.r ? 'r' + (i === (s.f[view.me]?.tg ?? -1) ? '' : ' far') : sideOf(s, i) ? 'b' : 'r' }]).concat(s.q?.welt && s.q.tor < 0 && welt.tags || []));
   function onlineTick() {
     const N = net, S = N.ses, room = lobby.room; if (!room) return; prev = pos(); const watch = !S.own.size; let ev = S.tick(p => p === N.local ? controllers[0].read(s, p) : N.npc[p].read(S.s, p)); if (watch) for (let k = Math.min(3, Math.floor((S.safe - S.cur) / 20)); ev && k-- > 0;) ev.push(...(S.tick() || []));
     s = S.s; if (ev && room.isHost && s.q?.welt && s.phase !== 'done' && einlass(N, S, room)) return; if (ev) { N.stuck = 0; present(ev); if (gym?.boss) { giantStep(ev, N.local); topCombo(s.combo[N.local]); } if (s.q?.welt) welt.step(); } else N.stuck++; N.n++;
