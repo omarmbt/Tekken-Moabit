@@ -707,3 +707,44 @@ test('Online: auch die neuen Knöpfe kommen beim anderen an', () => {
 test('Haltungen: Szenen aller Waffen sind vollständig', () => {
   for (const w of Object.keys(ART_NAMES)) for (let t = 0; t <= 152; t += 4) for (const state of ['cineA', 'cineD']) { const a = poseFor({ state, weapon: w, sf: t, stun: 0, y: 0, vx: 0, vz: 0, fx: 1, fz: 0 }, t, 1, 0, { f: 0, l: 0, el: 'fire', level: 2, fin: w }); assert.ok([...a].every(Number.isFinite), w + state + t); }
 });
+
+// ---- Kiez-Rumble ----
+import { createRumble, cleanRumble, ranking, remaining, zoneWait, rumbleSeats, outside, RUMBLE, RING } from '../js/sim/rumble.js';
+import { rumbleController } from '../js/sim/controllers.js';
+const rumpel = (n, o = {}, seed = 5) => createRumble({ team: ['fire', 'water', 'air', 'earth', 'bolt', 'dark', 'ghost', 'fire'].slice(0, n).map(el => ({ id: 'on0', el, weapon: 'schwert' })), seed, ...o });
+const laufen = (s, seed = 3, me = null, look = () => {}, max = 200000) => { const C = s.f.map((_, i) => rumbleController(seed * 13 + i)); let t = 0; for (; t < max && s.phase !== 'done'; t++) { step(s, ...C.map((c, i) => me && i < s.r.n ? me(s, i, t) : c.read(s, i))); look(s, t); } return t; };
+const los = s => { while (s.phase !== 'fight') step(s); return s; };
+test('Rumble: jede Einstellung läuft bis zum Ende, keiner verlässt das Feld, gleiche Eingaben ergeben denselben Kampf', () => {
+  for (const o of [{ total: 4, ring: 4, level: 'weak', tempo: 0 }, { total: 8, ring: 8, level: 'boss', arms: 2 }, { total: 12, ring: 6, level: 'mix', items: false }]) {
+    const go = () => { const s = rumpel(0, { rounds: 1, ...o }); let outs = 0; laufen(s, 3, null, q => { outs += q.events.filter(e => e.type === 'out').length; for (const f of q.f) assert.ok([f.x, f.y, f.z, f.hp].every(Number.isFinite) && Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z); assert.ok(q.stop === 0); }); assert.equal(s.phase, 'done'); assert.ok(outs >= o.total - 1, String(outs)); return s; };
+    const a = go(); assert.equal(JSON.stringify(a), JSON.stringify(go())); const p = a.r.board.reduce((n, b) => n + b.pts, 0); assert.ok(p > 0 && p <= o.total + RUMBLE.win, String(p)); assert.equal(a.winner, ranking(a)[0].i);
+  }
+});
+test('Rumble: jeder trifft jeden, ein K.o. gibt einen Punkt und etwas Leben, der Letzte gewinnt die Runde', () => {
+  const s = los(rumpel(4, { total: 4, ring: 4, rounds: 1, arms: 0, items: false })); spots(s, [0, 0], [.9, 0], [-6, 4], [6, -4]); s.f[0].hp = 500; s.f[1].hp = 5; const ev = play(s, 40, t => [t > 2 && t < 6 ? IN.PUNCH : 0]);
+  assert.deepEqual(ev.filter(e => e.type === 'out').map(e => [e.who, e.by, e.place]), [[1, 0, 4]]); assert.equal(s.r.board[0].pts, 1); assert.equal(s.f[0].hp, 500 + 1000 * RUMBLE.heal); assert.equal(remaining(s), 3); assert.notEqual(s.f[0].tg, 1);
+  s.f[2].hp = s.f[3].hp = 0; const e2 = play(s, 3); assert.ok(e2.some(e => e.type === 'rwin' && e.who === 0)); assert.equal(s.r.board[0].pts, 1 + RUMBLE.win); play(s, 400); assert.equal(s.phase, 'done');
+});
+test('Rumble: Computer rücken nach, bis alle dran waren, Menschen nicht', () => {
+  const s = los(rumpel(2, { total: 12, ring: 6, rounds: 1, items: false })), n = s.r.left; assert.equal(n, 6); let came = 0; for (let k = 0; k < 6; k++) { s.f[3].hp = 0; s.f[3].state = 'ko'; s.f[3].sf = 0; for (let t = 0; t < 140; t++) { for (const f of s.f) if (f !== s.f[3]) f.hp = f.maxHp; step(s); came += s.events.filter(e => e.type === 'arrive').length; } } assert.equal(came, 6); assert.equal(s.r.left, 0);
+  const ids = s.f.slice(2).map(f => f.id); assert.equal(new Set(ids).size, ids.length); s.f[1].hp = 0; s.f[1].state = 'ko'; s.f[1].sf = 0; play(s, 200); assert.equal(s.f[1].out, true); assert.equal(s.phase, 'fight');
+});
+test('Rumble: der Ring wird enger, draußen kostet es Leben, innen nicht, und niemand kann ewig warten', () => {
+  const s = los(rumpel(4, { total: 4, ring: 4, rounds: 1, tempo: 0, items: false, arms: 0 })); assert.equal(zoneWait(s) > 0, true); spots(s, [0, 0], [8, 5], [-1.5, 0], [0, 1.6]); const hold = () => [IN.BLOCK, IN.BLOCK, IN.BLOCK, IN.BLOCK]; play(s, RUMBLE.calm[0] + 60, hold); assert.equal(s.f[0].hp, s.f[0].maxHp);
+  play(s, RUMBLE.shrink, hold); assert.ok(outside(s, s.f[1]) && s.f[1].hp < s.f[1].maxHp * .6, String(s.f[1].hp)); assert.equal(s.f[0].hp, s.f[0].maxHp); play(s, 6000, hold); assert.equal(s.phase, 'done');
+});
+test('Rumble: sind alle Menschen raus, ist die Runde gleich vorbei', () => {
+  const s = los(rumpel(1, { total: 8, ring: 8, rounds: 3 })); s.f[0].hp = 0; s.f[0].state = 'ko'; s.f[0].sf = 0; const ev = play(s, RUMBLE.out + 5); assert.ok(ev.some(e => e.type === 'out' && e.place === 8)); assert.ok(ev.some(e => e.type === 'rwin' && e.who > 0)); play(s, 400); assert.equal(s.round, 2); assert.ok(s.f[0].hp > 0);
+});
+test('Rumble: niemand wird festgehalten, auch nicht von sieben sehr starken Gegnern', () => {
+  let worst = 0, n = 0; for (let seed = 1; seed <= 4; seed++) { const s = rumpel(1, { total: 8, ring: 8, level: 'boss', rounds: 1, tempo: 2, items: false }, seed); let run = 0; laufen(s, seed, (q, i, t) => t % 40 < 20 ? 0 : IN.PUNCH, q => { const f = q.f[0]; f.hp = f.maxHp; run = ['hit', 'airhit', 'held'].includes(f.state) ? run + 1 : 0; worst = Math.max(worst, run); n += f.taken > 0; }, 3600); } assert.ok(n > 100); assert.ok(worst < 200, 'am Stück wehrlos: ' + worst);
+});
+test('Rumble: Einstellungen werden geprüft, acht Freunde haben alle Platz', () => {
+  assert.deepEqual(cleanRumble({ total: 999, ring: 'x', level: 'gott', rounds: -1 }), cleanRumble(null)); assert.equal(cleanRumble({ total: 4, ring: 8 }).ring, 4); assert.equal(rumbleSeats(8, { total: 4 }), 8); const s = rumpel(8, { total: 4 }); assert.equal(s.f.length, 8); assert.equal(s.r.left, 0); for (const total of RING.total) assert.equal(rumpel(1, { total }).r.total, total);
+});
+test('Rumble online: drei Geräte rechnen dasselbe, der Gastgeber bündelt die Tasten', () => {
+  const mk = () => rumpel(3, { total: 6, ring: 6, rounds: 1 }, 9), S = [0, 1, 2].map(i => new Session(mk(), i, i ? [] : [3, 4, 5])), bots = [3, 4, 5].map(i => rumbleController(i)), rooms = [0, 1, 2].map(i => { const r = new Room({ input: (p, m) => S[i].onPacket(p, m) }, 'x'); r.host = !i; r.me = i; r.live = { no: 1, rumble: true, opts: { rumble: cleanRumble({ total: 6, ring: 6 }) }, p: [{ id: 0 }, { id: 1 }, { id: 2 }] }; r.box = new Map(); return r; }), post = []; let sent = 0;
+  rooms[0].toOne = (id, m) => { sent++; post.push([id, structuredClone(m)]); }; for (const i of [1, 2]) rooms[i].up = m => post.push([0, structuredClone(m), i]);
+  for (let t = 0; t < 1500; t++) { S.forEach((q, i) => { q.tick(p => p > 2 ? bots[p - 3].read(q.s, p) : (t + i * 7) % 50 < 6 ? IN.PUNCH : dirBits(-q.s.f[i].x, -q.s.f[i].z)); if (t % 2 === 0) rooms[i].sendAll([...q.own].map(p => q.packet(p))); }); while (post.length > 5) { const [to, m, from] = post.shift(); if (to) rooms[to].fromHost(m); else rooms[0].fromGuest({ id: from }, m); } }
+  assert.ok(S.every(q => q.cur > 1300), S.map(q => q.cur).join()); assert.ok(sent <= 1600, 'Pakete ' + sent); const upto = Math.min(...S.map(q => q.safe)), sums = S.map(q => { const s = mk(); for (let f = 0; f < upto; f++) step(s, ...q.inputs.map(I => I[f])); return q.sum(s); }); assert.equal(new Set(sums).size, 1, sums.join());
+});
