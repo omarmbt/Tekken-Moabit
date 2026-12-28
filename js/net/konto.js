@@ -4,6 +4,7 @@
 // Ohne eigenen Server gilt: Punkte zählt jedes Gerät selbst. Wer am Programm schraubt, kann schummeln.
 import { RELAYS, newKey, keyFrom, secretOf, toHex, isKey, verify, shared, eventId, makeEvent } from './nostr.js';
 import { cleanName } from '../data/profile.js';
+import { powerOf, BASE } from '../data/power.js';
 import { cleanSack } from '../sim/sandsack.js';
 
 const KIND = 30078, START = 1000, MAX = 4000, FRIENDS = 60, RING = 600; // KIND: Einträge, von denen immer nur der neueste zählt. RING: so lange gilt eine Einladung (Sekunden)
@@ -18,7 +19,10 @@ export const cleanPoints = v => v === undefined || v === null ? START : int(v, 1
 // Faire Punkte (Elo): gegen Stärkere gewinnt man viel, gegen Schwächere wenig. Beim Verlieren umgekehrt.
 export function delta(mine, other, won) { const expect = 1 / (1 + 10 ** ((other - mine) / 400)); return won ? Math.max(1, Math.round(32 * (1 - expect))) : -Math.max(1, Math.round(32 * expect)); }
 // Wie stark war die Gegenseite? Liefert null, wenn dort nur Computer spielten: die zählen nicht für die Rangliste.
-export function foes(p, me) { const L = p.filter((_, i) => i % 2 !== me % 2); return L.every(q => q.bot) ? null : Math.round(L.reduce((a, q) => a + (q.bot ? START : cleanPoints(q.pts)), 0) / L.length); }
+// extra = Zuschlag für Kampfkraft (Rito, Level): Wer mit dem stärkeren Kämpfer gewinnt, bekommt weniger Punkte, wer gegen ihn gewinnt, mehr. Probekämpfe Computer gegen
+// Computer ergaben rund 3 Punkte je Kampfkraft, bei Menschen zählt Können mehr, darum 2. 0 schaltet es ab. Sind „alle gleich“ eingestellt, gilt es nicht.
+export const HANDICAP = 2, extraOf = q => HANDICAP * (powerOf(q) - BASE);
+export function foes(p, me, extra = () => 0) { const L = p.filter((_, i) => i % 2 !== me % 2); return L.every(q => q.bot) ? null : Math.round(L.reduce((a, q) => a + (q.bot ? START : cleanPoints(q.pts)) + extra(q), 0) / L.length); }
 
 // Leitung zu den Weiterleitern: abonnieren, veröffentlichen, bei Abbruch neu verbinden
 export class Pool {
@@ -129,5 +133,5 @@ export class Konto {
   sack(n) { n = cleanSack(n); if (!this.me || n <= (this.me.sack || 0)) return false; this.me.sack = n; this.card(); return true; }
   sackRanking(all) { if (!this.me) return []; const m = this.me; return [...[...this.cards.values()].filter(c => c.sack > 0 && (all || this.isFriend(c.pub))), { pub: this.pub, name: m.name, sack: m.sack || 0, me: true }].sort((a, b) => b.sack - a.sack || a.name.localeCompare(b.name)); }
   // Ergebnis eines Online-Kampfs. p = Kämpfer, me = eigener Platz. Liefert { d, pts } oder null.
-  fight(p, me, won) { if (!this.me || me < 0) return null; const other = foes(p, me); if (other === null) return null; const m = this.me, old = m.pts; m.pts = int(old + delta(old, other, won), 100, MAX); m[won ? 'won' : 'lost']++; this.card(); return { d: m.pts - old, pts: m.pts }; }
+  fight(p, me, won, extra = () => 0) { if (!this.me || me < 0) return null; const other = foes(p, me, extra), team = p.filter((_, i) => i % 2 === me % 2), mine = team.reduce((a, q) => a + extra(q), 0) / team.length; if (other === null) return null; const m = this.me, old = m.pts; m.pts = int(old + delta(old + mine, other, won), 100, MAX); m[won ? 'won' : 'lost']++; this.card(); return { d: m.pts - old, pts: m.pts }; }
 }

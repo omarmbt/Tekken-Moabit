@@ -18,15 +18,15 @@ export const rumbleSeats = (n, o) => { const q = cleanRumble(o); return seatsFor
 const r6 = v => Math.round(v * 1e6) / 1e6, around = (k, n) => { const a = k / n * 2 * Math.PI; return [r6(Math.cos(a)), r6(Math.sin(a))]; }; // gerundet: überall gleiche Zahlen
 const random = s => { s.rng = s.rng * 48271 % 2147483647; return s.rng / 2147483647; };
 
-// team: Menschen [{ id, el, weapon, stats }], skip: Figuren, die schon ein Mensch spielt
-export function createRumble({ team, seed = 1, skip = [], ...o }) {
+// team: Menschen [{ id, el, weapon, stats }], skip: Figuren, die schon ein Mensch spielt, buff: Werte je Computerfigur (Rito, wenn er gewachsen ist)
+export function createRumble({ team, seed = 1, skip = [], buff = {}, ...o }) {
   const q = cleanRumble(o), n = Math.min(8, team.length), ring = seatsFor(n, q), total = Math.max(q.total, ring), bots = ring - n, s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'riko', el: 'fire' }, refill: false, items: q.items, rules: { arms: q.arms }, seed });
   const L = CAST.filter(([id]) => !skip.includes(id)), cast = []; while (cast.length < Math.min(L.length + cast.length, bots + (total > ring ? EXTRA : 0))) cast.push(L.splice(Math.floor(random(s) * L.length), 1)[0]);
   const E = Object.keys(ELEMENTS), shift = Math.floor(random(s) * E.length), lv = k => q.level === 'mix' ? RING.level[k % 4] : q.level, dress = (p, w) => ({ ...p, weapon: q.arms === 2 ? w : 'faust', bulk: q.hp / 100 });
-  s.r = { n, ring, total, left: 0, rounds: q.rounds, tempo: q.tempo, zone: RUMBLE.wide, t: 0, who: [], next: [], last: -1, board: [...team.slice(0, n).map(p => ({ ...dress(p, p.weapon), man: true })), ...cast.map(([id, w], k) => ({ ...dress({ id, el: E[(shift + k * 3) % E.length] }, w), man: false, lv: lv(k) }))].map(b => ({ ...b, pts: 0, ko: 0, wins: 0, place: 0 })) };
+  s.r = { n, ring, total, left: 0, rounds: q.rounds, tempo: q.tempo, zone: RUMBLE.wide, t: 0, who: [], next: [], last: -1, board: [...team.slice(0, n).map(p => ({ ...dress(p, p.weapon), man: true })), ...cast.map(([id, w], k) => ({ ...dress({ id, el: E[(shift + k * 3) % E.length], stats: buff[id] }, w), man: false, lv: lv(k) }))].map(b => ({ ...b, pts: 0, ko: 0, wins: 0, place: 0, took: 0 })) };
   s.f = Array.from({ length: ring }, () => ({})); s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); enter(s); return s;
 }
-function put(s, i, b, at) { const p = s.r.board[b], f = newFighter(p, 1, 2, at), d = Math.sqrt(at[0] * at[0] + at[1] * at[1]) || 1; s.r.who[i] = b; f.fx = r6(-at[0] / d); f.fz = r6(-at[1] / d); f.tg = (i + 1) % s.f.length; s.f[i] = Object.assign(f, { cpu: !p.man, out: false, gone: false, hold: 0 }); }
+function put(s, i, b, at) { const p = s.r.board[b], f = newFighter(p, 1, 2, at), d = Math.sqrt(at[0] * at[0] + at[1] * at[1]) || 1; if (!p.man && s.r.who[i] !== undefined) { s.r.board[s.r.who[i]].took += s.st[i].took; s.st[i].took = 0; } s.r.who[i] = b; f.fx = r6(-at[0] / d); f.fz = r6(-at[1] / d); f.tg = (i + 1) % s.f.length; s.f[i] = Object.assign(f, { cpu: !p.man, out: false, gone: false, hold: 0 }); }
 function enter(s) { // neue Runde: alle im Kreis, jede Runde an einer anderen Stelle
   const r = s.r, m = s.f.length; r.t = 0; r.zone = RUMBLE.wide; r.left = r.total - m; r.last = -1; r.next = r.board.map((_, b) => b).slice(r.n); s.phase = 'intro'; s.pt = 0; s.stop = 0; s.shots = []; s.item = s.arm = null; s.itemT = 420; s.armT = 260; s.cines = []; s.duels = [];
   for (const b of r.board) b.place = 0; const turn = Math.floor(random(s) * m);

@@ -1,10 +1,11 @@
 // Profil: drei eigene Kämpfer mit Level und Werten. Liegt auf dem Gerät und lässt sich als Link sichern oder umziehen.
 // Später kann hier eine Online-Speicherung andocken: load() und store() sind die einzigen Zugriffe.
-import { FIGHTERS, SLOTS } from './fighters.js';
+import { FIGHTERS, TEMPLATES, SLOTS } from './fighters.js';
+import { cleanHurt, feed } from './rito.js';
 import { cleanLook } from './looks.js';
 import { EXTRAS, REFUND, GIFT, TASKS, tasksFor, today, TASK_REWARD, ALL_REWARD, ARCADE } from './extras.js';
 
-export const STATS = { kraft: ['Kraft', 'mehr Schaden, +2 % je Punkt'], leben: ['Leben', 'mehr Lebenspunkte, +2,5 % je Punkt'], tempo: ['Tempo', 'schneller laufen und fliegen, +1,5 % je Punkt'], energie: ['Energie', 'Treffer laden mehr Energie, +3 % je Punkt'] };
+export const STATS = { kraft: ['Kraft', 'mehr Schaden, +2,5 % je Punkt'], leben: ['Leben', 'mehr Lebenspunkte, +3 % je Punkt'], tempo: ['Tempo', 'schneller laufen und fliegen, +2 % je Punkt'], energie: ['Energie', 'Treffer laden mehr Energie, +4 % je Punkt'] };
 export const STAT_MAX = 10, LEVEL_MAX = 25;
 // Erfahrung: so viel braucht man von Level n zu n+1
 export const need = level => 80 + 40 * level;
@@ -20,11 +21,15 @@ function cleanSlot(o) {
 // Gemeinsam für alle drei Kämpfer: Taler, Freigeschaltetes, Arcade-Fortschritt, Tagesaufgaben
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(v) || 0));
 const refund = o => Array.isArray(o?.owned) ? Object.keys(REFUND).reduce((n, k) => n + (o.owned.includes(k) ? REFUND[k] : 0), 0) : 0;
-const cleanWallet = o => ({ coins: int(int(o?.coins, 1e6) + refund(o), 1e6), gifts: int(o?.gifts, 99), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), bag: int(o?.bag, 99999), sack: int(o?.sack, 999), street: int(o?.street, 4), streetT: int(o?.streetT, 9999), rumble: int(o?.rumble, 99999), day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone, learned: Array.isArray(o?.learned) ? [...new Set(o.learned.filter(k => /^[a-z0-9]{2,8}$/.test(k)))].slice(0, 60) : [] });
+const cleanWallet = o => ({ coins: int(int(o?.coins, 1e6) + refund(o), 1e6), gifts: int(o?.gifts, 99), owned: Array.isArray(o?.owned) ? Object.keys(EXTRAS).filter(k => o.owned.includes(k)) : [], arcade: int(o?.arcade, ARCADE.length), bag: int(o?.bag, 99999), sack: int(o?.sack, 999), street: int(o?.street, 4), streetT: int(o?.streetT, 9999), rumble: int(o?.rumble, 99999), rito: { hurt: cleanHurt(o?.rito?.hurt), day: String(o?.rito?.day ?? '').slice(0, 10), train: int(o?.rito?.train, 1e6) }, day: String(o?.day ?? '').slice(0, 10), done: Object.fromEntries(TASKS.map(t => [t.id, int(o?.done?.[t.id], t.goal)])), allDone: !!o?.allDone, learned: Array.isArray(o?.learned) ? [...new Set(o.learned.filter(k => /^[a-z0-9]{2,8}$/.test(k)))].slice(0, 60) : [] });
 export let wallet = cleanWallet(null);
 const KEY = 'profil';
-export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); wallet = cleanWallet(o?.wallet); if (refund(o?.wallet)) store(); }
+// Rito: eingesteckten Schaden gutschreiben. Liefert, wie viel davon zählt. Ab dem nächsten Kampf ist er stärker.
+const grow = () => { TEMPLATES.rito.hurt = wallet.rito.hurt; };
+export function hurtRito(dmg, training = false, day = today()) { const n = feed(wallet.rito, dmg, training, day); grow(); store(); return n; }
+export function load() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch { /* privat */ } SLOTS.forEach((k, i) => { FIGHTERS[k] = cleanSlot(o?.slots?.[i]); }); wallet = cleanWallet(o?.wallet); grow(); if (refund(o?.wallet)) store(); }
 export function store() { try { localStorage.setItem(KEY, JSON.stringify({ v: 2, slots: SLOTS.map(k => FIGHTERS[k]), wallet })); return true; } catch { return false; } }
+export function removeSlot(k) { if (!SLOTS.includes(k) || !FIGHTERS[k]) return false; FIGHTERS[k] = null; store(); return true; } // für immer weg
 export const owns = key => !EXTRAS[key] || wallet.owned.includes(key) || key.startsWith('hat:') && wallet.owned.some(o => EXTRAS[o]?.set === key.slice(4));
 export function buy(key) { const e = EXTRAS[key]; if (!e?.price || owns(key) || wallet.coins < e.price) return false; wallet.coins -= e.price; wallet.owned.push(key); store(); return true; }
 // Geschenk auspacken: Taler oder ein noch fehlendes Teil. rnd = Zufall (für Tests austauschbar)
@@ -44,4 +49,4 @@ export function gainXp(f, xp) { let up = 0; f.xp += Math.round(xp); while (f.lev
 // konto = Spielerkonto für Rangliste und Freunde (net/konto.js), wird dort geprüft
 export function toCode(konto) { const b = new TextEncoder().encode(JSON.stringify({ s: SLOTS.map(k => FIGHTERS[k]), w: wallet, ...(konto ? { k: konto } : {}) })); let s = ''; b.forEach(c => { s += String.fromCharCode(c); }); return btoa(s).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''); }
 export function fromCode(code) { const m = /(?:profil=)?([\w-]{20,})\s*$/.exec(code || ''); if (!m) return null; try { const b = atob(m[1].replaceAll('-', '+').replaceAll('_', '/')), o = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)))), a = Array.isArray(o) ? o : o?.s; if (!Array.isArray(a)) return null; const s = SLOTS.map((_, i) => cleanSlot(a[i])); s.wallet = Array.isArray(o) ? null : cleanWallet(o.w); s.konto = !Array.isArray(o) && o.k && typeof o.k === 'object' ? o.k : null; return s.some(Boolean) || s.konto ? s : null; } catch { return null; } }
-export function apply(slots) { SLOTS.forEach((k, i) => { FIGHTERS[k] = slots[i]; }); if (slots.wallet) wallet = slots.wallet; store(); }
+export function apply(slots) { SLOTS.forEach((k, i) => { FIGHTERS[k] = slots[i]; }); if (slots.wallet) wallet = slots.wallet; grow(); store(); }

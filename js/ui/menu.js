@@ -7,12 +7,12 @@ import { cleanRumble } from '../sim/rumble.js';
 import { ARENAS } from '../render/arena.js';
 import { ARCADE, TASK_REWARD, ALL_REWARD } from '../data/extras.js';
 import { OPT, SIZES, opt, setOpt } from './settings.js';
-import { wallet, daily, store, points, toCode, fromCode, apply } from '../data/profile.js';
+import { wallet, daily, store, removeSlot, points, toCode, fromCode, apply } from '../data/profile.js';
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
 import { LESSONS, DRILLS, keyChips } from './coach.js';
-import { panel, mini, versus } from './staerke.js';
-import { powerOf, compare } from '../data/power.js';
+import { panel, mini, versus, explain } from './staerke.js';
+import { powerOf, compare, edges } from '../data/power.js';
 const ARTS = Object.fromEntries(OPTIONS.art), $ = id => document.getElementById(id);
 const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true, rules: cleanRules(null) };
 const list = ids => ids.map(k => ELEMENTS[k].name).join(' und ');
@@ -55,8 +55,8 @@ export class Menu {
     const place = placeCards($('arenas'), v => { this.s.arena = v; this.mark(); this.changed(); }); this.marks.push(() => place(this.s.arena)); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
       $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules); this.markPresets(this.s.rules);
-      $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('edit').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '.' }));
-      $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : `, ${TYPES[id]}. Eigene Kämpfer steigen im Level auf.`);
+      $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('own').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '. ' + edges(f, foe) }));
+      $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : `, ${TYPES[id]}. ${id === 'rito' ? 'Jeder Treffer macht Rito stärker.' : 'Eigene Kämpfer steigen im Level auf.'}`);
       $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
     $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'place');
@@ -69,7 +69,7 @@ export class Menu {
     const O = $('opts'); for (const [k, [name, , icon]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); O.append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', outfit: 'koerper' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
-    $('edit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
+    $('edit').onclick = () => this.edit(this.s.p1.id); $('fdel').onclick = () => this.askDelete(this.s.p1.id); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('sureno').onclick = () => { $('sure').hidden = true; }; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('sure').hidden = true; } }; $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
     document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
     $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(this.on.konto()); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
@@ -81,6 +81,12 @@ export class Menu {
   keep() { save(this.s); }
   changed() { save(this.s); this.on.change(this.s); }
   edit(slot) { if (!FIGHTERS[slot]) { FIGHTERS[slot] = newSlot(); store(); } this.s.p1.id = slot; this.changed(); this.editor.open(slot); this.show('edit'); }
+  // Eigenen Kämpfer löschen: erst nachfragen, denn das lässt sich nicht zurücknehmen. Taler und gekaufte Teile bleiben.
+  askDelete(slot) {
+    const f = FIGHTERS[slot]; if (!SLOTS.includes(slot) || !f) return; $('suretitle').textContent = `${f.name} löschen?`;
+    $('suretext').textContent = `Bist du dir sicher? Wenn du ${f.name} löschst, verschwindet dieser Kämpfer für immer, mit Level ${f.level}${f.wins ? ` und ${f.wins} ${f.wins === 1 ? 'Sieg' : 'Siegen'}` : ''}. Deine Taler und alles aus dem Shop behältst du.`;
+    $('sureyes').onclick = () => { $('sure').hidden = true; if (!removeSlot(slot)) return; this.pics[slot] = null; this.cards(); this.mark(); this.changed(); this.on.toast(`${f.name} ist gelöscht`); }; $('sure').hidden = false; $('sureno').focus();
+  }
   // Karten: feste Kämpfer, eigene Plätze, freie Plätze (nur bei dir selbst)
   cards() {
     for (const p of ['p1', 'p2']) {
@@ -106,11 +112,11 @@ export class Menu {
     on('yfill', () => set({ fill: next([3, 2, 1, 0], G().fill) })); on('ylimit', () => set({ limit: !G().limit })); on('yhurt', () => set({ hurt: !G().hurt })); on('yarms', () => set({ arms: next(ARMS.map(a => a[0]), G().arms) })); on('yfriends', () => this.on.gym.friends()); on('ygo', () => this.on.gym.go()); on('yback', () => this.on.gym.back());
   }
   drawGym() {
-    const room = this.on.gym.room(), host = room && this.on.gym.crew() >= 0, g = { ...this.s.gym, ...(host ? { crew: this.on.gym.crew() } : {}) }, own = !room || host, // im Raum bestimmt der Gastgeber über die Computer
-       act = { fight: ['🥊', 'Kämpft mit dir'], block: ['🛡️', 'Blockt nur'], still: ['🧍', 'Steht still'], bag: ['💪', 'Boxt am Sack'] }[g.act], tile = (id, i, t, v, show = true) => { const s = document.createElement('small'), b = document.createElement('b'); s.textContent = t; b.textContent = v; $(id).dataset.i = i; $(id).replaceChildren(s, b); $(id).hidden = !show; };
-    tile('ycrew', g.crew ? '🤖' : '🧘', 'Mit dabei', g.crew ? `${g.crew} Computer` : room ? 'Keine Computer' : 'Nur du', own); tile('yact', act[0], 'Computer', act[1], own && g.crew > 0); tile('ylevel', FACE[this.s.sparring], 'Stärke', LEVELS[this.s.sparring].name, own && g.crew > 0 && g.act === 'fight'); tile('yfriends', '👥', 'Mit Freunden', 'Raum öffnen', !room);
+    const room = this.on.gym.room(), host = room && this.on.gym.crew() >= 0, g = { ...this.s.gym, ...(host ? { crew: this.on.gym.crew() } : {}) }, own = !room || host, rito = !room && this.on.gym.who(g.crew).includes('rito'), // im Raum bestimmt der Gastgeber über die Computer
+       act = { calm: ['😤', 'Wehrt sich nur'], fight: ['🥊', 'Kämpft mit dir'], block: ['🛡️', 'Blockt nur'], still: ['🧍', 'Steht still'], bag: ['💪', 'Boxt am Sack'] }[g.act], tile = (id, i, t, v, show = true) => { const s = document.createElement('small'), b = document.createElement('b'); s.textContent = t; b.textContent = v; $(id).dataset.i = i; $(id).replaceChildren(s, b); $(id).hidden = !show; };
+    tile('ycrew', g.crew ? '🤖' : '🧘', 'Mit dabei', g.crew ? `${g.crew} Computer` : room ? 'Keine Computer' : 'Nur du', own); tile('yact', act[0], 'Computer', act[1], own && g.crew > 0); tile('ylevel', FACE[this.s.sparring], 'Stärke', LEVELS[this.s.sparring].name, own && g.crew > 0 && (['fight', 'calm'].includes(g.act) || rito)); tile('yfriends', '👥', 'Mit Freunden', 'Raum öffnen', !room);
     tile('yfill', '⚡', 'Spezialangriff', g.fill ? `Immer Stufe ${g.fill}` : 'Wie im Kampf'); tile('ylimit', '🔗', 'Kombos', g.limit ? 'Wie im Kampf' : 'Ohne Grenze', !room && g.crew > 0); tile('yhurt', '❤️', 'Leben', g.hurt ? 'Wie im Kampf' : 'Unendlich', !room && g.crew > 0); tile('yarms', ARMS[g.arms][3], 'Waffen', ['Nur Fäuste', 'In der Arena', 'Eigene'][g.arms], !room);
-    $('yinfo').textContent = host ? 'Die Computer trainieren mit allen im Raum. Der Spezialangriff gilt nur für dich.' : room ? 'Gilt nur für dich. Computer kann der Gastgeber dazuholen.' : g.crew && g.act === 'fight' && !g.fill && g.limit && g.hurt ? 'Gleiche Regeln wie im Kampf: Jeder K.o. bringt halbe Erfahrung.' : 'Vier Boxsäcke hängen bereit. An ihnen reißt keine Kombo ab.'; $('ygo').textContent = room ? 'Zurück ins Gym' : 'Ins Box-Gym';
+    $('yinfo').textContent = host ? 'Die Computer trainieren mit allen im Raum. Der Spezialangriff gilt nur für dich.' : g.crew && g.act === 'calm' ? 'Sie stehen ruhig da. Greifst du einen an, schlägt er zurück. Lässt du ihn 4 Sekunden in Ruhe, hört er auf.' : rito && g.act !== 'fight' ? 'Rito lässt sich nichts gefallen: Greifst du ihn an, schlägt er zurück. Lässt du ihn 4 Sekunden in Ruhe, hört er auf.' : room ? 'Gilt nur für dich. Computer kann der Gastgeber dazuholen.' : g.crew && g.act === 'fight' && !g.fill && g.limit && g.hurt ? 'Gleiche Regeln wie im Kampf: Jeder K.o. bringt halbe Erfahrung.' : 'Vier Boxsäcke hängen bereit. An ihnen reißt keine Kombo ab.'; $('ygo').textContent = room ? 'Zurück ins Gym' : 'Ins Box-Gym';
   }
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {
@@ -141,7 +147,7 @@ export class Menu {
   }
   show(screen) {
     if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
-    if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
-    this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); this.on.show(screen);
+    if (screen === 'kraft') { const f = FIGHTERS[this.s.p1.id]; $('ktitle').textContent = `Wie stark ist ${f.name}?`; $('kbody').replaceChildren(...explain(f)); $('kedit').hidden = !f.stats; } if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
+    this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); if (screen === 'kraft') $('m-kraft').scrollTop = 0; this.on.show(screen);
   }
 }

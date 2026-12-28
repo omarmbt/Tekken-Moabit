@@ -1,29 +1,31 @@
 // Ausstattung der Arenen: Oberfläche des Bodens (Fugen, Pfützen, Glanz), Lichtkegel, Kleinkram und Schwebeteilchen. Alle Schriftzüge sind erfunden.
 import * as THREE from 'three';
 import { merge, box, cyl, blob, torus, canvasTexture } from './build.js';
+import { feld } from './orte.js';
 
 let seed = 77; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a);
 // Pfützen und blanke Stellen je Arena: [x, z, Breite, Tiefe] in Metern
 const WET = {
   platz: [[-3.1, 1.9, 1.5, .8], [2.7, -2.3, 1.7, .7], [5.6, 2.8, 1.2, .9], [-6.2, -3.4, 1.4, 1], [.6, 4.6, 1.8, .7], [-1.2, -5.2, 1.3, .6]],
   dach: [[-2.6, -1.7, 1.9, 1], [3.1, 1.5, 1.7, 1.1], [-5.8, 2.9, 1.6, .9], [6, -3.2, 1.8, 1], [.4, 4.7, 2.1, .8], [.9, -4.8, 1.7, .7]],
-  spree: [[-4.4, -3.8, 1.3, .5], [3.6, -4.6, 1.6, .5], [5.4, 2.2, 1.1, .4]], ubahn: [], gym: [],
+  spree: [[-4.4, -3.8, 1.3, .5], [3.6, -4.6, 1.6, .5], [5.4, 2.2, 1.1, .4]], ubahn: [], gym: [], ...feld('wet'),
 };
 const puddle = (c, x, z, w, d, X, Z, k) => { const cx = X(x), cz = Z(z), rx = (X(w) - X(0)) * k, rz = (Z(d) - Z(0)) * k; c.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * 6.2832, r = 1 + .16 * Math.sin(a * 3 + x) + .1 * Math.sin(a * 5 + z * 2); c[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rx * r, cz + Math.sin(a) * rz * r); } c.closePath(); c.fill(); };
 
 // Letzter Anstrich auf die Bodenfarbe: nasse Stellen dunkler, Lichtflecken unter den Lampen heller
 export function finish(id, c, W, H, X, Z) {
   c.save(); c.globalCompositeOperation = 'multiply'; for (const [x, z, w, d] of WET[id]) for (let q = 0; q < 8; q++) { const k = 1.16 - q * .035; c.fillStyle = 'rgba(30,32,54,.085)'; puddle(c, x, z, w, d, X, Z, k); }
-  c.globalCompositeOperation = 'soft-light'; const L = { platz: [[-4.4, -7, '#ffd9a0'], [4.4, -7, '#ffd9a0'], [-4.4, 7, '#ffd9a0'], [4.4, 7, '#ffd9a0'], [0, 0, '#fff4e0']], ubahn: [[-5, -4, '#f4fff4'], [5, -4, '#f4fff4'], [-5, 4, '#f4fff4'], [5, 4, '#f4fff4'], [0, 0, '#ffffff']], dach: [[0, 0, '#dfe6ff'], [-8, 0, '#ff9a60'], [8, 0, '#7fc8ff']], spree: [[0, 0, '#fff8e8'], [-6, -6, '#ffe8c0'], [6, -6, '#ffe8c0']], gym: [[0, 0, '#fff0d0'], [-6, 0, '#ffdca8'], [6, 0, '#ffdca8']] }[id];
+  c.globalCompositeOperation = 'soft-light'; const L = { platz: [[-4.4, -7, '#ffd9a0'], [4.4, -7, '#ffd9a0'], [-4.4, 7, '#ffd9a0'], [4.4, 7, '#ffd9a0'], [0, 0, '#fff4e0']], ubahn: [[-5, -4, '#f4fff4'], [5, -4, '#f4fff4'], [-5, 4, '#f4fff4'], [5, 4, '#f4fff4'], [0, 0, '#ffffff']], dach: [[0, 0, '#dfe6ff'], [-8, 0, '#ff9a60'], [8, 0, '#7fc8ff']], spree: [[0, 0, '#fff8e8'], [-6, -6, '#ffe8c0'], [6, -6, '#ffe8c0']], gym: [[0, 0, '#fff0d0'], [-6, 0, '#ffdca8'], [6, 0, '#ffdca8']], ...feld('spots') }[id];
   for (const [x, z, col] of L) { const r = X(4.4) - X(0), g = c.createRadialGradient(X(x), Z(z), 0, X(x), Z(z), r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha = .62; c.fillStyle = g; c.fillRect(X(x) - r, Z(z) - r, r * 2, r * 2); }
   c.restore();
 }
 // Ein Bild für zwei Aufgaben: Rot = Höhe (Fugen, Bretter), Grün = Rauheit (dunkel = spiegelt)
-export function surface(id, X0, Z0) {
+export function surface(id, X0, Z0, bump) {
   return canvasTexture(1024, 768, (c, W, H) => {
-    const X = v => (v / X0 + 1) * W / 2, Z = v => (v / Z0 + 1) * H / 2, base = { platz: 185, ubahn: 88, dach: 190, spree: 172, gym: 128 }[id], col = (h, r) => `rgb(${h | 0},${r | 0},0)`; c.fillStyle = col(150, base); c.fillRect(0, 0, W, H);
+    const X = v => (v / X0 + 1) * W / 2, Z = v => (v / Z0 + 1) * H / 2, base = { platz: 185, ubahn: 88, dach: 190, spree: 172, gym: 128, ...feld('rough') }[id], col = (h, r) => `rgb(${h | 0},${r | 0},0)`; c.fillStyle = col(150, base); c.fillRect(0, 0, W, H);
     if (id === 'ubahn') { const n = 34; for (let x = 0; x < n; x++) for (let y = 0; y < n * .75; y++) { c.fillStyle = col(40, 225); c.fillRect(x * W / n, y * W / n, W / n, W / n); c.fillStyle = col(150 + rnd() * 14, base + rnd() * rnd() * 95); c.fillRect(x * W / n + 1.5, y * W / n + 1.5, W / n - 3, W / n - 3); } }
     if (id === 'spree' || id === 'gym') { const n = id === 'gym' ? 30 : 26; for (let y = 0; y < n; y++) { c.fillStyle = col(145 + rnd() * 22, base + rr(-25, 25)); c.fillRect(0, y * H / n, W, H / n); c.fillStyle = col(20, 240); c.fillRect(0, y * H / n - 1, W, 2.4); } if (id === 'gym') { c.fillStyle = col(170, 170); c.fillRect(X(-4.6), Z(-3.4), X(4.6) - X(-4.6), Z(3.4) - Z(-3.4)); } }
+    bump?.(c, W, H, X, Z, col, base);
     if (id === 'dach') for (let y = 0; y < 8; y++) { c.fillStyle = col(60, 220); c.fillRect(0, y * H / 8, W, 3); }
     for (let i = 0; i < 9000; i++) { const v = rnd(); c.fillStyle = `rgba(${v * 255 | 0},${150 + v * 90 | 0},0,.16)`; c.fillRect(rnd() * W, rnd() * H, 1.6, 1.6); }
     for (let i = 0; i < 26; i++) { const x = rnd() * W, y = rnd() * H, r = 30 + rnd() * 90, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(150,${rnd() < .5 ? 70 : 240},0,.3)`); g.addColorStop(1, 'rgba(150,150,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }
@@ -34,7 +36,7 @@ export function surface(id, X0, Z0) {
 const coneTex = () => canvasTexture(64, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); });
 const softTex = () => canvasTexture(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
 // Schwebeteilchen: [Anzahl, Farbe, Größe, Deckkraft, Sinken, Wind]
-const MOTES = { platz: [70, '#ffd9a0', .045, .55, -.05, .12], ubahn: [60, '#e8f4ec', .035, .4, -.03, .25], dach: [80, '#a8c0ff', .04, .5, .05, .4], spree: [60, '#fff6d0', .05, .5, .02, .2], gym: [90, '#ffe0b0', .035, .6, -.03, .05] };
+const MOTES = { platz: [70, '#ffd9a0', .045, .55, -.05, .12], ubahn: [60, '#e8f4ec', .035, .4, -.03, .25], dach: [80, '#a8c0ff', .04, .5, .05, .4], spree: [60, '#fff6d0', .05, .5, .02, .2], gym: [90, '#ffe0b0', .035, .6, -.03, .05], ...feld('motes') };
 
 // Baut alles auf. o = Werkzeug der Arena: scene, anim, glow, glows, CAGE, wing, put, label. Liefert eco(an): im Stromsparmodus entfallen Lichtkegel und Teilchen.
 export function dress(id, o) {
