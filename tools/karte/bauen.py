@@ -7,9 +7,17 @@ from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 
-ORT, ID = sys.argv[1], sys.argv[2]; HIER = os.path.dirname(os.path.abspath(__file__)); K = json.load(open(f'{HIER}/kieze.json'))[ID]
-LON, LAT = K['mitte']; HX, HZ = K['halb']; RAND = 130; KX, KY = 111320 * math.cos(math.radians(LAT)), 111195; random.seed(5)
-zone, feld = box(-HX - RAND, -HZ - RAND, HX + RAND, HZ + RAND), box(-HX, -HZ, HX, HZ)
+ORT, ID = sys.argv[1], sys.argv[2]; HIER = os.path.dirname(os.path.abspath(__file__)); ALLE = json.load(open(f'{HIER}/kieze.json')); K = ALLE[ID]
+LON, LAT = K['mitte']; HX, HZ = K['halb']; LX, LZ = K['lage']; RAND = 130; KX, KY = 111320 * math.cos(math.radians(LAT)), 111195; random.seed(5)
+def kasten(k, r=0): (x, z), (a, b) = k['lage'], k['halb']; return box(x - a - r, z - b - r, x + a + r, z + b + r)
+zone, feld = kasten(K, RAND), kasten(K) # lage = Mitte des Kiezes in Metern ab dem gemeinsamen Nullpunkt (mitte), alle Kieze teilen sich eine Karte
+# Wem gehört welche Stelle? Jeder Kiez zeichnet sich selbst und seinen Rand, aber nie das Gebiet eines anderen. Am Rand gilt: Wer in kieze.json zuerst steht.
+eigen = zone
+for i, k in ALLE.items(): eigen = eigen.difference(kasten(k)) if i != ID else eigen
+for i, k in ALLE.items():
+    if i == ID: break
+    eigen = eigen.difference(kasten(k, RAND).difference(feld))
+mein = lambda x, z: eigen.covers(Point(x, z))
 geo = lambda r: shapely.make_valid(shapely.transform(shapely.force_2d(shapely.from_wkb(r['geometry'])), lambda c: (c - [LON, LAT]) * [KX, -KY]))
 def lade(n): return [(r, g) for r in pq.read_table(f'{ORT}/{n}.pq').to_pylist() for g in [geo(r)] if g.intersects(zone)]
 def polys(g): return [p for q in getattr(g, 'geoms', [g]) for p in (polys(q) if hasattr(q, 'geoms') else [q] if q.geom_type == 'Polygon' else []) if p.area > .5]
@@ -66,16 +74,16 @@ rest = zone.difference(voll).difference(wasser); boden = {}
 for k, g in (('asphalt', strasse), ('weg', wege), ('sport', sport), ('spiel', spiel), ('park', gruen), ('platz', platz)): boden[k] = rest.intersection(g).buffer(-.15).buffer(.15, join_style='mitre').simplify(.18); rest = rest.difference(boden[k])
 boden['gehweg'] = rest; ZELLE = 80; B = []
 for k, g in boden.items():
-    for i in range(math.floor((-HX - RAND) / ZELLE), math.ceil((HX + RAND) / ZELLE)):
-        for j in range(math.floor((-HZ - RAND) / ZELLE), math.ceil((HZ + RAND) / ZELLE)):
-            for p in polys(shapely.make_valid(g.intersection(box(i * ZELLE, j * ZELLE, (i + 1) * ZELLE, (j + 1) * ZELLE)))): B.append([k, i, j, *[flach(q.coords[:-1]) for q in [p.exterior, *p.interiors] if len(q.coords) > 3]])
-kante = [flach(l.coords) for g in polys(boden['asphalt'].simplify(.2)) for q in [g.exterior, *g.interiors] for l in linien(LineString(q.coords).intersection(zone.buffer(-1)))]
-ufer = [flach(l.coords) for g in polys(wasser) for q in [g.exterior, *g.interiors] for l in linien(LineString(q.coords).difference(bruecken.buffer(.6)).intersection(zone.buffer(-1)))]
+    for i in range(math.floor((LX - HX - RAND) / ZELLE), math.ceil((LX + HX + RAND) / ZELLE)):
+        for j in range(math.floor((LZ - HZ - RAND) / ZELLE), math.ceil((LZ + HZ + RAND) / ZELLE)):
+            for p in polys(shapely.make_valid(g.intersection(eigen).intersection(box(i * ZELLE, j * ZELLE, (i + 1) * ZELLE, (j + 1) * ZELLE)))): B.append([k, i, j, *[flach(q.coords[:-1]) for q in [p.exterior, *p.interiors] if len(q.coords) > 3]])
+kante = [flach(l.coords) for g in polys(boden['asphalt'].simplify(.2)) for q in [g.exterior, *g.interiors] for l in linien(LineString(q.coords).intersection(zone.buffer(-1)).intersection(eigen))]
+ufer = [flach(l.coords) for g in polys(wasser) for q in [g.exterior, *g.interiors] for l in linien(LineString(q.coords).difference(bruecken.buffer(.6)).intersection(zone.buffer(-1)).intersection(eigen))]
 
 # ---- Wände: nur was man von außen sieht. vorn = zeigt zur Straße (Läden, Stuck), sonst Hof oder Brandwand ----
 offen, innen = unary_union([strasse, platz, gruen]), voll.buffer(-1.2); W = []; ziegel = ('church', 'cathedral', 'chapel')
 for o in H:
-    if not o['g'].intersects(zone): continue
+    if not mein(*o['g'].representative_point().coords[0]): continue
     p = shapely.geometry.polygon.orient(o['g'], 1); nah = [H[i] for i in baum.query(p.buffer(.6)) if H[i] is not o]; walls = []
     for ring in [p.exterior, *p.interiors]:
         C = list(ring.coords)
@@ -117,7 +125,7 @@ for i, (a, A) in enumerate(sorted(NAM.items())):
             if c[0] > 0 or voll.distance(P) < .8 or any(Point(m[0], m[1]).distance(P) < 14 for m in mast): continue
             def winkel(L): l = min(L, key=lambda l: l.distance(q)); s = l.project(q); u, v = l.interpolate(max(0, s - 6)), l.interpolate(min(l.length, s + 6)); return math.atan2(v.y - u.y, v.x - u.x)
             mast.append([P.x, P.y, a, winkel(A), b, winkel(Q)])
-mitte_ = [flach(l.simplify(.4).coords) for r, g in auto if r['class'] in ('secondary', 'tertiary') and breite(r) > 6 for l in linien(g.intersection(zone.buffer(-4)))]
+mitte_ = [flach(l.simplify(.4).coords) for r, g in auto if r['class'] in ('secondary', 'tertiary') and breite(r) > 6 for l in linien(g.intersection(zone.buffer(-4)).intersection(eigen))]
 IN = lade('infrastructure'); L_auto = STRtree([g for _, g in auto]); zebra = []
 for r, g in IN:
     if r['class'] != 'crossing' or g.geom_type != 'Point' or not zone.contains(g): continue
@@ -161,9 +169,14 @@ for r, g in lade('place'):
     if any(math.hypot(q[0] - P.x, q[1] - P.y) < 5.2 for q in LAD): continue
     LAD.append([P.x, P.y, math.degrees(math.atan2(a - e, f - b)), arten.index(k)]) # Winkel der Blickrichtung nach außen
 zehn = lambda L, w=(): [[d(v) if i not in w else round(v) for i, v in enumerate(p)] for p in L]
-aus = dict(id=ID, halb=[HX, HZ], haeuser=W, boden=B, kante=kante, ufer=ufer, block=BL, wasser=WA, strassen=strassen, linien=mitte_, zebra=[[d(a), d(b), round(math.degrees(c)), d(e)] for a, b, c, e in zebra],
-    schilder=[[d(x), d(z), a, round(math.degrees(w)), b, round(math.degrees(v))] for x, z, a, w, b, v in mast], baeume=zehn(baeume), laternen=zehn(laternen), baenke=zehn(baenke), autos=zehn(autos, (2, 3)), laeden=zehn(LAD, (2, 3)), arten=arten)
-ziel = f'{HIER}/../../js/data/karten/{ID}.js'; os.makedirs(os.path.dirname(ziel), exist_ok=True)
-open(ziel, 'w').write('// Von tools/karte/bauen.py gebaut, nicht von Hand ändern. Kartendaten: © OpenStreetMap-Mitwirkende, Overture Maps Foundation, Lizenz ODbL (openstreetmap.org/copyright)\nexport default ' + json.dumps(aus, ensure_ascii=False, separators=(',', ':')) + ';\n')
-print({k: len(v) for k, v in aus.items() if hasattr(v, '__len__')}, os.path.getsize(ziel) // 1024, 'KB', {k: round(sum(len(json.dumps(x, separators=(',', ':'))) for x in v) / 1024) for k, v in aus.items() if isinstance(v, list)})
+zebra, mast, baeume, laternen, baenke, LAD = ([p for p in L if mein(p[0], p[1])] for L in (zebra, mast, baeume, laternen, baenke, LAD)); parkt = [p for p in autos if mein(p[0], p[1])]
+W = [w for w in W if w[2]]
+# Zwei Dateien: was die Regeln brauchen (klein, immer geladen) und was man nur zum Zeichnen braucht (wird erst in der Nähe geholt)
+regeln = dict(id=ID, lage=[LX, LZ], halb=[HX, HZ], block=BL, wasser=WA, strassen=strassen, autos=zehn(parkt, (2, 3)))
+aus = dict(id=ID, haeuser=W, boden=B, kante=kante, ufer=ufer, wasser=[flach(p.exterior.coords[:-1]) for p in polys(wasser.intersection(eigen))], linien=mitte_, zebra=[[d(a), d(b), round(math.degrees(c)), d(e)] for a, b, c, e in zebra],
+    schilder=[[d(x), d(z), a, round(math.degrees(w)), b, round(math.degrees(v))] for x, z, a, w, b, v in mast], baeume=zehn(baeume), laternen=zehn(laternen), baenke=zehn(baenke), laeden=zehn(LAD, (2, 3)), arten=arten)
+for datei, was in ((ID, regeln), (ID + '_bild', aus)):
+    ziel = f'{HIER}/../../js/data/karten/{datei}.js'; os.makedirs(os.path.dirname(ziel), exist_ok=True)
+    open(ziel, 'w').write('// Von tools/karte/bauen.py gebaut, nicht von Hand ändern. Kartendaten: © OpenStreetMap-Mitwirkende, Overture Maps Foundation, Lizenz ODbL (openstreetmap.org/copyright)\nexport default ' + json.dumps(was, ensure_ascii=False, separators=(',', ':')) + ';\n')
+    print(datei, {k: len(v) for k, v in was.items() if hasattr(v, '__len__')}, os.path.getsize(ziel) // 1024, 'KB')
 print('freie Plätze', [(p, round(voll.distance(Point(p[:2])), 1)) for p in K['frei']])

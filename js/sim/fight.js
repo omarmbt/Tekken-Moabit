@@ -12,7 +12,7 @@ import { bossControl, bossHurt, bossStep } from './boss.js';
 const HP = 1000;
 
 // Eingabe = Tasten-Bits plus Laufrichtung (0 = keine, sonst 1 bis 32) in Weltkoordinaten
-export const IN = { PUNCH: 16, KICK: 32, BLOCK: 64, SPECIAL: 128, JUMP: 256, DODGE: 512, KI: 1024, SOFT: 1, RUSH: 2, FAR: 4, QUAKE: 8, UP: 1 << 17, DOWN: 1 << 18, RISE: 1 << 19, SINK: 1 << 20, GUN: 1 << 21 }; // RUSH/FAR/QUAKE: Nebenfähigkeiten. RISE/SINK: im Flug höher oder tiefer. INPUT_MASK in rollback.js deckt alle Bits ab.
+export const IN = { PUNCH: 16, KICK: 32, BLOCK: 64, SPECIAL: 128, JUMP: 256, DODGE: 512, KI: 1024, SOFT: 1, RUSH: 2, FAR: 4, QUAKE: 8, UP: 1 << 17, DOWN: 1 << 18, RISE: 1 << 19, SINK: 1 << 20, GUN: 1 << 21, ROLL: 1 << 22 }; // RUSH/FAR/QUAKE: Nebenfähigkeiten. RISE/SINK: im Flug höher oder tiefer. INPUT_MASK in rollback.js deckt alle Bits ab.
 // UP/DOWN: Steuerkreuz zeigt im Bild nach oben oder unten. SOFT: Block ohne Chance auf den perfekten Block (nur Computergegner)
 const DIR_SHIFT = 11, NDIR = 32;
 const sq = v => v * v;
@@ -241,7 +241,7 @@ function shotStep(s) {
     }
     p.x += p.vx; p.y += p.vy; p.z += p.vz;
     const gone = type => { p.dead = true; s.events.push({ type, who: p.who, kind: p.kind, el: p.el, x: p.x, y: p.y, z: p.z }); };
-    if (p.t > k.life || Math.abs(p.x) > fieldOf(s).x + .8 || Math.abs(p.z) > fieldOf(s).z + .8 || p.y < .08 || inStadt(s) && inWand(p.x, p.y, p.z)) { gone('fizzle'); continue; }
+    if (p.t > k.life || Math.abs(p.x) > fieldOf(s).x + .8 || Math.abs(p.z) > fieldOf(s).z + .8 || p.y < .08 || inStadt(s) && inWand(p.x, p.y, p.z, s.q.offen)) { gone('fizzle'); continue; }
     for (const { j, o, dx, dz } of T) {
       if (spared(s, o)) continue;
       const flat = Math.sqrt(dx * dx + dz * dz), [lo, hi] = hurtBox(o); if (flat > k.r + bodyOf(o) || p.y < lo - .12 || p.y > hi + .12) continue;
@@ -276,6 +276,7 @@ function readInput(f, input) {
   f.offT = input & IN.BLOCK ? f.offT : f.offT + 1; if (!(input & IN.BLOCK)) f.blockT = 0; else { if (!f.blockT) f.fresh = f.offT >= PARRY.gap && !(input & IN.SOFT); f.blockT++; f.offT = 0; }
   const pressed = input & ~f.prev, tap = !dirNo(f.prev) && dirNo(input);
   f.prev = input; if (input & (IN.RISE | IN.SINK)) f.held = 99; else if (input & IN.JUMP) f.held++; else { f.drop = f.held > 0 && f.held <= FLY.tap; f.held = 0; } f.jumpHit = !!(pressed & IN.JUMP) || (f.jumpHit && f.state !== 'jump');
+  if (pressed & IN.ROLL) f.umstieg = true; // E-Scooter, siehe welt.js
   for (const [name, bit] of BUTTONS) if (pressed & bit) { f.buf = name; f.bufT = BUFFER; f.bufDir = dirNo(input); f.bufV = input & IN.UP ? 1 : input & IN.DOWN ? -1 : 0; break; }
   if (pressed & IN.JUMP && f.state === 'attack' && !f.buf) { f.buf = 'jump'; f.bufT = BUFFER; } // nur für Folgen wie Kick, Kick, Sprung, Kick
   if (f.buf in PRICE && f.bufT === BUFFER && f.energy < PRICE[f.buf]) { f.buf = null; f.poor = true; } if (pressed & MASH) f.mash++;
@@ -608,7 +609,7 @@ function cineStep(s, c) {
   if (c.stop > 0) { c.stop--; return; } if (c.wait > 0) { c.wait--; return; }
   const k = sceneFor(c.id, c.level, c.art), C = c.art ? { ...FINALE, hitDmg: FINALE.sum / k.hits.length } : CINE[c.level], a = s.f[c.who], d = s.f[c.to], M = s.f[c.mate], t = ++c.t, m = s.combo[c.who];
   a.sf = d.sf = t; a.buf = d.buf = null; d.safeT = 0; m.t = 0;
-  const place = (f, [u, y, v]) => { f.x = clamp(c.ox + c.fx * u - c.fz * v, fieldOf(s).x); f.z = clamp(c.oz + c.fz * u + c.fx * v, fieldOf(s).z); f.y = y; if (inStadt(s)) raus(f); };
+  const place = (f, [u, y, v]) => { f.x = clamp(c.ox + c.fx * u - c.fz * v, fieldOf(s).x); f.z = clamp(c.oz + c.fz * u + c.fx * v, fieldOf(s).z); f.y = y; if (inStadt(s)) raus(f, undefined, s.q.offen); };
   place(d, path(k.d, t, [0, c.dy, 0])); place(a, path(k.a, t, [c.sa, c.ay, c.ss]));
   if (M) { // neben dem Angreifer her, am Anfang weich vom eigenen Platz dorthin
     const [u, y, v] = path(k.a, t, [c.sa, c.ay, c.ss]), g = Math.min(1, t / 22), e = g * (2 - g); place(M, [u, y, v + c.ms * TEAM.side]); M.x = c.mx + (M.x - c.mx) * e; M.y = c.my + (M.y - c.my) * e; M.z = c.mz + (M.z - c.mz) * e;
@@ -708,7 +709,7 @@ function separate(s) {
   const wall = i => {
     const f = s.f[i]; let hit = false;
     for (const [p, v] of [['x', 'vx'], ['z', 'vz']]) if (Math.abs(f[p]) > F[p]) { f[p] = clamp(f[p], F[p]); if (Math.abs(f[v]) > .03) hit = true; if (f.state === 'airhit') f[v] *= -.35; hit && (hit = p); }
-    if (stadt) { const p = raus(f), v = p && 'v' + p; if (p) { if (Math.abs(f[v]) > .03) hit = p; if (f.state === 'airhit') f[v] *= -.35; } } // Häuser und Autos
+    if (stadt) { const p = raus(f, undefined, s.q.offen), v = p && 'v' + p; if (p) { if (Math.abs(f[v]) > .03) hit = p; if (f.state === 'airhit') f[v] *= -.35; } } // Häuser und Autos
     if (hit && f.state === 'airhit') s.events.push({ type: 'fence', who: i, x: f.x, y: f.y + .8, z: f.z });
     return hit;
   };
@@ -716,7 +717,7 @@ function separate(s) {
   s.f.forEach((f, i) => bound(s, f) || f.out || wall(i));
   // Wer am Zaun steht, wird nicht hineingeschoben: der andere weicht zurück.
   const edge = f => Math.abs(f.x) >= F.x || Math.abs(f.z) >= F.z; for (const [a, b] of pairs) if (edge(b)) apart(a, b, 1, 0); else if (edge(a)) apart(a, b, 0, 1);
-  for (const f of s.f) if (!f.out) { f.x = clamp(f.x, F.x); f.z = clamp(f.z, F.z); if (stadt) raus(f); }
+  for (const f of s.f) if (!f.out) { f.x = clamp(f.x, F.x); f.z = clamp(f.z, F.z); if (stadt) raus(f, undefined, s.q.offen); }
 }
 
 export function step(s, ...ins) {

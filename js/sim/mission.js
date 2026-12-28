@@ -3,7 +3,7 @@
 // s.q: n = Freunde, stage = Etappe, left = Gegner, die noch kommen, phase = start | weg | jagd | fight | won | lost, t = Schritte in der Phase
 import { cleanLook } from '../data/looks.js';
 import { createState, distance, newFighter, set, sceneOf, duelOf, LOCK } from './fight.js';
-import { HALB, raus } from './karte.js';
+import { FELD, raus } from './karte.js';
 import { aufRoute, aufDerRoute, halten, punkt } from './route.js';
 
 export const GANG = {
@@ -54,8 +54,8 @@ export const paketeDa = s => s.q.pakete.filter(p => p.t < PAKET.t).length;
 export function createMission({ team, seed = 1 }) {
   const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1], dress = p => ({ ...p, weapon: 'faust' }), s = createState({ p1: dress(team[0]), p2: { id: 'riko', el: 'fire' }, refill: false, items: true, limit: false, rules: { arms: 1 }, seed });
   s.f = team.slice(0, n).map(p => newFighter(dress(p), 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'riko', el: 'fire', weapon: 'faust' }, 1, 2, [0, 0]));
-  s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); s.field = { ...HALB };
-  s.q = { route: true, n, stage: 0, left: 0, phase: 'start', t: 0, wait: 0, kills: 0, lives: n === 1 ? MISSION.solo : 0, time: 0, pakete: [], halt: 0, dieb: 0, spaet: 0, ...mischen(seed) }; // spaet: Verstärkung ist schon da, dieb: 0 noch nicht da, 1 läuft, 2 gefangen, 3 entkommen
+  s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); s.field = { ...FELD };
+  s.q = { route: true, offen: 1, n, stage: 0, left: 0, phase: 'start', t: 0, wait: 0, kills: 0, lives: n === 1 ? MISSION.solo : 0, time: 0, pakete: [], halt: 0, dieb: 0, spaet: 0, ...mischen(seed) }; // spaet: Verstärkung ist schon da, dieb: 0 noch nicht da, 1 läuft, 2 gefangen, 3 entkommen
   s.f.slice(0, n).forEach((f, i) => { const p = punkt([4, 4.4, 2.6, 2.6][i]), v = [0, 1.5, -.8, .9][i]; f.x = p.x - p.fz * v; f.z = p.z + p.fx * v; f.fx = p.fx; f.fz = p.fz; f.help = 0; raus(f); }); bereit(s); return s;
 }
 // Weiter zur nächsten Etappe: Boden leer, Gegnerplätze leer. Aussehen schon jetzt, dann steht jede Figur fertig bereit

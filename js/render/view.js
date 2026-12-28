@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { MOVES, SHOTS, warnOf } from '../data/moves.js';
-import { moody, merge, toon, cyl, blob, torus, canvasTexture } from './build.js';
-import { FighterView } from './fighter.js';
+import { moody, merge, toon, box, cyl, blob, torus, canvasTexture } from './build.js';
+import { FighterView, ROLLT } from './fighter.js';
 import { BLOOD, loadWeapon } from './model.js';
 import { BagView } from './bag.js';
 import { buildArena, buildLights } from './arena.js';
@@ -23,7 +23,7 @@ import { Flaechen, bossEvent } from './flaechen.js';
 import { Strecke } from './strecke.js';
 import { STREETS, PAKET } from '../sim/mission.js';
 import { aufRoute, punkt } from '../sim/route.js';
-import { TORE, STADT } from '../data/welt.js';
+import { TORE, STADT, BAHN } from '../data/welt.js';
 import { sicht, wandNah } from '../sim/karte.js';
 import { torOffen, torDran, inStadt, zielOrt, wachNah } from '../sim/welt.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
@@ -197,6 +197,9 @@ export class View {
     if (e.type === 'herz') { this.fx.ring(f.x, f.z, '#ff8aa0', .2, 5, .5); this.fx.glow(f.x, 1, f.z, 2.4, '#ff8aa0', .3); return; }
     if (e.type === 'torzu') { const c = TORE[e.n].farbe; for (const k of [.3, .6, .9]) this.fx.ring(s.f[0].x, s.f[0].z, c, k, 12, .6 + k); this.fx.glow(s.f[0].x, 1.4, s.f[0].z, 8, c, .7); this.shake = .14; return; }
     if (e.type === 'wach') { this.fx.ring(f.x, f.z, '#c07aff', .3, 6, .5); this.fx.glow(f.x, 1.6, f.z, 1.6, '#ff3b5a', .35); return; }
+    if (e.type === 'einsteigen') { if (e.who === this.me) this.arena.fahrt?.(BAHN[e.n]); return; }
+    if (e.type === 'bahn') { const v = this.views[e.who]; if (v) v.first = true; if (e.who === this.me) { this.cx = f.x; this.cz = f.z; this.yaw = this.freiYaw(f, 0); this.arena.fahrt?.(null); } return; }
+    if (e.type === 'roller') { this.fx.dust(f.x, f.z, 3); return; }
     if (['stufe', 'torauf'].includes(e.type)) return;
     if (e.type === 'helped') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.glow(f.x, 1, f.z, 3, '#7dffb0', .35); return; } if (e.type === 'arrive') { this.fx.dust(f.x, f.z, e.boss ? 9 : 5); if (e.boss) { this.fx.ring(f.x, f.z, el.light, .4, 10, .6); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); this.shake = .12; } return; }
     if (e.type === 'abhau') { this.fx.dust(e.x, e.z, 8); return; } if (e.type === 'paket') { this.fx.ring(e.x, e.z, '#7dffb0', .25, 5, .5); this.fx.glow(e.x, .8, e.z, 2.6, '#ffd98a', .35); return; } if (e.type === 'dieb') { this.fx.dust(f.x, f.z, 5); return; } if (e.type === 'erwischt') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.dust(f.x, f.z, 7); return; } if (['street', 'cleared', 'entkommen', 'spaet'].includes(e.type)) return;
@@ -387,12 +390,22 @@ export class View {
     this.door.visible = on; if (!on) { const f = s.f[Math.max(0, this.me ?? 0)], p = q?.phase === 'fight' && q.pakete.filter(p => p.t < PAKET.t).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]; if (p) { this.mark.on = false; this.pointer(p); this.mark.paket = true; } return; }
     const S = STREETS[q.stage], f = pos[Math.max(0, this.me ?? 0)], d = aufRoute(f.x, f.z).d, dieb = q.phase === 'jagd' && !s.f[q.n].out ? pos[q.n] : null; this.door.position.set(S.x, 12, S.z); this.door.material.opacity = .22 + Math.sin(this.time * 5) * .08; this.pointer(dieb || (Math.abs(S.d - d) < 20 ? S : punkt(d + 20 * Math.sign(S.d - d)))); this.mark.way = true; this.mark.dieb = !!dieb; this.mark.y = Math.min(this.mark.y, .2);
   }
+  // E-Scooter: vier fertige Stück, für jeden Freund einer. Sie werden nur ein- und ausgeblendet.
+  scooter(s, pos) {
+    if (!s.q?.welt) { if (this.roller) for (const o of this.roller) o.visible = false; return; }
+    if (!this.roller) {
+      const P = [], add = (...a) => P.push(a), G = '#7dffb0', D = '#1a1622', M = '#8a90a0'; add(box(.78, .05, .19), D, [-.02, .15, 0]); add(box(.8, .025, .15), G, [-.02, .115, 0]); add(box(.1, .06, .12), G, [-.44, .24, 0], [0, 0, -18]); for (const x of [-.47, .5]) { add(cyl(.115, .115, .06, 16), D, [x, .115, 0], [90, 0, 0]); add(cyl(.05, .05, .075, 10), M, [x, .115, 0], [90, 0, 0]); }
+      add(cyl(.03, .035, 1.06, 10), G, [.45, .67, 0], [0, 0, 6]); add(box(.13, .05, .11), D, [.44, .17, 0]); add(cyl(.02, .02, .56, 8), D, [.4, 1.19, 0], [90, 0, 0]); for (const z of [-.23, .23]) add(cyl(.027, .027, .14, 8), M, [.4, 1.19, z], [90, 0, 0]); add(box(.05, .07, .09), '#fff3c0', [.42, 1.06, 0]); add(box(.02, .04, .1), '#ff3b2f', [-.5, .27, 0]);
+      const g = merge(P), m = toon(); this.roller = [0, 1, 2, 3].map(() => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.visible = false; this.scene.add(o); return o; });
+    }
+    this.roller.forEach((o, i) => { const f = s.f[i], v = this.views[i], an = i < s.q.n && !!f.roll && ROLLT.has(f.state) && !this.menu; o.visible = an; if (!an) return; o.position.set(pos[i].x, 0, pos[i].z); o.rotation.set(0, v?.yaw ?? 0, 0); });
+  }
   // Offene Welt: Stand der Tore, Beute am Boden und ein Zeiger zum nächsten Ziel der Geschichte
   welt(s, dt) {
     const q = s.q?.welt && !this.menu ? s.q : null, L = this.loot; if (!q && !L) return;
     if (!L) { const h = new THREE.Shape(); h.moveTo(0, -.2); h.bezierCurveTo(-.34, .02, -.2, .3, 0, .12); h.bezierCurveTo(.2, .3, .34, .02, 0, -.2); const g = new THREE.ExtrudeGeometry(h, { depth: .07, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }); g.center(); g.deleteAttribute('uv'); const herz = merge([[g, '#ff3b5a']]), toonM = toon({ emissive: '#5a0a18' }), can = this.can.children[0]; this.loot = Array.from({ length: 8 }, () => { const o = new THREE.Group(); o.add(new THREE.Mesh(herz, toonM), new THREE.Mesh(can.geometry, can.material)); o.visible = false; this.scene.add(o); return o; }); }
     this.loot.forEach((o, k) => { const b = q?.beute[k]; o.visible = !!b && b.t < 1e8; if (!o.visible) return; o.children[0].visible = b.art === 'herz'; o.children[1].visible = b.art === 'dose'; const u = Math.min(1, b.t / 25); o.position.set(b.x, .55 + Math.sin(this.time * 3 + k) * .06 + Math.sin(u * Math.PI) * .7, b.z); o.rotation.y = this.time * 2.4 + k; if (Math.random() < dt * 5) this.fx.glow(b.x, .55, b.z, 1.1, b.art === 'herz' ? '#ff5a7a' : '#ffd76a', .3, 2); });
-    if (!q || q.tor >= 0 || !this.arena.stand) return; const dran = torDran(q); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
+    if (!q || q.tor >= 0 || !this.arena.stand) return; const dran = torDran(q); this.arena.kieze(q.offen); this.arena.stand(TORE.map((_, k) => !torOffen(q, k) ? 0 : k === dran ? 1 : 2), dran); const z = zielOrt(s, Math.max(0, this.me ?? 0)); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
   }
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
   marks(s, pos) {
@@ -487,7 +500,7 @@ export class View {
     const env = this.arena.env; env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })), this.crew?.live ? this.crew.people : []);
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
-    this.flaechen.update(s, alpha, this.time, animDt, this.fx, !!this.menu); this.showItem(s, dt); this.showArm(s, dt); this.welt(s, dt); this.zone_(s); this.marks(s, pos); this.way(s, pos);
+    this.flaechen.update(s, alpha, this.time, animDt, this.fx, !!this.menu); this.showItem(s, dt); this.showArm(s, dt); this.welt(s, dt); this.scooter(s, pos); this.zone_(s); this.marks(s, pos); this.way(s, pos);
     const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big * (q.look?.big || 1) / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ this.r.render(this.scene, this.cam);
   }
 }
