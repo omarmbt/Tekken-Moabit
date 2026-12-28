@@ -8,7 +8,7 @@ import { powerOf, BASE } from '../data/power.js';
 import { cleanSack } from '../sim/sandsack.js';
 import { cleanWelt } from '../data/welt.js';
 import { cleanLook } from '../data/looks.js';
-import { ELEMENTS } from '../data/elements.js';
+import { elOf } from '../data/elements.js';
 
 const KIND = 30078, START = 1000, MAX = 4000, FRIENDS = 60, RING = 600; // KIND: Einträge, von denen immer nur der neueste zählt. RING: so lange gilt eine Einladung (Sekunden)
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', enc = new TextEncoder(), dec = new TextDecoder();
@@ -115,7 +115,7 @@ export class Konto {
   welt(w, look, el) { if (!this.me) return null; this.weltAt = Math.max(now(), (this.weltAt || 0) + 1); return this.send([['d', this.app + ':welt'], ['t', this.app + '-welt']], JSON.stringify({ n: this.me.name, x: w.xp, l: w.licht, s: w.stufe, z: w.zu, p: w.pkt, k: w.siege, a: look, e: el }), this.weltAt); }
   weltTake(e, mine) {
     const o = JSON.parse(e.content), w = cleanWelt({ xp: o.x, licht: o.l, stufe: o.s, zu: o.z, pkt: o.p, siege: o.k }); if (mine) { this.found.add('welt'); this.weltAt = Math.max(this.weltAt || 0, e.created_at); this.on.welt?.(w); return; } // von meinem anderen Gerät
-    if (this.worlds.get(e.pubkey)?.at >= e.created_at) return; this.worlds.set(e.pubkey, { ...w, at: e.created_at, pub: e.pubkey, name: cleanName(o.n) || 'GAST', look: cleanLook(o.a), el: ELEMENTS[o.e] ? o.e : 'fire', roh: e }); clearTimeout(this.weltT); this.weltT = setTimeout(() => this.weltKeep(), 1500);
+    if (this.worlds.get(e.pubkey)?.at >= e.created_at) return; this.worlds.set(e.pubkey, { ...w, at: e.created_at, pub: e.pubkey, name: cleanName(o.n) || 'GAST', look: cleanLook(o.a), el: elOf(o.e), roh: e }); clearTimeout(this.weltT); this.weltT = setTimeout(() => this.weltKeep(), 1500);
   }
   weltKeep() { try { this.box.setItem('weltbuch', JSON.stringify(this.welten().slice(0, FRIENDS).map(w => w.roh))); } catch { /* voll oder privat */ } }
   weltLoad() { try { for (const e of JSON.parse(this.box.getItem('weltbuch')) || []) if (isKey(e?.pubkey) && this.me.rel[e.pubkey]?.s === 'yes') { this.alt.push(e.id); this.buch.add(e.pubkey); this.push(e); } } catch { /* leer */ } }

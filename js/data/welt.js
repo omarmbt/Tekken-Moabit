@@ -21,7 +21,7 @@ export const LICHTER = [LAGER, { x: 113, z: -726, r: 6 }]; // je Kiez ein sicher
 // ---- Die Schatten: Leben und Schaden im Vergleich zu einem Spieler auf Level 0, level = Können des Computers ----
 const nacht = (skin, eye, o) => cleanLook({ skin, eye, hair: '#15100f', smile: 0, aura: 'gift', main: '#1d1830', second: '#3a2a66', ...o });
 export const SCHATTEN = {
-  huscher: { name: 'HUSCHER', el: 'air', waffe: 'faust', hp: .17, dmg: .4, level: 'weak', xp: 10, look: nacht('#4a3f73', '#b98aff', { tall: .3, muscle: .3, broad: .25, fat: .05, style: 'glatze', hat: 'maske', outfit: 'funken', art: 'capoeira' }) },
+  huscher: { name: 'HUSCHER', el: 'bolt', waffe: 'faust', hp: .17, dmg: .4, level: 'weak', xp: 10, look: nacht('#4a3f73', '#b98aff', { tall: .3, muscle: .3, broad: .25, fat: .05, style: 'glatze', hat: 'maske', outfit: 'funken', art: 'capoeira' }) },
   klinge: { name: 'KLINGE', el: 'dark', waffe: 'schwert', hp: .28, dmg: .55, level: 'medium', xp: 18, look: nacht('#3d3a6e', '#7ad0ff', { tall: .6, muscle: .5, broad: .4, style: 'lang', outfit: 'kampfanzug', main: '#16213d', art: 'karate' }) },
   glut: { name: 'GLUT', el: 'fire', waffe: 'faust', hp: .3, dmg: .6, level: 'medium', xp: 18, look: nacht('#5c3350', '#ffb03a', { sex: 'f', tall: .5, muscle: .45, broad: .35, style: 'wild', hair: '#8e1d24', outfit: 'jagd', main: '#4a1626', second: '#b0461f', art: 'taekwondo' }) },
   brocken: { name: 'BROCKEN', el: 'earth', waffe: 'hammer', hp: .55, dmg: .7, level: 'medium', xp: 30, look: nacht('#4b4a63', '#ff5a4a', { tall: 1, muscle: 1, broad: 1, fat: .7, style: 'glatze', beard: 'voll', outfit: 'berserker', main: '#2b2b34', art: 'judo' }) },
@@ -31,7 +31,7 @@ export const SCHATTEN = {
   krallensturm: { name: 'BÖE', el: 'bolt', waffe: 'schwert', hp: 1.25, dmg: .9, level: 'strong', xp: 170, look: nacht('#46608a', '#fff27a', { sex: 'f', tall: .9, muscle: .7, broad: .5, style: 'lang', hair: '#e9e2d6', outfit: 'jagd', main: '#26335c', second: '#8fd0ff', art: 'taekwondo' }) },
   tuersteher: { name: 'TÜRSTEHER', el: 'dark', waffe: 'faust', hp: 1.9, dmg: 1, level: 'strong', xp: 300, look: nacht('#3b2f5c', '#ff3b5a', { tall: 1, muscle: 1, broad: 1, fat: .3, style: 'glatze', beard: 'kurz', hat: 'brille', outfit: 'kampfanzug', main: '#14121c', second: '#14121c', art: 'boxen' }) },
   reif: { name: 'REIF', el: 'water', waffe: 'stab', hp: 1.45, dmg: 1, level: 'strong', xp: 330, look: nacht('#7fa6c4', '#e8fbff', { sex: 'f', tall: .8, muscle: .6, broad: .45, style: 'dutt', hair: '#dff2ff', outfit: 'jagd', main: '#2b4a6a', second: '#bfe6ff', art: 'karate' }) },
-  echo: { name: 'ECHO', el: 'air', waffe: 'schwert', hp: 1.6, dmg: 1.05, level: 'strong', xp: 380, look: nacht('#6a5a3a', '#ffe9a0', { tall: .9, muscle: .75, broad: .7, style: 'lang', hair: '#d8c48a', beard: 'kurz', outfit: 'kampfanzug', main: '#5a4418', second: '#ffd76a', art: 'capoeira' }) },
+  echo: { name: 'ECHO', el: 'dark', waffe: 'schwert', hp: 1.6, dmg: 1.05, level: 'strong', xp: 380, look: nacht('#6a5a3a', '#ffe9a0', { tall: .9, muscle: .75, broad: .7, style: 'lang', hair: '#d8c48a', beard: 'kurz', outfit: 'kampfanzug', main: '#5a4418', second: '#ffd76a', art: 'capoeira' }) },
 };
 // Nuri vom Späti erzählt die Geschichte
 export const NURI = { name: 'NURI', el: 'water', look: cleanLook({ sex: 'f', tall: .35, muscle: .3, broad: .3, fat: .35, skin: '#c98d63', hair: '#3a2418', style: 'dutt', outfit: 'jagd', main: '#12857a', second: '#e6dfd2', smile: 1 }) };

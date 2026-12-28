@@ -24,14 +24,12 @@ const LOOK = {
 };
 
 // Was nach dem Einschlag in der Mulde bleibt, je Element: [Tiefe 0..1, Drehung, Deckkraft am Anfang und später, Sekunden bis dahin]
-const REST = { fire: [.62, 0, 1, .55, 24], water: [.34, 0, .86, .86, 1], earth: [1, 0, 1, 1, 1], air: [.5, 3.2, .9, .3, 7], bolt: [.6, 0, 1, .45, 12], ghost: [.42, .5, .95, .6, 20], dark: [.5, -1.1, 1, .85, 20] };
+const REST = { fire: [.62, 0, 1, .55, 24], water: [.34, 0, .86, .86, 1], earth: [1, 0, 1, 1, 1], bolt: [.6, 0, 1, .45, 12], dark: [.5, -1.1, 1, .85, 20] };
 const swirl = (c, n, turns, w, cols) => { c.lineCap = 'round'; for (let i = 0; i < n; i++) { c.strokeStyle = cols[i % cols.length]; for (let k = 0; k < 40; k++) { const p = q => { const a = i / n * 6.283 + q * turns, r = 14 + q * 104; return [128 + Math.cos(a) * r, 128 + Math.sin(a) * r]; }; c.lineWidth = w * Math.sin((k + 1) / 41 * Math.PI) + 1; c.beginPath(); c.moveTo(...p(k / 40)); c.lineTo(...p((k + 1) / 40)); c.stroke(); } } };
 const disc = (c, stops) => { const g = c.createRadialGradient(128, 128, 4, 128, 128, 127); stops.forEach(s => g.addColorStop(...s)); c.fillStyle = g; c.fillRect(0, 0, 256, 256); };
 const PAINT = {
   fire: c => { disc(c, [[0, '#ffe27a'], [.3, '#ff9a2a'], [.65, '#e0400c'], [1, 'rgba(90,14,4,.9)']]); for (let i = 0; i < 120; i++) { const a = R() * 6.3, r = Math.sqrt(R()) * 124, s = rr(7, 20); c.fillStyle = `rgba(${28 + R() * 26},${12 + R() * 8},10,${rr(.7, .96)})`; c.beginPath(); for (let k = 0; k < 6; k++) c.lineTo(128 + Math.cos(a) * r + Math.cos(k * 1.05 + a) * s * rr(.6, 1), 128 + Math.sin(a) * r + Math.sin(k * 1.05 + a) * s * rr(.6, 1)); c.fill(); } },
-  air: c => { disc(c, [[0, 'rgba(240,255,252,.85)'], [.4, 'rgba(170,230,220,.35)'], [1, 'rgba(150,220,210,.1)']]); swirl(c, 9, 4.2, 9, ['rgba(255,255,255,.9)', 'rgba(127,216,200,.8)']); },
   bolt: c => { disc(c, [[0, 'rgba(255,250,200,1)'], [.3, 'rgba(255,214,40,.55)'], [1, 'rgba(90,70,20,.15)']]); for (const [w, col] of [[9, 'rgba(255,200,20,.55)'], [3.4, '#fffbe0']]) for (let i = 0; i < 11; i++) { let a = i / 11 * 6.283, x = 128, y = 128; c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); for (let k = 1; k < 8; k++) { const q = a + Math.sin(i * 7 + k * 5) * .5; x += Math.cos(q) * 16; y += Math.sin(q) * 16; c.lineTo(x, y); } c.stroke(); } },
-  ghost: c => { disc(c, [[0, 'rgba(230,255,240,.95)'], [.35, 'rgba(95,240,160,.75)'], [1, 'rgba(12,60,44,.65)']]); swirl(c, 5, 2.6, 22, ['rgba(200,255,225,.5)', 'rgba(20,90,66,.5)']); c.fillStyle = 'rgba(6,40,30,.8)'; for (const [x, y, r] of [[104, 112, 13], [152, 112, 13], [128, 152, 17]]) { c.beginPath(); c.ellipse(x, y, r * .75, r, 0, 0, 7); c.fill(); } },
   dark: c => { disc(c, [[0, '#000000'], [.42, '#07020f'], [.7, '#3a0f78'], [.88, '#8a3ff0'], [1, 'rgba(120,40,240,.35)']]); swirl(c, 7, 3.4, 8, ['rgba(190,120,255,.55)', 'rgba(10,0,24,.8)']); },
 };
 // Felsspitzen, die bei Erde aus der Mulde ragen
@@ -104,9 +102,7 @@ export class Craters {
     if (el === 'fire') { fx.spawn('spark', { ...p, vy: rr(.8, 1.8), vx: rr(-.2, .2), vz: rr(-.2, .2), size: .07, aspect: .5, life: rr(.5, 1), color: '#ffb040', add: true }); if (R() < .4) fx.fog(p.x, .15, p.z, c.r * .5, '#3a3236', { vy: .7, life: 1.5, alpha: .28 }); }
     else if (el === 'water') { fx.spawn('drop', { ...p, vy: rr(.7, 1.5), g: 6, size: .05, life: .5, color: '#a8ecff', aspect: .8 }); if (this.id === 'vulkan') fx.fog(p.x, .15, p.z, c.r * .6, '#e8eef0', { vy: 1, life: 1.4, alpha: .4 }); }
     else if (el === 'earth') { if (c.age < 3) fx.fog(p.x, .1, p.z, c.r * .5, '#b89a78', { vy: .35, life: 1.2, alpha: .3 }); }
-    else if (el === 'air') fx.spawn('fog', { ...p, y: .1, vx: -Math.sin(a) * 1.8, vz: Math.cos(a) * 1.8, vy: .7, size: c.r * .3, grow: .5, life: .7, alpha: .3, color: '#dffcf4', rot: R() * 6 });
     else if (el === 'bolt') { if (c.age < 9) fx.spawn('bolt', { ...p, y: rr(.05, .25), size: rr(.12, .24), life: .1, rot: R() * 6 }); }
-    else if (el === 'ghost') { fx.fog(p.x, .1, p.z, c.r * .45, '#7dffc0', { vy: .45, life: 1.3, alpha: .26 }); if (R() < .12) fx.spawn('ghost', { ...p, y: .1, vy: .7, size: .2, life: 1.2, alpha: .75 }); }
     else fx.fog(p.x, .1, p.z, c.r * .45, '#4a1a90', { vx: -Math.cos(a) * .5, vz: -Math.sin(a) * .5, vy: .3, life: 1, alpha: .42 });
   }
 }

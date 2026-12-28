@@ -1,5 +1,5 @@
 // Bildschirme für Online: Raum öffnen, beitreten, Teilnehmer, Turnierbaum, Sprüche.
-import { Room, EMOTES, BOTS, cleanCode } from '../net/room.js';
+import { Room, BOTS, cleanCode } from '../net/room.js';
 import { roundName, nextMatch } from '../net/bracket.js';
 import { ARENAS } from '../render/arena.js';
 import { ELEMENTS } from '../data/elements.js';
@@ -20,14 +20,13 @@ export class Lobby {
     $('ocreate').onclick = () => this.go(null); $('ojoin').onclick = () => this.go($('ocode').value); $('ocode').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') this.go($('ocode').value); }; $('ocode').oninput = () => { $('ocode').value = cleanCode($('ocode').value); };
     $('lshare').onclick = () => this.share(); $('lready').onclick = () => !this.picked ? o.joined() : this.room.dazu ? o.dazu() : o.ready(); $('lstart').onclick = () => this.room?.start(); $('lleave').onclick = () => { this.leave(); o.show('online'); };
     this.place = placeCards($('larena'), k => this.room.setOpts({ arena: k })); $('larms').onclick = () => { const q = this.room.opts.rules; this.room.setOpts({ rules: { ...q, arms: (q.arms + 1) % ARMS.length } }); }; $('litems').onclick = () => this.room.setOpts({ items: !this.room.opts.items }); $('lrules').onclick = () => this.room.rumble ? o.setup({ get: () => this.room.opts.rumble, set: r => this.room.setOpts({ rumble: r }) }) : this.room.opts.mode === 'boss' ? this.room.setOpts({ boss: RIESE[(RIESE.indexOf(this.room.opts.boss) + 1) % RIESE.length] }) : o.rules({ get: () => this.room.opts.rules, set: r => this.room.setOpts({ rules: r }) }); $('lmode').onclick = () => this.room.setOpts({ mode: { duell: 'team', team: 'street', street: 'boss', boss: 'welt', welt: 'rumble' }[this.room.opts.mode] || 'duell' }); $('lbots').onclick = () => this.room.setOpts({ bots: BOTS[(BOTS.indexOf(this.room.opts.bots) + 1) % BOTS.length] }); $('lfair').onclick = () => this.room.setOpts({ fair: !this.room.opts.fair });
-    for (const box of document.querySelectorAll('.emotes')) EMOTES.forEach((t, k) => { const b = el('button', '', box.closest('#m-lobby') ? t.split(' ')[0] : t); b.title = t; b.setAttribute('aria-label', t); b.onclick = () => this.room?.emote(k); box.append(b); });
   }
   get active() { return !!this.room; }
   wish() { if (this.want && this.room?.isHost && !this.room.live) this.room.setOpts(typeof this.want === 'string' ? { mode: this.want } : this.want); this.want = null; } // aus den Minispielen gekommen
   async go(code) {
     if (this.busy) return; if (code !== null && cleanCode(code).length !== 6) { $('oinfo').textContent = 'Der Code hat 6 Zeichen.'; return; }
     this.busy = true; $('oinfo').textContent = code === null ? 'Raum wird geöffnet …' : 'Verbinde …'; const o = this.o;
-    const r = new Room({ status: t => { $('oinfo').textContent = t; }, update: () => this.draw(), world: p => o.world(p), ort: () => o.ort(), match: i => o.match(i), gym: l => o.gym(l), hit: h => o.hit(h), bot: (id, h) => o.bot(id, h), note: t => o.toast(t), input: (p, m) => o.input(p, m), feed: (f, l) => o.feed(f, l), gun: (no, p, q) => o.gun(no, p, q), adopt: p => o.adopt(p), out: () => o.out(), emote: (n, t) => o.toast(`${n}: ${t}`), result: w => o.result(w), forfeit: w => o.forfeit(w), closed: t => { this.room = null; o.closed(); $('oinfo').textContent = t; o.show('online'); } }, o.version);
+    const r = new Room({ status: t => { $('oinfo').textContent = t; }, update: () => this.draw(), world: p => o.world(p), ort: () => o.ort(), match: i => o.match(i), gym: l => o.gym(l), hit: h => o.hit(h), bot: (id, h) => o.bot(id, h), note: t => o.toast(t), input: (p, m) => o.input(p, m), feed: (f, l) => o.feed(f, l), gun: (no, p, q) => o.gun(no, p, q), adopt: p => o.adopt(p), out: () => o.out(), result: w => o.result(w), forfeit: w => o.forfeit(w), closed: t => { this.room = null; o.closed(); $('oinfo').textContent = t; o.show('online'); } }, o.version);
     this.room = r; this.picked = false;
     try { if (code === null) { await r.open(o.me()); this.wish(); } else await r.join(code, o.me()); $('oinfo').textContent = ''; if (!r.live) { if (code === null) o.show('lobby'); else o.joined(); } }
     catch (e) { r.leave(); this.room = null; $('oinfo').textContent = e.why || WHY[e.type] || 'Das hat nicht geklappt. Versuch es noch einmal.'; o.show('online'); }

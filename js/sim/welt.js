@@ -23,7 +23,7 @@ export function wachsen(f, xp, pkt) {
 // stand (von standVon): Es geht in einer laufenden Welt weiter, weil jemand dazukommt. stand.p hat je Platz einen Eintrag, null = ist neu.
 export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null }) {
   const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1], s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
-  s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'air', weapon: 'faust' }, 1, 2, [0, 0]));
+  s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'bolt', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
   s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], beute: [], bid: 0, steht: 0 };
   for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; s.f[i].umstieg = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
@@ -31,7 +31,7 @@ export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null
 // ---- Dazukommen: Wer in eine laufende Welt will, für den fangen alle im selben Augenblick mit demselben Stand neu an ----
 // Passt es gerade? Nie im Tor, in der U-Bahn, in einer Szene oder solange jemand am Boden liegt. eilig = wache Schatten stören nicht mehr
 export function passt(s, eilig = false) {
-  const q = s.q, team = s.f.slice(0, q.n); return q.tor < 0 && q.phase === 'fight' && !q.steht && !s.stop && !s.cines.length && !s.duels.length && !s.shots.length && team.every(f => f.hp > 0 && !f.fahrt) && s.f.every((f, i) => i < q.n || f.out || f.hp > 0 && (eilig || !f.wach));
+  const q = s.q, team = s.f.slice(0, q.n); return q.tor < 0 && q.phase === 'fight' && !q.steht && !s.stop && !s.cines.length && !s.duels.length && !s.konter.length && !s.shots.length && team.every(f => f.hp > 0 && !f.fahrt) && s.f.every((f, i) => i < q.n || f.out || f.hp > 0 && (eilig || !f.wach));
 }
 // Alles, was bleiben muss, als kurze Liste. wer = alte Plätze in neuer Reihenfolge, -1 = ist neu
 export function standVon(s, wer) {
@@ -53,7 +53,7 @@ function weiterMit(s, o) {
 // Wer von einem Rudel noch da ist (Bits). Gespeichert sind nur angeschlagene, damit der Zustand klein bleibt.
 export const rudelDa = (q, k) => q.offen >> RUDEL[k].kiez & 1 ? q.rudel[k]?.n ?? (1 << RUDEL[k].wer.length) - 1 : 0;
 const go = (q, phase) => { q.phase = phase; q.t = 0; };
-function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
+function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.konter = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
 function weg(s, i) { const f = s.f[i]; f.out = true; f.hp = 0; f.x = 0; f.z = 500; f.y = f.vx = f.vy = f.vz = 0; f.energy = f.power = f.rage = 0; f.move = null; f.wach = false; f.chief = false; s.q.platz[i - s.q.n] = null; set(f, 'ko'); }
 function stadt(s, p) { // in der Stadt ankommen, rund um p
   const q = s.q; q.tor = -1; q.lives = 0; s.field = { ...STADT }; leer(s); s.f.slice(0, q.n).forEach((f, i) => { f.x = p.x + [0, 1.3, -1.3, 2.6][i]; f.z = p.z + [1.6, 1.8, 1.8, 2.2][i]; f.fx = 0; f.fz = 1; f.tg = q.n; f.safe = LOCK.safe; raus(s, f); f.roll = f.bahn = f.fahrt = 0; });
@@ -98,7 +98,7 @@ function streifen(s, team) { // Rudel tauchen auf, wenn jemand in die Nähe komm
   });
   for (let i = q.n; i < s.f.length; i++) {
     const f = s.f[i], p = q.platz[i - q.n]; if (f.out || !p) continue; const d = nah(f.x, f.z);
-    if (f.hp > 0) { if (!f.wach && (d < WELT.wach || f.hp < f.maxHp)) { s.f.forEach((g, k) => { if (k >= q.n && q.platz[k - q.n]?.[0] === p[0]) g.wach = true; }); s.events.push({ type: 'wach', who: i }); } if (d > WELT.weg && !['cineD', 'cineA', 'duel'].includes(f.state)) weg(s, i); }
+    if (f.hp > 0) { if (!f.wach && (d < WELT.wach || f.hp < f.maxHp)) { s.f.forEach((g, k) => { if (k >= q.n && q.platz[k - q.n]?.[0] === p[0]) g.wach = true; }); s.events.push({ type: 'wach', who: i }); } if (d > WELT.weg && !['cineD', 'cineA', 'kontA', 'kontD', 'duel'].includes(f.state)) weg(s, i); }
     else if (f.state === 'ko' && f.sf >= MISSION.out) { const Q = q.rudel[p[0]] ||= { n: rudelDa(q, p[0]), t: 0 }; Q.n &= ~(1 << p[1]); if (!Q.n) Q.t = WELT.wieder; weg(s, i); }
   }
 }

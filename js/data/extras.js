@@ -54,6 +54,6 @@ export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 
 // Arcade: acht Gegner, jeder schwerer als der letzte
 export const ARCADE = [
-  { id: 'nala', el: 'air', level: 'weak', arena: 'platz' }, { id: 'riko', el: 'fire', level: 'weak', arena: 'spree' }, { id: 'amal', el: 'water', level: 'medium', arena: 'dach' }, { id: 'bobo', el: 'earth', level: 'medium', arena: 'ubahn' },
-  { id: 'nala', el: 'bolt', level: 'strong', arena: 'spree' }, { id: 'riko', el: 'dark', level: 'strong', arena: 'platz' }, { id: 'amal', el: 'ghost', level: 'boss', arena: 'dach' }, { id: 'endboss', el: 'dark', level: 'boss', arena: 'ubahn', bulk: 1.35 },
+  { id: 'nala', el: 'water', level: 'weak', arena: 'platz' }, { id: 'riko', el: 'fire', level: 'weak', arena: 'spree' }, { id: 'amal', el: 'water', level: 'medium', arena: 'dach' }, { id: 'bobo', el: 'earth', level: 'medium', arena: 'ubahn' },
+  { id: 'nala', el: 'bolt', level: 'strong', arena: 'spree' }, { id: 'riko', el: 'dark', level: 'strong', arena: 'platz' }, { id: 'amal', el: 'earth', level: 'boss', arena: 'dach' }, { id: 'endboss', el: 'dark', level: 'boss', arena: 'ubahn', bulk: 1.35 },
 ];

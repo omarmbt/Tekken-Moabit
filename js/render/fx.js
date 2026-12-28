@@ -44,11 +44,6 @@ export class Effects {
       glow: T((c) => { const g = c.createRadialGradient(64, 64, 4, 64, 64, 64); g.addColorStop(0, '#fff'); g.addColorStop(.35, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }),
       fire: T(c => layers(c, [[1.12, '#8f1a2c', 0], [.94, '#ff5a1f', 8], [.62, '#ffb21f', 34], [.34, '#fff6c4', 60]])),
       water: T(c => layers(c, [[1.12, '#123a8f', 0], [.94, '#2f9dff', 8], [.6, '#8fe0ff', 38], [.3, '#ffffff', 66]])),
-      ghost: T(c => {
-        const body = (k, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(64 - 40 * k, 118); c.bezierCurveTo(64 - 52 * k, 40, 64 - 30 * k, 64 - 56 * k, 64, 64 - 56 * k); c.bezierCurveTo(64 + 30 * k, 64 - 56 * k, 64 + 52 * k, 40, 64 + 40 * k, 118); for (let i = 1; i <= 4; i++) c.lineTo(64 + 40 * k - i * 20 * k, i % 2 ? 100 : 118); c.fill(); };
-        body(1, '#0d4a3a'); body(.84, '#aaffd2'); c.fillStyle = '#0d2a2a'; for (const x of [48, 80]) { c.beginPath(); c.ellipse(x, 52, 7, 11, 0, 0, 7); c.fill(); } c.beginPath(); c.ellipse(64, 80, 8, 13, 0, 0, 7); c.fill();
-      }),
-      swirl: T(c => { c.lineCap = 'round'; for (const [w, col] of [[20, '#1c5a5c'], [12, '#dffcf4']]) { c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.ellipse(64, 64, 50, 20, 0, .4, 4.6); c.stroke(); c.beginPath(); c.ellipse(70, 62, 28, 9, 0, 3.4, 6.9); c.stroke(); } }),
       bolt: T(c => { const p = [[70, 0], [38, 58], [62, 56], [44, 128], [94, 44], [68, 48], [92, 0]]; const d = () => { c.beginPath(); p.forEach(([x, y]) => c.lineTo(x, y)); c.closePath(); }; c.lineJoin = 'round'; d(); c.strokeStyle = '#7a4a00'; c.lineWidth = 9; c.stroke(); c.fillStyle = '#ffe21f'; c.fill(); c.translate(66, 60); c.scale(.55, .8); c.translate(-66, -60); d(); c.fillStyle = '#fff'; c.fill(); }),
       schnitt: T(c => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 48, 128, 64); c.quadraticCurveTo(64, 80, 0, 64); c.fill(); }), // weiß, wird je Element eingefärbt
       slash: T(c => { for (const [k, col] of [[1, '#1a0833'], [.72, '#8a3ff0'], [.34, '#f4e0ff']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, 64); c.quadraticCurveTo(64, 64 - 22 * k, 128, 64); c.quadraticCurveTo(64, 64 + 22 * k, 0, 64); c.fill(); } }),
