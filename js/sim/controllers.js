@@ -35,6 +35,9 @@ export function missionController(seed, helper = 'medium') {
 const STRINGS = [['punch', 'punch', 'punch'], ['punch', 'punch', 'kick'], ['kick', 'kick', 'kick'], ['kick'], ['punch', 'punch'], ['kick', 'punch', 'kick'], ['punch', 'kick', 'punch'], ['punch', 'kick', 'kick'], ['kick', 'kick', 'jump', 'kick']];
 const BIT = { jump: IN.JUMP, punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL, ki: IN.KI };
 
+// Wehrt sich nur: Solange ihn jemand angreift (f.mad, siehe fight.js), kämpft er zurück, sonst macht er, was base sagt.
+export const calmController = (base, fight) => ({ read: (s, i) => (s.f[i].mad > 0 ? fight : base).read(s, i) });
+
 export function npcController(level, seed = 7) {
   const L = LEVELS[level];
   if (!L.rest) return { read: () => 0 };

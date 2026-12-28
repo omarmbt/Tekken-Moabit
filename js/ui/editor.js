@@ -4,7 +4,7 @@ import { TEMPLATES, FIGHTERS } from '../data/fighters.js';
 import { EXTRAS } from '../data/extras.js';
 import { owns, buy, wallet, STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
 import { badge, icon } from './staerke.js';
-import { RATING } from '../data/power.js';
+import { RATING, TALENTS, TALENT_AT, talentStage } from '../data/power.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 const TABS = { koerper: 'Körper', gesicht: 'Gesicht', haare: 'Haare', outfit: 'Outfit', waffe: 'Kampf', sieg: 'Sieg', werte: 'Werte' };
@@ -48,7 +48,7 @@ export class Editor {
       const free = points(this.f), full = this.f.level >= LEVEL_MAX, bar = el('div', 'xp'), i = el('i'); i.style.transform = `scaleX(${full ? 1 : this.f.xp / need(this.f.level)})`; bar.append(i);
       const kk = el('div', 'kk'); kk.append(badge(this.f)); B.append(kk);
       B.append(el('h3', '', `Level ${this.f.level}` + (full ? ' (Maximum)' : `, noch ${need(this.f.level) - this.f.xp} Erfahrung bis Level ${this.f.level + 1}`)), bar, el('p', 'hint', free ? `${free} ${free === 1 ? 'Punkt' : 'Punkte'} zu vergeben` : 'Erfahrung gibt es für Kämpfe gegen angreifende Gegner. Jedes Level bringt einen Punkt.'));
-      for (const [k, [n, t]] of Object.entries(STATS)) { const w = el('div', 'stat'), v = this.f.stats[k], m = el('div'), b = el('button', '', '+'); m.append(el('div', 'pips', '●'.repeat(v) + '○'.repeat(STAT_MAX - v)), el('small', '', `${t}, +${RATING[k]} Kampfkraft`)); b.disabled = !free || v >= STAT_MAX; b.setAttribute('aria-label', n + ' erhöhen'); b.onclick = () => { this.f.stats[k]++; store(); this.on.change('stats'); this.draw(); }; const nm = el('b', 'v-' + k); nm.append(icon(k), n); w.append(nm, m, b); B.append(w); }
+      for (const [k, [n, t]] of Object.entries(STATS)) { const w = el('div', 'stat'), v = this.f.stats[k], m = el('div'), b = el('button', '', '+'); m.append(el('div', 'pips', '●'.repeat(v) + '○'.repeat(STAT_MAX - v)), el('small', '', `${t}, +${RATING[k]} Kampfkraft`), el('small', talentStage(v) ? 'got' : '', (n => `${n ? '✓ ' : ''}${TALENTS[k][0]}: ${TALENTS[k][Math.max(1, n)]}${n < 2 ? ` (${n ? 'stärker ' : ''}ab ${TALENT_AT[n]} Punkten)` : ''}`)(talentStage(v)))); b.disabled = !free || v >= STAT_MAX; b.setAttribute('aria-label', n + ' erhöhen'); b.onclick = () => { this.f.stats[k]++; store(); this.on.change('stats'); this.draw(); }; const nm = el('b', 'v-' + k); nm.append(icon(k), n); w.append(nm, m, b); B.append(w); }
       if (Object.values(this.f.stats).some(Boolean)) { const r = el('div', 'chips'), b = el('button', '', 'Punkte neu verteilen'); b.onclick = () => { for (const k in STATS) this.f.stats[k] = 0; store(); this.on.change('stats'); this.draw(); }; r.append(b); B.append(r); }
     }
   }

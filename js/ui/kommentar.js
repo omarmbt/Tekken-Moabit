@@ -22,6 +22,7 @@ export class Kommentar {
     else if (e.type === 'duel') this.say('duel', 6, N, .1); else if (e.type === 'wbreak') this.say('wbreak', 3, N); else if (e.type === 'grab') this.say('grab', 1, N); else if (e.type === 'power') this.say('power', 3, N); else if (e.type === 'time') this.say('time', 7, N, .8);
     else if (e.type === 'match') this.say('win', 9, { a: s.f.length > 2 ? ['Team Rot', 'Team Blau'][e.winner] : name(s.f[e.winner]) }, .3);
   }
+  nature(k) { if (LINES[k] && Math.random() < .3) this.say(k, 2, {}, .8); } // Ereignisse der Natur-Arenen, unwichtiger als der Kampf
   // crew aus view.js: der Ansager trägt die Blase, wenn man ihn sieht, sonst steht sie oben im Hintergrund
   update(dt, s, view, on) {
     const E = $('speech'), C = view.crew; if (!on || !C?.live) { if (!E.hidden || this.next) this.reset(); if (C) C.talk = false; return; }

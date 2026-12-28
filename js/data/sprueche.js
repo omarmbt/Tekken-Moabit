@@ -24,5 +24,10 @@ export const LINES = {
   power: ['{a} hat die Dose!', '{a} leuchtet! Vorsicht!'],
   ref: ['Vorsicht, Schiri!', 'Der Schiri kann es auch!', 'Applaus für den Schiri!', 'Schiri, alles heil?'],
   time: ['Die Zeit ist um!'],
+  ausbruch: ['Der Berg wacht auf!', 'Wer hat den Vulkan geweckt?', 'Alle Mann weg vom Krater!'],
+  beben: ['Der Boden wackelt!', 'War das mein Magen?'],
+  donner: ['Was für ein Wetter!', 'Der Himmel kämpft mit!', 'Wo ist mein Regenschirm?'],
+  gong: ['Der Meister schaut genau hin!', 'Hier zählt jeder Schritt!'],
+  loewe: ['Die Löwen werden unruhig!', 'Bitte nicht füttern!', 'Brave Katze. Ganz brav!'],
   win: ['Sieg für {a}! Applaus!', '{a} gewinnt! Was für ein Abend!'],
 };

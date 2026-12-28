@@ -162,7 +162,7 @@ test('Fliegen: kurz antippen landet, Ausweichen bleibt Ausweichen', () => {
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
-  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1250); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 28); assert.ok(a.f[0].energy > 10 && a.f[0].energy < 14);
+  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1300); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 29); assert.ok(a.f[0].energy > 50 + 10 && a.f[0].energy < 50 + 100);
 });
 test('Profil: Sicherungslink hin und zurück, Unsinn wird abgewiesen', () => {
   FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3 }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
@@ -498,7 +498,7 @@ test('Feste Kämpfer: verschiedene Werte, gleiche Kampfkraft, online nicht fäls
   for (const id of FIXED) {
     const f = TEMPLATES[id]; assert.equal(K.powerOf(f), 100, id); assert.equal(f.stats, undefined); seen.add(JSON.stringify(f.typ));
     const w = cleanWho(JSON.parse(JSON.stringify(cleanWho({ name: f.name, look: f.look, typ: id, stats: { kraft: 10 } })))); assert.deepEqual(w.stats, f.typ); assert.equal(w.typ, id);
-    const s = createState({ p1: { id, el: 'fire', stats: statsOf(f) }, p2: { id: 'nala', el: 'air' } }); assert.equal(s.f[0].maxHp, Math.round(1000 * (1 + .025 * f.typ.leben))); assert.ok(Math.abs(s.f[0].mSpeed - 1 - .015 * f.typ.tempo) < 1e-9);
+    const s = createState({ p1: { id, el: 'fire', stats: statsOf(f) }, p2: { id: 'nala', el: 'air' } }); assert.equal(s.f[0].maxHp, Math.round(1000 * (1 + PER_POINT.leben * f.typ.leben))); assert.ok(Math.abs(s.f[0].mSpeed - 1 - PER_POINT.tempo * f.typ.tempo) < 1e-9);
   }
   assert.equal(seen.size, 3); assert.equal(cleanWho({ typ: 'nix', stats: { kraft: -5 } }).stats.kraft, 0);
 });
@@ -706,4 +706,56 @@ test('Online: auch die neuen Knöpfe kommen beim anderen an', () => {
 });
 test('Haltungen: Szenen aller Waffen sind vollständig', () => {
   for (const w of Object.keys(ART_NAMES)) for (let t = 0; t <= 152; t += 4) for (const state of ['cineA', 'cineD']) { const a = poseFor({ state, weapon: w, sf: t, stun: 0, y: 0, vx: 0, vz: 0, fx: 1, fz: 0 }, t, 1, 0, { f: 0, l: 0, el: 'fire', level: 2, fin: w }); assert.ok([...a].every(Number.isFinite), w + state + t); }
+});
+test('Kämpfer löschen: nur eigene, der Platz ist danach leer, Taler bleiben', () => {
+  const old = FIGHTERS.p2, coins = P.wallet.coins; FIGHTERS.p2 = { name: 'WEG', look: cleanLook({}), level: 3, xp: 0, stats: P.cleanStats(null), wins: 0 }; assert.ok(!P.removeSlot('riko')); assert.ok(FIGHTERS.riko); assert.ok(P.removeSlot('p2')); assert.equal(FIGHTERS.p2, null); assert.ok(!P.removeSlot('p2')); assert.equal(P.wallet.coins, coins); FIGHTERS.p2 = old;
+});
+
+// ---- Kampfkraft erklären, Talente, Rito ----
+import { PER_POINT, TALENT, MAD, newFighter } from '../js/sim/fight.js';
+import { calmController } from '../js/sim/controllers.js';
+import { grownBy, hurtFor, feed, RITO } from '../js/data/rito.js';
+import { extraOf, HANDICAP } from '../js/net/konto.js';
+const werte = o => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...o }), eigen = o => ({ name: 'A', level: 1, xp: 0, stats: werte(), ...o });
+test('Talente: ab 5 und ab 10 Punkten im Kampf spürbar, Texte nennen die echten Werte', () => {
+  const duell = (a, b = {}) => { const s = createState({ p1: { id: 'riko', el: 'fire', stats: werte(a) }, p2: { id: 'amal', el: 'fire', stats: werte(b) }, match: true }); s.phase = 'fight'; s.f[0].x = -.45; s.f[1].x = .45; return s; }, T = K.TALENTS;
+  for (const [n, st] of [[4, 0], [5, 1], [9, 1], [10, 2]]) { assert.equal(K.talentStage(n), st); assert.equal(duell({ kraft: n }).f[0].tal.kraft, st); }
+  assert.deepEqual(TALENT.at, K.TALENT_AT); assert.deepEqual(PER_POINT, Object.fromEntries(Object.entries(K.GAIN).map(([k, v]) => [k, v / 100])));
+  for (const n of [1, 2]) { assert.ok(T.kraft[n].includes(`${TALENT.kraft * n * 100} %`)); assert.ok(T.leben[n].includes(`${TALENT.leben * n} Leben`)); assert.ok(T.tempo[n].includes(`${TALENT.tempo * n * 100} %`)); assert.equal(duell({ energie: n * 5 }).f[0].energy, TALENT.energie * n); }
+  const block = k => { const s = duell({ kraft: k }); run(s, 24, [[12, IN.PUNCH]], [[0, IN.BLOCK, 40]]); return 100 - s.f[1].guard; }; assert.ok(block(0) > 0); assert.ok(Math.abs(block(10) / block(0) - 1.5) < .01);
+  const wut = l => { const s = duell({ leben: l }); s.f[0].hp = 100; step(s, 0, 0); return [s.f[0].hp, s.events.find(e => e.type === 'rage')?.heal]; }; assert.deepEqual(wut(0), [100, 0]); assert.deepEqual(wut(5), [160, 60]); assert.deepEqual(wut(10), [220, 120]);
+  const puste = t => { const s = duell({ tempo: t }); step(s, IN.DODGE, 0); return s.f[0].stam; }; assert.ok(puste(10) > puste(5) && puste(5) > puste(0));
+});
+test('Kampfkraft: der Weg zur nächsten Krone stimmt, wenn man ihn wirklich geht', () => {
+  assert.deepEqual(K.wayUp(eigen({ stats: werte({ kraft: 1, leben: 2 }), level: 4 })), { points: 1, levels: 1, fights: 2 }); assert.equal(K.wayUp(eigen({ level: 5 })).levels, 0);
+  const f = eigen(), w = K.wayUp(f); assert.equal(K.crownsOf(K.powerOf(f)), 1); for (let i = 0; i < w.fights; i++) P.gainXp(f, K.WIN_XP); while (P.points(f)) f.stats.leben++; assert.ok(K.crownsOf(K.powerOf(f)) >= 2); assert.equal(f.level, 1 + w.levels);
+  assert.equal(K.wayUp(FIGHTERS.riko), null); assert.ok(K.wayText(FIGHTERS.riko).includes('Feste Kämpfer')); assert.equal(K.rankOf(100), 'Anfänger'); assert.equal(K.rankOf(218), 'Legende'); assert.equal(K.rankOf(220), 'Unaufhaltsam');
+  assert.ok(K.edges(eigen({ stats: werte({ kraft: 3 }) }), { name: 'B', stats: werte({ leben: 2 }) }).startsWith('Du schlägst härter zu, B hält mehr aus'));
+});
+test('Rito: jeder Schaden macht ihn stärker, immer langsamer, am Ende stärker als jeder eigene Kämpfer', async () => {
+  const { statsOf, TEMPLATES } = await import('../js/data/fighters.js'), { cleanWho } = await import('../js/net/room.js'), R = TEMPLATES.rito, best = K.powerOf({ stats: werte({ kraft: 10, leben: 10, tempo: 4 }) });
+  let last = 0, step1 = 1e9; for (let h = 0; h <= 1e6; h += 1e5) { const g = grownBy(h + 1e5) - grownBy(h); assert.ok(g > 0 && g <= step1); step1 = g; assert.ok(grownBy(h) >= last); last = grownBy(h); } assert.equal(grownBy(hurtFor(40)), 40); assert.equal(grownBy(-5), 0); assert.equal(grownBy(1e12), grownBy(RITO.max));
+  const power = hurt => K.powerOf({ typ: R.typ, hurt }); assert.equal(power(0), 100); for (const h of [2000, 50000, 3e5]) assert.ok(Math.abs(power(h) - 100 - grownBy(h)) <= 1); assert.ok(power(5e5) > best, `${power(5e5)} > ${best}`);
+  P.wallet.rito.hurt = 0; assert.equal(P.hurtRito(2000, false, 'a'), 2000); assert.equal(R.hurt, 2000); assert.ok(statsOf(R).kraft > R.typ.kraft); const code = P.fromCode(P.toCode({ d: '1'.repeat(64) })); assert.equal(code.wallet.rito.hurt, 2000);
+  const w = cleanWho({ typ: 'rito', hurt: 1e99, look: R.look }), v = cleanWho({ typ: 'riko', hurt: 5000 }); assert.equal(w.hurt, RITO.max); assert.deepEqual(cleanWho(JSON.parse(JSON.stringify(w))), w); assert.equal(v.hurt, undefined); assert.deepEqual(v.stats, TEMPLATES.riko.typ); P.wallet.rito.hurt = 0; P.hurtRito(0);
+});
+test('Rito: Training zählt am Tag nur begrenzt voll, echte Kämpfe immer', () => {
+  const b = { hurt: 0, day: '', train: 0 }; assert.equal(feed(b, RITO.train, true, 'a'), RITO.train); assert.equal(feed(b, 1000, true, 'a'), 100); assert.equal(feed(b, 1000, false, 'a'), 1000); assert.equal(feed(b, 1000, true, 'b'), 1000);
+});
+test('Eingesteckter Schaden wird vollständig mitgezählt', () => {
+  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'rito', el: 'air' }, items: true, seed: 3 }), n = [npcController('boss', 1), npcController('strong', 2)], sum = [0, 0]; for (let t = 0; t < 6000; t++) { step(s, n[0].read(s, 0), n[1].read(s, 1)); for (const e of s.events) if (e.type === 'hit') sum[e.to] += e.dmg; }
+  assert.deepEqual(s.st.map(q => q.took), sum); assert.ok(sum[1] > 1000);
+});
+for (const act of ['still', 'block', 'bag', 'calm']) test(`Training (${act}): Rito wehrt sich nur, solange man ihn angreift`, () => {
+  const s = createGym({ me: ich, crew: [{ id: 'rito', el: 'air', weapon: 'box' }], act, fill: 0, hurt: false, limit: true, seed: 4 }), box = npcController('medium', 3), pilot = calmController(act === 'bag' ? box : { read: () => act === 'block' ? IN.BLOCK | IN.SOFT : 0 }, npcController('strong', 5)); let hits = 0;
+  const go = (n, key) => { hits = 0; for (let t = 0; t < n; t++) { const f = s.f[0], r = s.f[1], far = Math.hypot(r.x - f.x, r.z - f.z) > .95; step(s, key ? (far ? dirBits(r.x - f.x, r.z - f.z) : t % 14 ? 0 : key) : 0, pilot.read(s, 1), 0, 0, 0, 0); hits += s.events.filter(e => ['hit', 'block', 'fire', 'grab'].includes(e.type) && e.who === 1 && e.to === 0 || e.type === 'free' && e.who === 9).length; } return hits; };
+  assert.equal(go(600, 0), 0, 'ohne Angriff bleibt er friedlich'); assert.ok(go(1200, IN.PUNCH) > 0, 'er schlägt zurück'); go(MAD + 200, 0); assert.equal(s.f[1].mad, 0); assert.equal(go(900, 0), 0, 'danach lässt er es'); if (act === 'bag') assert.ok(s.f[s.f[1].tg].bag);
+});
+test('Raum-Gym: „Wehrt sich nur“ greift erst an, wenn ihn jemand trifft', () => {
+  const g = new GymBots([{ id: 'bobo', el: 'fire', weapon: 'faust' }], [calmController({ read: () => 0 }, npcController('strong', 5))], 'calm', 3), me = { id: 0, x: 0, y: 0, z: -.9, fx: 0, fz: -1, state: 'idle', sf: 0, move: null }; let n = 0; const go = t => { n = 0; while (t--) g.step([me], () => n++); return n; };
+  assert.equal(go(400), 0); g.shove(g.list[0].id, { move: 'jab', fx: 0, fz: -1 }); assert.ok(go(MAD) > 0); go(60); assert.equal(go(600), 0);
+});
+test('Rangliste: Kampfkraft zählt mit, wer mit dem Stärkeren gewinnt, bekommt weniger', () => {
+  const stark = { pts: 1000, typ: 'rito', stats: werte({ kraft: 10, leben: 10 }) }, normal = { pts: 1000, stats: werte() }; assert.equal(extraOf(stark), 110 * HANDICAP); assert.equal(foes([normal, stark], 0, extraOf), 1000 + 110 * HANDICAP); assert.equal(foes([normal, stark], 0), 1000);
+  const punkte = (p, me, extra) => { const k = new Konto({ urls: [], box: memory() }); k.me = { pts: 1000, won: 0, lost: 0 }; k.card = () => {}; return k.fight(p, me, true, extra).d; }; assert.ok(punkte([normal, stark], 1, extraOf) < 16); assert.ok(punkte([normal, stark], 0, extraOf) > 16); assert.equal(punkte([normal, stark], 0), 16);
 });

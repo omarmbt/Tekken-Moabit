@@ -15,6 +15,8 @@ import { Crew } from './crew.js';
 import { contact } from './impact.js';
 import { gagPose } from './poses.js';
 import { Craters, GROUND } from './crater.js';
+import { ARENAS } from './arena.js';
+import { ORTE } from './orte.js';
 import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -27,7 +29,8 @@ export class View {
     // Umgebungslicht für Metall und Leder: Abendhimmel, warme Laternen, blauer Boden
     const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.r); env.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#3a3470'], [.38, '#8a5a96'], [.5, '#ffb98a'], [.54, '#54486e'], [1, '#1d4a9a']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })));
     for (const [x, y, z, k, c] of [[-7, 7, 8, 4, '#fff0d0'], [9, 5, 3, 2.4, '#ffd9a0'], [2, 6, -10, 3, '#ff9ab8'], [-10, 4, -4, 2, '#bcd0ff']]) { const m = new THREE.Mesh(new THREE.SphereGeometry(k * .5, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(7) })); m.position.set(x, y, z); env.add(m); }
-    this.scene.environment = this.env = pm.fromScene(env, .03).texture; pm.dispose();
+    this.scene.environment = this.env = pm.fromScene(env, .03).texture;
+    const cold = new THREE.Scene(); cold.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#2a3a58'], [.4, '#5a7088'], [.5, '#a8b8b8'], [.54, '#46525e'], [1, '#2c3a3c']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })), ...env.children.slice(1).map(m => { const k = m.clone(); k.material = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dfeaff').multiplyScalar(5) }); return k; })); this.envCold = pm.fromScene(cold, .03).texture; pm.dispose(); // kühler Himmel für Sturm, Dschungel und Bergnacht, gleiche Größe, darum ohne neue Grafikprogramme
     this.arrows = Array.from({ length: 6 }, () => { const g = new THREE.Group(), a = new THREE.Mesh(merge([[cyl(.008, .008, .8, 6), '#c9a877', [0, 0, 0], [0, 0, 90]], [cyl(.001, .022, .08, 8), '#d6dbe8', [.43, 0, 0], [0, 0, -90]], [blob(.14, .07, .006, .5, 6), '#ffffff', [-.34, 0, 0]], [blob(.14, .006, .07, .5, 6), '#ffffff', [-.34, 0, 0]]]), toon()); g.add(a); g.visible = false; this.scene.add(g); return g; });
     this.lights = buildLights(this.scene); this.arenas = {}; this.setArena('platz'); this.fx = new Effects(this.scene); this.craters = new Craters(this.scene, CAGE.x, CAGE.z); this.craters.use('platz'); this.blow = [];
     // Verdunkelt bei Spezialangriffen alles hinter den Kämpfern, dazu Licht in der Farbe des Elements
@@ -48,8 +51,8 @@ export class View {
   // Alles schon beim Laden vorbereiten (Leuchtspur, Funken, Abdunklung), sonst ruckelt der erste Schlag
   prime() {
     if (!this.spare) { // Materialarten, die nur in manchen Arenen vorkommen: so stockt es nicht beim Wechsel
-      const g = this.spare = new THREE.Group(), q = blob(.1, .1, .1, 1, 6), c = merge([[q, '#ffffff']]); g.position.y = -60; g.visible = false; this.scene.add(g);
-      g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial()), new THREE.Mesh(c, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), new THREE.Mesh(c, toon({ transparent: true })), /* Boxsack vor der Kamera */ new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.tex.glow, depthWrite: false })));
+      const skin = g => { g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count * 4), 4)); g.setAttribute('skinWeight', new THREE.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count * 4).fill(63), 4, true)); const m = new THREE.SkinnedMesh(g, toon()), b = new THREE.Bone(); m.add(b); m.bind(new THREE.Skeleton([b])); m.castShadow = true; return m; }, g = this.spare = new THREE.Group(), q = blob(.1, .1, .1, 1, 6), c = merge([[q, '#ffffff']]); g.position.y = -60; g.visible = false; this.scene.add(g);
+      g.add(new THREE.Mesh(q, new THREE.MeshBasicMaterial()), new THREE.Mesh(c, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })), new THREE.Mesh(c, toon({ transparent: true })), /* Boxsack vor der Kamera */ new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.tex.glow, depthWrite: false })), /* Löwen */ skin(c));
     }
     const r = this.r, B = [], en = this.fx.en, E = this.primed ? [] : [0, 1, 2, 3].map(k => ['prime' + k, en.get('prime' + k, k, 'fire')]); if (!this.primed) for (const t of Object.values(this.fx.tex)) if (t?.isTexture) r.initTexture(t);
     for (const add of [false, true]) this.fx.spawn('shock', { x: 0, y: -60, z: 0, add, life: .02, floor: -99 });
@@ -59,8 +62,13 @@ export class View {
   }
   home() { this.kick?.set(0, 0, 0); this.roll = this.koT = this.skidT = 0; this.yaw = 0; this.cx = this.cz = 0; this.dist = 6; this.shake = this.zoom = this.lift = this.cine = this.gagK = 0; this.cam2 = { yaw: 0, d: 5, x: 0, y: 1, z: 0 }; this.fxT = this.auraT = 0; this.layers?.clear(); this.lamp.intensity = 0; this.fx.clear(); }
   setArena(id) {
-    if (this.arenaId === id) { this.arena.reset(); return; } if (!['platz', 'ubahn', 'dach', 'spree', 'gym'].includes(id)) id = 'platz';
-    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; this.lights.use(id); this.craters?.use(id); this.arena.reset(); this.arena.eco(!!this.lite);
+    if (this.arenaId === id) { this.arena.reset(); return; } if (!Object.hasOwn(ARENAS, id)) id = 'platz';
+    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; this.tidy(id); this.lights.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); this.arena.reset(); this.arena.eco(!!this.lite);
+  }
+  // Nur die letzten vier Arenen bleiben im Speicher (so viele braucht der Straßenkampf), sonst wird es auf dem Handy eng. Grafikprogramme bleiben absichtlich erhalten.
+  tidy(id) {
+    const Q = this.recent = [id, ...(this.recent || []).filter(k => k !== id)]; if (Q.length < 5) return; const a = this.arenas[Q.pop()], old = Object.keys(this.arenas).find(k => this.arenas[k] === a); if (!a) return; delete this.arenas[old]; this.scene.remove(a.root);
+    a.root.traverse(o => { o.geometry?.dispose(); o.skeleton?.dispose(); for (const m of [o.material].flat()) if (m) for (const k of ['map', 'roughnessMap', 'bumpMap', 'emissiveMap']) m[k]?.dispose(); });
   }
   smash(x, z, r) { for (const p of this.arena.smash(x, z, r)) { for (let i = 0; i < 9; i++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: p.x, y: .2 + Math.random() * .4, z: p.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 2 + Math.random() * 3, g: 11, size: .1 + Math.random() * .1, life: .6, color: p.color, depth: true, order: 4 }); } for (let i = 0; i < 3; i++) { const a = Math.random() * 6.3; this.fx.rock(p.x, .3, p.z, Math.cos(a) * 2.6, 3 + Math.random() * 2, Math.sin(a) * 2.6, .42, 1); } this.fx.dust(p.x, p.z, 6); this.onSmash?.(); } }
   // Figuren passend zum Zustand aufbauen, nur wenn sich etwas geändert hat
@@ -82,10 +90,10 @@ export class View {
   // Deshalb bleibt es angemeldet, der Schatten wird nur nicht mehr gezeichnet und wiegt nichts. Ganz abgemeldet wird es nur vor dem ersten Bild.
   shadows(on) { const m = this.r.shadowMap, sun = this.lights.sun; this.shaded = m.autoUpdate = on; sun.shadow.intensity = on ? 1 : 0; if (on) sun.castShadow = m.enabled = true; else if (!this.primed) sun.castShadow = m.enabled = false; }
   // Bleibender Schaden am Boden. k = Stärke: 0 harter Aufschlag, 1 bis 3 Stufe des Spezialangriffs, 4 Teamangriff. In der Wiederholung ist der Krater schon da, dort fliegt nur Schutt.
-  dent(x, z, k) {
-    if (!(this.replay > 0)) { const c = this.craters.hit(x, z, k); this.fx.sweep(c.x, c.z, c.r1); x = c.x; z = c.z; }
+  dent(x, z, k, el, el2) {
+    if (!(this.replay > 0)) { const c = this.craters.hit(x, z, k, el, el2); this.fx.sweep(c.x, c.z, c.r1); x = c.x; z = c.z; }
     const n = Math.round([3, 5, 8, 11, 14][k] * this.fx.k), s = [.2, .3, .42, .55, .6][k]; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .5, v = 1.4 + k * .5 + Math.random() * 1.6; this.fx.rock(x + Math.cos(a) * s, .1, z + Math.sin(a) * s, Math.cos(a) * v, 2.4 + k * .9 + Math.random() * 2, Math.sin(a) * v, s * (.45 + Math.random() * .6), .8 + k * .12); }
-    this.fx.dust(x, z, 4 + k * 3, { platz: '#aab0c4', ubahn: '#cfc6b4', dach: '#a8a2b8', spree: '#cbb08a', gym: '#c4a784' }[this.arenaId], 2.4 + k); if (k > 1) for (let i = 0; i < 5 * this.fx.k; i++) { const a = Math.random() * 6.3; this.fx.fog(x + Math.cos(a) * s, .3, z + Math.sin(a) * s, .7 + k * .25, '#a89c98', { vx: Math.cos(a) * (1 + k * .4), vz: Math.sin(a) * (1 + k * .4), vy: .7, life: 1.1, alpha: .4 }); }
+    this.fx.dust(x, z, 4 + k * 3, { platz: '#aab0c4', ubahn: '#cfc6b4', dach: '#a8a2b8', spree: '#cbb08a', gym: '#c4a784' }[this.arenaId] || ORTE[this.arenaId]?.dust, 2.4 + k); if (k > 1) for (let i = 0; i < 5 * this.fx.k; i++) { const a = Math.random() * 6.3; this.fx.fog(x + Math.cos(a) * s, .3, z + Math.sin(a) * s, .7 + k * .25, '#a89c98', { vx: Math.cos(a) * (1 + k * .4), vz: Math.sin(a) * (1 + k * .4), vy: .7, life: 1.1, alpha: .4 }); }
   }
   // Neuer Kampf: alles wieder heil. Zwischen den Runden bleibt der Schaden.
   mend() { this.craters.clear(); this.arena.reset(); this.blow.length = 0; for (const v of this.views || []) if (v) v.wear = 0; }
@@ -135,7 +143,7 @@ export class View {
     if (e.type === 'slam') this.smash(e.x, e.z, [0, 1.6, 2.4, 4][e.level]); else if (e.type === 'fence') this.smash(e.x, e.z, 1.25); else if (e.type === 'fizzle') this.smash(e.x, e.z, .9); else if (e.type === 'land' && e.hard) this.smash(f.x, f.z, .9);
     if (e.type === 'parry') { this.fx.spawn('block', { x: e.x, y: e.y, z: e.z, size: .7, grow: 3, life: .2 }); this.fx.ring(f.x, f.z, '#ffffff', .4, 9, .4); this.fx.glow(e.x, e.y, e.z, 2.4, '#fff3c0', .2); this.fx.spawn('perfekt', { x: e.x, y: Math.min(e.y + .5, 1.9), z: e.z, size: .62, aspect: 2, grow: .3, life: .8, vy: .4, order: 7, pop: true }); this.zoom = 1; return; }
     if (e.type === 'free') { this.fx.ring(f.x, f.z, '#ffffff', .4, 10, .4); this.fx.ring(f.x, f.z, el.light, .3, 6, .5); this.fx.glow(f.x, 1.1, f.z, 2.6, '#dff1ff', .22); this.fx.dust(f.x, f.z, 8); this.shake = Math.max(this.shake, .06); return; }
-    if (e.type === 'quakehit') { const mine = [e.who, f.tg].includes(eyeOf(s, this.me ?? 0)); quakeFx(this.fx, f.el, el, e.x, e.z, MOVES.quake.round); this.dent(e.x, e.z, 0); if (mine) this.shake = Math.max(this.shake, .11); return; }
+    if (e.type === 'quakehit') { const mine = [e.who, f.tg].includes(eyeOf(s, this.me ?? 0)); quakeFx(this.fx, f.el, el, e.x, e.z, MOVES.quake.round); this.dent(e.x, e.z, 0, f.el); if (mine) this.shake = Math.max(this.shake, .11); return; }
     if (e.type === 'rush' || e.type === 'quake') { this.fx.ring(f.x, f.z, el.light, .25, 5, .3); this.fx.dust(f.x, f.z, 5); return; }
     if (e.type === 'nudge') { this.fx.ring(e.x, e.z, '#ffffff', .3, 5, .3); this.fx.dust(e.x, e.z, 5); return; }
     if (e.type === 'gun') { this.fx.ring(f.x, f.z, '#ffffff', .3, 6, .4); return; } if (e.type === 'gundraw') return;
@@ -149,10 +157,10 @@ export class View {
     if (e.type === 'round') return;
     if (e.kind && e.kind !== 'arrow' && ['hit', 'block', 'break'].includes(e.type)) shotBurst(this.fx, f.el, el, e.x, e.y, e.z, e.kind === 'blast' ? 1.7 : 1);
     if (e.type === 'hit') { this.blow[to] = e.power + (e.ko ? 4 : 0); if (f.power > 0 && !e.kind && !e.surge && e.move !== 'special') strikeFx(this.fx, f.el, el, e.x, e.y, e.z, f.fx, f.fz, e.power); const T = s.f[to]; if (T.bag || T.shell || s.gym) { // Sack oder Mitspieler: Staub statt Funken und Blut
-        if (T.bag) this.views[to].push(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, e.power >= 9 ? 4 : 1); this.fx.glow(e.x, e.y, e.z, e.power >= 9 ? 2 : 1.2, '#ffd9a0', .1); if (e.combo >= 6) this.fx.ring(T.x, T.z, el.light, .2, 5, .3); this.shake = Math.max(this.shake, e.power * .004); if (e.move === 'special') this.zoom = 1; return; } this.fx.hit(e, f, el, this.views[e.who].look.spark); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.surge && !e.ko) this.dent(e.x, e.z, 0); if (e.move === 'special' || e.ko || e.surge) this.zoom = 1; }
+        if (T.bag) this.views[to].push(f.fx, f.fz, e.power); this.fx.dust(e.x, e.z, e.power >= 9 ? 4 : 1); this.fx.glow(e.x, e.y, e.z, e.power >= 9 ? 2 : 1.2, '#ffd9a0', .1); if (e.combo >= 6) this.fx.ring(T.x, T.z, el.light, .2, 5, .3); this.shake = Math.max(this.shake, e.power * .004); if (e.move === 'special') this.zoom = 1; return; } this.fx.hit(e, f, el, this.views[e.who].look.spark); this.views[to].hitFlash(e.power); if (e.power >= 9) this.shake = Math.max(this.shake, e.power * .006); if (e.surge && !e.ko) this.dent(e.x, e.z, 0, f.el); if (e.move === 'special' || e.ko || e.surge) this.zoom = 1; }
     else if (e.type === 'slam') {
       this.fx.glow(e.x, .6, e.z, 5, el.light, .4); this.fx.ring(e.x, e.z, el.light, .5, 9, .5); this.fx.ring(e.x, e.z, el.color, .2, 6, .6);
-      this.shake = [0, .16, .3, .3][e.level]; this.dent(e.x, e.z, e.level === 3 && e.id2 ? 4 : e.level); if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level, e.art).slam(this.context({ id: e.id, art: e.art, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[to], 0, -1), e.x, e.z);
+      this.shake = [0, .16, .3, .3][e.level]; this.dent(e.x, e.z, e.level === 3 && e.id2 ? 4 : e.level, e.id, e.id2); this.arena.env.boom = 1; if (e.level > 1) this.flicker = e.level === 3 ? 1.4 : .5; sceneFx(e.id, e.level, e.art).slam(this.context({ id: e.id, art: e.art, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.who, f, s.f[to], 0, -1), e.x, e.z);
       const M = e.id2 && s.f[e.mate], l2 = M && ELEMENTS[e.id2]; if (M) { sceneFx(e.id2, e.level).slam(this.context({ id: e.id2, t: 0, fx: f.fx, fz: f.fz, ox: f.x, oz: f.z }, e.mate, M, s.f[to], 0, -1, this.fx2), e.x, e.z); this.fx.ring(e.x, e.z, l2.light, .9, 12, .7); this.fx.glow(e.x, .9, e.z, 6, l2.color, .5); }
       this.fx.spawn('word_' + e.id, { x: e.x, y: 1.75, z: e.z, size: [0, .72, 1, 1.45][e.level], aspect: 2, grow: .3, life: 1, vy: .25, order: 8, pop: true });
     }
@@ -323,7 +331,7 @@ export class View {
   render(s, prev, alpha, dt, animDt = dt) {
     this.time += animDt; this.cast(s);
     if (!s.gym && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
-    const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.craters.update(animDt, !!this.menu); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
+    const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.craters.update(animDt, !!this.menu, this.fx); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
     if (rest && !this.menu && !mine) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) B = { x: A.x + (B.x - A.x) * 2.6 / d, y: A.y, z: A.z + (B.z - A.z) * 2.6 / d }; } // weit weg: nur der eigenen Figur folgen
     const dx = B.x - A.x, dz = B.z - A.z, sep = Math.hypot(dx, dz), slow = mine ? 0 : 1;
@@ -400,7 +408,8 @@ export class View {
     if (this.flicker > 0) { this.flicker -= dt; const q = this.flicker > 0 && Math.sin(this.time * 47) * Math.sin(this.time * 13) > .2; this.r.toneMappingExposure = 1; this.lights.dimTo(q ? .45 : 1); }
     // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.
     const hot = Math.max(s.cine || s.duel || s.cines.length || s.duels.length ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), Q || s.phase === 'over' || s.phase === 'done' || !four && s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = E ? 1 : this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
-    this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })));
+    const env = this.arena.env; env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
+    this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })), this.crew?.live ? this.crew.people : []);
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
     this.showItem(s, dt); this.showArm(s, dt); this.marks(s, pos); this.way(s);
     const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ this.r.render(this.scene, this.cam);
