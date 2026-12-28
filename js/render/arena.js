@@ -237,11 +237,11 @@ export function buildArena(world, id, lights) {
     // Zaun: wackelt und bleibt verbeult, je härter der Aufprall, desto tiefer
     rattle(x, z, power = 8) { for (const q of sides) if (-(q.nx * x + q.nz * z) > q.dist - 1.4) { q.shake = 1; if (!q.fence) continue; const u = x * q.nz - z * q.nx, P = q.fence.geometry.attributes.position, k = Math.min(.3, .05 + power * .014); for (let i = 0; i < P.count; i++) { const g = Math.exp(-((P.getX(i) - u) ** 2) / .7 - ((P.getY(i) + .85) ** 2) / .8); P.setZ(i, Math.max(-.5, P.getZ(i) - k * g)); } P.needsUpdate = true; q.bent = true; } },
     // yaw = Kamerarichtung: das Licht dreht mit, damit die Kämpfer immer gut ausgeleuchtet sind
-    update(time, dt, cx, cz, yaw, cam, feet) {
+    update(time, dt, cx, cz, yaw, cam, feet, staff = []) {
       const s = Math.sin(yaw), c = Math.cos(yaw);
       sun.target.position.set(cx, 0, cz); sun.position.set(cx - 3 * c + 6 * s, 8, cz + 3 * s + 6 * c);
       rim.target.position.set(cx, 0, cz); rim.position.set(cx + 4 * c - 5 * s, 3, cz - 4 * s - 5 * c);
-      sky.position.set(cam.x, 0, cam.z); env.x = cx; env.z = cz; env.cam = cam; env.feet = feet; env.rumble = Math.max(0, env.rumble - dt * .9); for (const f of anim) f(time, dt, env); env.boom = 0;
+      sky.position.set(cam.x, 0, cam.z); env.x = cx; env.z = cz; env.cam = cam; env.feet = staff.length ? [...feet, ...staff] : feet; env.rumble = Math.max(0, env.rumble - dt * .9); for (const f of anim) f(time, dt, env); env.boom = 0;
       if (env.flash > 0) { env.flash = Math.max(0, env.flash - dt * 3.2); lights.flash(env.flash); sky.material.color.setScalar(1 + env.flash * 1.6); }
       glows.forEach((g, i) => { g.material.opacity = .85 + .06 * Math.sin(time * 9 + i * 4) * Math.sin(time * 2.3 + i); });
       for (const q of sides) {
