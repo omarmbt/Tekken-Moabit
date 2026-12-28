@@ -32,7 +32,7 @@ export function placeCards(box, pick) {
 const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 // Zuletzt gespielt, für „Weiterspielen“: m = Spielart, id = Riese
-const MODI = ['npc', 'arcade', 'tutorial', 'training', 'gym', 'sack', 'strasse', 'welt', 'boss', 'rumble', 'online', 'geist'], cleanLast = o => MODI.includes(o?.m) ? { m: o.m, ...(RIESEN['boss_' + o.id] ? { id: o.id } : {}) } : null;
+const MODI = ['npc', 'arcade', 'tutorial', 'training', 'gym', 'sack', 'konter', 'strasse', 'welt', 'boss', 'rumble', 'online', 'geist'], cleanLast = o => MODI.includes(o?.m) ? { m: o.m, ...(RIESEN['boss_' + o.id] ? { id: o.id } : {}) } : null;
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
@@ -148,7 +148,7 @@ export class Menu {
   last() { return this.s.last || { m: wallet.learned.length || wallet.fights ? 'npc' : 'tutorial' }; }
   played(m, id) { this.s.last = { m, ...(id ? { id } : {}) }; this.keep(); }
   lastText() {
-    const { m, id } = this.last(), n = Math.min(wallet.arcade, ARCADE.length - 1); return { npc: `Schnelles Spiel, ${FIGHTERS[this.s.p1.id].name} gegen ${FIGHTERS[this.s.p2.id].name}`, arcade: `Arcade, Kampf ${n + 1} von ${ARCADE.length}`, tutorial: 'Tutorial, kurze Übungen', training: 'Training, Folgen üben', gym: 'Freies Training', sack: 'Sandsack-Rekord', strasse: wallet.lauf ? `Straßenkampf, Etappe ${wallet.lauf.stage + 1} von 5` : 'Straßenkampf Moabit', welt: 'Schattentore', boss: `Boss-Kampf${id ? ', ' + RIESEN['boss_' + id].name : ''}`, rumble: 'Kiez-Rumble', online: 'Mit Freunden', geist: 'Freundes-Geist' }[m];
+    const { m, id } = this.last(), n = Math.min(wallet.arcade, ARCADE.length - 1); return { npc: `Schnelles Spiel, ${FIGHTERS[this.s.p1.id].name} gegen ${FIGHTERS[this.s.p2.id].name}`, arcade: `Arcade, Kampf ${n + 1} von ${ARCADE.length}`, tutorial: 'Tutorial, kurze Übungen', training: 'Training, Folgen üben', gym: 'Freies Training', sack: 'Sandsack-Rekord', konter: 'Wer kontert am längsten?', strasse: wallet.lauf ? `Straßenkampf, Etappe ${wallet.lauf.stage + 1} von 5` : 'Straßenkampf Moabit', welt: 'Schattentore', boss: `Boss-Kampf${id ? ', ' + RIESEN['boss_' + id].name : ''}`, rumble: 'Kiez-Rumble', online: 'Mit Freunden', geist: 'Freundes-Geist' }[m];
   }
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {

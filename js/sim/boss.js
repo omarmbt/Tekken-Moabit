@@ -8,6 +8,7 @@ import { MOVES } from '../data/moves.js';
 import { FORM } from '../data/rollen.js';
 import { createState, distance, newFighter, set, bodyOf, fieldOf, levelOf, clamp, random, perfect, G, FLIP, LOCK, LEVEL_DMG, MAX_ENERGY, zaeh, laden, elementar } from './fight.js';
 import { aufhelfen } from './mission.js';
+import { kletterStart } from './klettern.js';
 
 export const PLATZ = { x: 19, z: 14 }; // mehr als viermal so groß wie eine normale Arena
 export const BOSS = { start: 150, end: 170, broken: 230, crit: 1.5, wut: [.62, .3], hold: 42, wand: 34 };
@@ -27,7 +28,7 @@ for (const B of Object.values(BOSSE)) B.look = { ...cleanLook(B.look), big: B.bi
 export const RIESEN = Object.fromEntries(Object.entries(BOSSE).map(([k, B]) => ['boss_' + k, { name: B.name, el: B.el, look: B.look }])); // als Figuren für die Anzeige
 export const bossOf = s => BOSSE[s.q.boss];
 // Leben je nach Zahl der Freunde, dazu Ausholzeit (tell) und Schaden je Angriff
-const HP = 9600, MEHR = .5, TELL = { b_smash: 46, b_sweep: 50, b_stomp: 40, b_leap: 34, b_charge: 58, b_rain: 30, b_ring: 78, b_roar: 26 }, DMG = { smash: 120, sweep: 100, welle: 62, leap: 135, charge: 110, rain: 78, ring: 118, glut: 9 };
+const HP = 12000, MEHR = .5, TELL = { b_smash: 46, b_sweep: 50, b_stomp: 40, b_leap: 34, b_charge: 58, b_rain: 30, b_ring: 78, b_roar: 26 }, DMG = { smash: 120, sweep: 100, welle: 62, leap: 135, charge: 110, rain: 78, ring: 118, glut: 9 };
 
 // train: freies Training { act: fight (kämpft richtig) | still (steht nur da) | drill (macht immer nur move), move, hurt, fill, aura, arms, all = Spezial und Aura für alle Freunde }. Endet nie: Wer umfällt, steht wieder auf.
 export function createBoss({ team, boss = 'beton', solo = false, seed = 1, train = null }) {
@@ -48,7 +49,7 @@ function drehen(f, o, k) { // langsam, damit man hinter ihn kommt
 }
 export function bossControl(s, i) {
   const f = s.f[i], q = s.q, B = bossOf(s); f.vx = f.vz = 0; f.buf = null; f.guardT = 0; f.taken = f.lock = 0;
-  if (f.state === 'ko' || f.state === 'airhit' || f.hp <= 0) return;
+  if (f.state === 'ko' || f.state === 'airhit' || f.state === 'kontD' || f.hp <= 0) return;
   if (f.state === 'broken') { if (f.sf >= BOSS.broken) { f.guard = 100; f.cool = 18; set(f, 'idle'); } return; }
   f.guard = Math.min(100, f.guard + .03);
   if (f.state === 'attack') return schlag(s, i); if (f.state === 'getup' && f.sf < 40) return;
@@ -90,16 +91,16 @@ function schlag(s, i) {
   if (f.sf >= end + m.rec * (1 - .12 * f.wut) + f.lag) { f.move = null; f.lag = 0; f.cool = Math.round(bossOf(s).takt * (1 - .2 * f.wut) * wahl(s, .7, 1.2)); set(f, 'idle'); }
 }
 // Standkraft abziehen. Bei 0 taumelt er, angefangene Angriffe fallen aus
-function wanken(s, i, by, n) {
-  const f = s.f[i]; if (f.state === 'broken' || f.hp <= 0) return; f.guard = Math.max(0, f.guard - n / (1 + .5 * (s.q.n - 1))); if (f.guard > 0) return;
+export function wanken(s, i, by, n) {
+  const f = s.f[i]; if (f.state === 'broken' || f.hp <= 0) return; f.guard = Math.max(0, f.guard - n / (1 + .5 * (s.q.n - 1))); if (f.guard > 0) return; if (f.state === 'kontD') { f.guard = 1; return; } // jemand klettert gerade an ihm: der letzte Hieb wirft ihn um
   f.move = null; f.y = f.vy = f.vx = f.vz = 0; f.lag = 0; set(f, 'broken'); s.q.zones = s.q.zones.filter(z => !z.own); s.events.push({ type: 'taumel', who: i, to: by, x: f.x, z: f.z });
 }
 // Ein Flächenangriff erwischt Platz j. ux, uz: wohin er fliegt. Liefert, ob es weh tat.
 function treffe(s, i, j, dmg, ux, uz) {
-  const a = s.f[i], d = s.f[j], at = { who: i, to: j, x: d.x, y: Math.max(.9, d.y + .9), z: d.z, move: 'b_smash', power: 14, limb: 'handR' }; if (d.hp <= 0 || d.safe > 0 || ['down', 'getup', 'ko', 'airhit'].includes(d.state)) return false;
-  if (d.state === 'flip' && d.sf < FLIP.free) { if (!d.evade) { const sharp = d.sf <= FLIP.sharp; d.evade = true; if (sharp) d.energy = Math.min(MAX_ENERGY, d.energy + 20); s.events.push({ type: 'evade', who: j, to: i, perfect: sharp, x: d.x, y: 1, z: d.z }); } return false; }
+  const a = s.f[i], d = s.f[j], at = { who: i, to: j, x: d.x, y: Math.max(.9, d.y + .9), z: d.z, move: 'b_smash', power: 14, limb: 'handR' }; if (d.hp <= 0 || d.safe > 0 || ['down', 'getup', 'ko', 'airhit', 'kontA'].includes(d.state)) return false;
+  if (d.state === 'flip' && d.sf < FLIP.free) { if (!d.evade) { const sharp = d.sf <= FLIP.sharp; d.evade = true; if (sharp) d.energy = Math.min(MAX_ENERGY, d.energy + 20); const konter = sharp && kletterStart(s, j, i, 'evade'); s.events.push({ type: 'evade', who: j, to: i, perfect: sharp, konter, x: d.x, y: 1, z: d.z }); } return false; }
   dmg = Math.round(dmg * bossOf(s).dmg * (1 + .08 * a.wut) * zaeh(d));
-  if (perfect(d)) { d.energy = Math.min(MAX_ENERGY, d.energy + 25); d.guard = Math.min(100, d.guard + 25); d.safe = 12; d.fresh = false; s.st[j].parry++; laden(d, FORM.sharp); s.stop = 8; s.events.push({ type: 'parry', ...at, who: j, to: i }); wanken(s, i, j, 16); return false; }
+  if (perfect(d)) { d.energy = Math.min(MAX_ENERGY, d.energy + 25); d.guard = Math.min(100, d.guard + 25); d.safe = 12; d.fresh = false; s.st[j].parry++; laden(d, FORM.sharp); s.stop = 8; wanken(s, i, j, 16); const konter = kletterStart(s, j, i, 'parry'); s.events.push({ type: 'parry', ...at, who: j, to: i, konter }); return false; }
   if ((d.state === 'block' || d.state === 'bstun') && d.y <= 0) { // Block hält das Schlimmste ab, kostet aber fast die halbe Deckung
     d.guard = Math.max(0, d.guard - 45); d.guardT = 0; const out = d.guard <= 0; d.hp = Math.max(1, d.hp - Math.round(dmg * .3)); s.st[j].took += Math.round(dmg * .3); d.stun = 22; d.vx = ux * .1; d.vz = uz * .1; d.buf = null; if (out) d.safe = 40; set(d, out ? 'broken' : 'bstun'); s.events.push({ type: out ? 'break' : 'block', ...at }); return true;
   }
@@ -135,7 +136,7 @@ function flaechen(s) {
       s.events.push({ type: 'bkrach', x: z.x, z: z.z, r: z.r, r0: z.r0 || 0, k: z.k, el: f.el, art: z.art, fall: !!z.fall }); for (let j = 0; j < q.n; j++) { const d = s.f[j], h = drin(d); if (h && d.y < (z.art === 'ring' ? 9 : 2.4)) treffe(s, z.who, j, z.dmg, h[2] > .1 ? h[0] : -f.fx, h[2] > .1 ? h[1] : -f.fz); }
       if (z.folge) flaeche(s, { at: 1, who: z.who, own: true, art: 'welle', x: z.x, z: z.z, r: .8, v: .08, max: 7.5, dmg: DMG.welle, k: -1 }); if (!z.burn) z.aus = true;
     } else if (z.t > z.at) { // Glut: brennt weiter, tut nur wenig weh und wirft nicht um
-      if (z.t > z.at + z.burn) z.aus = true; else if (z.t % 24 === 0) for (let j = 0; j < q.n; j++) { const d = s.f[j]; if (d.hp > 1 && d.y < .3 && d.safe <= 0 && !['down', 'getup', 'flip'].includes(d.state) && drin(d)) { d.hp = Math.max(1, d.hp - DMG.glut); s.st[j].took += DMG.glut; s.events.push({ type: 'burn', who: j }); } }
+      if (z.t > z.at + z.burn) z.aus = true; else if (z.t % 24 === 0) for (let j = 0; j < q.n; j++) { const d = s.f[j]; if (d.hp > 1 && d.y < .3 && d.safe <= 0 && !['down', 'getup', 'flip', 'kontA'].includes(d.state) && drin(d)) { d.hp = Math.max(1, d.hp - DMG.glut); s.st[j].took += DMG.glut; s.events.push({ type: 'burn', who: j }); } }
     }
   }
   q.zones = q.zones.filter(z => !z.aus);

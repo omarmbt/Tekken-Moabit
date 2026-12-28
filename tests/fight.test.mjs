@@ -103,7 +103,7 @@ test('Doppelsprung geht genau einmal und höher', () => {
 });
 test('Block bricht nach mehreren Treffern und erholt sich in Pausen', () => {
   const s = fresh(.8); let n = 0, broke = false, held = 0;
-  for (let t = 0; t < 900 && !broke; t++) { step(s, t % 26 < 3 ? IN.PUNCH : 0, IN.BLOCK); for (const e of s.events) { if (e.type === 'block') n++; if (e.type === 'break') { n++; broke = true; } } if (s.f[1].x - s.f[0].x > 1) s.f[0].x = s.f[1].x - .8; }
+  for (let t = 0; t < 900 && !broke; t++) { step(s, t > 12 && t % 26 < 3 ? IN.PUNCH : 0, IN.BLOCK); for (const e of s.events) { if (e.type === 'block') n++; if (e.type === 'break') { n++; broke = true; } } if (s.f[1].x - s.f[0].x > 1) s.f[0].x = s.f[1].x - .8; }
   assert.ok(broke && n >= 4 && n <= 7, 'gebrochen nach ' + n); assert.equal(s.f[1].hp, 1000);
   s.f[0].x = s.f[1].x - .8; const ev = run(s, 40, [[16, IN.PUNCH]], [[0, IN.BLOCK, 99]]); assert.ok(ev.some(e => e.type === 'hit'), 'im Taumeln verwundbar');
   const r = fresh(.8); run(r, 30, [[2, IN.KICK]], [[0, IN.BLOCK, 99]]); assert.ok(r.f[1].guard < 100); run(r, 200); assert.equal(r.f[1].guard, 100);
@@ -937,6 +937,25 @@ test('Alte Spielstände: wer schon gespielt hat, behält alle Knöpfe, ein kaput
 test('Straßenkampf: Ein angefangener Lauf geht an der nächsten Etappe weiter, mit denselben Aufgaben', () => {
   for (const stage of [1, 2, 3, 4]) { const a = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 77 }), b = createMission({ team: [{ id: 'riko', el: 'fire' }], seed: 77, lauf: { stage, time: 600, kills: 5 } }), d = aufRoute(b.f[0].x, b.f[0].z).d; assert.deepEqual(b.q.plan, a.q.plan); assert.equal(b.q.stage, stage); assert.equal(b.q.time, 600); assert.ok(d > STREETS[stage - 1].d && d < STREETS[stage].d); for (let k = 0; k < 200; k++) step(b, IN.RIGHT || 0, 0, 0); assert.equal(b.q.stage, stage); }
 });
+
+// ---- Kampf-Paket 3: Schlusshieb je Waffe, Bestrafen nach perfektem Block, Minispiel „Wer kontert am längsten?“ ----
+import { SCHLUSS } from '../js/sim/konter.js';
+import { newKonterspiel, konterFoe, konterspielStep, cleanKonter, KSPIEL } from '../js/sim/konterspiel.js';
+import { TROST, WEISHEITEN as ALLE_W } from '../js/data/weisheit.js';
+test('Schlusshieb: jede Waffe hat ihren eigenen, alle gleich stark, keiner wirft den Gegner dabei doppelt', () => {
+  assert.deepEqual(Object.keys(SCHLUSS).sort(), Object.keys(ART_NAMES).sort()); assert.equal(new Set(Object.values(SCHLUSS).map(q => q.name)).size, 6);
+  const D = new Set(), P = new Set(); for (const w of Object.keys(SCHLUSS)) { const s = fresh(.8); s.f[1].weapon = w; let k = 0, end = null, top = 0; for (let t = 0; t < 420; t++) { const q = konterOf(s, 1); step(s, t === 2 ? IN.PUNCH : 0, q ? q.t + (q.p === 'wait' ? 0 : 99) > KONTER.deaf && k++ % 4 === 0 ? IN.PUNCH : 0 : t > 2 && t < 14 ? IN.BLOCK : 0); for (const e of s.events) if (e.schluss) { assert.equal(end, null); end = e; } if (end) top = Math.max(top, s.f[0].y); } assert.ok(end, w); D.add(end.dmg); P.add(end.move + top.toFixed(2)); assert.ok(['idle', 'getup', 'down'].includes(s.f[0].state), w); } assert.equal(D.size, 1); assert.equal(P.size, 6);
+});
+test('Perfekter Block ohne Konter-Moment: der erste Treffer danach bestraft, der Deckel bleibt', () => {
+  const los = pause => { const s = fresh(.8); s.f[1].kont = 400; const ev = run(s, 60, [[2, IN.PUNCH]], pause ? [[3, IN.BLOCK, 9], [26, IN.PUNCH]] : [[26, IN.PUNCH]]); return ev.filter(e => e.type === 'hit' && e.who === 1); }, a = los(true); assert.ok(a[0]?.strafe, 'Zuschlag'); assert.equal(a.filter(e => e.strafe).length, 1);
+  const s = fresh(.8); Object.assign(s.f[0], { power: 400, rage: 400, mDmg: 1.25 }); s.f[1].offen = 40; const ev = run(s, 30, [[2, IN.PUNCH]]), t = fresh(.8); Object.assign(t.f[0], { power: 400, rage: 400, mDmg: 1.25 }); const e2 = run(t, 30, [[2, IN.PUNCH]]); assert.equal(ev.find(e => e.type === 'hit').dmg, e2.find(e => e.type === 'hit').dmg);
+});
+const spiel = (gut, seed = 1) => { const s = createState({ p1: { id: 'riko', el: 'fire', weapon: 'faust' }, p2: { id: 'amal', el: 'earth', weapon: 'faust' }, match: false, rules: { arms: 0 }, items: false, seed }), g = newKonterspiel(); let k = 0; for (let t = 0; t < KSPIEL.time + 50 && !g.done; t++) { const q = konterOf(s, 0), o = s.f[1], m = o.state === 'attack' && MOVES[o.move], weg = m && o.sf >= m.start - gut && o.sf < m.start - gut + 3; step(s, q ? k++ % 6 === 0 ? IN.PUNCH : 0 : weg ? IN.DODGE : 0, konterFoe(g, s)); konterspielStep(g, s); } return g; };
+test('Minispiel Kontern: gutes Ausweichen bringt Treffer, wer nur dasteht, ist nach drei Fehlern raus, für alle gleich', () => {
+  const g = spiel(5), h = spiel(5), steht = spiel(-99); assert.ok(g.n > 60, 'gut ' + g.n); assert.equal(g.n, h.n); assert.equal(steht.n, 0); assert.equal(steht.herzen, 0); assert.ok(steht.t < 1800, 'schnell vorbei ' + steht.t); assert.ok(g.t <= KSPIEL.time + 1); console.log('Kontern: gut', g.n, 'Treffer,', g.runde, 'Angriffe,', Math.round(g.t / 60), 's, stehen', Math.round(steht.t / 60), 's');
+  assert.deepEqual([cleanKonter('x'), cleanKonter(-5), cleanKonter(1e9), cleanKonter('12')], [0, 0, 999, 12]);
+});
+test('Trost vom Sensei: kurze eigene Sätze, keine doppelt', () => { assert.ok(TROST.length >= 10); assert.equal(new Set([...TROST, ...ALLE_W]).size, TROST.length + ALLE_W.length); for (const t of TROST) assert.ok(t.length < 70, t); });
 // ---- Outfit-Baukasten, Auftritt, Karriere ----
 import { existsSync, readdirSync } from 'node:fs';
 import { partsOf } from '../js/data/teile.js';
