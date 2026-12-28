@@ -56,3 +56,11 @@ test('Wegweiser: Jedes Tor, Nuri und jeder Schatten ist zu Fuß erreichbar, der 
     const v = voraus(w.p); assert.ok(!wand({ x: v.x, y: 0, z: v.z }, .4));
   }
 });
+
+test('Berlin: zwölf Bezirke, jeder Kiez liegt in einem Ortsteil, größere Ortsteile haben mehr Bosse', async () => {
+  const { BEZIRKE, bezirkVon, bosseIn, bosseImBezirk } = await import('../js/data/berlin.js'), { KIEZE } = await import('../js/data/welt.js');
+  assert.equal(BEZIRKE.length, 12); assert.equal(BEZIRKE.reduce((n, b) => n + Object.keys(b.teile).length, 0), 97);
+  for (const k of KIEZE) assert.equal(bezirkVon(k.teil).name, 'Mitte');
+  const m = BEZIRKE[0]; assert.deepEqual(Object.keys(m.teile).sort(), ['Gesundbrunnen', 'Hansaviertel', 'Mitte', 'Moabit', 'Tiergarten', 'Wedding']);
+  assert.ok(BEZIRKE.every(b => Object.values(b.teile).every(k => k > .4))); assert.ok(bosseIn(m.teile.Moabit) > bosseIn(m.teile.Hansaviertel)); assert.equal(bosseImBezirk(m), 11);
+});
