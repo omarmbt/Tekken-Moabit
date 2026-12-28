@@ -569,6 +569,8 @@ test('Regel 3: wer nur blockt, wird müde, bleibt aber bis zum Treffer gedeckt',
 test('Regel 4: starker Schlag daneben macht länger offen, schneller nicht', () => {
   const free = (k, gap) => { const s = fresh(gap); s.f[0].fx = 1; let t = 0; step(s, k, 0); do { step(s, 0, 0); t++; } while (s.f[0].state === 'attack'); return t; }; const m = MOVES.bkick, j = MOVES.jab;
   assert.ok(heavyOf(m) && !heavyOf(j)); assert.ok(free(IN.KICK | LEFT, 2.5) > m.tell + m.start + m.active + m.rec + 10); assert.ok(free(IN.PUNCH, 2.5) <= j.start + j.active + j.rec + 1);
+});
+
 // ---- Minispiel Sandsack-Rekord ----
 import { SACK, newSack, sackStep, cleanSack } from '../js/sim/sandsack.js';
 const sackLauf = (read, fill = 0) => { const s = amSack({ fill }), g = newSack(), log = []; for (let t = 0; t < 6000 && !g.done; t++) { step(s, read(t, s)); const w = sackStep(g, s); if (w) log.push(w); } return { g, log, s }; };
