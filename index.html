@@ -103,6 +103,8 @@
 <div id="sackn"><b>0</b><span></span></div>
 <div id="tags"></div>
 <div id="speech" hidden></div>
+<div id="gagsay" hidden></div>
+<button id="notfall" type="button" aria-label="Notfall" hidden></button>
 <div id="entry" hidden><small id="ewhat"></small><b id="ewho"></b><i id="ehow"></i></div>
 
 <div id="ring" role="alertdialog" aria-labelledby="ringtext" hidden><b id="ringtext"></b><button type="button" id="ringyes">Beitreten</button><button type="button" id="ringno">Nein</button></div>
@@ -340,6 +342,14 @@
     <h3>Größe der Knöpfe</h3>
     <div class="chips seg" id="sizes"></div>
     <button class="big" id="optsback" type="button">Zurück</button>
+  </section>
+
+  <section class="screen" id="m-geheim" hidden>
+    <h2>Geheimer Bereich</h2>
+    <p class="hint" id="htext"></p>
+    <code id="hcode" hidden></code>
+    <div class="row"><button class="big" type="button" id="hmake">Schlüssel erstellen</button><button class="big" type="button" id="hcopy" hidden>Code kopieren</button><button type="button" class="back" data-go="options">Zurück</button></div>
+    <p class="hint" id="hinfo" role="status"></p>
   </section>
 
   <section class="screen" id="m-moves" hidden>

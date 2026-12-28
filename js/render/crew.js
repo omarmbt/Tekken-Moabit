@@ -54,6 +54,7 @@ export class Crew {
   event(e, s) {
     if (e.type === 'show' || e.type === 'round') this.fresh = true; if (!this.live) return; const R = this.ref, H = this.host, near = (x, z) => Math.hypot(R.x - x, R.z - z);
     if (e.type === 'round') { this.sign = 'trennt'; R.after = null; } if (e.type === 'go') { this.sign = ''; R.do('los'); this.hold = 42; }
+    if (e.type === 'gundraw') { H.do('staunt'); this.react = 340; } if (e.type === 'gunshot' && !R.stunt) R.dodge('duckt', e.x - R.x, e.z - R.z);
     if (e.type === 'hit' && e.ko) { this.sign = 'aus'; H.do('staunt'); this.react = 90; } if (e.type === 'match') this.sign = 'sieger';
     if (e.type === 'slam' && near(e.x, e.z) < 4.4 && !R.stunt) { R.dodge(pick(['salto', 'rad']), e.x - R.x, e.z - R.z); this.cool = 1.6; }
     if (['cine', 'team', 'rage', 'duel'].includes(e.type) && this.react <= 0) { H.do(e.type === 'rage' ? 'staunt' : 'jubelt'); this.react = 100; }
@@ -95,7 +96,7 @@ export class Crew {
       this.who = -1; H.show(!lite || s.f.length < 3); const e = this.edge(yaw, pos), d = H.go(e.x, e.z, dt, 3.6, pos); if (d < .5 || Math.hypot(H.vx, H.vz) < 2.4) H.look(mx, mz, dt); if (this.react <= 0) H.do(this.talk ? 'redet' : 'steht');
       // ---- Schiedsrichter ----
       R.show(true); const over = s.phase === 'over' || s.phase === 'done', won = pos[s.winner], lost = pos.find((p, i) => s.f[i].hp <= 0);
-      if (!R.stunt && this.cool <= 0 && !over) { const q = this.danger(s, pos); if (q) { R.dodge(...q); this.cool = 1.5 + Math.random() * 1.6; this.dodged = q[0]; } }
+      if (!R.stunt && this.cool <= 0 && !over && !s.gag) { const q = this.danger(s, pos); if (q) { R.dodge(...q); this.cool = 1.5 + Math.random() * 1.6; this.dodged = q[0]; } }
       if (!R.stunt) {
         if ((this.think -= dt) <= 0) { this.think = .35; this.goal = this.sign === 'trennt' ? { x: mx - cx * 1.1, z: mz - cz * 1.1 } : over && this.sign === 'sieger' && won ? { x: won.x - cx * .75, z: won.z - cz * .75 } : over && lost ? { x: lost.x - cx * 1.5, z: lost.z - cz * 1.5 } : this.spot(A, B, pos, yaw, !!sceneOf(s, 0) || s.cines?.length > 0); }
         const calm = over || this.sign === 'trennt', d = R.go(this.goal.x, this.goal.z, dt, over ? 5 : 4.4, calm ? [] : pos), sp = Math.hypot(R.vx, R.vz); if (sp < 2.4) this.sign ? R.look(R.x + cx, R.z + cz, dt) : R.look(mx, mz, dt);

@@ -1,15 +1,15 @@
 // Online-Kampf ohne spürbare Verzögerung: Jedes Handy rechnet den ganzen Kampf selbst. Übertragen werden nur die Tasten.
 // Fehlt die Eingabe des anderen noch, wird sie geraten. War sie falsch, wird zurückgespult und neu gerechnet.
-import { step } from '../sim/fight.js';
+import { step, IN } from '../sim/fight.js';
 
 export const DELAY = 2, MAX_AHEAD = 9; // eigene Eingabe um 2 Schritte verzögert, höchstens 9 Schritte raten
-const INPUT_MASK = 0x1fffff, HIT_BITS = 0x7fe; // alle Eingabe-Bits (IN in fight.js), Bits 1 bis 10 sind Knöpfe
+const INPUT_MASK = 0x3fffff, HIT_BITS = 0x7fe; // alle Eingabe-Bits (IN in fight.js), Bits 1 bis 10 sind Knöpfe
 const clone = s => structuredClone(s);
 
 export class Session {
   // local: eigener Kämpfer, -1 = nur zuschauen. own: alle, für die dieses Gerät die Tasten liefert (beim Gastgeber auch Computergegner)
   constructor(state, local, extra = []) {
-    const n = this.n = state.f.length, all = this.all = [...Array(n).keys()]; this.s = state; this.local = local; this.own = new Set(local < 0 ? extra : [local, ...extra]); this.cur = 0; this.inputs = all.map(() => []); this.used = all.map(() => []); this.saved = new Map(); this.seen = new Set(); this.dirty = Infinity; this.far = all.map(() => ({ cur: 0, lead: 0, got: all.map(() => 0) })); this.skip = 0;
+    const n = this.n = state.f.length, all = this.all = [...Array(n).keys()]; this.s = state; this.local = local; this.own = new Set(local < 0 ? extra : [local, ...extra]); this.cur = 0; this.inputs = all.map(() => []); this.used = all.map(() => []); this.saved = new Map(); this.seen = new Set(); this.guns = new Set(); /* wer die Pistole ziehen darf, siehe pistole.js */ this.dirty = Infinity; this.far = all.map(() => ({ cur: 0, lead: 0, got: all.map(() => 0) })); this.skip = 0;
     for (let i = 0; i < DELAY; i++) for (const I of this.inputs) I[i] = 0;
   }
   confirmed(p) { return this.inputs[p].length; }
@@ -19,15 +19,16 @@ export class Session {
   get slow() { return this.others.reduce((m, p) => !m || this.far[p].cur < m.cur ? this.far[p] : m, null); }
   get lead() { const q = this.slow; return q ? this.cur - q.cur : 0; }
   // Eingaben des anderen ab Schritt from. Unbekannte Lücken werden nicht angenommen.
+  // Pistole ohne gültigen Nachweis: ab da wird nichts mehr angenommen (liefert false). Kommt der Nachweis noch, geht es weiter, sonst gilt er nach einer Weile als weg.
   receive(p, from, list) {
     const I = this.inputs[p]; if (!I || this.own.has(p) || !Array.isArray(list) || !Number.isInteger(from) || from < 0 || from > I.length || list.length > 600) return;
-    for (let k = 0; k < list.length; k++) { const f = from + k; if (f < I.length) continue; const v = list[k] & INPUT_MASK; I[f] = v; if (f < this.cur && this.used[p][f] !== v) this.dirty = Math.min(this.dirty, f); }
+    for (let k = 0; k < list.length; k++) { const f = from + k; if (f < I.length) continue; const v = list[k] & INPUT_MASK; if (v & IN.GUN && !this.guns.has(p)) return false; I[f] = v; if (f < this.cur && this.used[p][f] !== v) this.dirty = Math.min(this.dirty, f); }
   }
   // Paket für Kämpfer p: alle Tasten, die noch nicht jeder andere bestätigt hat
   packet(p = this.local) { const from = Math.max(0, Math.min(this.confirmed(p), ...this.others.map(q => this.far[q].got[p]))); return { p, f: from, i: this.inputs[p].slice(from, from + 240), c: this.cur, l: this.lead, a: this.inputs.map(I => I.length) }; }
   onPacket(p, m) {
-    this.receive(p, m.f, m.i); const F = this.far[p]; if (!F) return;
-    if (Array.isArray(m.a)) for (const q of this.all) if (Number.isInteger(m.a[q])) F.got[q] = Math.max(F.got[q], Math.min(m.a[q], this.inputs[q].length)); if (Number.isInteger(m.c) && m.c >= F.cur) { F.cur = m.c; F.lead = +m.l || 0; }
+    const ok = this.receive(p, m.f, m.i), F = this.far[p]; if (!F) return ok;
+    if (Array.isArray(m.a)) for (const q of this.all) if (Number.isInteger(m.a[q])) F.got[q] = Math.max(F.got[q], Math.min(m.a[q], this.inputs[q].length)); if (Number.isInteger(m.c) && m.c >= F.cur) { F.cur = m.c; F.lead = +m.l || 0; } return ok;
   }
   // Ein Spieler ist weg: dieses Gerät übernimmt ihn. Was bisher geraten war, gilt ab jetzt für alle.
   adopt(p) { if (this.own.has(p)) return; const I = this.inputs[p]; for (let f = I.length; f < this.cur + DELAY; f++) I[f] = this.used[p][f] ?? 0; this.own.add(p); }

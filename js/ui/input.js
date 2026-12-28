@@ -28,6 +28,7 @@ export class Input {
     for (const t of ['touchstart', 'touchmove', 'contextmenu']) layer.addEventListener(t, e => e.preventDefault(), { passive: false });
   }
   clear() { this.keys.clear(); this.pointers.clear(); this.latch = 0; this.draw(); }
+  gun() { if (this.enabled) this.latch |= IN.GUN; } // Notfallknopf, siehe notfall.js
   // Ein kurzer Tipper zwischen zwei Schritten geht nicht verloren.
   read() {
     for (const p of this.pointers.values()) {
