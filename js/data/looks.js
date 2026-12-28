@@ -12,7 +12,7 @@ export const OPTIONS = {
   spark: [['normal', 'Normal'], ['gold', 'Gold'], ['neon', 'Neon'], ['sterne', 'Sterne'], ['konfetti', 'Konfetti'], ['blitz', 'Blitz']], // Funken beim Treffen, nur Optik
 };
 // Teile, die es nur für Frauen gibt
-export const WOMEN = { outfit: ['nachtfalke'], hat: ['niqab'] };
+export const WOMEN = { outfit: ['nachtfalke'], hat: ['hijab', 'niqab'] };
 export const fitsSex = (k, v, sex) => sex === 'f' || !WOMEN[k]?.includes(v);
 // Waffen: Schlag-Taste. Alle Figuren können jede Waffe tragen.
 export const WEAPONS = {
