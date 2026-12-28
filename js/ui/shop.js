@@ -6,9 +6,10 @@ import { OPTIONS, DEFAULT_LOOK, cleanLook, fitsSex } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
 import { wallet, owns, buy, store, openGift } from '../data/profile.js';
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
-const TABS = { outfit: ['👕', 'Kleidung'], hat: ['🧢', 'Kopf'], pose: ['💪', 'Pose'], aura: ['🌟', 'Aura'], spark: ['💥', 'Treffer'] };
-const HINT = { outfit: 'Kleidung für deinen Kämpfer.', hat: 'Für den Kopf.', pose: 'So feierst du nach einem Sieg.', aura: 'Leuchtet, wenn du die Dose geholt hast.', spark: 'So sprühen die Funken, wenn du triffst.' };
+const TABS = { outfit: ['👕', 'Kleidung'], hat: ['🧢', 'Kopf'], muster: ['🎨', 'Stoffe'], pose: ['💪', 'Pose'], aura: ['🌟', 'Aura'], spark: ['💥', 'Treffer'] };
+const HINT = { outfit: 'Kleidung für deinen Kämpfer.', hat: 'Für den Kopf.', muster: 'Besondere Muster und Stoffe. Sie passen auf jedes Outfit.', pose: 'So feierst du nach einem Sieg.', aura: 'Leuchtet, wenn du die Dose geholt hast.', spark: 'So sprühen die Funken, wenn du triffst.' };
 
+const tabOf = key => key.startsWith('stoff:') ? 'muster' : key.split(':')[0];
 export class Shop {
   // o: cfg, view, sound, zoom(k), portrait(look), state(), edit(slot), worn(slot)
   constructor(o) {
@@ -18,14 +19,14 @@ export class Shop {
   }
   // Wer trägt es? Der gewählte eigene Kämpfer, sonst der erste eigene
   get slot() { const id = this.o.cfg.p1.id; return SLOTS.includes(id) && FIGHTERS[id] ? id : SLOTS.find(k => FIGHTERS[k]) || null; }
-  fits(key) { const f = FIGHTERS[this.slot]; return !!f && !(f.look.figur && /^(outfit|hat):/.test(key)) && fitsSex(...key.split(':'), f.look.sex); } // der Boxer hat feste Kleidung
+  fits(key) { const f = FIGHTERS[this.slot]; return !!f && !(f.look.figur && /^(outfit|hat|muster|stoff):/.test(key)) && fitsSex(...key.split(':'), f.look.sex); } // der Boxer hat feste Kleidung
   screen(name) { clearInterval(this.demo); $('hcoins').textContent = wallet.coins; $('hgift').hidden = !wallet.gifts; if (name === 'shop') this.open(this.tab); }
   open(tab) {
-    this.tab = tab; const all = Object.keys(EXTRAS).filter(k => k.startsWith(tab + ':')); this.pick = all.find(k => !owns(k)) || all[0]; $('stabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab)); $('shint').textContent = HINT[tab];
+    this.tab = tab; const all = Object.keys(EXTRAS).filter(k => tabOf(k) === tab); this.pick = all.find(k => !owns(k)) || all[0]; $('stabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab)); $('shint').textContent = HINT[tab];
     $('scards').replaceChildren(...all.map(k => this.card(k))); this.o.zoom(tab === 'hat' ? 'gesicht' : 'ganz'); this.draw(); this.show();
   }
-  base() { const f = FIGHTERS[this.slot || this.o.cfg.p1.id]; return f.look.figur && (this.tab === 'outfit' || this.tab === 'hat') ? DEFAULT_LOOK : f.look; }
-  look(key) { const [k, v] = key.split(':'); return cleanLook({ ...this.base(), ...(fitsSex(k, v) ? {} : { sex: 'f' }), ...(EXTRAS[key].set ? { hat: EXTRAS[key].set } : {}), [k]: v }); }
+  base() { const f = FIGHTERS[this.slot || this.o.cfg.p1.id]; return f.look.figur && ['outfit', 'hat', 'muster'].includes(this.tab) ? DEFAULT_LOOK : f.look; }
+  look(key) { const [k, v] = key.split(':'); return cleanLook({ ...this.base(), ...(fitsSex(k, v) ? {} : { sex: 'f' }), ...(k === 'outfit' ? { hose: '', schuhe: '' } : {}), ...(EXTRAS[key].set ? { hat: EXTRAS[key].set } : {}), [k]: v }); }
   card(key) {
     const x = EXTRAS[key], b = el('button', 'sc'), i = el('div', 'si', x.icon || ''); b.dataset.key = key; if (x.bg) i.style.background = x.bg;
     if (!x.icon && !x.bg) { const img = el('img'), L = this.look(key), id = JSON.stringify(L); img.alt = ''; i.append(img); if (this.pics.has(id)) img.src = this.pics.get(id); else { img.style.visibility = 'hidden'; this.o.portrait(L).then(src => { this.pics.set(id, src); img.src = src; img.style.visibility = ''; }).catch(() => {}); } }
@@ -49,13 +50,13 @@ export class Shop {
     const k = this.pick; if (!owns(k)) { if (!buy(k)) return; this.o.sound.play({ type: 'level' }); if (this.fits(k)) this.wear(k); this.draw(); return; }
     if (!this.slot) { this.o.edit(SLOTS[0]); return; } if (!this.fits(k)) return; this.o.sound.play({ type: 'ui' }); this.wear(k, this.worn(k)); this.draw();
   }
-  wear(key, off) { const [k, v] = key.split(':'), id = this.slot; if (!this.fits(key)) return; const L = FIGHTERS[id].look, set = EXTRAS[key].set; FIGHTERS[id].look = cleanLook({ ...L, ...(set && (!off || L.hat === set) ? { hat: off ? '' : set } : {}), [k]: off ? DEFAULT_LOOK[k] : v }); store(); this.o.worn(id); }
+  wear(key, off) { const [k, v] = key.split(':'), id = this.slot; if (!this.fits(key)) return; const L = FIGHTERS[id].look, set = EXTRAS[key].set; FIGHTERS[id].look = cleanLook({ ...L, ...(set && (!off || L.hat === set) ? { hat: off ? '' : set } : {}), ...(k === 'outfit' ? { hose: '', schuhe: '' } : {}), [k]: off ? DEFAULT_LOOK[k] : v }); store(); this.o.worn(id); }
 
   // ---- Geschenk: erst wackelt die Kiste, ein Tipp packt aus ----
   gift(level) { if (!wallet.gifts) return; this.got = null; const G = $('gift'); G.hidden = false; G.className = ''; $('gifttitle').textContent = level ? `Level ${level}!` : 'Geschenk'; $('gifttext').textContent = 'Tippe auf die Kiste'; $('giftok').hidden = $('giftwear').hidden = true; $('gifticon').textContent = '🎁'; }
   unpack() {
     if ($('gift').className === 'open') return; const g = openGift(); if (!g) { this.giftNext(); return; } this.got = g.key || null; $('gift').className = 'open'; this.o.sound.play({ type: 'level' });
-    $('gifttitle').textContent = g.key ? EXTRAS[g.key].name : `+${g.coins} Taler`; $('gifticon').textContent = g.key ? TABS[g.key.split(':')[0]][0] : '💰'; $('gifttext').textContent = g.key ? 'Neu für dich, jetzt im Shop' : `Du hast jetzt ${wallet.coins} Taler`;
+    $('gifttitle').textContent = g.key ? EXTRAS[g.key].name : `+${g.coins} Taler`; $('gifticon').textContent = g.key ? TABS[tabOf(g.key)][0] : '💰'; $('gifttext').textContent = g.key ? 'Neu für dich, jetzt im Shop' : `Du hast jetzt ${wallet.coins} Taler`;
     $('giftwear').hidden = !g.key || !this.fits(g.key); $('giftok').hidden = false; $('giftok').textContent = wallet.gifts ? 'Nächstes Geschenk' : 'Weiter';
   }
   giftNext() { if (wallet.gifts) { this.gift(); return; } $('gift').hidden = true; $('hcoins').textContent = wallet.coins; $('hgift').hidden = true; if (!$('m-shop').hidden) this.draw(); }

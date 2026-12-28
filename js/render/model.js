@@ -1,33 +1,19 @@
 // Setzt eine Figur aus den Teilen des Baukastens zusammen: lädt die Dateien, färbt sie ein und formt den Körper.
 import { hole } from './datei.js';
 import * as THREE from 'three';
-
+import { OPTIONS } from '../data/looks.js';
+import { LEER, wappenBild, wappenNr } from './wappen.js';
 import { loadBoxer } from './boxer.js';
+import { partsOf } from '../data/teile.js';
+const HAIR = /^(fade|wild|locken|zopf|pferd|dutt|lang)/;
 const BASE = 'assets/figuren/', files = new Map(), VERSION = new URL(import.meta.url).search;
 const get = (path, kind) => { if (!files.has(path)) files.set(path, hole(BASE + path + VERSION).then(d => kind === 'json' ? JSON.parse(new TextDecoder().decode(d)) : decode(d)).catch(e => { files.delete(path); throw e; })); return files.get(path); };
 function decode(buf) {
   const n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n;
   const take = (T, len) => { const a = new T(buf, o, len); o += a.byteLength; return a; };
-  return { n: h.n, lo: h.lo, sc: h.sc, pos: take(Uint16Array, h.n * 4), nor: take(Int8Array, h.n * 4), col: take(Uint8Array, h.n * 4), mat: take(Uint8Array, h.n * 4), idx: take(Uint8Array, h.n * 4), w: take(Uint8Array, h.n * 4), tri: take(h.n < 65536 ? Uint16Array : Uint32Array, h.t * 3) };
+  return { f: h.f, n: h.n, lo: h.lo, sc: h.sc, pos: take(Uint16Array, h.n * 4), nor: take(Int8Array, h.n * 4), col: take(Uint8Array, h.n * 4), mat: take(Uint8Array, h.n * 4), idx: take(Uint8Array, h.n * 4), w: take(Uint8Array, h.n * 4), tri: take(h.n < 65536 ? Uint16Array : Uint32Array, h.t * 3) };
 }
 
-const HAIR = /^(fade|wild|locken|zopf|pferd|dutt|lang)/;
-const HIDES_TOP = ['cap', 'muetze', 'strohhut', 'federhut'], COVERS = ['hijab', 'niqab', 'turbanhelm', 'federhelm']; // COVERS: gar keine Haare zu sehen
-// Welche Teile braucht dieses Aussehen? weapon kann vom Kampf vorgegeben sein
-export function partsOf(L, weapon = L.weapon) {
-  if (L.crew) return [...['kopf' + L.smile, 'hals', 'haende', L.outfit, ...(L.outfit === 'schiri' ? ['arme'] : []), ...(L.extra || [])].map(q => `m/${q}.bin`)]; // Ansager und Schiedsrichter: feste Teile
-  const p = ['kopf' + L.smile, 'hals', weapon === 'box' ? 'boxhandschuhe' : 'haende', L.outfit];
-  if (['berserker', 'kampfanzug', 'pirat'].includes(L.outfit)) p.push('arme');
-  if (L.sex === 'm' && !L.crew) { p.push('torso'); if (!p.includes('arme')) p.push('arme'); } // Männer: Haut unter der Kleidung, falls sie oben aufreißt
-  if (!COVERS.includes(L.hat) && L.style !== 'glatze') {
-    const top = !HIDES_TOP.includes(L.hat);
-    if (L.style === 'locken') { if (top) p.push('locken'); else p.push('fade'); } else p.push(L.style);
-    if (top && ['fade', 'wild', 'dutt', 'pferd', 'lang'].includes(L.style)) p.push(L.style + '_oben'); if (['zopf', 'pferd'].includes(L.style)) p.push(L.style + '_hinten');
-  }
-  if (L.hat) p.push(L.hat); if (L.sex === 'm') { if (L.beard === 'kurz') p.push('bart_kurz'); if (L.beard === 'voll') p.push('bart_voll'); if (L.beard === 'schnurrbart') p.push('schnurrbart'); }
-  if (weapon === 'bogen') p.push('koecher');
-  const list = p.map(q => `${L.sex}/${q}.bin`); if (weapon !== 'box' && weapon !== 'faust') list.push(`w/${weapon}.bin`); return list;
-}
 
 // ---- Gesicht: Regler aus dem Editor. p = Punkt am Kopf in Ruhe, t = Art (siehe aHead), Ergebnis = Verschiebung ----
 const G2 = (v, w) => Math.exp(-(v / w) * (v / w)), SS = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -71,9 +57,10 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
   const arm = 1 + mu * (fem ? .34 : .52) + fat * .28 + br * .12, leg = 1 + mu * .26 + fat * .34 + br * .1, ch = [1 + mu * .2 + fat * .26 + br * .1, 1 + br * .2 + mu * .12 + fat * .2], mid = [1 + fat * .72 + mu * .04, 1 + fat * .68 + br * .18];
   const G = { pel: [1 + fat * .34, 1 + fat * .34 + br * .14], sp: mid, ch, hd: [1, 1 + (L.face - .5) * .36 + fat * .1], sl: [arm, arm], sr: [arm, arm], el: [1 + (arm - 1) * .8, 1 + (arm - 1) * .8], er: [1 + (arm - 1) * .8, 1 + (arm - 1) * .8], handL: [1 + (arm - 1) * .3, 1 + (arm - 1) * .3], handR: [1 + (arm - 1) * .3, 1 + (arm - 1) * .3], hl: [leg, leg], hr: [leg, leg], kl: [1 + (leg - 1) * .7, 1 + (leg - 1) * .7], kr: [1 + (leg - 1) * .7, 1 + (leg - 1) * .7], al: [1, 1], ar: [1, 1], tail: [1, 1], wp: [1, 1] };
   const N = parts.reduce((a, p) => a + p.n, 0), T = parts.reduce((a, p) => a + p.tri.length, 0), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), mat = new Float32Array(N * 3), headA = new Float32Array(N * 4), hv = new THREE.Vector3(), idx = new Uint8Array(N * 4), wei = new Float32Array(N * 4), tri = new Uint32Array(T);
-  const pal = [null, lin(L.skin), lin(L.hair), lin(L.main), lin(L.second), lin(L.eye)], v = new THREE.Vector3(), l = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3().setFromMatrix4(toWp);
+  const grund = [null, lin(L.skin), lin(L.hair), lin(L.main), lin(L.second), lin(L.eye)], v = new THREE.Vector3(), l = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3().setFromMatrix4(toWp);
   let o = 0, t = 0; const side = { sl: -1, el: -1, handL: -1, sr: 1, er: 1, handR: 1, wp: weapon === 'bogen' ? -1 : 1 }, dirs = new Map(names.map(n => [n, new THREE.Matrix3().setFromMatrix4(B0[n])]));
   parts.forEach((p, k) => {
+    const stueck = /_([ohs])\.bin$/.exec(paths[k])?.[1], eigen = stueck && L['f' + stueck], pal = [...grund, lin(eigen || p.f || L.main)]; if (eigen) pal[3] = pal[6]; // Farbe je Stück
     const arms = paths[k].startsWith('w/'), head = paths[k].includes('/kopf'), beard = paths[k].includes('bart'), name = paths[k].split('/')[1].slice(0, -4), code = arms ? 14 : ['arme', 'torso', 'hals', 'haende'].includes(name) ? 12 : HAIR.test(name) ? 13 : 10, ids = arms ? wrig.names : names;
     for (let i = 0; i < p.n; i++) {
       const a = i * 4, b = (o + i) * 3; v.set(p.lo[0] + p.pos[a] * p.sc[0], p.lo[1] + p.pos[a + 1] * p.sc[1], p.lo[2] + p.pos[a + 2] * p.sc[2]); q.set(p.nor[a], p.nor[a + 1], p.nor[a + 2]);
@@ -81,7 +68,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
       if (head || beard) { // Art des Punkts: 1 Haut, 2 Bart, 5 Mundhöhle
         l.copy(v).applyMatrix4(inv.hd); kind = !beard && p.mat[a + 2] > 4 ? 5 : 1; const h = (o + i) * 4; headA[h] = l.x; headA[h + 1] = l.y; headA[h + 2] = l.z; headA[h + 3] = beard ? 2 : kind; shapeHead(l, L, hv);
       }
-      if (!kind) { const h = (o + i) * 4; headA[h] = v.x; headA[h + 1] = v.y; headA[h + 2] = v.z; headA[h + 3] = code === 10 && p.mat[a + 3] === 1 ? 12 : code; /* nackte Haut in einem Outfit */ }
+      if (!kind) { const h = (o + i) * 4; headA[h] = v.x; headA[h + 1] = v.y; headA[h + 2] = v.z; const z = p.mat[a + 3]; headA[h + 3] = code === 10 && z === 1 ? 12 : (stueck === 'o' || stueck === 'h') && (z === 3 || z === 6) ? 10.05 + .25 * Math.min(1.6, (p.col[a] + p.col[a + 1] + p.col[a + 2]) / 384) : code; /* 12 = nackte Haut in einem Outfit, 10.05 und mehr = einfärbbarer Stoff mit seiner Helligkeit, darauf kommt das Muster */ }
       if (arms) { v.applyMatrix4(toWp); q.applyMatrix3(nm); }
       else {
         d.set(0, 0, 0);
@@ -137,17 +124,39 @@ float vn(vec3 p) { p += 50.; vec3 i = floor(p), f = fract(p); f = f * f * (3. - 
 `;
 const SURFACE = `
 if (diffuseColor.a < .35) discard; // Lücken zwischen den Locken des Boxers
-float bump = 0., dr = 0., mm = 1., glo = 1., hairS = 0.;
+float bump = 0., dr = 0., mm = 1., me = 0., glo = 1., hairS = 0.; vec3 leucht = vec3(0.);
 { vec3 p = vHead.xyz, col = diffuseColor.rgb; float w = vHead.w, D = uDmg, near = smoothstep(11., 3., vViewPosition.z); vec3 blood = mix(col * vec3(.45, .30, .30), vec3(.20, .006, .008), uBlood);
 if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
   bool metal = vMat.y > .5, cloth = vMat.x > .84; float big = vn(p * 9.), mid = vn(p * 34.), fine = vn(p * 130.);
   float g = dot(col, vec3(.3, .6, .1)); col = mix(vec3(g), col, .80);
+  // Eigenes Outfit: Muster und besonderer Stoff auf dem einfärbbaren Stoff, uStil = Muster, Stoff, Wappen, Spiegelung
+  if (w > 10.02 && w < 10.5 && uStil.x + uStil.y > .5) {
+    float hell = min((w - 10.05) * 4., 1.4), px = .0004 + vViewPosition.z * .0007, id = uStil.x; bool arm = abs(p.z) > .215 && p.y > 1.2;
+    float u = (arm ? atan(p.x, p.y - 1.465) : atan(p.z, p.x)) / 6.28318, v = arm ? abs(p.z) : p.y, L = arm ? .42 : .95, n = arm ? 8. : 18., m = 0., gl = 0.; // L = Umfang in Metern
+    if (id < .5) { if (uStil.y > 2.5) m = smoothstep(px, -px, abs(fract(u * n * .5) - .5) / n * 2. * L - .0028); }
+    else if (id < 1.5) m = smoothstep(px, -px, abs(fract(u * n) - .5) / n * L - .007);
+    else if (id < 2.5) m = smoothstep(px, -px, abs(fract(v * 12.) - .5) / 12. - .018);
+    else if (id < 3.5) { float a = abs(fract(u * n * .5) - .5) / n * 2. * L, b = abs(fract(v * 10.) - .5) / 10.; m = .42 * smoothstep(px, -px, a - .017) + .42 * smoothstep(px, -px, b - .017); m = max(m, .8 * max(smoothstep(px, -px, abs(a - .034) - .0022), smoothstep(px, -px, abs(b - .034) - .0022))); }
+    else if (id < 4.5) m = smoothstep(px, -px, abs(fract((v + abs(fract(u * n * .7777778) - .5) * .07) * 11.) - .5) / 11. - .014);
+    else if (id < 5.5) { float r = floor(v * 20.); vec2 c = fract(vec2(u * n + .5 * mod(r, 2.), v * 20.)) - .5; m = smoothstep(px, -px, length(c * vec2(L / n, .05)) - .0095); }
+    else if (id < 6.5) { vec2 c = abs(fract(vec2(u * n * .5, v * 8.)) - .5); m = smoothstep(px * 9., -px * 9., c.x + c.y - .46) * .85; }
+    else if (id < 7.5) { float a = vn(p * vec3(12., 15., 12.) + 3.), b = vn(p * vec3(14., 18., 14.) + 40.); m = smoothstep(.52, .55, a) * .8; col *= 1. - .62 * smoothstep(.56, .59, b); }
+    else if (id < 8.5) { float t = arm ? (.66 - abs(p.z)) / .36 : p.y > 1. ? (p.y - .97) / .36 : (p.y - .28) / .5, f = vn(vec3(p.x * 27., p.y * 5., p.z * 27.) + 9.) * .85 + vn(p * vec3(60., 12., 60.)) * .25; m = smoothstep(.02, -.02, t - f * 1.15); vec3 fl = mix(uDritt * vec3(1.25, 1.2, 1.) + vec3(.25, .18, .0), uDritt, smoothstep(.0, .35, t)); col = mix(col, fl * hell, m); m = 0.; }
+    else if (id < 9.5) { vec3 c = p * 22., i = floor(c); float h = h31(i + 7.), d = length(fract(c) - .5 - (vec3(h31(i + 1.), h31(i + 2.), h31(i + 3.)) - .5) * .5); m = step(.62, h) * smoothstep(.16 + .10 * h, .05, d); gl = m * .7; col *= .72 + .5 * smoothstep(.4, .75, vn(p * 5. + 2.)); }
+    else { float r = abs(vn(p * 13. + 5.) - .5) + abs(vn(p * 29.) - .5) * .25; m = smoothstep(.075, .015, r); gl = m; col *= 1. - .45 * smoothstep(.0, .22, r); }
+    col = mix(col, uDritt * hell, m);
+    if (uStil.y > 2.5) gl = max(gl, m); else if (uStil.y > 1.5) { me = .92; dr -= .62; } else if (uStil.y > .5) { dr -= .46; me = .18; }
+    leucht = uDritt * gl * (uStil.y > 2.5 ? 1.1 : .75);
+  }
   if (metal) { float grime = smoothstep(.62, .25, vn(p * 19. + 7.)), sc = smoothstep(.965, 1., sin(dot(p, vec3(290., 190., 90.)) + mid * 7.)) * smoothstep(.5, .7, vn(p * 13. + 3.)); bump = (mid * .0016 + fine * .0004) * near; col *= .62 + .55 * big; col = mix(col, vec3(.055, .042, .032), grime * .55); col += sc * .22 * near; dr = grime * .30 + .10;
     if (vMat.x > .512 && vMat.x < .530) { // Kettenhemd: versetzte Ringe, um den Körper oder den Ärmel gewickelt
       vec2 u = abs(p.z) > .20 && p.y > 1.32 ? vec2(p.z, atan(p.x, p.y - 1.465) * .065) : vec2(atan(p.z, p.x) * .15, p.y); u *= 88.; u.x += .5 * mod(floor(u.y), 2.); float ri = abs(length(fract(u) - .5) - .36), k = smoothstep(.20, .06, ri); col *= mix(.80, .34 + .95 * k, near); bump = k * .0022 * near; } }
   else if (cloth) { bump = (vn(p * vec3(26., 9., 26.)) * .0045 + fine * .0005) * near; col *= (.46 + .40 * mid + .16 * fine) * (.8 + .3 * big); 
     if (vMat.x > .962 && vMat.x < .976) { float u = abs(p.z) > .215 ? atan(p.x, p.y - 1.465) * 1.59 : atan(p.z, p.x) * 3.183, q = fract(u), k = max(fwidth(u), .001); col *= mix(1., .045, smoothstep(.5 - k, .5 + k, q) * smoothstep(1., 1. - k, q)); } }
   else { float cr = smoothstep(.045, .0, abs(vn(p * 30.) - .5)) * smoothstep(.45, .7, big); bump = (fine * .0009 + mid * .0012 - cr * .0016) * near; col *= (.62 + .5 * big) * (1. - .5 * cr); dr = .12 - .1 * fine; }
+  if (uStil.z > .5 && w < 10.5 && abs(p.z) < .2 && p.y > 1.1 && p.y < 1.5) { // Wappen: klein auf der Brust, groß auf dem Rücken
+    bool vorn = p.x > 0.; vec2 q = vorn ? vec2(-p.z * uStil.w - .082, p.y - 1.365) / .040 : vec2(p.z * uStil.w, p.y - 1.30) / .098;
+    if (max(abs(q.x), abs(q.y)) < 1.) { float s = textureLod(uWappen, (vec2(mod(uStil.z, 8.), floor(uStil.z / 8.)) + vec2(.5 + q.x * .5, .5 - q.y * .5)) / 8., clamp(log2(vViewPosition.z * (vorn ? .9 : .4)), 0., 4.)).r, k = smoothstep(.38, .62, s); col = mix(col, uDritt * (.72 + .3 * mid), k); mm *= 1. - k; me *= 1. - k; leucht *= 1. - k; if (uStil.y > 2.5) leucht += uDritt * k * .8; } }
   if (w < 11. && D > .02) {
     float cut = abs(fract(dot(p, vec3(1.9, 3.1, 2.3)) * 1.35) - .5), t = vn(p * 10. + 21.) * .60 + vn(p * 27.) * .28 + vn(p * 78.) * .12 - .30 * D * smoothstep(.055, .0, cut) * smoothstep(.42, .62, vn(p * 5. + 9.)), thr = metal ? mix(.06, .37, D) : mix(.10, .455, D), e = t - thr;
     col *= 1. - D * .55 * smoothstep(.35, .75, vn(p * 6. + 2.)); // Ruß und Staub
@@ -225,16 +234,18 @@ const EDGE = `
 export const BLOOD = { value: 1 }; // Schalter in den Einstellungen, gilt für alle Figuren
 // Jede Figur hat ein Bild, auch wenn es nur weiß ist: so teilt sich der Boxer die Programme mit allen anderen. Eigene Programme zu bauen dauert beim ersten Mal viele Sekunden.
 const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WHITE.colorSpace = THREE.SRGBColorSpace; WHITE.needsUpdate = true;
+// Muster, Stoff und Wappen aus dem Aussehen in das Material eintragen (nur Zahlen, kein neues Grafikprogramm). Der Boxer hat feste Kleidung.
+export function stilen(U, L) { const nr = k => L.figur || L.crew ? 0 : Math.max(0, OPTIONS[k].findIndex(([v]) => v === (L[k] || ''))), w = L.figur || L.crew ? 0 : wappenNr(L.wappen); U.stil.value.set(nr('muster'), nr('stoff'), w, U.stil.value.w); U.dritt.value.set(L.dritt || '#e6dfd2'); U.wappen.value = w ? wappenBild() : LEER; }
 export function fighterMaterial(glow) {
   const m = new THREE.MeshStandardMaterial({ map: WHITE, vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 }; U.flash = { value: 0 };
   U.face = { value: new THREE.Vector4() }; U.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen
-  U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.narbe = { value: 0 }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
+  U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.narbe = { value: 0 }; U.stil = { value: new THREE.Vector4(0, 0, 0, 1) }; U.dritt = { value: new THREE.Color('#e6dfd2') }; U.wappen = { value: LEER }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uNarbe: U.narbe, uBlood: U.blood, uFlash: U.flash, uRim: RIM });
+    Object.assign(s.uniforms, { uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uNarbe: U.narbe, uStil: U.stil, uDritt: U.dritt, uWappen: U.wappen, uBlood: U.blood, uFlash: U.flash, uRim: RIM });
     s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH);
-    s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair, uRim; uniform float uFlash, uPulse, uDmg, uTear, uBlood, uNarbe; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x * hr + dr, .08, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMat.y * mm;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * vMat.z * uPulse * 1.5 * step(.1, vMat.z) * glo + lit + vec3(shine) + (diffuseColor.rgb * 2. + .10) * hairS; diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * .4, vMat.z * step(.1, vMat.z));' + EDGE);
+    s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair, uRim, uDritt; uniform vec4 uStil; uniform sampler2D uWappen; uniform float uFlash, uPulse, uDmg, uTear, uBlood, uNarbe; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x * hr + dr, .08, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vMat.y, me) * mm;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uGlow * vMat.z * uPulse * 1.5 * step(.1, vMat.z) * glo + lit + leucht * glo + vec3(shine) + (diffuseColor.rgb * 2. + .10) * hairS; diffuseColor.rgb = mix(diffuseColor.rgb, uGlow * .4, vMat.z * step(.1, vMat.z));' + EDGE);
   };
   return m;
 }
