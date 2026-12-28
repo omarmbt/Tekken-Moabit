@@ -5,6 +5,7 @@ import { step, IN, dirBits, bodyOf, FLIP, BOSS_MOVES } from '../js/sim/fight.js'
 import { createBoss, bossHurt, BOSSE, BOSS, PLATZ } from '../js/sim/boss.js';
 import { missionController } from '../js/sim/controllers.js';
 import { MOVES } from '../js/data/moves.js';
+import { cleanTrain } from '../js/net/room.js';
 
 const freunde = n => ['fire', 'water', 'air', 'earth'].slice(0, n).map(el => ({ id: 'riko', el, weapon: 'schwert' }));
 const kampf = (n, boss, seed, level = 'medium', look = () => {}, max = 60 * 60 * 8) => { const s = createBoss({ team: freunde(n), boss, solo: n === 2, seed }), C = s.f.map((_, i) => missionController(seed * 13 + i, level)); let t = 0; for (; t < max && s.phase !== 'done'; t++) { step(s, ...C.map((c, i) => c.read(s, i))); look(s, t); } return [s, t]; };
@@ -63,4 +64,8 @@ test('Riesen-Training: vermöbeln lassen, Spezial und Aura immer bereit, eigene 
   const s = ueben({ act: 'still', fill: 3, aura: true, arms: 2 }), ev = []; assert.equal(s.f[0].weapon, 'schwert');
   for (let t = 0; t < 3000; t++) { const [f, o] = s.f, d = Math.hypot(o.x - f.x, o.z - f.z); step(s, d > bodyOf(o) + 1 ? dirBits(o.x - f.x, o.z - f.z) : t % 2 ? IN.PUNCH : 0); ev.push(...s.events); assert.equal(s.f[0].energy > 299, true); assert.ok(s.f[0].power > 0); }
   assert.ok(!ev.some(e => e.type === 'bzug')); assert.ok(ev.some(e => e.type === 'taumel')); assert.ok(ev.filter(e => e.type === 'hit' && e.to === 1).length > 30); assert.equal(s.f[0].hp, s.f[0].maxHp);
+});
+test('Riesen-Training im Raum: Spezial und Aura gelten für alle Freunde, fremde Einstellungen werden geprüft', () => {
+  for (const all of [true, false]) { const s = ueben({ fill: 2, aura: true, all }, 'nacht', 3); for (let t = 0; t < 200; t++) step(s); s.f.slice(0, 3).forEach((f, i) => { assert.equal(f.energy >= 200, all || !i); assert.equal(f.power > 0, all || !i); }); assert.ok(!(s.f[3].power > 0)); }
+  const t = cleanTrain({ boss: 'toString', bact: 'x', bmove: 'jab', fill: 9, weap: '<b>', hurt: 1 }); assert.deepEqual([t.boss, t.bact, t.bmove, t.fill, t.weap, t.hurt], ['beton', 'fight', 'b_smash', 3, '', true]);
 });
