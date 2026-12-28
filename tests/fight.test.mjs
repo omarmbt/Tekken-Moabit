@@ -410,8 +410,20 @@ test('Raum: der Kampf startet nur, wenn der Gastgeber drückt', async () => {
 import { EXTRAS, GIFT } from '../js/data/extras.js';
 import { OPTIONS } from '../js/data/looks.js';
 test('Shop: jedes Teil gibt es wirklich, fremdes Aussehen wird geprüft', () => {
-  for (const [key, x] of Object.entries(EXTRAS)) { const [k, v] = key.split(':'); assert.ok(OPTIONS[k].some(([q]) => q === v), key); assert.ok(x.price > 0 || x.gate, key); assert.equal(cleanLook({ [k]: v })[k], v); }
+  for (const [key, x] of Object.entries(EXTRAS)) { const [k, v] = key.split(':'); assert.ok(OPTIONS[k].some(([q]) => q === v), key); assert.ok(x.price > 0 || x.gate, key); assert.equal(cleanLook({ sex: 'f', [k]: v })[k], v); }
   assert.equal(cleanLook({ spark: 'gibtsnicht' }).spark, 'normal'); assert.equal(cleanLook({}).spark, 'normal');
+});
+test('Entfernte Kleidung: Käufer bekommen Taler genau einmal zurück, Kämpfer werden umgezogen', () => {
+  const box = {}, had = globalThis.localStorage, slots = ['p1', 'p2', 'p3'].map(k => FIGHTERS[k]); Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } } });
+  try {
+    box.profil = JSON.stringify({ v: 2, slots: [{ name: 'A', look: { outfit: 'wache' } }, { name: 'B', look: { outfit: 'champion' } }], wallet: { coins: 50, owned: ['outfit:schatten', 'outfit:champion', 'hat:maske'] } });
+    P.load(); assert.equal(P.wallet.coins, 650); assert.deepEqual(P.wallet.owned, ['hat:maske']); assert.equal(FIGHTERS.p1.look.outfit, 'jagd'); assert.equal(FIGHTERS.p2.look.outfit, 'kampfanzug'); P.load(); assert.equal(P.wallet.coins, 650); assert.ok(!box.profil.includes('champion'));
+  } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: had }); ['p1', 'p2', 'p3'].forEach((k, i) => { FIGHTERS[k] = slots[i]; }); P.wallet.coins = 0; P.wallet.owned = []; }
+});
+test('Shop: Sets bringen ihre Kopfbedeckung mit, Frauen-Teile bleiben bei Frauen', () => {
+  const sets = Object.entries(EXTRAS).filter(([, x]) => x.set); assert.equal(sets.length, 5);
+  for (const [key, x] of sets) { const hat = 'hat:' + x.set; assert.ok(EXTRAS[hat].gate); P.wallet.owned = []; P.wallet.coins = x.price; assert.ok(!P.owns(hat)); assert.ok(!P.buy(hat)); assert.ok(P.buy(key)); assert.ok(P.owns(hat)); assert.equal(P.wallet.coins, 0); }
+  P.wallet.owned = []; const m = cleanLook({ sex: 'm', outfit: 'nachtfalke', hat: 'niqab' }), f = cleanLook({ sex: 'f', outfit: 'nachtfalke', hat: 'niqab' }); assert.equal(m.outfit, 'kampfanzug'); assert.equal(m.hat, ''); assert.equal(f.outfit, 'nachtfalke'); assert.equal(f.hat, 'niqab');
 });
 test('Level-Geschenk: je Level eins, Taler oder ein neues Teil, nie doppelt', () => {
   P.wallet.gifts = 0; P.wallet.coins = 0; P.wallet.owned = []; const f = { level: 1, xp: 0 }, up = P.gainXp(f, 300); assert.ok(up >= 2); assert.equal(P.wallet.gifts, up); assert.equal(P.gainXp({ level: 1, xp: 0 }, 5), 0); assert.equal(P.wallet.gifts, up);

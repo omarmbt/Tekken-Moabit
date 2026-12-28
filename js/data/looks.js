@@ -3,13 +3,16 @@ export const OPTIONS = {
   smile: [[0, 'Ernst'], [1, 'Lächeln'], [2, 'Grinsen']],
   style: [['glatze', 'Glatze'], ['fade', 'Fade'], ['wild', 'Wild'], ['locken', 'Locken'], ['zopf', 'Zöpfe'], ['pferd', 'Pferdeschwanz'], ['dutt', 'Dutt'], ['lang', 'Lang']],
   beard: [['', 'Ohne'], ['stoppeln', 'Stoppeln'], ['schnurrbart', 'Schnurrbart'], ['kurz', 'Kurz'], ['voll', 'Vollbart']],
-  hat: [['', 'Ohne'], ['strohhut', 'Strohhut'], ['cap', 'Cap'], ['muetze', 'Mütze'], ['stirnband', 'Stirnband'], ['hijab', 'Hijab'], ['brille', 'Sonnenbrille'], ['maske', 'Kampfmaske'], ['krone', 'Krone']],
-  outfit: [['klinge', 'Klingenrüstung'], ['berserker', 'Berserker'], ['wache', 'Schuppenpanzer'], ['jagd', 'Jagdleder'], ['kampfanzug', 'Kampfanzug'], ['schatten', 'Schattenanzug'], ['champion', 'Champion']],
+  hat: [['', 'Ohne'], ['strohhut', 'Strohhut'], ['cap', 'Cap'], ['muetze', 'Mütze'], ['stirnband', 'Stirnband'], ['hijab', 'Hijab'], ['brille', 'Sonnenbrille'], ['maske', 'Kampfmaske'], ['krone', 'Krone'], ['federhut', 'Federhut'], ['funkenband', 'Stahlstirnband'], ['niqab', 'Niqab'], ['turbanhelm', 'Turbanhelm'], ['federhelm', 'Federhelm']],
+  outfit: [['berserker', 'Berserker'], ['jagd', 'Jagdleder'], ['kampfanzug', 'Kampfanzug'], ['pirat', 'Strohhut-Pirat'], ['funken', 'Funken-Ninja'], ['nachtfalke', 'Nachtfalkin'], ['damaskus', 'Löwe von Damaskus'], ['sultan', 'Sultansgarde']],
   aura: [['element', 'Element'], ['eis', 'Eis'], ['gift', 'Gift'], ['gold', 'Gold'], ['sterne', 'Sterne'], ['regenbogen', 'Regenbogen']],
   art: [['strasse', 'Straßenkampf'], ['boxen', 'Boxen'], ['taekwondo', 'Taekwondo'], ['karate', 'Karate'], ['judo', 'Judo'], ['capoeira', 'Capoeira']],
   pose: [['jubel', 'Jubel'], ['muskeln', 'Muskeln'], ['verbeugen', 'Verbeugung'], ['boxen', 'Schattenboxen'], ['tanz', 'Siegertanz'], ['kicks', 'Kick-Show']],
   spark: [['normal', 'Normal'], ['gold', 'Gold'], ['neon', 'Neon'], ['sterne', 'Sterne'], ['konfetti', 'Konfetti'], ['blitz', 'Blitz']], // Funken beim Treffen, nur Optik
 };
+// Teile, die es nur für Frauen gibt
+export const WOMEN = { outfit: ['nachtfalke'], hat: ['niqab'] };
+export const fitsSex = (k, v, sex) => sex === 'f' || !WOMEN[k]?.includes(v);
 // Waffen: Schlag-Taste. Alle Figuren können jede Waffe tragen.
 export const WEAPONS = {
   faust:   { name: 'Fäuste', info: 'Ohne Waffe, schnell und direkt' },
@@ -33,11 +36,12 @@ const has = (list, v) => list.some(([k]) => k === v), hex = v => /^#[0-9a-f]{6}$
 // Gespeicherte oder fremde Daten prüfen: alles Unbekannte wird durch den Standard ersetzt.
 export function cleanLook(o) {
   const d = DEFAULT_LOOK, r = { ...d }; if (!o || typeof o !== 'object') return r;
+  if (o.outfit === 'wache') r.outfit = 'jagd'; // Den Schuppenpanzer gibt es nicht mehr. Andere entfernte Kleidung wird zum Kampfanzug
   r.sex = o.sex === 'f' ? 'f' : 'm';
   for (const [k] of SLIDERS) if (Number.isFinite(o[k])) r[k] = Math.max(0, Math.min(1, o[k]));
   for (const k in OPTIONS) if (has(OPTIONS[k], o[k])) r[k] = o[k];
   for (const k in COLORS) if (hex(o[k])) r[k] = o[k];
   if (o.figur === 'boxer') r.figur = 'boxer';
-  if (WEAPONS[o.weapon]) r.weapon = o.weapon; if (r.sex === 'f') r.beard = '';
+  if (WEAPONS[o.weapon]) r.weapon = o.weapon; if (r.sex === 'f') r.beard = ''; for (const k in WOMEN) if (!fitsSex(k, r[k], r.sex)) r[k] = d[k];
   return r;
 }

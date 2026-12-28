@@ -1,10 +1,19 @@
 // Shop: Taler gibt es für jeden Kampf, Arcade, Tagesaufgaben und in Level-Geschenken. icon/bg = Bild auf der Karte, sonst ein Porträt. Alles nur Aussehen, nichts davon macht stärker.
+// set = Kopfbedeckung, die zum Outfit gehört und beim Kauf dabei ist
 export const EXTRAS = {
   'hat:brille':   { name: 'Sonnenbrille', price: 60 },
   'hat:maske':    { name: 'Kampfmaske', price: 90 },
   'hat:krone':    { name: 'Krone', gate: 'arcade', info: 'Arcade durchspielen' },
-  'outfit:schatten': { name: 'Schattenanzug', price: 200 },
-  'outfit:champion': { name: 'Champion', price: 400 },
+  'outfit:pirat': { name: 'Strohhut-Pirat', price: 250, set: 'federhut' },
+  'outfit:funken': { name: 'Funken-Ninja', price: 250, set: 'funkenband' },
+  'outfit:nachtfalke': { name: 'Nachtfalkin', price: 300, set: 'niqab' },
+  'outfit:damaskus': { name: 'Löwe von Damaskus', price: 450, set: 'turbanhelm' },
+  'outfit:sultan': { name: 'Sultansgarde', price: 450, set: 'federhelm' },
+  'hat:federhut': { name: 'Federhut', gate: 'set', info: 'Outfit „Strohhut-Pirat“' },
+  'hat:funkenband': { name: 'Stahlstirnband', gate: 'set', info: 'Outfit „Funken-Ninja“' },
+  'hat:niqab':    { name: 'Niqab', gate: 'set', info: 'Outfit „Nachtfalkin“' },
+  'hat:turbanhelm': { name: 'Turbanhelm', gate: 'set', info: 'Outfit „Löwe von Damaskus“' },
+  'hat:federhelm': { name: 'Federhelm', gate: 'set', info: 'Outfit „Sultansgarde“' },
   'aura:eis':     { name: 'Eisaura', price: 80, bg: 'linear-gradient(#e8fbff, #4fc3ff)' },
   'aura:gift':    { name: 'Giftaura', price: 80, bg: 'linear-gradient(#e4ff9a, #3fae2a)' },
   'aura:gold':    { name: 'Goldaura', price: 120, bg: 'linear-gradient(#fff3b0, #ffb81f)' },
@@ -21,6 +30,8 @@ export const EXTRAS = {
   'spark:konfetti': { name: 'Konfetti', price: 160, icon: '🎉' },
   'spark:blitz':  { name: 'Blitzschlag', price: 200, icon: '⚡' },
 };
+// Nicht mehr im Shop: wer es gekauft hat, bekommt beim nächsten Laden seine Taler zurück (cleanWallet)
+export const REFUND = { 'outfit:schatten': 200, 'outfit:champion': 400 };
 // Tagesaufgaben: count sagt, wie viel ein Kampf dazu beiträgt. m = Ergebnis (siehe main.js)
 export const TASKS = [
   { id: 'win', text: 'Gewinne 2 Kämpfe', goal: 2, count: m => +m.won },
