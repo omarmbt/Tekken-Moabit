@@ -12,6 +12,7 @@ import { load, store, gainXp, XP_FACTOR, wallet, progress, unlock, learn, need, 
 import { ELEMENTS } from './data/elements.js';
 import { OPTIONS } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
+import { naturTon } from './ui/naturton.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
 import { IN, SHOW, BAGS, createGym, shell, shove, sceneOf, teamOf, side as sideOf } from './sim/fight.js';
 import { MOVES } from './data/moves.js';
@@ -303,7 +304,7 @@ async function start() {
     closed() { const was = net || gym; net = null; if (gym) gymLeave(); body.remove('watching', 'waiting'); if (was) { film = null; body.remove('replay'); restart(); setPlaying(false); } } });
   social = new Social({ konto, show: x => menu.show(x), toast, name: () => FIGHTERS[cfg.p1.id].name, room: () => lobby.room?.code, join: code => { menu.show('online'); lobby.go(code); }, free: () => !playing && !film && !lobby.active && !lobby.busy, sound: () => sound.play({ type: 'level' }) }); if (!TEST || node) konto.connect();
   minis = new Minis({ konto, street() { sound.unlock(); wide(); streetStart(); }, room() { toLobby(); }, friends() { lobby.want = 'street'; if (lobby.active) { lobby.wish(); menu.show('lobby'); } else { $('oinfo').textContent = 'Öffne einen Raum und schick deinen Freunden den Link. Bis zu vier spielen zusammen.'; menu.show('online'); } }, start() { sound.unlock(); wide(); gymStart(true, true); }, join() { social.want = 'sack'; social.rename = false; $('jname').value = FIGHTERS[cfg.p1.id].name; menu.show('mitmachen'); } });
-  view.onSmash = () => sound.play({ type: 'crate' }); menu.show('start');
+  view.onSmash = () => sound.play({ type: 'crate' }); view.onNature = k => { if (playing) naturTon(sound, k); }; menu.show('start');
   $('m-start').onclick = () => { sound.unlock(); if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); sound.play({ type: 'ui' }); menu.show('title'); };
   $('gshare').onclick = () => { $('gshare').blur(); lobby.share(); }; $('gstart').onclick = () => { $('gstart').blur(); lobby.room?.start(); };
   function pause() { if (!playing) return; if (gym && !gym.solo) { gymOut(); return; } setPlaying(false); view.menu = null; menu.screen = ''; menu.show('pause'); }
