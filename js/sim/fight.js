@@ -57,7 +57,7 @@ export const NUDGE = { near: 2.6, push: .115, stun: 14 };
 
 // Match: wer zuerst need Runden gewinnt. time = Schritte je Runde
 // Einlauf vor der ersten Runde: Flug durch die Arena, dann kommt einer nach dem anderen. Ein Tipp überspringt ihn (online: beide).
-export const SHOW = { in: [170, 340], end: 510 };
+export const SHOW = { in: [250, 420], end: 590 };
 export const MATCH = { need: 2, time: 60 * 60, intro: 110, over: 170 };
 // Regeln eines Kampfs: need = Siege zum Gewinn, time = Sekunden je Runde (0 = ohne Uhr), hp = Leben in Prozent
 export const RULES = { need: [1, 2, 3, 5], time: [30, 60, 99, 0], hp: [50, 100, 150, 200, 300] };
