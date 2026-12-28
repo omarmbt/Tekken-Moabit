@@ -105,7 +105,7 @@ function streifen(s, team) { // Rudel tauchen auf, wenn jemand in die Nähe komm
 function aufheben(s, team) { const q = s.q; for (const b of q.beute) { b.t++; if (b.t < 25) continue; const k = team.findIndex(f => f.hp > 0 && f.y < 1.2 && distance(f, b) < .85); if (k < 0) continue; const f = team[k]; b.t = 1e9; if (b.art === 'herz') f.hp = Math.min(f.maxHp, f.hp + Math.round(f.maxHp * .25)); else f.power = POWER.time; s.events.push(b.art === 'herz' ? { type: 'herz', who: k } : { type: 'power', who: k, x: b.x, z: b.z }); } q.beute = q.beute.filter(b => b.t < 60 * 40); }
 
 export function weltStep(s) { // einmal je Schritt, nach dem Kampf
-  const q = s.q, team = s.f.slice(0, q.n); q.t++; q.time++; if (s.frame === 2 || q.time === 2) s.events.push({ type: 'stufe', n: q.stufe, erst: true });
+  const q = s.q, team = s.f.slice(0, q.n); q.t++; q.time++; if (q.time === 2) s.events.push({ type: 'stufe', n: q.stufe, erst: true });
   if (q.phase === 'fade') { if (q.t < MISSION.fade) return; const t = q.ziel; if (t >= 0) hinein(s, t); else stadt(s, q.heim || LAGER); q.heim = null; go(q, 'start'); return; }
   if (q.phase === 'lost') { if (q.t < WELT.heim) return; for (const f of team) { f.hp = Math.round(f.maxHp * .7); f.raged = false; } q.heim = q.tor >= 0 ? draussen(q.tor) : LICHTER[Math.max(0, kiezBei(team[0].x, team[0].z))]; q.ziel = -1; go(q, 'fade'); return; }
   if (q.phase === 'start') { if (q.t >= (q.tor < 0 ? 20 : WELT.start)) { go(q, 'fight'); if (q.tor >= 0) s.events.push({ type: 'go' }); } return; }
