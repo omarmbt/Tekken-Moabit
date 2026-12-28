@@ -28,14 +28,14 @@ export const bossOf = s => BOSSE[s.q.boss];
 // Leben je nach Zahl der Freunde, dazu Ausholzeit (tell) und Schaden je Angriff
 const HP = 9600, MEHR = .5, TELL = { b_smash: 46, b_sweep: 50, b_stomp: 40, b_leap: 34, b_charge: 58, b_rain: 30, b_ring: 78, b_roar: 26 }, DMG = { smash: 120, sweep: 100, welle: 62, leap: 135, charge: 110, rain: 78, ring: 118, glut: 9 };
 
-// train: freies Training { act: fight (kämpft richtig) | still (steht nur da) | drill (macht immer nur move), move, hurt, fill, aura, arms }. Endet nie: Wer umfällt, steht wieder auf.
+// train: freies Training { act: fight (kämpft richtig) | still (steht nur da) | drill (macht immer nur move), move, hurt, fill, aura, arms, all = Spezial und Aura für alle Freunde }. Endet nie: Wer umfällt, steht wieder auf.
 export function createBoss({ team, boss = 'beton', solo = false, seed = 1, train = null }) {
   if (!Object.hasOwn(BOSSE, boss)) boss = 'beton'; const B = BOSSE[boss], n = Math.max(1, Math.min(4, team.length)), dress = p => train?.arms === 2 ? p : { ...p, weapon: 'faust' };
   const s = createState({ p1: dress(team[0]), p2: { id: 'riko', el: 'fire' }, refill: false, items: true, limit: false, rules: { arms: train ? train.arms : 1 }, seed }); s.field = PLATZ;
   s.f = team.slice(0, n).map((p, k) => newFighter(dress(p), 0, 2, [-7 - (k > 1 ? 1.4 : 0), n < 2 ? 0 : (k % 2 ? 1 : -1) * 1.6])); s.f.push(newFighter({ id: 'boss_' + boss, el: B.el, weapon: 'faust', bulk: HP / 1000 * B.hp * (1 + MEHR * (n - 1)) }, 1, 2, [4.5, 0]));
   s.f.forEach((f, i) => { f.help = 0; f.tg = i < n ? n : 0; }); Object.assign(s.f[n], { big: B.big, chief: true, raged: true, wut: 0, cool: 40, last: '', treu: 0 });
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 }));
-  s.q = { n, boss, stage: 0, phase: 'start', t: 0, solo: !!solo, lives: n === 1 ? 2 : solo || n < 4 ? 1 : 0, time: 0, zones: [], zid: 0 }; if (train) { Object.assign(s.q, { train: { act: train.act, move: train.move }, solo: false, lives: 1 }); Object.assign(s, { soft: !train.hurt, fill: train.fill, aura: !!train.aura }); } return s;
+  s.q = { n, boss, stage: 0, phase: 'start', t: 0, solo: !!solo, lives: n === 1 ? 2 : solo || n < 4 ? 1 : 0, time: 0, zones: [], zid: 0 }; if (train) { Object.assign(s.q, { train: { act: train.act, move: train.move, n: train.all ? n : 1 }, solo: false, lives: 1 }); Object.assign(s, { soft: !train.hurt, fill: train.fill, aura: !!train.aura }); } return s;
 }
 
 // ---- Der Riese denkt ----

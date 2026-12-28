@@ -127,7 +127,7 @@ export const TEMPO = [1, .5, .25], BOSS_ACTS = ['fight', 'still', 'drill'], BOSS
 const word = v => typeof v === 'string' && /^\w{1,24}$/.test(v) ? v : '';
 export const cleanGym = o => ({ crew: [0, 1, 2, 3].includes(o?.crew) ? o.crew : 0, act: ACTS.includes(o?.act) ? o.act : 'fight', fill: [0, 1, 2, 3].includes(o?.fill) ? o.fill : 3, hurt: !!o?.hurt, limit: !!o?.limit, arms: ARMS_MODE.includes(o?.arms) ? o.arms : 0,
   // Kreativmodus: foe = Gegner (Schlüssel aus FIGHTERS, leer = der aus dem Kampf), el = sein Element, weap = meine Waffe bei arms 2 (leer = die eigene), aura = immer an, tempo = Zeitlupe
-  foe: word(o?.foe), el: word(o?.el), arena: word(o?.arena) || 'gym', weap: Object.hasOwn(ART_NAMES, String(o?.weap)) ? o.weap : '', aura: !!o?.aura, tempo: TEMPO.includes(o?.tempo) ? o.tempo : 1,
+  foe: word(o?.foe), rfoe: word(o?.rfoe), /* Riese fürs Training im Raum */ el: word(o?.el), arena: word(o?.arena) || 'gym', weap: Object.hasOwn(ART_NAMES, String(o?.weap)) ? o.weap : '', aura: !!o?.aura, tempo: TEMPO.includes(o?.tempo) ? o.tempo : 1,
   // gegen einen Riesen: bact = was er tut, bmove = Angriff zum Üben, help = Computer, die mir helfen
   bact: BOSS_ACTS.includes(o?.bact) ? o.bact : 'fight', bmove: BOSS_MOVES.includes(o?.bmove) ? o.bmove : 'b_smash', help: [0, 1, 2, 3].includes(o?.help) ? o.help : 0 });
 // o: { crew: [{ id, el, weapon, stats }], act, mates, fill (0 = Energie wie im Kampf, sonst immer diese Stufe), hurt, limit, arms, aura, bags = mit Säcken, fuss = Säcke am Ständer (dort, wo keine Decke ist) }
@@ -733,7 +733,7 @@ export function step(s, ...ins) {
   if (s.duel) { duelStep(s, s.duel); return s; }
   if (s.cine) { cineStep(s, s.cine); return s; }
   if (s.free) { for (const f of s.f) if (still(f)) { f.energy = 0; if (f.bag) f.hp = f.maxHp; } }
-  if (s.fill) { const f = s.f[0]; f.energy = s.fill * LEVEL_ENERGY; f.fly = FLY.max; } if (s.aura && s.f[0].hp > 0) s.f[0].power = Math.max(s.f[0].power, POWER.time / 2); // Kreativmodus
+  if (s.fill || s.aura) for (let i = 0; i < (s.q?.train?.n || 1); i++) { const f = s.f[i]; if (s.fill) { f.energy = s.fill * LEVEL_ENERGY; f.fly = FLY.max; } if (s.aura && f.hp > 0) f.power = Math.max(f.power, POWER.time / 2); } // Kreativmodus: gilt für mich, im Raum für alle Freunde
   const pause = s.f.map(f => s.r && f.hold > 0 && !!f.hold--); // Rumble: Treffer-Stopp nur für die Beteiligten
   for (const q of [...s.duels]) duelStep(s, q); for (const c of [...s.cines]) cineStep(s, c); // zu viert: der Rest kämpft weiter
   for (let i = 0; i < s.f.length; i++) { if (pause[i] || bound(s, s.f[i])) continue; s.f[i].sf++; if (s.f[i].power > 0) { s.f[i].power--; if (s.f[i].state === 'attack' && s.frame % 4 === 0) s.f[i].sf++; } control(s, i, inputs[i], taps[i]); }
