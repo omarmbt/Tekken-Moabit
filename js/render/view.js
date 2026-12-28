@@ -514,7 +514,7 @@ export class View {
     if (this.flicker > 0) { this.flicker -= dt; const q = this.flicker > 0 && Math.sin(this.time * 47) * Math.sin(this.time * 13) > .2; this.r.toneMappingExposure = 1; this.lights.dimTo(q ? .45 : 1); }
     // Stimmung der Zuschauer: steigt mit Kombos, Szenen und K.o.
     const hot = Math.max(s.cine || s.duel || s.cines.length || s.duels.length ? .8 : 0, Math.min(1, Math.max(...s.combo.map(c => c.t < 60 ? c.hits : 0)) * .16), Q || s.phase === 'over' || s.phase === 'done' || !four && s.f.some(f => f.hp <= 0) ? 1 : 0); this.mood = E ? 1 : this.menu ? .15 : Math.max(hot, (this.mood || 0) - dt * .45); this.arena.crowd.update(animDt, this.mood);
-    Spiegel.update(this.views, this.time, !this.lite); this.sonne(s, sep, dt);
+    Spiegel.update(this.views, this.time, !this.lite && !this.eco && !this.halb); this.sonne(s, sep, dt);
     const env = this.arena.env; env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })), this.crew?.live ? this.crew.people : []);
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
