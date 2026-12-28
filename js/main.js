@@ -77,7 +77,7 @@ async function start() {
     const w = e.type === 'hit' && mein && MOVES[e.move]?.weapon; if (w && w in FOLGE) { gezaehlt = true; if (++wallet.meister[w] === MEISTER) { toast(`Meister mit ${WEAPONS[w].name}: ${FOLGE[w]}! Tippe viermal Schlag`); sound.play({ type: 'level' }); } }
     if (e.type === 'helped' && s.q && !s.q.train && e.who !== me && s.q.n > 1 && s.f[me].hp > 0 && Math.hypot(s.f[me].x - s.f[e.who].x, s.f[me].z - s.f[e.who].z) < 2.5) gut();
   }
-  function gut() { const g = guteTat(wallet.gut, today()); if (g.lohn) wallet.coins += GUTES.taler; gezaehlt = true; toast(`„${g.satz}“${g.lohn ? ` +${GUTES.taler} Taler` : ''}`); return g; }
+  function gut() { const g = guteTat(wallet.gut, today()); if (g.lohn) wallet.coins += GUTES.taler; gezaehlt = true; toast(g.lohn ? `Gute Tat: +${GUTES.taler} Taler` : 'Gute Tat'); return g; }
   // ---- Prüfung beim Sensei: ein kurzer Kampf mit einer Aufgabe. Geschafft ist sie, sobald die Aufgabe erfüllt ist, gewinnen muss man nicht. ----
   function pruefen(k) { stage = -1; coach = null; naechste = k; go(false); toast(testText(TECHNIK[k].test)); }
   function probeStep() { // läuft nach jedem Schritt
