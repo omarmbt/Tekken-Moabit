@@ -2,7 +2,7 @@
 # Aufruf: python3 tools/figuren/modelle.py [m|f|w] [gruppe ...]   Farben mit @ sind später im Spiel einstellbar.
 import sys
 from figuren import *
-from sets import sets
+from sets import sets, crew
 GOLD, STEEL, DSTEEL, LEATHER, DARK = '#d9a441', '#b9c0cc', '#5b6270', '#4a2f22', '#24222c'
 
 def hairline(q, t0=.128): return t0 - q[:, 1] + np.clip(q[:, 0], 0, .1) * .82 - np.clip(-q[:, 0], 0, .1) * .85  # < 0: Haar
@@ -179,5 +179,5 @@ def gloves(s):
 
 which, only = sys.argv[1:2] or ['m', 'f', 'w'], sys.argv[2:]
 for n, B in (('m', M), ('f', F)):
-    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); sets(s); quiver(s); gloves(s); s.build(n, only)
+    if n in which: s = Figure(n, B); faces(s, n, B); body(s); hairs(s); (beards(s) if n == 'm' else None); hats(s); extras(s); outfits(s); sets(s); (crew(s) if n == 'm' else None); quiver(s); gloves(s); s.build(n, only)
 if 'w' in which: s = Figure('w', M); weapons(s); s.build('w', only)

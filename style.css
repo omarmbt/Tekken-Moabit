@@ -305,3 +305,8 @@ body.team.playing #tags { display: block; } .team #tags b { font-size: 16px; } .
 .tip { display: flex; align-items: center; gap: 4px 9px; font-size: 15px; line-height: 1.15; } .tip .tk { display: flex; gap: 4px; flex: none; } .tip .key { display: flex; gap: 2px; } .tip .key i { height: 22px; min-width: 0; padding: 0 6px; font-size: 14px; } .tip .key svg { width: 14px; height: 14px; }
 #gym #gtip { grid-column: 1 / -1; margin-top: 4px; padding-top: 4px; border-top: 2px solid rgb(255 243 220 / .2); animation: tip .3s ease-out; } #gym #gtip span { white-space: normal; overflow: visible; } @keyframes tip { from { opacity: 0; transform: translateY(-6px); } }
 #ltip { width: 100%; max-width: 1040px; padding: 4px 10px; min-height: 32px; background: rgb(23 18 31 / .7); border-left: 5px solid var(--sign); }
+/* Sprechblase des Ansagers */
+#speech { position: absolute; left: 0; top: 0; z-index: 2; max-width: min(40vw, 300px); padding: 4px 12px 5px; background: #fff3dc; color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.15; text-align: center; border-radius: 12px; opacity: .92; pointer-events: none; } #speech.off { opacity: 0; }
+#speech.pop { animation: sagt .18s ease-out; } @keyframes sagt { from { opacity: 0; } } .intro #speech { font-size: 20px; max-width: 46vw; opacity: 1; }
+#speech[data-side="l"]::after, #speech[data-side="r"]::after { content: ''; position: absolute; top: 50%; margin-top: -7px; border: 7px solid transparent; } #speech[data-side="l"]::after { left: 100%; border-left: 11px solid #fff3dc; border-right: 0; } #speech[data-side="r"]::after { right: 100%; border-right: 11px solid #fff3dc; border-left: 0; }
+.intro #speech[data-side="l"] { max-width: 34vw; }
