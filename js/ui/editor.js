@@ -4,12 +4,13 @@ import { TEMPLATES, FIGHTERS } from '../data/fighters.js';
 import { EXTRAS } from '../data/extras.js';
 import { owns, buy, wallet, STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
 import { badge, icon } from './staerke.js';
+import { cleanWeg } from '../data/baum.js';
 import { RATING, TALENTS, TALENT_AT, talentStage } from '../data/power.js';
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 const TABS = { koerper: 'Körper', gesicht: 'Gesicht', haare: 'Haare', outfit: 'Outfit', waffe: 'Kampf', sieg: 'Sieg', werte: 'Werte' };
 
-export const newSlot = () => ({ name: 'NEU', look: cleanLook({ ...DEFAULT_LOOK }), level: 1, xp: 0, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])), wins: 0 });
+export const newSlot = () => ({ name: 'NEU', look: cleanLook({ ...DEFAULT_LOOK }), level: 1, xp: 0, stats: Object.fromEntries(Object.keys(STATS).map(k => [k, 0])), wins: 0, weg: cleanWeg(null) });
 
 export class Editor {
   constructor(on) { // on.change(): Figur neu zeigen, on.done(slot)
@@ -37,13 +38,13 @@ export class Editor {
     const B = $('ebody'), S = Object.fromEntries(SLIDERS), L = this.f.look; B.replaceChildren(); $('etabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === this.tab));
     const fest = L.figur === 'boxer'; for (const k of ['gesicht', 'haare', 'outfit']) $('etabs').querySelector(`[data-tab=${k}]`).hidden = fest; if (fest && ['gesicht', 'haare', 'outfit'].includes(this.tab)) { this.tab = 'koerper'; this.draw(); return; }
     if (this.tab === 'koerper') {
-      if (fest) B.append(el('p', 'hint', 'Der Boxer hat ein festes Aussehen. Kampfstil, Waffe, Siegerpose und Werte kannst du ändern. Mit einer anderen Vorlage gestaltest du wieder alles selbst.')); else { B.append(this.chips('', [['m', 'Mann'], ['f', 'Frau']], 'sex')); for (const k of ['tall', 'muscle', 'broad', 'fat']) B.append(this.slider(k, S[k])); B.append(this.swatch('Haut', 'skin')); }
-      const w = el('div', 'op'), c = el('div', 'chips'); w.append(el('span', '', 'Mit einer Vorlage starten')); for (const t of Object.values(TEMPLATES).filter(q => q !== TEMPLATES.endboss)) { const b = el('button', '', t.name); b.onclick = () => { this.f.look = cleanLook(t.look); store(); this.on.change('sex'); this.draw(); }; c.append(b); } w.append(c); B.append(w);
-    } else if (this.tab === 'gesicht') { B.append(this.chips('Ausdruck', OPTIONS.smile, 'smile')); if (L.sex === 'm') B.append(this.chips('Bart', OPTIONS.beard, 'beard')); for (const k of ['face', 'eyes', 'nose', 'chin', 'lips']) B.append(this.slider(k, S[k])); B.append(this.swatch('Augen', 'eye'), this.swatch('Haut', 'skin')); }
+      if (fest) B.append(el('p', 'hint', 'Der Boxer hat ein festes Aussehen. Kampfkunst, Waffe, Siegerpose und Werte kannst du ändern. Mit einer anderen Vorlage gestaltest du wieder alles selbst.')); else { B.append(this.chips('', [['m', 'Mann'], ['f', 'Frau']], 'sex')); for (const k of ['tall', 'muscle', 'broad', 'fat']) B.append(this.slider(k, S[k])); B.append(this.swatch('Haut', 'skin')); }
+      const w = el('div', 'op'), c = el('div', 'chips'); w.append(el('span', '', 'Mit einer Vorlage starten')); for (const t of Object.values(TEMPLATES).filter(q => q !== TEMPLATES.endboss && q !== TEMPLATES.sensei)) { const b = el('button', '', t.name); b.onclick = () => { this.f.look = cleanLook(t.look); store(); this.on.change('sex'); this.draw(); }; c.append(b); } w.append(c); B.append(w);
+    } else if (this.tab === 'gesicht') { B.append(this.chips('Ausdruck', OPTIONS.smile, 'smile')); if (this.f.level >= 10) B.append(this.chips('Narben', OPTIONS.narbe, 'narbe')); if (L.sex === 'm') B.append(this.chips('Bart', OPTIONS.beard, 'beard')); for (const k of ['face', 'eyes', 'nose', 'chin', 'lips']) B.append(this.slider(k, S[k])); B.append(this.swatch('Augen', 'eye'), this.swatch('Haut', 'skin')); }
     else if (this.tab === 'haare') B.append(this.chips('Frisur', OPTIONS.style, 'style'), this.swatch('Haarfarbe', 'hair'), this.chips('Kopfbedeckung', OPTIONS.hat, 'hat'));
     else if (this.tab === 'outfit') B.append(this.chips('Kampfkleidung', OPTIONS.outfit, 'outfit'), this.swatch('Hauptfarbe', 'main'), this.swatch('Zweitfarbe', 'second'));
     else if (this.tab === 'sieg') B.append(this.chips('Siegerpose', OPTIONS.pose, 'pose'), this.chips('Farbe der Item-Aura', OPTIONS.aura, 'aura'), this.chips('Trefferfunken', OPTIONS.spark, 'spark'), el('p', 'hint', `Du hast ${wallet.coins} Taler. Freigeschaltet wird nur Aussehen, nichts davon macht stärker.`));
-    else if (this.tab === 'waffe') { B.append(this.chips('Kampfstil', OPTIONS.art, 'art'), el('p', 'hint', 'Der Stil ändert Haltung, Schläge, Kicks und deinen Auftritt. Alle Stile sind gleich stark.'), this.chips('Eigene Waffe', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '. Sie zählt nur bei der Regel „Eigene Waffe“.')); }
+    else if (this.tab === 'waffe') { B.append(this.chips('Kampfkunst', OPTIONS.art, 'art'), el('p', 'hint', 'Die Kampfkunst ändert Haltung, Schläge, Kicks und deinen Auftritt. Alle sind gleich stark.'), this.chips('Eigene Waffe', Object.entries(WEAPONS).map(([k, w]) => [k, w.name]), 'weapon'), el('p', 'hint', WEAPONS[L.weapon].info + '. Sie zählt nur bei der Regel „Eigene Waffe“.')); }
     else {
       const free = points(this.f), full = this.f.level >= LEVEL_MAX, bar = el('div', 'xp'), i = el('i'); i.style.transform = `scaleX(${full ? 1 : this.f.xp / need(this.f.level)})`; bar.append(i);
       const kk = el('div', 'kk'); kk.append(badge(this.f)); B.append(kk);

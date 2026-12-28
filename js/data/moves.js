@@ -11,6 +11,7 @@
 // wide    Trefferbreite zur Seite (Standard .42), schmale Angriffe kann man seitlich ausweichen
 // lunge   Vorwärtsbewegung bis zum Treffer
 // chain   Folgeangriffe je Taste        limb    womit getroffen wird (für Effekte)
+import { FOLGE } from './baum.js';
 export const MOVES = {
   jab:    { name: 'Führhand',     start: 5,  active: 3, rec: 11, dmg: 40, reach: 1.12, y: [1.2, 1.6],  level: 'high', stun: 20, bstun: 12, push: .045, stop: 5,  lunge: .03, limb: 'handL', chain: { punch: 'cross', kick: 'knee' } },
   cross:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', chain: { punch: 'hook', kick: 'high' } },
@@ -67,12 +68,14 @@ const ARMED = {
   box:     { jab: { start: 5, rec: 11, dmg: 23, reach: 1.02 }, cross: { start: 6, rec: 14, dmg: 33, reach: 1.06 }, hook: { start: 9, rec: 23, dmg: 60, reach: 1.02 }, upper: { start: 9, dmg: 60, reach: 1.06 }, apunch: { dmg: 42 } },
 };
 export const WEAPON_MOVES = ['jab', 'cross', 'hook', 'upper', 'apunch'], TURNED = { fpunch: 'jab', upunch: 'hook', bpunch: 'cross' }; // TURNED: Richtungsschlag und die Haltung, die er mit Waffe nutzt
-const ARMABLE = id => WEAPON_MOVES.includes(id) || id in TURNED;
+const ARMABLE = id => WEAPON_MOVES.includes(id) || id in TURNED || id === 'm3' || id === 'meister';
 export const armed = (weapon, id) => ARMABLE(id) ? weapon + '_' + id : id;
 for (const [w, set] of Object.entries(ARMED)) {
   for (const id of WEAPON_MOVES) MOVES[w + '_' + id] = { ...MOVES[id], ...set[id], base: id, weapon: w };
   for (const [id, like] of Object.entries(TURNED)) { const m = MOVES[id], a = MOVES[like], b = MOVES[w + '_' + like]; MOVES[w + '_' + id] = { ...m, base: id, weapon: w, pose: like, start: m.start + b.start - a.start, dmg: Math.round(m.dmg * b.dmg / a.dmg), reach: Math.max(m.reach + (b.reach - a.reach), b.reach), wide: Math.max(m.wide || .42, b.wide || .42), stop: Math.max(m.stop, b.stop), limb: b.limb, ...(w === 'faust' || w === 'box' ? {} : { name: { fpunch: 'Vorstoß', upunch: 'Überkopfhieb', bpunch: 'Rundumschlag' }[id] }) }; }
 }
+// Meisterfolge je Waffe (baum.js): Schlag, Schlag, Schlag, Schlag. Der dritte wirft noch nicht um, der vierte ist eine ganze Drehung
+for (const w of Object.keys(ARMED)) { const h = MOVES[w + '_hook']; MOVES[w + '_m3'] = { ...h, name: 'Überleitung', base: 'm3', pose: 'upper', weapon: w, start: 9, active: 3, rec: 20, dmg: Math.round(h.dmg * .34), stun: 36, push: .02, stop: 7, knock: false, armor: 0, chain: { punch: 'meister', kick: 'high' } }; MOVES[w + '_meister'] = { ...h, name: FOLGE[w], base: 'meister', pose: 'hook', weapon: w, start: Math.max(11, h.start - 2), dmg: Math.round(h.dmg * .9), wide: .8, dreh: true }; }
 for (const [w, name] of Object.entries(ART_NAMES)) MOVES['art_' + w] = { ...MOVES.special, name, start: 17, active: 6, reach: 1.55, lunge: .13, energy: 0, tell: 8, base: 'art', weapon: w, art: w };
 // Geschosse: Ki-Bomben kosten etwas Energie, Pfeile nichts, sind dafür langsamer nachgeladen.
 export const SHOTS = {

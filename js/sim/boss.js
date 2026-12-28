@@ -5,7 +5,8 @@
 import { cleanLook } from '../data/looks.js';
 import { effect, effectMult } from '../data/elements.js';
 import { MOVES } from '../data/moves.js';
-import { createState, distance, newFighter, set, bodyOf, fieldOf, levelOf, clamp, random, perfect, G, FLIP, LOCK, LEVEL_DMG, MAX_ENERGY } from './fight.js';
+import { FORM } from '../data/rollen.js';
+import { createState, distance, newFighter, set, bodyOf, fieldOf, levelOf, clamp, random, perfect, G, FLIP, LOCK, LEVEL_DMG, MAX_ENERGY, zaeh, laden, elementar } from './fight.js';
 import { aufhelfen } from './mission.js';
 
 export const PLATZ = { x: 19, z: 14 }; // mehr als viermal so groß wie eine normale Arena
@@ -97,8 +98,8 @@ function wanken(s, i, by, n) {
 function treffe(s, i, j, dmg, ux, uz) {
   const a = s.f[i], d = s.f[j], at = { who: i, to: j, x: d.x, y: Math.max(.9, d.y + .9), z: d.z, move: 'b_smash', power: 14, limb: 'handR' }; if (d.hp <= 0 || d.safe > 0 || ['down', 'getup', 'ko', 'airhit'].includes(d.state)) return false;
   if (d.state === 'flip' && d.sf < FLIP.free) { if (!d.evade) { const sharp = d.sf <= FLIP.sharp; d.evade = true; if (sharp) d.energy = Math.min(MAX_ENERGY, d.energy + 20); s.events.push({ type: 'evade', who: j, to: i, perfect: sharp, x: d.x, y: 1, z: d.z }); } return false; }
-  dmg = Math.round(dmg * bossOf(s).dmg * (1 + .08 * a.wut));
-  if (perfect(d)) { d.energy = Math.min(MAX_ENERGY, d.energy + 25); d.guard = Math.min(100, d.guard + 25); d.safe = 12; d.fresh = false; s.st[j].parry++; s.stop = 8; s.events.push({ type: 'parry', ...at, who: j, to: i }); wanken(s, i, j, 16); return false; }
+  dmg = Math.round(dmg * bossOf(s).dmg * (1 + .08 * a.wut) * zaeh(d));
+  if (perfect(d)) { d.energy = Math.min(MAX_ENERGY, d.energy + 25); d.guard = Math.min(100, d.guard + 25); d.safe = 12; d.fresh = false; s.st[j].parry++; laden(d, FORM.sharp); s.stop = 8; s.events.push({ type: 'parry', ...at, who: j, to: i }); wanken(s, i, j, 16); return false; }
   if ((d.state === 'block' || d.state === 'bstun') && d.y <= 0) { // Block hält das Schlimmste ab, kostet aber fast die halbe Deckung
     d.guard = Math.max(0, d.guard - 45); d.guardT = 0; const out = d.guard <= 0; d.hp = Math.max(1, d.hp - Math.round(dmg * .3)); s.st[j].took += Math.round(dmg * .3); d.stun = 22; d.vx = ux * .1; d.vz = uz * .1; d.buf = null; if (out) d.safe = 40; set(d, out ? 'broken' : 'bstun'); s.events.push({ type: out ? 'break' : 'block', ...at }); return true;
   }
@@ -110,7 +111,7 @@ function treffe(s, i, j, dmg, ux, uz) {
 // at = Ereignis mit Trefferpunkt, force = Vielfaches des Schadens (Aura, Wut, Werte), m = Schlag oder Geschoss
 export function bossHurt(s, i, j, m, at, force, el = null) {
   const a = s.f[i], d = s.f[j], c = s.combo[i], lv = m.cine ? Math.max(1, a.level) : 0, open = d.state === 'broken'; if (c.t > BOSS.hold) c.hits = c.dmg = 0;
-  const dmg = Math.round((lv ? LEVEL_DMG[lv] : m.dmg) * force * (el ? effectMult(el, d.el) : 1) * Math.max(.7, 1 - .03 * c.hits) * (open ? BOSS.crit : 1)); c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0;
+  const dmg = Math.round((lv ? LEVEL_DMG[lv] : m.dmg) * force * (el ? effectMult(el, d.el) : 1) * Math.max(.7, 1 - .03 * c.hits) * (open ? BOSS.crit : 1)); c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0; laden(a, FORM.hit); if (el) elementar(s, i, j);
   d.hp = Math.max(0, d.hp - dmg); d.by = i; s.st[i].dmg += dmg; s.st[j].took += dmg; s.st[i].hits++; s.st[i].best = Math.max(s.st[i].best, c.hits); if (lv) { s.st[i].special++; if (m.art) a.power = 0; } if (m.kind === 'ki') s.st[i].ki++; a.safe = Math.min(a.safe, LOCK.own);
   if (!lv && !m.cost && !m.speed) a.energy = Math.min(MAX_ENERGY, a.energy + (6 + 2 * Math.min(c.hits, 5)) * (a.power > 0 ? 1.4 : 1) * a.mEnergy); s.stop = Math.max(s.stop, lv ? 8 : m.stop >= 10 ? 4 : 2);
   const ko = d.hp <= 0; s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko, eff: el ? effect(el, d.el) : 0, crit: open }); if (lv) s.events.push({ type: 'slam', who: i, to: j, mate: -1, x: at.x, z: at.z, id: a.el, level: lv, art: m.art || null });

@@ -232,6 +232,8 @@ export class View {
       this.fx.glow(f.x, 1, f.z, 4, el.light, .4); this.fx.ring(f.x, f.z, el.light, .3, 8, .5); this.fx.ring(f.x, f.z, el.color, .2, 5, .7); this.shake = Math.max(this.shake, .07); this.zoom = 1;
       for (let k = 0; k < 14; k++) this.power(e.who, f, 1.6);
     }
+    else if (e.type === 'lenk') { this.fx.ring(f.x, f.z, el.light, .3, 4, .35); this.fx.glow(f.x + f.fx * .4, 1.2, f.z + f.fz * .4, 1.3, el.color, .2); }
+    else if (e.type === 'klau') { const o = s.f[e.to]; for (let k = 0; k < 6; k++) this.fx.spawn('puff', { x: o.x, y: 1 + Math.random() * .5, z: o.z, vx: (f.x - o.x) * 3, vz: (f.z - o.z) * 3, vy: .3, size: .1, grow: -.1, life: .33, color: el.color, order: 5 }); }
     else if (e.type === 'break') { this.fx.guardBreak(e); this.views[to].hitFlash(8); this.shake = Math.max(this.shake, .09); this.zoom = 1; }
     else if (e.type === 'jump2') { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; this.fx.spawn('puff', { x: f.x + Math.cos(a) * .15, y: f.y + .05, z: f.z + Math.sin(a) * .15, vx: Math.cos(a) * 2.2, vz: Math.sin(a) * 2.2, vy: -.6, size: .16, grow: .3, life: .28, color: el.light, depth: true, order: 4 }); } }
     else if (e.type === 'fence') { this.arena.rattle(e.x, e.z, this.blow[e.who] || 8); this.shake = Math.max(this.shake, .05); }
@@ -312,7 +314,7 @@ export class View {
     this.cine = on ? Math.min(1, this.cine + dt * 5) : Math.max(0, this.cine - dt * 2);
     this.dim.visible = this.cine > 0; this.lamp.intensity *= Math.exp(-dt * 6);
     this.auraT -= dt;
-    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { const busy = !this.menu && !!sceneOf(s, i); if (f.power > 0 && !busy) { this.power(i, f); this.power(i, f); } const lv = levelOf(f); if (lv && !busy && f.state !== 'ko') { this.aura(i, f, .7 + lv * .35); if (lv === 3) this.aura(i, f, 1.9); } }); }
+    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { const busy = !this.menu && !!sceneOf(s, i); if (f.power > 0 && !busy) { const k = (f.form > 0 ? 1.35 : 1) * (1 + Math.min(25, FIGHTERS[f.id]?.level || 0) * .012); this.power(i, f, k); this.power(i, f, k); if (f.form > 0) this.power(i, f, k); } const lv = levelOf(f); if (lv && !busy && f.state !== 'ko') { this.aura(i, f, .7 + lv * .35); if (lv === 3) this.aura(i, f, 1.9); } }); }
     let gone = false; for (const w of L.keys()) if (!all.some(q => q.who === w)) { L.delete(w); gone = true; } if (gone) this.fx.hole.visible = this.fx.orb.visible = this.fx.boulder.visible = false;
     if (!all.length) { if (this.wasOn) { this.wasOn = false; this.views.forEach(v => v.show(true)); } return; }
     this.wasOn = true; this.fxT += dt; if (s.cine && s.stop > 0) this.fxT = 0; let n = 0; while (this.fxT > 0 && n < 3) { this.fxT -= 1 / 60; n++; }
@@ -439,14 +441,14 @@ export class View {
     s.f.forEach((f, i) => {
       const scene = sceneOf(s, i);
       this.views[i].aim = this.menu || Q || f.big || s.f[f.tg]?.big || s.f[f.tg]?.bag || s.f[f.tg]?.shell ? null : this.views[f.tg ?? 1 - i] || null;
-      if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
+      this.views[i].rang = FIGHTERS[f.id]?.level || 0; if (s.arms === 1) this.views[i].prepare(DROPS).catch(() => {}); if (this.views[i].kit) this.views[i].arm(f.weapon); // auch nach einem Regelwechsel ablegen
       const held = Math.max(s.stop, halt(i)), hurt = held > 0 && ['hit', 'airhit', 'bstun', 'cineD', 'kontD'].includes(f.state);
       if (!this.menu || this.menu.pose) this.views[i].hurt(Math.max(0, 1 - f.hp / f.maxHp), s.match || !!s.r); else this.views[i].wear = 0;
       const won = (s.r ? s.winner === i : s.match && s.winner === teamOf(i)) && (s.phase === 'done' || s.phase === 'over' && s.pt > 60) && f.state === 'idle', T = this.winT ||= [0, 0, 0, 0]; T[i] = won ? T[i] + animDt * 60 : 0;
       const Kq = !this.menu && (f.state === 'kontA' || f.state === 'kontD') && konterOf(s, i), Kp = Kq && konterPose(Kq, f, halt(i) ? 0 : alpha, prev[i]); if (Kq && f.state === 'kontA' && Kq.p === 'slip') { const p = pos[i], c = ELEMENTS[f.el]; this.fx.glow(p.x, p.y + .9, p.z, 1.1, c.color, .07, 2); this.fx.fog(p.x, p.y + .3 + Math.random() * 1.1, p.z, .36, c.light, { life: .26, alpha: .4 }); }
       this.views[i].update(this.menu && this.menu.mode !== 'title' ? { ...f, state: this.menu.pose ? 'win' : 'hero', sf: this.time * 60 } : won ? { ...f, state: 'win', sf: T[i] } : ent && E.who === i ? { ...f, ...ent } : gag(i) || Kp || f, pos[i], Kp || s.stop > 0 || still(i) || Q && (i !== Q.to || gt < GAG.shot || Q.miss) ? 0 : alpha, this.time + i, animDt, hurt ? (Math.floor(this.time * 45) % 2 ? 1 : -1) * Math.min(.05, .012 + held * .0032) : 0, this.yaw, scene ? scene.id : f.el, scene?.level, scene?.art);
       if (f.safe > 0 && !this.menu && !scene && f.safe % 12 > 5) this.views[i].flash = Math.max(this.views[i].flash, .38); // geschützt: blinkt hell
-      const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show);
+      const show = this.menu?.aura && !this.menu.pose; this.views[i].aura((f.power > 0 || f.rage > 0) && f.hp > 0 && !this.menu || show, f.power > 0 ? f.power : f.rage || 999, this.time, f.power <= 0 && !show, f.form > 0);
       if (f.state === 'attack' && !this.menu && !s.cine && f.sf < MOVES[f.move].start) this.warn(i, f);
       if (f.state === 'broken') this.fx.dizzy(this.views[i].nodes.hd.localToWorld(this.v.set(0, .06, 0)), this.time);
       if (f.state === 'attack' && MOVES[f.move].fx && f.sf < MOVES[f.move].start + 8) { const p = this.views[i].limbPosition('handR', this.v), el = ELEMENTS[f.el]; this.fx.glow(p.x, p.y, p.z, f.sf > 12 ? .8 : .5, el.color); this.aura(i, f, 1.8); }
@@ -461,6 +463,7 @@ export class View {
     if (puff) s.f.forEach((f, i) => { if (f.flying && f.y > .1 && !this.menu) for (const n of ['al', 'ar']) { const p = this.views[i].nodes[n].getWorldPosition(this.v); flyFx(this.fx, f.el, ELEMENTS[f.el], p.x, p.y - .06, p.z, i + n); } });
     if (puff && !this.menu) s.f.forEach((f, i) => { const el = ELEMENTS[f.el]; if (f.state === 'attack' && f.move === 'rush' && f.sf > 3 && f.sf < MOVES.rush.start + MOVES.rush.active + 3) rushFx(this.fx, f.el, el, pos[i].x, pos[i].y, pos[i].z, f.fx, f.fz, i); if (f.state === 'attack' && f.move === 'quake' && f.sf < MOVES.quake.start || f.state === 'shoot' && f.shot === 'blast' && f.sf > 6 && f.sf < SHOTS.blast.at) { const p = this.views[i].limbPosition('handR', this.v); this.fx.en.ball('ladung' + i, f.el, p.x, p.y, p.z, .1 + Math.max(0, f.sf) * .009); this.fx.glow(p.x, p.y, p.z, .7 + Math.max(0, f.sf) * .04, el.color, .05, 2); } });
     if (puff) for (const q of s.duel ? [s.duel] : s.duels) this.beams(s, q);
+    if (puff) s.f.forEach((f, i) => { if (f.brand > 0 && f.hp > 0 && !this.menu && Math.random() < .6) { const p = this.views[i].root.position, a = Math.random() * 6.3; this.fx.spawn('fire', { x: p.x + Math.cos(a) * .2, y: f.y + .3 + Math.random() * 1.1, z: p.z + Math.sin(a) * .2, vy: 1.1, size: .2, grow: -.3, life: .3, aspect: .7, depth: true, order: 3 }); } });
     if (puff) s.f.forEach((f, i) => { if (f.rage > 0 && f.hp > 0 && !this.menu) { const p = this.views[i].root.position, a = Math.random() * 6.3; this.fx.spawn('fire', { x: p.x + Math.cos(a) * .3, y: f.y + .1 + Math.random() * 1.2, z: p.z + Math.sin(a) * .3, vy: 1.6, size: .3, grow: -.4, life: .32, aspect: .7, depth: true, order: 3, color: '#ff6a5a' }); } });
     if (puff) s.f.forEach((f, i) => { if (f.power > 0 && f.hp > 0 && !this.menu) { const V = this.views[i], q = n => V.limbPosition(n, this.v).clone(); auraFx(this.fx, f.el, ELEMENTS[f.el], 'pa' + i, [q('handL'), q('handR')], this.blade(i, f.weapon), f.state === 'attack' && f.sf > 3 && f.sf < 22, f.state === 'attack' && f.surge > 0 && f.sf < MOVES[f.move].start + 8); } });
     if (!this.menu && !mine && s.stop <= 0 && (this.skidT += animDt) > .05) { this.skidT = 0; for (const f of s.f) if (['hit', 'bstun'].includes(f.state) && f.y <= 0 && Math.hypot(f.vx, f.vz) > .022) this.fx.skid(f.x, f.z, f.vx, f.vz); }

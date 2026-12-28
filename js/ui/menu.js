@@ -13,14 +13,15 @@ import { wallet, daily, store, removeSlot, points, toCode, fromCode, apply } fro
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
 import { LESSONS, DRILLS, keyChips } from './coach.js';
-import { panel, mini, versus, explain } from './staerke.js';
+import { panel, mini, versus } from './staerke.js';
+import { STILE, AUFGABE, SCHWUR, stilOf, typName, cleanSchwur } from '../data/rollen.js';
 import { powerOf, compare, edges } from '../data/power.js';
 const ARTS = Object.fromEntries(OPTIONS.art), $ = id => document.getElementById(id);
 const DEFAULT = { p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' }, level: 'medium', mode: 'match', arena: 'platz', items: true, rules: cleanRules(null) };
 const list = ids => ids.map(k => ELEMENTS[k].name).join(' und ');
 const PRESETS = { Blitz: { need: 1, time: 30, hp: 50 }, Normal: { need: 2, time: 60, hp: 100 }, Marathon: { need: 3, time: 99, hp: 200 } };
 export const rulesText = r => `${r.need === 1 ? '1 Sieg' : r.need + ' Siege'}, ${r.time ? r.time + ' s' : 'ohne Uhr'}, ${r.hp} % Leben`;
-export const ARMS = [[0, 'Nur Fäuste', 'Beide kämpfen mit ihrem Kampfstil.', '👊'], [1, 'Waffen in der Arena', 'Ihr startet mit Fäusten. Ab und zu fällt eine Waffe in die Arena, sie macht mehr Schaden und zerbricht irgendwann.', '🎁'], [2, 'Eigene Waffe', 'Jeder startet mit der Waffe aus dem Editor und behält sie.', '⚔️']];
+export const ARMS = [[0, 'Nur Fäuste', 'Beide kämpfen mit ihrer Kampfkunst.', '👊'], [1, 'Waffen in der Arena', 'Ihr startet mit Fäusten. Ab und zu fällt eine Waffe in die Arena, sie macht mehr Schaden und zerbricht irgendwann.', '🎁'], [2, 'Eigene Waffe', 'Jeder startet mit der Waffe aus dem Editor und behält sie.', '⚔️']];
 const PRESET_ICON = { Blitz: '⚡', Normal: '⏱️', Marathon: '🏃' };
 export const FACE = { still: '🧍', weak: '🙂', medium: '😐', strong: '😠', boss: '😈' }; // Gesicht je Stärke
 // Arenen als Bilder zum Antippen. Liefert eine Funktion, die die gewählte markiert
@@ -33,7 +34,7 @@ const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
-  return { p1: who(o.p1, DEFAULT.p1), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -50,17 +51,17 @@ export class Menu {
       this.marks.push(() => list.forEach(([k, b]) => b.setAttribute('aria-pressed', k === get())));
     };
     for (const p of ['p1', 'p2']) {
-      chips($(p + 'el'), Object.entries(ELEMENTS).map(([k, e]) => [k, e.name, e.color, e.icon]), () => this.s[p].el, v => { this.s[p].el = v; });
+      chips($(p + 'el'), Object.entries(ELEMENTS).map(([k, e]) => [k, e.name, e.color, e.icon]), () => this.s[p].el, v => { this.s[p].el = v; }); if (p === 'p1') { const stil = () => stilOf(this.s.p1.stil, FIGHTERS[this.s.p1.id].look.weapon); chips($('p1stil'), Object.entries(STILE).map(([k, q]) => [k, q.name, '', { nah: '👊', schwert: '⚔️', magie: '✨', fern: '🏹' }[k]]), stil, v => { this.s.p1.stil = v; }); this.marks.push(() => { const f = FIGHTERS[this.s.p1.id], n = f.stats ? points(f) : 0; $('p1info').replaceChildren(Object.assign(document.createElement('b'), { textContent: typName(this.s.p1.el, stil()) + (n ? ` · ${n} ${n === 1 ? 'Punkt' : 'Punkte'} frei` : '') }), ` ${AUFGABE[this.s.p1.el][1]} ${STILE[stil()].info}`); }); }
       this.marks.push(() => { $(p + 'move').textContent = ELEMENTS[this.s[p].el].moves.map((m, i) => `${i + 1} ${m}`).join(' · '); });
     }
     chips($('level'), Object.entries(LEVELS).filter(([k]) => k !== 'still').map(([k, l]) => [k, l.name, '', FACE[k]]), () => this.s.level, v => { this.s.level = v; });
     const place = placeCards($('arenas'), v => { this.s.arena = v; this.mark(); this.changed(); }); this.marks.push(() => place(this.s.arena)); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
-      $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules); this.markPresets(this.s.rules);
+      $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules) + (this.s.schwur ? `, Schwur: ${SCHWUR[this.s.schwur].name}` : ''); this.markPresets(this.s.rules);
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('own').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '. ' + edges(f, foe) }));
-      $('p1info').textContent = ARTS[f.look.art] + (own ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : `, ${TYPES[id]}. ${id === 'rito' ? 'Jeder Treffer macht Rito stärker.' : 'Eigene Kämpfer steigen im Level auf.'}`);
       $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
+    chips($('rschwurs'), Object.entries(SCHWUR).map(([k, q]) => [k, q.name]), () => this.s.schwur, v => { this.s.schwur = v; $('rhint').textContent = SCHWUR[v].info; });
     $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'place');
     const setR = o => { const r = cleanRules({ ...this.rule(), ...o }); if (this.ruleSet) this.ruleSet(r); else { this.s.rules = r; this.mark(); this.changed(); } this.drawRules(r); };
     for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.i = PRESET_ICON[n]; b.dataset.preset = n; b.onclick = () => { this.ruleGet = this.ruleSet = null; setR(p); }; $('rpreset').append(b); }
@@ -104,9 +105,9 @@ export class Menu {
   }
   // Regeln: für den eigenen Kampf (host = null) oder für den Online-Raum
   rule() { return this.ruleGet ? this.ruleGet() : this.s.rules; }
-  rules(host, back) { this.ruleGet = host?.get; this.ruleSet = host?.set; this.ruleBack = back; $('ritems').hidden = !!host; $('rarms').hidden = !host; this.drawRules(); this.show('rules'); }
+  rules(host, back) { this.ruleGet = host?.get; this.ruleSet = host?.set; this.ruleBack = back; $('ritems').hidden = $('rschwur').hidden = !!host; $('rarms').hidden = !host; this.drawRules(); this.show('rules'); }
   markPresets(r) { $('rpreset').querySelectorAll('button').forEach(b => { const p = PRESETS[b.dataset.preset]; b.setAttribute('aria-pressed', p.need === r.need && p.time === r.time && p.hp === r.hp); }); }
-  drawRules(r = this.rule()) { for (const [k, id] of [['need', 'rneed'], ['time', 'rtime'], ['hp', 'rhp'], ['arms', 'rarmsel']]) $(id).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === r[k]); }); $('rhint').textContent = 'Leben gilt für beide Kämpfer gleich.'; }
+  drawRules(r = this.rule()) { for (const [k, id] of [['need', 'rneed'], ['time', 'rtime'], ['hp', 'rhp'], ['arms', 'rarmsel']]) $(id).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === r[k]); }); $('rhint').textContent = this.ruleGet || !this.s.schwur ? 'Leben gilt für beide Kämpfer gleich.' : SCHWUR[this.s.schwur].info; }
   // Freies Training: jede Kachel schaltet beim Antippen weiter, gespeichert wird sofort
   setupGym() {
     const G = () => this.s.gym, next = (L, v) => L[(L.indexOf(v) + 1) % L.length], set = this.setGym = o => { this.s.gym = cleanGym({ ...G(), ...o }); this.keep(); this.drawGym(); }, N = [0, 1, 2, 3], one = [1, 2, 3], boss = () => this.on.gym.boss(), on = (id, go) => { $(id).onclick = go; };
@@ -170,7 +171,7 @@ export class Menu {
   }
   show(screen) {
     if (screen === 'title') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
-    if (screen === 'kraft') { const f = FIGHTERS[this.s.p1.id]; $('ktitle').textContent = `Wie stark ist ${f.name}?`; $('kbody').replaceChildren(...explain(f)); $('kedit').hidden = !f.stats; } if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'gwahl') this.drawPick(); if (screen === 'training') this.fein = false; if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
+    if (screen === 'kraft') this.on.baum(); if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'gwahl') this.drawPick(); if (screen === 'training') this.fein = false; if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); if (screen === 'kraft') $('m-kraft').scrollTop = 0; this.on.show(screen);
   }
 }

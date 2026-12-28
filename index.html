@@ -108,9 +108,9 @@
 <canvas id="scene" aria-label="Kampfarena"></canvas>
 
 <div id="hud">
-  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div><div class="mini" id="mini0"><span id="mn0"></span><u><i id="mh0"></i></u><b id="ml0"></b></div></div>
+  <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div><s class="form"><i id="fo0"></i></s></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div><div class="mini" id="mini0"><span id="mn0"></span><u><i id="mh0"></i></u><b id="ml0"></b></div></div>
   <div class="mid"><button id="reset" type="button">Reset</button><b id="clock">60</b><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
-  <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div><div class="mini" id="mini1"><span id="mn1"></span><u><i id="mh1"></i></u><b id="ml1"></b></div></div>
+  <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div><s class="form"><i id="fo1"></i></s></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div><div class="mini" id="mini1"><span id="mn1"></span><u><i id="mh1"></i></u><b id="ml1"></b></div></div>
   <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
   <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
   <div id="eff"></div>
@@ -265,15 +265,17 @@
     <div class="head"><h2><i class="step">1</i>Dein Kämpfer</h2><div class="own" id="own"><button type="button" id="edit" data-i="✏️">Anpassen</button><button type="button" id="fdel" data-i="🗑️" aria-label="Kämpfer löschen"></button></div></div>
     <div class="cards" id="p1fig"></div>
     <button type="button" class="kk" id="p1kk" aria-describedby="kmore"></button>
-    <div class="info"><p class="hint" id="p1info"></p><button type="button" id="kmore">Kampfkraft erklärt</button></div>
-    <h3>Element <small id="p1move"></small></h3>
+    <div class="info"><p class="hint" id="p1info"></p><button type="button" id="kmore" data-i="🌳">Fähigkeiten</button></div>
+    <h3>Element <small id="p1move" hidden></small><small id="p1beat"></small></h3>
     <div class="chips" id="p1el"></div>
-    <p class="hint" id="p1beat"></p>
+    <h3>Stil</h3>
+    <div class="chips" id="p1stil"></div>
     <div class="nav"><button type="button" data-back="title">Zurück</button><button type="button" id="quick" data-i="⚡">Sofort kämpfen</button><button class="big" type="button" id="fnext">Weiter</button></div>
   </section>
 
   <section class="screen pick" id="m-kraft" hidden>
     <div class="head"><h2 id="ktitle"></h2></div>
+    <div class="chips seg" id="ktabs"></div>
     <div id="kbody"></div>
     <div class="nav"><button type="button" data-go="fighter">Zurück</button><button class="big" type="button" id="kedit">Punkte und Werte</button></div>
   </section>
@@ -330,6 +332,7 @@
     <div id="rxp"><p><b id="rlvl"></b><span id="rgot"></span></p><div class="xp"><i id="rbar"></i></div><p class="hint" id="rnote"></p></div>
     <div id="rup" hidden><b id="ruptitle"></b><div class="ups" id="rups"></div></div>
     <p class="hint" id="rgain"></p>
+    <div id="rhand" class="rede" hidden><span></span><button type="button" data-i="🤲">Hand reichen</button></div>
     <div id="rmore" hidden><table><thead><tr id="rhead"></tr></thead><tbody id="rstats"></tbody></table><div class="chips"><button type="button" id="rko" data-i="🎬">K.o. ansehen</button><button type="button" id="rclip" data-i="🎥">Clip aufnehmen</button></div></div>
     <div class="nav"><button type="button" id="rmenu" data-i="🏠">Hauptmenü</button><button type="button" id="rdetails" data-i="📊">Mehr</button><button class="big" type="button" id="rnext"></button></div>
   </section>
@@ -388,6 +391,7 @@
       <div class="op"><span data-i="⏱️">Zeit je Runde</span><div class="chips" id="rtime"></div></div>
       <div class="op"><span data-i="❤️">Leben</span><div class="chips" id="rhp"></div></div>
       <div class="op" id="ritems"><span data-i="🥤">Dosen</span><div class="chips"><button type="button" id="items" data-i="🥤"></button></div></div>
+      <div class="op" id="rschwur"><span data-i="🤝">Schwur</span><div class="chips" id="rschwurs"></div></div>
       <div class="op" id="rarms"><span data-i="⚔️">Waffen</span><div class="chips" id="rarmsel"></div></div>
     </div>
     <p class="hint" id="rhint"></p>

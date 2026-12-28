@@ -77,10 +77,11 @@ test('Zufallseingaben: gleiches Ergebnis, nichts bleibt hängen', () => {
   }
 });
 
+const near = (a, b, t) => assert.ok(Math.abs(a - b) <= 4, `${t}: ${a} statt ${b}`); // Erde steckt weniger ein, gerundet wird je Treffer
 test('Jede Element-Szene läuft sauber durch', () => {
   for (const el of Object.keys(CINES)) {
     const s = fresh(1.4); s.f[0].el = s.f[1].el = el; s.f[0].energy = 200; const ev = run(s, 260, [[2, IN.SPECIAL]]);
-    assert.equal(s.combo[0].dmg, 330, el); assert.equal(s.cine, null); for (const f of s.f) { assert.equal(f.y, 0); assert.ok(Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z); }
+    near(s.combo[0].dmg, 330 * zaeh(s.f[1]), el); assert.equal(s.cine, null); for (const f of s.f) { assert.equal(f.y, 0); assert.ok(Math.abs(f.x) <= FIELD.x && Math.abs(f.z) <= FIELD.z); }
   }
 });
 test('Laufen in alle Richtungen, Umkreisen und Ausweichen', () => {
@@ -112,7 +113,7 @@ test('Item: Aura macht stärker und schneller, danach ist alles wieder normal', 
   const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'bobo', el: 'fire' }, items: true, seed: 5 }); let spawned = 0;
   for (let t = 0; t < 600 && !s.item; t++) { step(s, 0, 0); } assert.ok(s.item); assert.ok(Math.abs(s.item.x) <= FIELD.x && Math.abs(s.item.z) <= FIELD.z);
   s.f[0].x = s.item.x; s.f[0].z = s.item.z; step(s, 0, 0); assert.ok(s.f[0].power > 400); assert.equal(s.item, null);
-  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 29);
+  Object.assign(s.f[0], { x: -.4, z: 0 }); Object.assign(s.f[1], { x: .4, z: 0 }); run(s, 14, [[2, IN.PUNCH]]); assert.equal(s.combo[0].last, 30);
   const way = p => { const q = fresh(6); q.f[0].power = p; const x = q.f[0].x; run(q, 30, [[0, RIGHT, 30]]); return q.f[0].x - x; }; assert.ok(way(400) > way(0) * 1.2);
   run(s, 520); assert.equal(s.f[0].power, 0);
 });
@@ -120,7 +121,7 @@ test('Alle Angriffe laufen auch mit Aura sauber', () => { for (const [k, sc] of 
 
 test('Drei Stufen: höhere Stufe macht mehr Schaden und verbraucht alle vollen Stufen', () => {
   for (const [energy, dmg, left] of [[100, 180, 0], [170, 180, 70], [230, 330, 30], [300, 520, 0]]) for (const el of Object.keys(CINES)) {
-    const s = fresh(1.4); s.f[0].el = s.f[1].el = el; s.f[0].energy = energy; const ev = run(s, 330, [[2, IN.SPECIAL]]); assert.equal(s.combo[0].dmg, dmg, el + energy); assert.equal(s.f[0].energy, left); assert.equal(s.cine, null); assert.equal(ev.filter(e => e.type === 'slam').length, 1);
+    const s = fresh(1.4); s.f[0].el = s.f[1].el = el; s.f[0].energy = energy; const ev = run(s, 330, [[2, IN.SPECIAL]]); near(s.combo[0].dmg, dmg * zaeh(s.f[1]), el + energy); assert.ok(s.f[0].energy >= left && s.f[0].energy <= left + (el === 'dark' ? ROLLE.dark.take : 0), el); assert.equal(s.cine, null); assert.equal(ev.filter(e => e.type === 'slam').length, 1);
   }
 });
 
@@ -164,10 +165,10 @@ test('Fliegen: kurz antippen landet, Ausweichen bleibt Ausweichen', () => {
 });
 
 test('Level: Werte wirken und bleiben im Rahmen', () => {
-  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1300); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 29); assert.ok(a.f[0].energy > 50 + 10 && a.f[0].energy < 50 + 100);
+  const mk = stats => createState({ p1: { id: 'p1', el: 'fire', stats }, p2: { id: 'riko', el: 'fire' } }); const a = mk({ kraft: 10, leben: 10, tempo: 10, energie: 10 }); assert.equal(a.f[0].hp, 1300); a.f[0].x = -.45; a.f[1].x = .45; run(a, 20, [[2, IN.PUNCH]]); assert.equal(a.combo[0].last, 30); assert.ok(a.f[0].energy > 50 + 10 && a.f[0].energy < 50 + 100);
 });
 test('Profil: Sicherungslink hin und zurück, Unsinn wird abgewiesen', () => {
-  FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3 }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
+  FIGHTERS.p1 = { name: 'ÖZI 7', look: cleanLook({ sex: 'f', style: 'lang' }), level: 4, xp: 30, stats: { kraft: 2, leben: 1, tempo: 0, energie: 0 }, wins: 3, weg: cleanWeg({ tech: ['griff'], ueb: { dodge: 4 }, ziel: 'auge' }) }; FIGHTERS.p2 = FIGHTERS.p3 = null; const code = P.toCode(), back = P.fromCode('https://x.de/#profil=' + code); assert.deepEqual(back[0], FIGHTERS.p1); assert.equal(back[1], null);
   assert.equal(P.fromCode('quatschquatschquatschquatsch'), null); assert.equal(P.fromCode(''), null);
   const cheat = P.fromCode(btoa(JSON.stringify([{ name: '<b>x</b>', level: 999, stats: { kraft: 99, leben: 99 }, look: { skin: 'red;}', outfit: 'nix' } }])).replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')); assert.equal(cheat[0].stats.kraft, 10); assert.ok(cheat[0].level <= 25 && !cheat[0].name.includes('<') && cheat[0].look.outfit === 'kampfanzug');
   assert.equal(P.gainXp(FIGHTERS.p1, 1000), 3);
@@ -338,7 +339,7 @@ test('Team: gemeinsame Kombo zählt weiter, gibt beiden Energie und endet nach h
 const joint = (e0, e2, press = true) => { const s = spots(live4(), [-.7, 0], [.7, 0], [-2, 2.5], [8, 6]); s.f[0].energy = e0; s.f[2].energy = e2; s.f[1].hp = s.f[1].maxHp = 3000; const ev = play(s, 330, t => [t > 1 && t < 5 ? IN.SPECIAL : 0, 0, press && s.cines[0]?.wait < 20 && t % 9 < 3 ? IN.SPECIAL : 0]); return [s, ev, 3000 - s.f[1].hp]; };
 test('Teamangriff: Partner steigt ein, beide zahlen Energie, zusammen mehr Schaden als einzeln', () => {
   const [s, ev, both] = joint(100, 100), T = ev.find(e => e.type === 'team'); assert.ok(T); assert.deepEqual([T.who, T.mate, T.to, T.id, T.id2], [0, 2, 1, 'fire', 'water']); assert.deepEqual([s.cine, s.cines], [null, []]); assert.ok(s.f[0].energy < 40 && s.f[2].energy < 40); assert.deepEqual([s.f[0].y, s.f[2].y, s.f[2].state], [0, 0, 'idle']);
-  const [q, ev2, alone] = joint(100, 100, false); assert.ok(!ev2.some(e => e.type === 'team')); assert.ok(q.f[2].energy >= 100); assert.equal(alone, 180); assert.ok(both > 2 * alone, `${both} ${alone}`); assert.ok(both <= 1000);
+  const [q, ev2, alone] = joint(100, 100, false); assert.ok(!ev2.some(e => e.type === 'team')); assert.ok(q.f[2].energy >= 100); assert.ok(alone >= 180 && alone <= 220, 'Nachbrennen: ' + alone); assert.ok(both > 2 * alone, `${both} ${alone}`); assert.ok(both <= 1000);
   assert.ok(!joint(100, 50)[1].some(e => e.type === 'offer')); const max = joint(300, 300)[2]; assert.ok(max > both && max <= 920, 'höchstens ' + max);
 });
 test('Teamangriff: jedes Paar läuft sauber durch und hat einen eigenen Namen', () => {
@@ -447,15 +448,13 @@ test('Taler, Teile und Geschenke überstehen den Sicherungslink', () => {
   const old = FIGHTERS.p1, look = cleanLook({ spark: 'gold' }); FIGHTERS.p1 = { name: 'A', look, level: 3, xp: 0, stats: { kraft: 0, leben: 0, tempo: 0, energie: 0 }, wins: 0 }; P.wallet.coins = 77; P.wallet.gifts = 2; P.wallet.owned = ['spark:gold'];
   const s = P.fromCode(P.toCode()); FIGHTERS.p1 = old; assert.equal(s.wallet.coins, 77); assert.equal(s.wallet.gifts, 2); assert.deepEqual(s.wallet.owned, ['spark:gold']); assert.equal(s[0].look.spark, 'gold'); P.wallet.owned = []; P.wallet.gifts = 0;
 });
-test('Kampfkraft: passt zu den echten Werten im Kampf, Kronen steigen mit', () => {
-  const zero = { stats: { kraft: 0, leben: 0, tempo: 0, energie: 0 } }; assert.equal(K.powerOf(zero), 100); assert.equal(K.powerOf(FIGHTERS.riko), 100); assert.equal(K.powerOf(null), 100); assert.equal(K.crownsOf(100), 1);
+test('Kampfkraft: passt zu den echten Werten im Kampf', () => {
+  const zero = { stats: { kraft: 0, leben: 0, tempo: 0, energie: 0 } }; assert.equal(K.powerOf(zero), 100); assert.equal(K.powerOf(FIGHTERS.riko), 100); assert.equal(K.powerOf(null), 100);
   const FIELD_OF = { kraft: 'mDmg', leben: 'maxHp', tempo: 'mSpeed', energie: 'mEnergy' };
   for (const k in P.STATS) {
     const one = n => createState({ p1: { id: 'riko', el: 'fire', stats: { ...zero.stats, [k]: n } }, p2: { id: 'amal', el: 'fire' } }).f[0][FIELD_OF[k]];
     assert.ok(Math.abs(one(10) / one(0) - 1 - K.GAIN[k] / 10) < 1e-9, k); assert.ok(P.STATS[k][1].includes(String(K.GAIN[k]).replace('.', ',') + ' %'), k); assert.equal(K.powerOf({ stats: { ...zero.stats, [k]: 1 } }), 100 + K.RATING[k]);
   }
-  assert.equal(K.crownsOf(119), 1); assert.equal(K.crownsOf(120), 2); assert.equal(K.crownsOf(180), 5); assert.equal(K.crownsOf(999), 5); assert.deepEqual(K.nextCrown(110), { left: 10, part: .5 }); assert.equal(K.nextCrown(180), null);
-  assert.equal(K.crownsOf(K.powerOf({ stats: { kraft: 6, leben: 6, tempo: 6, energie: 6 } })), 5); // Level 25, gleichmäßig verteilt
 });
 // ---- Rangliste und Freunde ----
 import { verify, isKey } from '../js/net/nostr.js';
@@ -613,7 +612,7 @@ test('Aura + Waffe: Fäuste, Tritte und schnelle Schläge entladen nichts', () =
   for (const [w, sc] of [['faust', BIG], ['schwert', [[2, IN.PUNCH]]], ['schwert', [[2, IN.KICK | LEFT]]]]) assert.ok(!run(glow(w), 60, sc).some(e => e.type === 'surge'), w);
 });
 test('Aura + Waffe: alle Elemente gleich stark, höchstens fünf je Dose, auch daneben kostet es', () => {
-  const dmg = ['fire', 'water', 'earth', 'bolt', 'dark'].map(el => run(glow('schwert', el), 60, BIG).find(e => e.type === 'hit').dmg); assert.equal(new Set(dmg).size, 1, dmg.join());
+  const dmg = ['fire', 'water', 'earth', 'bolt', 'dark'].map(el => run(glow('schwert', el), 60, BIG).find(e => e.type === 'hit').dmg); dmg[2] = Math.round(dmg[2] / ROLLE.earth.hurt); assert.equal(new Set(dmg).size, 1, dmg.join());
   const s = glow('schwert'); let n = 0; for (let k = 0; k < 9; k++) { s.f[0].x = -.45; s.f[1].x = .45; s.f[1].safe = 99; n += run(s, 58, [[2, IN.PUNCH | IN.UP | DEEP]]).filter(e => e.type === 'surge').length; } assert.ok(n >= 2 && n <= 5, String(n));
 });
 test('Aura + Waffe: Block und Ausweichen helfen, niemand wird festgehalten', () => {
@@ -710,7 +709,7 @@ test('Nebenfähigkeiten: treffen, kosten Energie, geben keine zurück, ohne Ener
   for (const [id, k, gap] of SIDES) { let s = loaded(gap), ev = run(s, 90, [[2, k]]); assert.deepEqual(hits(ev), [id]); assert.equal(s.f[0].energy, 90 - SIDE_COST, id); s = loaded(gap, SIDE_COST - 1); ev = run(s, 90, [[2, k]]); assert.deepEqual(hits(ev), [], id); assert.ok(ev.some(e => e.type === 'poor' && e.who === 0)); assert.equal(s.f[0].energy, SIDE_COST - 1); }
 });
 test('Nebenfähigkeiten: für jede Waffe und jedes Element gleich stark', () => {
-  for (const [id, k, gap] of SIDES) { const D = new Set(); for (const weapon of Object.keys(ART_NAMES)) for (const el of ['fire', 'water', 'dark']) { const s = createState({ p1: { id: 'riko', el, weapon }, p2: { id: 'amal', el } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; s.f[0].energy = 90; D.add(run(s, 90, [[2, k]]).find(e => e.type === 'hit')?.dmg); } assert.equal(D.size, 1, id + [...D]); }
+  for (const [id, k, gap] of SIDES) { const D = new Set(); for (const weapon of Object.keys(ART_NAMES)) for (const el of ['fire', 'water', 'dark']) { const s = createState({ p1: { id: 'riko', el, weapon, stil: 'magie' }, p2: { id: 'amal', el } }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; s.f[0].energy = 90; D.add(run(s, 90, [[2, k]]).find(e => e.type === 'hit')?.dmg); } assert.equal(D.size, 1, id + [...D]); }
 });
 test('Nebenfähigkeiten: Block hält, Ausweichen hilft, über die Druckwelle springt man', () => {
   for (const [id, k, gap] of SIDES) { const s = loaded(gap), ev = run(s, 100, [[2, k]], [[0, IN.BLOCK, 100]]); assert.equal(s.f[1].hp, 1000, id); assert.ok(ev.some(e => e.type === 'block'), id); }
@@ -767,11 +766,9 @@ test('Talente: ab 5 und ab 10 Punkten im Kampf spürbar, Texte nennen die echten
   const wut = l => { const s = duell({ leben: l }); s.f[0].hp = 100; step(s, 0, 0); return [s.f[0].hp, s.events.find(e => e.type === 'rage')?.heal]; }; assert.deepEqual(wut(0), [100, 0]); assert.deepEqual(wut(5), [160, 60]); assert.deepEqual(wut(10), [220, 120]);
   const puste = t => { const s = duell({ tempo: t }); step(s, IN.DODGE, 0); return s.f[0].stam; }; assert.ok(puste(10) > puste(5) && puste(5) > puste(0));
 });
-test('Kampfkraft: der Weg zur nächsten Krone stimmt, wenn man ihn wirklich geht', () => {
-  assert.deepEqual(K.wayUp(eigen({ stats: werte({ kraft: 1, leben: 2 }), level: 4 })), { points: 1, levels: 1, fights: 2 }); assert.equal(K.wayUp(eigen({ level: 5 })).levels, 0);
-  const f = eigen(), w = K.wayUp(f); assert.equal(K.crownsOf(K.powerOf(f)), 1); for (let i = 0; i < w.fights; i++) P.gainXp(f, K.WIN_XP); while (P.points(f)) f.stats.leben++; assert.ok(K.crownsOf(K.powerOf(f)) >= 2); assert.equal(f.level, 1 + w.levels);
-  assert.equal(K.wayUp(FIGHTERS.riko), null); assert.ok(K.wayText(FIGHTERS.riko).includes('Feste Kämpfer')); assert.equal(K.rankOf(100), 'Anfänger'); assert.equal(K.rankOf(218), 'Legende'); assert.equal(K.rankOf(220), 'Unaufhaltsam');
-  assert.ok(K.edges(eigen({ stats: werte({ kraft: 3 }) }), { name: 'B', stats: werte({ leben: 2 }) }).startsWith('Du schlägst härter zu, B hält mehr aus'));
+test('Kronen werden zu Talern: Punkte und Talente bleiben, die Taler gibt es genau einmal', () => {
+  const alt = { s: [{ name: 'ALT', level: 12, stats: { kraft: 5, leben: 5, tempo: 1, energie: 0 }, look: {} }, null, null], w: { coins: 10 } }, pack = o => btoa(JSON.stringify(o)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''), a = P.fromCode(pack(alt)); assert.deepEqual(a[0].stats, alt.s[0].stats); assert.deepEqual(a[0].weg.tech, []);
+  assert.equal(a.wallet.coins, 10 + 2 * P.DANK); assert.equal(a.wallet.umbau, true); const b = P.fromCode(pack({ s: [a[0], null, null], w: a.wallet })); assert.equal(b.wallet.coins, a.wallet.coins);
 });
 test('Rito: jeder Schaden macht ihn stärker, immer langsamer, am Ende stärker als jeder eigene Kämpfer', async () => {
   const { statsOf, TEMPLATES } = await import('../js/data/fighters.js'), { cleanWho } = await import('../js/net/room.js'), R = TEMPLATES.rito, best = K.powerOf({ stats: werte({ kraft: 10, leben: 10, tempo: 4 }) });
@@ -784,8 +781,8 @@ test('Rito: Training zählt am Tag nur begrenzt voll, echte Kämpfe immer', () =
   const b = { hurt: 0, day: '', train: 0 }; assert.equal(feed(b, RITO.train, true, 'a'), RITO.train); assert.equal(feed(b, 1000, true, 'a'), 100); assert.equal(feed(b, 1000, false, 'a'), 1000); assert.equal(feed(b, 1000, true, 'b'), 1000);
 });
 test('Eingesteckter Schaden wird vollständig mitgezählt', () => {
-  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'rito', el: 'fire' }, items: true, seed: 3 }), n = [npcController('boss', 1), npcController('strong', 2)], sum = [0, 0]; for (let t = 0; t < 6000; t++) { step(s, n[0].read(s, 0), n[1].read(s, 1)); for (const e of s.events) if (e.type === 'hit') sum[e.to] += e.dmg; }
-  assert.deepEqual(s.st.map(q => q.took), sum); assert.ok(sum[1] > 1000);
+  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'rito', el: 'fire' }, items: true, seed: 3 }), n = [npcController('boss', 1), npcController('strong', 2)], sum = [0, 0]; for (let t = 0; t < 6000; t++) { step(s, n[0].read(s, 0), n[1].read(s, 1)); for (const e of s.events) if (e.type === 'hit') { sum[e.to] += e.dmg; } else if (e.type === 'brand') sum[e.who] += ROLLE.fire.dmg; }
+  s.st.forEach((q, i) => assert.ok(q.took <= sum[i] && q.took > sum[i] - 60, `${q.took} ${sum[i]}`)); assert.ok(sum[1] > 1000);
 });
 for (const act of ['still', 'block', 'bag', 'calm']) test(`Training (${act}): Rito wehrt sich nur, solange man ihn angreift`, () => {
   const s = createGym({ me: ich, crew: [{ id: 'rito', el: 'fire', weapon: 'box' }], act, fill: 0, hurt: false, limit: true, seed: 4 }), box = npcController('medium', 3), pilot = calmController(act === 'bag' ? box : { read: () => act === 'block' ? IN.BLOCK | IN.SOFT : 0 }, npcController('strong', 5)); let hits = 0;
@@ -873,5 +870,42 @@ test('Schaden ist logisch: je länger man ausholt, desto mehr, Waffe schlägt Fa
   for (const w of Object.keys(ART_NAMES)) { const [j, c, h] = ['jab', 'cross', 'hook'].map(k => MOVES[w + '_' + k]); assert.ok(j.dmg < c.dmg && c.dmg < h.dmg && j.start <= c.start && c.start < h.start, w); assert.ok(MOVES[w + '_apunch'].dmg <= h.dmg && MOVES[w + '_apunch'].dmg >= j.dmg, w); if (!['faust', 'box'].includes(w)) assert.ok(j.dmg > MOVES.faust_jab.dmg && h.dmg > MOVES.faust_hook.dmg, w); }
 });
 test('Alte Elemente ziehen um: Luft wird Blitz, Geist wird Dunkelheit, Unsinn wird Feuer', async () => { const { cleanWho } = await import('../js/net/room.js'); assert.deepEqual(['air', 'ghost', 'fire', 'quatsch', null, '__proto__'].map(e => elOf(e)), ['bolt', 'dark', 'fire', 'fire', 'fire', 'fire']); assert.equal(cleanWho({ el: 'ghost' }).el, 'dark'); assert.equal(cleanGym({ el: 'air' }).el, 'bolt'); assert.equal(Object.keys(ELEMENTS).length, 5); });
-import { mult, MULT_MAX } from '../js/sim/fight.js';
+import { mult, MULT_MAX, zaeh, kiCost } from '../js/sim/fight.js';
+import { ROLLE, STILE, FORM, SCHWUR, typName, stilOf } from '../js/data/rollen.js';
+import { FOLGE, TECHNIK, MEISTER, UEBUNG, stand, ueben, cleanWeg, cleanKann, zielVon, zielText, meisterVon } from '../js/data/baum.js';
+import { WEISHEITEN, GUTES, cleanGut, guteTat } from '../js/data/weisheit.js';
 import { elOf } from '../js/data/elements.js';
+
+// ---- Kämpfertypen, Verwandlung, Schwur, Fähigkeiten-Baum ----
+const duo = (a = {}, b = {}, gap = .9) => { const s = createState({ p1: { id: 'riko', el: 'water', weapon: 'faust', ...a }, p2: { id: 'amal', el: 'water', weapon: 'faust', ...b }, refill: false }); s.f[0].x = -gap / 2; s.f[1].x = gap / 2; return s; };
+test('Aufgaben: Feuer brennt nach und besiegt nie, Dunkelheit klaut Energie, Erde schützt, Wasser lenkt um, Blitz ist schneller', () => {
+  let s = duo({ el: 'fire' }, {}, 1.8); s.f[0].energy = 60; run(s, 60, [[2, IN.RUSH]]); const hp = s.f[1].hp; assert.ok(s.f[1].brand > 0); run(s, 160); assert.ok(s.f[1].hp < hp && s.f[1].hp >= hp - 60); s.f[1].hp = 5; s.f[1].brand = 120; run(s, 130); assert.equal(s.f[1].hp, 1);
+  s = duo({ el: 'dark' }, {}, 1.8); s.f[0].energy = 60; s.f[1].energy = 80; run(s, 60, [[2, IN.RUSH]]); assert.ok(s.f[1].energy < 80 && s.f[0].energy > 30);
+  const hit = el => { const q = duo({}, { el }); run(q, 20, [[2, IN.PUNCH]]); return 1000 - q.f[1].hp; }; s = duo({}, { el: 'earth' }); assert.ok(zaeh(s.f[1]) < 1); assert.ok(hit('earth') < hit('dark'));
+  const block = el => { const q = duo({}, { el }); run(q, 40, [[2, IN.KICK | IN.DOWN | LOW]], [[0, IN.BLOCK, 40]]); return q.f[1].guard; }; assert.ok(block('water') > block('dark'));
+  const way = el => { const q = duo({ el }, {}, 9); const x = q.f[0].x; run(q, 40, [[0, RIGHT, 40]]); return q.f[0].x - x; }; assert.ok(way('bolt') > way('fire'));
+});
+test('Kampfstile: zwanzig Typen mit eigenem Namen, ohne Wahl passt der Stil zur Waffe', () => {
+  const N = new Set(); for (const el of Object.keys(ELEMENTS)) for (const k in STILE) N.add(typName(el, k)); assert.equal(N.size, 20); assert.ok(![...N].includes(undefined)); assert.deepEqual(['schwert', 'bogen', 'faust', 'box'].map(w => stilOf('', w)), ['schwert', 'fern', 'nah', 'nah']); assert.equal(stilOf('constructor', 'faust'), 'nah'); assert.ok(kiCost({ stil: 'fern' }) < kiCost({ stil: 'nah' }));
+  const s = createState({ p1: { id: 'riko', el: 'fire', weapon: 'schwert', stil: 'magie' }, p2: { id: 'amal', el: 'fire' }, match: true, rules: { arms: 1 } }); assert.equal(s.f[0].stil, 'magie');
+});
+test('Verwandlung: volle Leiste, kommt von selbst, läuft ab und bleibt über die Runde gezählt', () => {
+  const s = duo(); s.f[0].voll = 99; const ev = run(s, 60, [[2, IN.PUNCH]]); assert.ok(ev.some(e => e.type === 'power' && e.form && e.who === 0)); assert.ok(s.f[0].form > 0 && s.f[0].power > 0); assert.equal(s.f[0].voll, 0); assert.equal(s.st[0].form, 1); run(s, FORM.time + 80); assert.equal(s.f[0].form, 0); assert.equal(s.f[0].power, 0); assert.doesNotThrow(() => JSON.parse(JSON.stringify(s)));
+});
+test('Schwur: gesperrte Tasten gehen nicht, halbes Leben stimmt, Unsinn zählt nicht', () => {
+  let s = duo({ schwur: 'faust' }); s.f[0].energy = 300; run(s, 90, [[2, IN.SPECIAL], [40, IN.KI]]); assert.equal(s.f[0].energy, 300); s = duo({ schwur: 'offen' }); run(s, 10, [[0, IN.BLOCK, 10]]); assert.notEqual(s.f[0].state, 'block'); assert.equal(duo({ schwur: 'leben' }).f[0].maxHp, 500); assert.equal(duo({ schwur: 'xx' }).f[0].maxHp, 1000); for (const k in SCHWUR) assert.ok(k === '' ? SCHWUR[k].beute === 1 : SCHWUR[k].beute > 1);
+});
+test('Meisterschaft: neue Folge mit jeder Waffe, vier Schläge ohne Lücke, ohne Freischaltung bleibt alles beim Alten', () => {
+  for (const w in FOLGE) for (const on of [true, false]) { const s = duo({ weapon: w, kann: on ? ['m_' + w] : [] }, {}, .95), seen = []; for (let t = 0; t < 130; t++) { step(s, t % 5 === 2 && t < 100 ? IN.PUNCH : 0, 0); for (const e of s.events) if (e.type === 'hit' && e.who === 0) seen.push([MOVES[e.move].base, e.combo]); } const want = on ? ['jab', 'cross', 'm3', 'meister'] : ['jab', 'cross', 'hook']; assert.deepEqual(seen.slice(0, want.length), want.map((m, i) => [m, i + 1]), w); }
+});
+test('Fähigkeiten-Baum: Level, Üben, Prüfung, in dieser Reihenfolge', () => {
+  const f = { level: 1, weg: cleanWeg(null) }; assert.equal(zielVon(f), 'griff'); let q = stand(f, 'auge'); assert.equal(q.bereit, false); assert.equal(q.fehlt.length, 2); f.level = 5; assert.equal(ueben(f, 'dodge', 29), ''); assert.equal(ueben(f, 'dodge'), 'auge'); assert.ok(stand(f, 'auge').bereit); assert.equal(stand(f, 'form').bereit, false); f.weg.ziel = 'auge'; assert.match(zielText(f), /bereit/); f.weg.tech.push('auge'); assert.ok(stand(f, 'auge').hat); assert.equal(zielVon(f), 'griff');
+  for (const k in TECHNIK) { const T = TECHNIK[k]; assert.ok(T.ueb[0] in UEBUNG && T.level <= P.LEVEL_MAX, k); for (const v of T.nach || []) assert.ok(TECHNIK[v]); }
+  assert.deepEqual(cleanWeg({ ueb: { dodge: 'x', parry: -4, grab: 1e9 }, tech: ['auge', 'nix'], ziel: '__proto__' }), { ueb: { dodge: 0, parry: 0, grab: 9999, kombo: 0, cine: 0, form: 0 }, tech: ['auge'], ziel: '' }); assert.deepEqual(cleanKann(['m_faust', 'x', 'auge', 'auge']), ['auge', 'm_faust']); assert.deepEqual(meisterVon({ faust: MEISTER, box: 3 }), ['m_faust']);
+});
+test('Techniken wirken: Zeitfenster und Griff', () => {
+  const dodge = kann => { let n = 0; for (let t = 0; t < 26; t++) { const s = duo({ weapon: 'schwert' }, { kann }, 1); run(s, 70, [[2, IN.PUNCH | IN.UP | LOW]], [[t, IN.DODGE]]).forEach(e => { n += e.type === 'evade' && !!e.perfect; }); } return n; }; assert.ok(dodge(['auge']) > dodge([]));
+});
+test('Gute Taten: jede bringt einen Satz, Belohnung höchstens einige Male am Tag', () => {
+  const g = cleanGut(null), L = []; for (let k = 0; k < 8; k++) L.push(guteTat(g, '2026-12-28')); assert.equal(new Set(L.map(q => q.satz)).size, 8); assert.equal(L.filter(q => q.lohn).length, GUTES.proTag); assert.ok(guteTat(g, '2026-12-29').lohn); assert.equal(new Set(WEISHEITEN).size, WEISHEITEN.length);
+});

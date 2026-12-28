@@ -13,6 +13,8 @@ import { cleanStand } from '../sim/welt.js';
 import { cleanRumble, rumbleSeats } from '../sim/rumble.js';
 import { TEMPLATES, FIXED, statsOf } from '../data/fighters.js';
 import { cleanHurt } from '../data/rito.js';
+import { stilOf } from '../data/rollen.js';
+import { cleanKann } from '../data/baum.js';
 import { MOVES } from '../data/moves.js';
 import { isBot } from './gymbots.js';
 import { cleanSalt, cleanProof } from './pistole.js';
@@ -23,7 +25,7 @@ export const MAX_PLAYERS = 8;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), v => LETTERS[v % LETTERS.length]).join('');
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: elOf(o?.el), ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts), ...(o?.welt ? { welt: cleanWelt(o.welt), wid: String(o.wid ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 4) } : {}), salt: cleanSalt(o?.salt) });
+export const cleanWho = o => ({ name: cleanName(o?.name) || 'GAST', look: cleanLook(o?.look), el: elOf(o?.el), stil: stilOf(o?.stil, cleanLook(o?.look).weapon), kann: cleanKann(o?.kann), ...(FIXED.includes(o?.typ) ? { typ: o.typ, ...(o.typ === 'rito' ? { hurt: cleanHurt(o?.hurt) } : {}), stats: { ...statsOf({ typ: TEMPLATES[o.typ].typ, hurt: o.typ === 'rito' ? cleanHurt(o?.hurt) : 0 }) } } : { stats: cleanStats(o?.stats) }), level: Math.max(1, Math.min(25, Math.floor(o?.level) || 1)), pts: cleanPoints(o?.pts), ...(o?.welt ? { welt: cleanWelt(o.welt), wid: String(o.wid ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 4) } : {}), salt: cleanSalt(o?.salt) });
 
 // Einstellungen des Raums. mode: 'duell' (1 gegen 1, ab drei Spielern Turnier), 'team' (2 gegen 2), 'street' (zusammen gegen die Bande), 'boss' (zusammen gegen einen Riesen, welcher steht in boss), 'welt' oder 'rumble' (jeder gegen jeden). bots = Stärke der Computergegner
 export const BOTS = ['weak', 'medium', 'strong', 'boss'];

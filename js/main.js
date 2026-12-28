@@ -13,16 +13,16 @@ import { Sound } from './ui/audio.js';
 import { Hud } from './ui/hud.js';
 import { Menu, loadSettings } from './ui/menu.js';
 import { FIGHTERS, FIXED, statsOf } from './data/fighters.js';
-import { load, store, gainXp, XP_FACTOR, wallet, progress, unlock, learn, need, points, hurtRito, STATS, STAT_MAX, LEVEL_MAX } from './data/profile.js';
+import { load, store, kannVon, danke, gainXp, XP_FACTOR, wallet, progress, unlock, learn, need, points, hurtRito, STATS, STAT_MAX, LEVEL_MAX } from './data/profile.js';
 import { ELEMENTS } from './data/elements.js';
-import { OPTIONS } from './data/looks.js';
+import { OPTIONS, WEAPONS } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
 import { naturTon } from './ui/naturton.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
 import { IN, SHOW, BAGS, TEMPO, createGym, shell, shove, sceneOf, teamOf, side as sideOf } from './sim/fight.js';
 import { MOVES } from './data/moves.js';
 import { GYM_STATES, placeOf, moveOf } from './net/room.js';
-import { ARCADE } from './data/extras.js';
+import { ARCADE, today } from './data/extras.js';
 import { opt, buzz } from './ui/settings.js';
 import { Replay, canRecord, record, shareFile } from './ui/replay.js';
 import { Shop } from './ui/shop.js';
@@ -34,8 +34,12 @@ import { Tips } from './ui/tips.js';
 import { Kommentar } from './ui/kommentar.js';
 import { Notfall } from './ui/notfall.js';
 import { GymBots, BOT } from './net/gymbots.js';
-import { icon } from './ui/staerke.js';
-import { RATING, powerOf, crownsOf, nextCrown, wayText, talentStage, TALENTS } from './data/power.js';
+import { icon, wirkung } from './ui/staerke.js';
+import { RATING, powerOf, talentStage, TALENTS } from './data/power.js';
+import { TECHNIK, PRUEFUNG, UEBUNG, MEISTER, FOLGE, ueben, zielText, testText, cleanKann } from './data/baum.js';
+import { SPRUCH, GUTES, guteTat } from './data/weisheit.js';
+import { SCHWUR, stilOf, typName } from './data/rollen.js';
+import { Baum } from './ui/baum.js';
 import { Session } from './net/rollback.js';
 import { Konto, extraOf, codeOf } from './net/konto.js';
 import { Social } from './ui/freunde.js';
@@ -48,11 +52,11 @@ const COINS = { weak: 8, medium: 15, strong: 25, boss: 40, online: 25 };
 async function start() {
   await Promise.all(['900 italic 40px "Barlow Condensed"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f, 'Ä'))).catch(() => {});
   load(); const cfg = loadSettings(), view = new View($('scene')), input = new Input($('controls')), sound = new Sound(), replay = new Replay(), tips = new Tips(), talk = new Kommentar(), body = document.body.classList;
-  let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, seen = '', gym = null, shop = null, street = false, welt = null, inWelt = false, rumble = false, riese = false;
+  let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, seen = '', gym = null, shop = null, street = false, welt = null, inWelt = false, rumble = false, riese = false, probe = null, naechste = '', gezaehlt = false;
   const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name), sides = () => s.f.length > 2 ? ['Team Rot', 'Team Blau'] : names();
   const pitch = L => (L.sex === 'f' ? 215 : 128) * (1.12 - L.tall * .12 - L.broad * .1) / (L.big ? 1.6 : 1);
   function begin(state, me) { // gemeinsamer Anfang für alle Kampfarten
-    ritoGrow(); booked = 0; s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'gag', 'gagme', 'gagnow', 'replay', 'waiting', 'intro'); $('entry').hidden = true; sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.watch = net?.local === -1; view.me = net?.local === -1 ? -1 : me; hud.reset(s);
+    ritoGrow(); if (gezaehlt) { gezaehlt = false; store(); } probe = null; booked = 0; s = state; prev = pos(); acc = 0; slowmo = 0; xp = 0; ended = null; film = null; replay.clear(); view.fx.heal(); view.mend(); view.replay = 0; view.home(); input.clear(); body.remove('cine', 'gag', 'gagme', 'gagnow', 'replay', 'waiting', 'intro'); $('entry').hidden = true; sound.pitch = s.f.map(f => pitch(FIGHTERS[f.id].look)); hud.me = me; hud.watch = net?.local === -1; view.me = net?.local === -1 ? -1 : me; hud.reset(s);
   }
   // Rito wird durch jeden Schaden stärker, den er einsteckt, auch als Computergegner. Gebucht wird am Ende eines Kampfs, beim Abbrechen und beim Weglegen des Handys.
   let booked = 0; const isRito = i => net ? i === net.local && cfg.p1.id === 'rito' : s.f[i].id === 'rito';
@@ -61,10 +65,32 @@ async function start() {
     if (to > from && !quiet) toast(`Rito hat eingesteckt und wird stärker: Kampfkraft ${to}`); return { dmg, from, to };
   }
   const rnd = () => 1 + Math.floor(Math.random() * 1e9);
+  // Ich selbst als Kämpfer: Stil, Techniken aus dem Baum und Meisterschaft kommen mit. Nur für Kämpfe gegen den Computer, online entscheidet onlineStart.
+  const ich = () => ({ stil: stilOf(cfg.p1.stil, FIGHTERS[cfg.p1.id].look.weapon), kann: cleanKann(kannVon(cfg.p1.id)) });
+  // Üben, Meisterschaft und gute Taten mitzählen. Boxsäcke und Prüfungen zählen nicht als Übung.
+  function zaehlen(e) {
+    const me = net ? net.local : 0, f = FIGHTERS[cfg.p1.id]; if (me < 0 || coach) return; const mein = e.who === me, was = e.type === 'evade' && mein && e.perfect ? 'dodge' : e.type === 'parry' && mein && !e.shot ? 'parry' : e.type === 'hit' && mein && e.move === 'throw' ? 'grab' : e.type === 'hit' && mein && e.combo === 5 ? 'kombo' : e.type === 'cine' && mein ? 'cine' : e.type === 'power' && e.form && mein ? 'form' : '';
+    if (probe) { if (was === probe.test[0]) probe.n++; return; } if (e.to >= 0 && s.f[e.to]?.bag) return;
+    if (was) { const neu = ueben(f, was); gezaehlt = true; if (neu) { toast(`${TECHNIK[neu].name}: bereit für die Prüfung beim Sensei!`); sound.play({ type: 'coin' }); } }
+    const w = e.type === 'hit' && mein && MOVES[e.move]?.weapon; if (w && w in FOLGE) { gezaehlt = true; if (++wallet.meister[w] === MEISTER) { toast(`Meister mit ${WEAPONS[w].name}: ${FOLGE[w]}! Tippe viermal Schlag`); sound.play({ type: 'level' }); } }
+    if (e.type === 'helped' && s.q && !s.q.train && e.who !== me && s.q.n > 1 && s.f[me].hp > 0 && Math.hypot(s.f[me].x - s.f[e.who].x, s.f[me].z - s.f[e.who].z) < 2.5) gut();
+  }
+  function gut() { const g = guteTat(wallet.gut, today()); if (g.lohn) wallet.coins += GUTES.taler; gezaehlt = true; toast(`„${g.satz}“${g.lohn ? ` +${GUTES.taler} Taler` : ''}`); return g; }
+  // ---- Prüfung beim Sensei: ein kurzer Kampf mit einer Aufgabe. Geschafft ist sie, sobald die Aufgabe erfüllt ist, gewinnen muss man nicht. ----
+  function pruefen(k) { stage = -1; coach = null; naechste = k; go(false); toast(testText(TECHNIK[k].test)); }
+  function probeStep() { // läuft nach jedem Schritt
+    const P = probe, [was, n] = P.test, f = s.f[0]; if (P.ok) { if (++P.t > 50) probeEnd(true); return; } if (s.phase === 'fight') P.t++; const da = was === 'halten' ? P.t >= n * 60 && f.hp > 0 : was === 'sieg' ? s.phase === 'over' && s.winner === 0 && s.f[0].wins >= s.need : P.n >= n;
+    if (da) { P.ok = true; P.t = 0; hud.banner('Bestanden!', '#7dffb0'); sound.play({ type: 'level' }); } else if (s.phase === 'done') probeEnd(false);
+  }
+  function probeEnd(ok) {
+    const k = probe.k, T = TECHNIK[k], f = FIGHTERS[cfg.p1.id]; probe = null; if (ok && f.weg && !f.weg.tech.includes(k)) { f.weg.tech.push(k); if (f.weg.ziel === k) f.weg.ziel = ''; wallet.coins += T.taler || 30; toast(`${T.name} gelernt! +${T.taler || 30} Taler`); store(); }
+    ended = { state: s }; setPlaying(false); baum.draw(ok ? SPRUCH.ja : SPRUCH.nein); menu.show('kraft');
+  }
   function newFight(show = false) { // gegen den Computer. stage >= 0: Arcade, train: Training, coach: Übung
-    const who = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]) }), a = ARCADE[stage], free = !!coach; net = null; body.remove('watching'); body.toggle('coached', !!coach); view.low = !!coach; $('coach').hidden = !coach;
-    view.setArena(a ? a.arena : coach ? 'gym' : cfg.arena); view.arena.audience(!coach); const me = humanController(input); controllers = coach ? [{ read: st => coach.me(st, me.read()) }, { read: st => coach.foe(st) }] : [me, npcController(a ? a.level : cfg.level, rnd())];
-    begin(createState({ p1: who(cfg.p1), p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, limit: !coach, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
+    const who = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]) }), a = ARCADE[stage], free = !!coach, k = naechste, T = k && TECHNIK[k]; naechste = ''; net = null; body.remove('watching'); body.toggle('coached', !!coach); view.low = !!coach; $('coach').hidden = !coach;
+    view.setArena(k ? 'dojo' : a ? a.arena : coach ? 'gym' : cfg.arena); view.arena.audience(!coach && !k); const me = humanController(input); controllers = coach ? [{ read: st => coach.me(st, me.read()) }, { read: st => coach.foe(st) }] : [me, npcController(k ? T.test[0] === 'sieg' ? 'boss' : T.test[0] === 'cine' || T.test[0] === 'grab' ? 'medium' : 'strong' : a ? a.level : cfg.level, rnd())];
+    if (k) { begin(createState({ p1: { ...who(cfg.p1), ...ich() }, p2: { id: 'sensei', el: 'earth', weapon: 'faust', bulk: 1.3 }, match: true, rules: { need: T.test[0] === 'sieg' ? 2 : 1, time: PRUEFUNG.time, arms: 0 }, items: false, seed: rnd() }), 0); if (T.test[0] === 'cine') s.f[0].energy = 100; probe = { k, test: T.test, n: 0, t: 0, ok: false }; return; }
+    begin(createState({ p1: { ...who(cfg.p1), ...(coach ? {} : { ...ich(), schwur: cfg.schwur }) }, p2: a ? { ...who({ id: a.id, el: a.el }), bulk: a.bulk } : who(cfg.p2), refill: true, match: !free, rules: a ? { arms: 1 } : coach ? { arms: 0 } : cfg.rules, items: !coach && cfg.items, limit: !coach, seed: rnd(), show: show && !free && opt.show }), 0); if (coach) coach.fresh = true;
   }
   const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => inWelt ? weltStart() : rumble ? rumbleStart() : riese ? bossStart() : street ? streetStart() : gym?.solo ? gymStart(true, !!gym.game) : newFight(); newFight();
 
@@ -73,23 +99,23 @@ async function start() {
   // Im freien Training gibt es weder Taler noch Erfahrung noch Punkte (mit dem Besitzer so abgesprochen), dafür darf man dort alles.
   // Belohnung am Ende eines ganzen Kampfs
   function award(won, me, mode, level) {
-    const had = wallet.coins, st = s.st[me], k = mode === 'online' ? 1.7 : XP_FACTOR[level], f = FIGHTERS[cfg.p1.id], lines = []; xp = ((st.dmg / s.f[s.f[me].tg].maxHp * 1000) * .035 + s.f[me].wins * 45) * k; if (won && f.stats) f.wins++; const gain = giveXp(1);
-    let coins = Math.round((COINS[mode === 'online' ? 'online' : level] || 0) * (won ? 1 : .4)); const fresh = progress({ won, mode, level, st });
+    const had = wallet.coins, st = s.st[me], k = mode === 'online' ? 1.7 : XP_FACTOR[level], f = FIGHTERS[cfg.p1.id], lines = [], beute = mode !== 'online' && won ? SCHWUR[cfg.schwur].beute : 1; xp = beute * ((st.dmg / s.f[s.f[me].tg].maxHp * 1000) * .035 + s.f[me].wins * 45) * k; if (won && f.stats) f.wins++; const gain = giveXp(1);
+    let coins = Math.round((COINS[mode === 'online' ? 'online' : level] || 0) * (won ? 1 : .4) * beute); if (beute > 1) lines.push(`Schwur gehalten: +${Math.round((beute - 1) * 100)} % Beute`); const fresh = progress({ won, mode, level, st });
     if (mode === 'arcade' && won) { const first = stage === wallet.arcade; if (first) { wallet.arcade++; coins += 20; if (wallet.arcade === ARCADE.length) { coins += 150; if (unlock('hat:krone')) lines.push('Krone freigeschaltet'); } } }
     wallet.coins += coins; store(); for (const q of fresh) lines.push('Aufgabe geschafft: ' + q); if (fresh.length) sound.play({ type: 'coin' }); return { gain, coins: wallet.coins - had, text: lines.join(' · ') };
   }
 
   function present(events) { // Ereignisse zeigen und hörbar machen
-    for (const e of events) { if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e, s); welt?.event(e, s); talk.event(e, s); sound.play(e.type === 'kodown' && (s.q || s.r) ? { ...e, small: !s.f[e.who].chief && !(s.r && [e.who, s.f[e.who].by].includes(hud.me)) } : e); if (e.type === 'hit' && e.ko) slowmo = net || s.q || s.r ? 0 : .9; if (e.type === 'hit' && (e.to ?? 1 - e.who) === hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
+    for (const e of events) { zaehlen(e); if (['show', 'entry', 'round'].includes(e.type)) intro(e); view.event(e, s); hud.event(e, s); welt?.event(e, s); talk.event(e, s); sound.play(e.type === 'kodown' && (s.q || s.r) ? { ...e, small: !s.f[e.who].chief && !(s.r && [e.who, s.f[e.who].by].includes(hud.me)) } : e); if (e.type === 'hit' && e.ko) slowmo = net || s.q || s.r ? 0 : .9; if (e.type === 'hit' && (e.to ?? 1 - e.who) === hud.me && net?.local !== -1) buzz(e.ko ? 120 : 14 + e.power); if (e.type === 'round' && e.n > 1) view.home(); }
     if (s.match) replay.add(s);
   }
-  function tick() { prev = pos(); step(s, ...s.f.map((_, i) => controllers[i].read(s, i))); present(s.events); if (s.q?.welt) welt.step(); if (coach) coach.after(s, s.events); if (gym) gymStep(s.events); if (s.phase === 'done' && !ended) if (s.q?.boss) bossEnd(s.winner); else if (s.q) streetEnd(s.winner); else if (s.r) rumbleEnd(); else finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); }
+  function tick() { prev = pos(); step(s, ...s.f.map((_, i) => controllers[i].read(s, i))); present(s.events); if (s.q?.welt) welt.step(); if (coach) coach.after(s, s.events); if (gym) gymStep(s.events); if (probe) { probeStep(); return; } if (s.phase === 'done' && !ended) if (s.q?.boss) bossEnd(s.winner); else if (s.q) streetEnd(s.winner); else if (s.r) rumbleEnd(); else finish(s.f[0].wins >= s.f[1].wins ? 0 : 1); }
 
   // Einlauf: Namen einblenden, Bedienung ausblenden
   function intro(e) {
     const on = e.type !== 'round'; body.toggle('intro', on); $('entry').hidden = !on; if (!on) return; const E = $('entry'); E.className = ''; void E.offsetWidth; E.className = e.type === 'show' ? 'center' : e.who ? 'right' : 'left';
     if (e.type === 'show') { const a = ARENAS[view.arenaId]; $('ewhat').textContent = net ? 'Online-Kampf' : stage >= 0 ? `Arcade, Kampf ${stage + 1}` : 'Heute Abend'; $('ewho').textContent = a; $('ehow').textContent = names().join(' gegen '); E.style.setProperty('--c', '#ffd21f'); sound.play({ type: 'show' }); return; }
-    const f = s.f[e.who], L = FIGHTERS[f.id], el = ELEMENTS[f.el], art = OPTIONS.art.find(([k]) => k === L.look.art)[1]; $('ewhat').textContent = L.level ? `Level ${L.level}` : 'Hier kommt'; $('ewho').textContent = L.name; $('ehow').textContent = `${art} · ${el.name}`; E.style.setProperty('--c', el.light); sound.play({ type: 'special' });
+    const f = s.f[e.who], L = FIGHTERS[f.id], el = ELEMENTS[f.el], art = OPTIONS.art.find(([k]) => k === L.look.art)[1], typ = typName(f.el, f.stil); $('ewhat').textContent = L.level ? `Level ${L.level}` : 'Hier kommt'; $('ewho').textContent = L.name; $('ehow').textContent = `${typ} · ${art}`; E.style.setProperty('--c', el.light); sound.play({ type: 'special' });
   }
   addEventListener('pointerdown', () => { if (playing && s.show && s.phase === 'intro' && s.round === 1 && s.pt < SHOW.end) input.latch |= IN.KICK; });
 
@@ -99,7 +125,7 @@ async function start() {
     const dabei = stand && welt.live, cam = dabei && [view.yaw, view.cx, view.cz]; if (dabei) welt.abrechnen({ ...stand, xp: stand.p[me]?.[9] }); lobby.baut = vorab = false;
     const n4 = q.length > 2 && !info.rumble; sound.unlock(); stage = -1; coach = null; view.low = false; if (gym) gymLeave(); view.low = false; body.remove('coached'); $('coach').hidden = true;
     q.forEach((p, i) => { FIGHTERS['on' + i] = { name: p.name, look: p.look, level: p.level }; }); if (!info.welt) { view.setArena(info.opts.arena); view.arena.audience(true); }
-    const who = i => ({ id: 'on' + i, el: q[i].el, weapon: T?.weap || q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats }), coop = !!info.coop, melee = !!info.rumble, pilot = () => melee ? rumbleController(rnd()) : coop ? missionController(rnd()) : npcController(info.opts.bots, rnd()), st = info.welt ? createWelt({ team: q.map((p, i) => ({ ...who(i), xp: p.welt?.xp || 0, pkt: p.welt?.pkt })), welt: info.welt, seed: info.seed, stand }) : melee ? createRumble({ ...info.opts.rumble, team: q.map((_, i) => who(i)), seed: info.seed }) : info.opts.mode === 'boss' ? createBoss({ team: q.map((_, i) => who(i)), boss: info.opts.boss, seed: info.seed, ...(T ? { train: { ...T, act: T.bact, move: T.bmove, all: true } } : {}) }) : coop ? createMission({ team: q.map((_, i) => who(i)), seed: info.seed }) : createState({ p1: who(0), p2: who(1), ...(n4 ? { p3: who(2), p4: who(3) } : {}), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
+    const who = i => ({ id: 'on' + i, el: q[i].el, weapon: T?.weap || q[i].look.weapon, stats: info.opts.fair ? undefined : q[i].stats, stil: q[i].stil, /* Techniken und Meisterschaft nur, wenn alle zusammen spielen: Kämpfe gegeneinander bleiben fair */ kann: info.coop && !info.rumble ? q[i].kann : [] }), coop = !!info.coop, melee = !!info.rumble, pilot = () => melee ? rumbleController(rnd()) : coop ? missionController(rnd()) : npcController(info.opts.bots, rnd()), st = info.welt ? createWelt({ team: q.map((p, i) => ({ ...who(i), xp: p.welt?.xp || 0, pkt: p.welt?.pkt })), welt: info.welt, seed: info.seed, stand }) : melee ? createRumble({ ...info.opts.rumble, team: q.map((_, i) => who(i)), seed: info.seed }) : info.opts.mode === 'boss' ? createBoss({ team: q.map((_, i) => who(i)), boss: info.opts.boss, seed: info.seed, ...(T ? { train: { ...T, act: T.bact, move: T.bmove, all: true } } : {}) }) : coop ? createMission({ team: q.map((_, i) => who(i)), seed: info.seed }) : createState({ p1: who(0), p2: who(1), ...(n4 ? { p3: who(2), p4: who(3) } : {}), match: true, rules: info.opts.rules, items: info.opts.items, seed: info.seed, show: info.no === 1, both: true });
     const bots = room.isHost ? [...st.f.keys()].filter(i => !q[i] || q[i].bot) : []; // Computergegner rechnet der Gastgeber für alle
     net = { p: info.p.slice(), ses: new Session(st, me, bots), npc: Object.fromEntries(bots.map(i => [i, pilot()])), level: info.opts.bots, fair: info.opts.fair, team: n4 || coop || melee, coop, melee, train: !!T, pilot, local: me, no: info.no, fed: 0, n: 0, quiet: 0, stuck: 0, seen: st.f.map(() => 0), over: false }; if (st.q?.boss) bossPlace(info.opts.boss); begin(st, Math.max(0, me)); if (st.q?.route) streetPlace(); if (info.welt) { view.setArena('stadt'); if (dabei) { welt.weiter(); [view.yaw, view.cx, view.cz] = cam; const f = s.f[Math.max(0, me)]; if (Math.hypot(f.x - view.cx, f.z - view.cz) > 4) { view.cx = f.x; view.cz = f.z; } const neu = q.filter((_, i) => !stand.p[i]).map(p => p.name); if (neu.length) toast(`${neu.join(' und ')} ${neu.length > 1 ? 'sind' : 'ist'} jetzt dabei!`); } else { welt.begin(s); if (stand) { view.cx = s.f[Math.max(0, me)].x; view.cz = s.f[Math.max(0, me)].z; welt.event({ type: 'stufe', n: s.q.stufe, erst: true }, s); toast('Du bist dabei!'); } } } body.toggle('watching', me < 0); $('overtext').textContent = me < 0 ? `Du schaust zu: ${info.welt ? 'Offene Welt' : melee ? 'Kiez-Rumble' : T ? 'Riesen-Training' : info.opts.mode === 'boss' ? 'Boss-Kampf' : coop ? 'Straßenkampf Moabit' : n4 ? 'Team Rot gegen Team Blau' : `${q[0].name} gegen ${q[1].name}`}` : ''; view.menu = null; if (T && me >= 0) { gym = { ...newGym(), boss: info.opts.boss }; body.add('gymming', 'sparring'); body.toggle('vier', q.length > 3); $('gset').hidden = $('greset').hidden = !room.isHost; $('gslow').hidden = true; $('gtip').hidden = true; gymText(); } setPlaying(true); document.activeElement?.blur(); joke.match(net, room, info);
   }
@@ -122,7 +148,7 @@ async function start() {
   // Die Figur eines Neuen schon bauen, während noch gewartet wird
   const vorbauen = (p, i) => { FIGHTERS['on' + i] = { name: p.name, look: p.look, level: p.level }; view.stock([{ id: 'on' + i, el: p.el, w0: p.look.weapon }]); };
   // ---- Box-Gym: freies Training (solo, auch mit Computer-Kämpfern) und Warteraum im Raum. Dort rechnet jeder nur sich selbst, Schläge tun nicht weh. ----
-  const PARTNERS = [...FIXED, ...ARCADE.map(a => a.id)], person = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]) });
+  const PARTNERS = [...FIXED, ...ARCADE.map(a => a.id)], person = c => ({ ...c, weapon: FIGHTERS[c.id].look.weapon, stats: statsOf(FIGHTERS[c.id]), ...(c === cfg.p1 ? ich() : {}) });
   const trainer = (g, id) => { // Rito lässt sich nie einfach verprügeln: Er wehrt sich, solange man ihn angreift, auch wenn er sonst nur dasteht
     const fight = npcController(cfg.sparring, rnd()); if (g.act === 'fight') return fight; const base = g.act === 'bag' ? npcController('medium', rnd()) : { read: () => g.act === 'block' ? IN.BLOCK | IN.SOFT : 0 }; return g.act === 'calm' || id === 'rito' ? calmController(base, fight) : base;
   };
@@ -279,6 +305,7 @@ async function start() {
     $('rstats').replaceChildren(...TABLE.map(([t, k]) => { const r = document.createElement('tr'); for (const v of [t, ...s.st.map(q => Math.round(q[k]))]) { const d = document.createElement('td'); d.textContent = v; r.append(d); } return r; })); $('rmore').hidden = true; $('rdetails').textContent = 'Mehr';
     if (rank) res.text = `Rangliste: ${rank.d < 0 ? '−' : '+'}${Math.abs(rank.d)}, jetzt ${rank.pts} Punkte` + (res.text ? ' · ' + res.text : '');
     if (drawn) res.text = 'Mit Pistole: zählt nicht für die Rangliste' + (res.text ? ' · ' + res.text : '');
+    const z = me >= 0 && zielText(FIGHTERS[cfg.p1.id]); if (z) res.text = [res.text, 'Ziel: ' + z].filter(Boolean).join(' · '); $('rhand').hidden = !(won && !net); $('rhand').firstElementChild.textContent = `${n[1]} liegt am Boden.`; $('rhand').lastElementChild.hidden = false;
     $('rgain').textContent = res.text; $('rnext').textContent = net ? 'Zurück zum Raum' : stage < 0 ? 'Revanche' : !won ? 'Noch einmal' : stage < ARCADE.length - 1 ? 'Nächster Gegner' : 'Zur Übersicht'; ended.next = stage >= 0 && won ? stage + 1 : stage;
     const clip = !!replay.cut(); $('rko').hidden = !clip; $('rclip').hidden = !clip || !canRecord(); $('rclip').textContent = 'Clip aufnehmen'; ended.file = null; setPlaying(false); $('menu').hidden = true; if (clip) watchKo(false); else results();
   }
@@ -287,7 +314,7 @@ async function start() {
   let count = null; const smooth = u => 1 - (1 - u) ** 3;
   function tally() {
     const g = ended.res.gain, f = g?.f || FIGHTERS[cfg.p1.id]; $('rxp').hidden = ended.me < 0; $('rup').hidden = true; $('rnote').textContent = ''; $('rgot').textContent = ''; $('rbar').style.transform = 'scaleX(0)'; $('rlvl').textContent = '';
-    if (f === FIGHTERS.rito && ended.me >= 0) { const q = ended.rito, p = powerOf(f), n = nextCrown(p); $('rlvl').textContent = `Rito, Kampfkraft ${p}`; $('rgot').textContent = q?.to > q?.from ? `+${q.to - q.from} Kampfkraft` : ''; $('rbar').parentNode.hidden = false; $('rbar').style.transform = `scaleX(${n ? n.part : 1})`; $('rnote').textContent = `${(q?.dmg || 0).toLocaleString('de-DE')} Schaden eingesteckt, das macht Rito stärker. ${wayText(f)}`; }
+    if (f === FIGHTERS.rito && ended.me >= 0) { const q = ended.rito, p = powerOf(f); $('rlvl').textContent = `Rito, Kampfkraft ${p}`; $('rgot').textContent = q?.to > q?.from ? `+${q.to - q.from} Kampfkraft` : ''; $('rbar').parentNode.hidden = false; $('rbar').style.transform = `scaleX(${p % 10 / 10})`; $('rnote').textContent = `${(q?.dmg || 0).toLocaleString('de-DE')} Schaden eingesteckt, das macht Rito stärker.`; }
     else if (!f.stats && ended.me >= 0) { $('rlvl').textContent = f.name; $('rnote').textContent = 'Feste Kämpfer sammeln keine Erfahrung. Erstell dir unter „Mein Kämpfer“ einen eigenen, dann steigst du im Level auf.'; $('rbar').parentNode.hidden = true; } else $('rbar').parentNode.hidden = false;
     count = { t: 0, tick: 0, g, f, lv: 0 }; const from = g ? g.from : { level: f.level || 1, xp: f.xp || 0 }; count.from = from; draw();
   }
@@ -299,8 +326,8 @@ async function start() {
   function countStep(dt) { const c = count; c.t += dt; draw(); if ((c.t < 1 || c.g && c.t < 2.6) && (c.tick += dt) > .07) { c.tick = 0; sound.play({ type: 'count' }); } if (c.t >= (c.g ? 2.7 : 1.05)) { count = null; if (c.f.stats && ended.me >= 0) spend(c.f, c.g?.up); if (c.g?.up) shop.gift(c.f.level); } }
   // Freie Punkte gleich hier vergeben: man sieht, was sich ändert
   function spend(f, up) {
-    const free = points(f); $('rup').hidden = !free; if (!free) return; $('ruptitle').textContent = up ? `Level ${f.level}! Was soll steigen?` : `${free} ${free === 1 ? 'Punkt' : 'Punkte'} frei. Was soll steigen?`;
-    $('rups').replaceChildren(...Object.entries(STATS).map(([k, [n]]) => { const v = f.stats[k], b = document.createElement('button'), a = document.createElement('b'), c = document.createElement('span'); b.type = 'button'; a.textContent = n; c.textContent = v < STAT_MAX ? `${v} → ${v + 1}` : 'voll'; a.prepend(icon(k)); b.append(a, c); if (v < STAT_MAX) { const p = document.createElement('small'); p.textContent = `+${RATING[k]} Kampfkraft`; b.append(p); } b.disabled = v >= STAT_MAX; b.onclick = () => { const was = crownsOf(powerOf(f)); f.stats[k]++; store(); const p = powerOf(f), crown = crownsOf(p) > was; sound.play({ type: crown ? 'level' : 'coin' }); if (talentStage(f.stats[k]) > talentStage(v)) toast(`Talent ${TALENTS[k][0]}: ${TALENTS[k][talentStage(f.stats[k])]}`); else if (crown) toast(`Neue Krone für ${f.name}!`); buzz(20); b.classList.add('got'); c.textContent = String(f.stats[k]); $('rups').querySelectorAll('button').forEach(q => { q.disabled = true; }); setTimeout(() => { if (points(f)) spend(f); else { $('ruptitle').textContent = `${n} ist jetzt ${f.stats[k]}, Kampfkraft ${p}`; } }, 650); }; return b; }));
+    const free = points(f); $('rup').hidden = !free; if (!free) return; $('ruptitle').textContent = up ? `Level ${f.level - up} → ${f.level}! Was soll steigen?` : `${free} ${free === 1 ? 'Punkt' : 'Punkte'} frei. Was soll steigen?`;
+    $('rups').replaceChildren(...Object.entries(STATS).map(([k, [n]]) => { const v = f.stats[k], b = document.createElement('button'), a = document.createElement('b'), c = document.createElement('span'); b.type = 'button'; a.textContent = n; c.textContent = v < STAT_MAX ? `${v} → ${v + 1}` : 'voll'; a.prepend(icon(k)); b.append(a, c); if (v < STAT_MAX) { const p = document.createElement('small'); p.textContent = wirkung(k, v); b.append(p); } b.disabled = v >= STAT_MAX; b.onclick = () => { const war = powerOf(f); f.stats[k]++; store(); const p = powerOf(f); sound.play({ type: talentStage(f.stats[k]) > talentStage(v) ? 'level' : 'coin' }); if (talentStage(f.stats[k]) > talentStage(v)) toast(`Talent ${TALENTS[k][0]}: ${TALENTS[k][talentStage(f.stats[k])]}`); buzz(20); b.classList.add('got'); c.textContent = String(f.stats[k]); $('rups').querySelectorAll('button').forEach(q => { q.disabled = true; }); setTimeout(() => { if (points(f)) spend(f); else { $('ruptitle').textContent = `Kampfkraft ${war} → ${p}. ${wirkung(k, v)}`; } }, 650); }; return b; }));
   }
   $('rdetails').onclick = () => { const o = $('rmore').hidden; $('rmore').hidden = !o; $('rdetails').textContent = o ? 'Weniger' : 'Mehr'; if (o) $('rmore').scrollIntoView({ block: 'nearest' }); };
   $('m-result').addEventListener('pointerdown', () => { if (count && count.t > .2) count.t = Math.max(count.t, count.g ? 2.6 : 1); });
@@ -310,6 +337,7 @@ async function start() {
   async function filmEnd() { const stop = film.stop, e = ended; results(); if (!stop) return; $('rclip').disabled = true; const f = await stop().catch(() => null); $('rclip').disabled = false; e.file = f; $('rclip').textContent = f ? 'Clip teilen' : 'Aufnahme ging nicht'; }
   function filmFrame(dt) { const q = replay.next(dt); if (!q) { filmEnd(); return; } film.t += dt; view.replay = film.t; s = q.s; for (const e of q.events) { view.event(e, s); sound.play(e); } view.render(q.s, q.prev, q.alpha, dt, dt * q.speed); }
   $('rko').onclick = () => watchKo(false); $('rclip').onclick = async () => { if (ended.file) { const r = await shareFile(ended.file); if (r === 'gespeichert') toast('Clip gespeichert'); } else watchKo(true); };
+  $('rhand').lastElementChild.onclick = e => { const g = gut(); e.currentTarget.hidden = true; $('rhand').firstElementChild.textContent = `„${g.satz}“`; const f = FIGHTERS[cfg.p1.id]; if (g.lohn && f.stats && !count) { xp = GUTES.xp; const q = giveXp(1); if (q?.up) spend(f, q.up); } sound.play({ type: 'coin' }); store(); };
   $('rmenu').onclick = () => { count = null; stage = -1; if (net) { net = null; lobby.leave(); } restart(); menu.show('title'); };
   $('rnext').onclick = () => { count = null; if (net) { toLobby(); return; } if (ended.next >= ARCADE.length) { stage = -1; restart(); menu.show('arcade'); return; } const same = stage === ended.next; stage = ended.next; go(!same || stage >= 0 && ended.won); };
   function toLobby() { if (welt?.live) weltEnd(); net = null; body.remove('watching', 'waiting'); restart(); setPlaying(false); menu.show('lobby'); lobby.draw(); }
@@ -363,18 +391,20 @@ async function start() {
     zoom: k => zoom(k),
     option(k) { applyOpts(); if (k !== 'music' && k !== 'voice') sound.play({ type: 'ui' }); if (k === 'voice' && opt.voice) sound.shout(140, 'big'); },
     arcade(n) { stage = n; coach = null; go(true); },
-    toast: t => toast(t),
+    toast: t => toast(t), baum: () => baum.draw(),
     konto: o => o ? konto.adopt(o) : konto.export(),
     show(screen) {
       social?.show(screen); minis?.show(screen); welt?.show(screen); if (menu && menu.screen !== screen) return; // ohne Konto erst zum Mitmachen
       $('update').hidden = !['start', 'title', 'pause'].includes(screen); if (!$('update').hidden) checkUpdate();
       if (screen !== 'pause') { const old = view.menu; view.menu = ['fighter', 'edit', 'shop', 'kraft'].includes(screen) ? { mode: 'p1', off: 1.05, ...(old?.mode === 'p1' && !old.pose ? { turn: old.turn, zoom: old.zoom, c: old.c } : {}) } : screen === 'npc' ? { mode: 'p2', off: 1.05 }  : screen === 'place' ? { mode: 'title' } : ['moves', 'options', 'geheim'].includes(screen) ? view.menu : screen === 'result' ? view.menu : { mode: 'title' }; }
-      if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { const R = net && s.q?.welt && lobby.room; $('praum').hidden = !R; if (R) $('praum').textContent = `Raum ${R.code}: Freunde können jederzeit dazukommen.`; $('again').hidden = !!net || !!s.q?.welt; $('pwelt').hidden = !welt?.live; $('plevel').hidden = !gym?.solo || !!gym.game; $('quit').textContent = net?.train && net.local >= 0 ? lobby.room.isHost ? 'Alle zurück ins Gym' : 'Training verlassen' : net ? (net.local < 0 ? 'Raum verlassen' : s.q?.welt ? lobby.room.isHost ? 'Welt für alle beenden' : 'Welt verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : gym?.game ? 'Beenden' : gym ? 'Training beenden' : welt?.live ? 'Welt verlassen' : rumble ? 'Rumble beenden' : riese ? 'Boss-Kampf beenden' : street ? 'Straßenkampf beenden' : 'Kampf beenden'; }
+      if (lobby?.active && screen === 'lobby') { lobby.room.setMe(mine()); lobby.draw(); } if (screen === 'pause') { const R = net && s.q?.welt && lobby.room; $('praum').hidden = !R; if (R) $('praum').textContent = `Raum ${R.code}: Freunde können jederzeit dazukommen.`; $('again').hidden = !!net || !!s.q?.welt || !!probe; $('pwelt').hidden = !welt?.live; $('plevel').hidden = !gym?.solo || !!gym.game; $('quit').textContent = net?.train && net.local >= 0 ? lobby.room.isHost ? 'Alle zurück ins Gym' : 'Training verlassen' : net ? (net.local < 0 ? 'Raum verlassen' : s.q?.welt ? lobby.room.isHost ? 'Welt für alle beenden' : 'Welt verlassen' : 'Aufgeben') : coach ? 'Übung beenden' : gym?.game ? 'Beenden' : gym ? 'Training beenden' : welt?.live ? 'Welt verlassen' : rumble ? 'Rumble beenden' : riese ? 'Boss-Kampf beenden' : street ? 'Straßenkampf beenden' : 'Kampf beenden'; }
       $('zoom').hidden = !['fighter', 'edit', 'shop', 'kraft'].includes(screen); if (screen === 'fighter') zoom('ganz'); shop?.screen(screen);
       if (!['moves', 'options', 'geheim'].includes(screen) && menu) menu.from = screen;
     },
     start() { stage = -1; coach = null; const k = JSON.stringify([cfg.p1, cfg.p2, cfg.arena]); go(k !== seen); seen = k; },
   });
+  const dank = danke(); if (dank) setTimeout(() => toast(`Der Fähigkeiten-Baum ersetzt die Kronen. Für deine Kronen gibt es ${dank} Taler!`), 1500);
+  const baum = new Baum({ fighter: () => FIGHTERS[cfg.p1.id], probe: k => pruefen(k) });
   // Übungen: auto = Tutorial, läuft von selbst weiter
   function drill(list, i, auto) {
     stage = -1; const over = () => { const fin = coach; coach = null; fin?.end(); setPlaying(false); restart(); };
@@ -386,7 +416,7 @@ async function start() {
   const wide = () => { if (matchMedia('(pointer: coarse)').matches && canFull && !document.fullscreenElement) fullscreen(true); };
   function go(show) { street = rumble = riese = false; if (inWelt) weltEnd(); sound.unlock(); wide(); newFight(show); view.menu = null; setPlaying(true); document.activeElement?.blur(); }
   const applyOpts = () => { view.shakeOn = opt.shake; view.setBlood(opt.blood); view.setEco(opt.eco); view.setCrew(opt.crew); document.documentElement.style.setProperty('--k', opt.size); }; applyOpts();
-  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, stats: f.stats, typ: FIXED.includes(cfg.p1.id) ? cfg.p1.id : undefined, hurt: f.hurt, level: f.level || 1, pts: konto.me?.pts, welt: wallet.welt, wid: konto.code?.slice(0, 4), salt: joke.salt }; };
+  const mine = () => { const f = FIGHTERS[cfg.p1.id]; return { name: f.name, look: f.look, el: cfg.p1.el, ...ich(), stats: f.stats, typ: FIXED.includes(cfg.p1.id) ? cfg.p1.id : undefined, hurt: f.hurt, level: f.level || 1, pts: konto.me?.pts, welt: wallet.welt, wid: konto.code?.slice(0, 4), salt: joke.salt }; };
   const joke = new Notfall({ show: x => menu.show(x), fire: () => input.gun() });
   // Figur im Menü: wischen dreht, zwei Finger oder Mausrad zoomen, Knöpfe springen zu Gesicht, Körper, Beinen
   const fingers = new Map(); let span = 0; const M = $('menu');
@@ -410,7 +440,7 @@ async function start() {
   function pause() { if (!playing) return; if (gym && !gym.solo && !gym.boss) { gymOut(); return; } setPlaying(false); view.menu = null; menu.screen = ''; menu.show('pause'); }
   function resume() { view.menu = null; setPlaying(true); document.activeElement?.blur(); }
 
-  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { if (net) { if (net.local < 0) { lobby.leave(); menu.show('online'); } else if (net.train && lobby.room.isHost) lobby.room.endTrain(); else lobby.room.quit(); return; } const to = stage >= 0 ? 'arcade' : coach ? coach.auto ? 'tutorial' : 'training' : gym?.game ? 'sack' : gym ? 'training' : inWelt ? 'welt' : rumble ? 'rumble' : riese ? 'boss' : street ? 'strasse' : 'title'; stage = -1; street = rumble = riese = false; if (inWelt) weltEnd(); $('fade').style.opacity = 0; coach?.end(); coach = null; if (gym) gymLeave(); restart(); menu.show(to); };
+  $('again').onclick = () => { restart(); resume(); }; $('quit').onclick = () => { if (net) { if (net.local < 0) { lobby.leave(); menu.show('online'); } else if (net.train && lobby.room.isHost) lobby.room.endTrain(); else lobby.room.quit(); return; } const to = probe ? 'kraft' : stage >= 0 ? 'arcade' : coach ? coach.auto ? 'tutorial' : 'training' : gym?.game ? 'sack' : gym ? 'training' : inWelt ? 'welt' : rumble ? 'rumble' : riese ? 'boss' : street ? 'strasse' : 'title'; stage = -1; street = rumble = riese = false; if (inWelt) weltEnd(); $('fade').style.opacity = 0; coach?.end(); coach = null; if (gym) gymLeave(); restart(); menu.show(to); };
   $('plevel').onclick = () => menu.show('gym'); $('greset').onclick = () => { $('greset').blur(); if (net) lobby.room.train(lobby.room.live.train); else restart(); hud.banner('Alles neu!', '#7dffb0'); }; $('gslow').onclick = () => { $('gslow').blur(); const L = TEMPO; cfg.gym.tempo = L[(L.indexOf(cfg.gym.tempo) + 1) % L.length]; menu.keep(); slowDraw(); hud.banner({ 1: 'Normales Tempo', .5: 'Halbes Tempo', .25: 'Zeitlupe' }[cfg.gym.tempo], '#6ec5ff'); }; $('gset').onclick = () => { $('gset').blur(); setPlaying(false); view.menu = null; menu.screen = ''; menu.show('gym'); };
   $('pause').onclick = pause; $('resume').onclick = resume; $('reset').onclick = () => { restart(); $('reset').blur(); };
   $('movesback').onclick = $('optsback').onclick = () => menu.show(menu.from || 'title');
@@ -428,6 +458,6 @@ async function start() {
   addEventListener('hashchange', invite); invite(); addEventListener('hashchange', befriend); befriend();
   if (/#profil=/.test(location.hash)) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); menu.show('profile'); menu.restore(code); }
   hud.warm(() => s); frame(0); if (TEST) await view.loading; document.body.classList.add('ready'); Promise.resolve(view.loading).then(() => setTimeout(() => view.setCrew(opt.crew), 500));
-  if (TEST) window.__game = { get s() { return s; }, F: FIGHTERS, view, talk, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, joke, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, start: gymStart, street: streetStart, boss: bossStart, welt, weltStart, rumble: rumbleStart, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
+  if (TEST) window.__game = { pruefen, get probe() { return probe; }, baum, get s() { return s; }, F: FIGHTERS, view, talk, frame, restart, tick, menu, shop, finish, cfg, go, lobby, konto, social, wallet: () => wallet, get net() { return net; }, joke, get film() { return film; }, get coach() { return coach; }, get gym() { return gym; }, start: gymStart, street: streetStart, boss: bossStart, welt, weltStart, rumble: rumbleStart, replay, names: tags, fight(state, list, me = 0) { controllers = list; net = null; begin(state, me); view.menu = null; setPlaying(true); }, npc: npcController, create: createState }; else requestAnimationFrame(loop);
 }
 start().catch(err => { console.error(err); $('error').hidden = false; });

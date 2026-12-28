@@ -286,9 +286,9 @@ const FIN_A = {
 const FIN_D = w => { const h = FINALES[w].hits, up = FINALES[w].d.find(k => k[2] > .5)[0], K = [[0, P.hitHigh]]; h.forEach((t, n) => { const air = t > up - 12; K.push([t - 1, air ? P.float : n % 2 ? P.rDreh : P.hitHigh], [t + 2, air ? n % 2 ? P.zap : P.flyHit : n % 2 ? P.rBauch : P.rKopf, 'out']); }); return [...K, [101, P.float], [106, P.flyA, 'lin'], [111, P.lyingB, 'lin']]; };
 const FIN = Object.fromEntries(Object.keys(FIN_A).map(w => [w, { a: FIN_A[w], d: FIN_D(w) }]));
 const scenePose = L => L.fin ? FIN[L.fin] : L.level === 1 ? QUICK : L.level === 3 ? ULTRA : SCENES[L.el];
-const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id]).map(([id, m]) => {
-  const p = m.weapon && WP[m.weapon]?.[m.pose || m.base]; if (!p) return [id, ATTACK[m.base || id](m)];
-  const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon], add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
+const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id] || ATTACK[m.pose]).map(([id, m]) => {
+  const w = m.weapon && WP[m.weapon]?.[m.pose || m.base], p = m.dreh ? (w || wpOf(m.weapon).hook).map((a, i) => tr(a, 0, i ? 360 : 40)) : w || m.base === 'm3' && wpOf(m.weapon).upper; if (!p) return [id, ATTACK[m.base || id](m)];
+  const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon] || HOLD.faust || new Float32Array(SIZE), add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
   const e = add(end); if (p[1][RY] > 200) e[RY] = 360; return [id, strike(p[0], p[1], { base: add(base), end: e, hold: (m.pose || m.base) === 'hook' ? 7 : 3 })(m)];
 }));
 // Sturmangriff, Druckwelle, Fernangriff und der Absprung zum Waffen-Spezial: je Waffe eine eigene Haltung

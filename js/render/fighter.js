@@ -59,10 +59,10 @@ export class FighterView {
   dispose() { this.gone = true; if (this.hairMesh) { this.hairMesh.geometry.dispose(); this.hairMat.dispose(); } for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry, ...Object.values(this.kit || {}).map(q => q[0].geometry)]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
-  aura(on, left, time, rage) {
+  aura(on, left, time, rage, stark = false) {
     if (this.auraOn !== on) { this.auraOn = on; if (this.meshes[1]) this.meshes[1].visible = on; } if (!on) return; const c = this.auraMat.color, a = this.look.aura;
     if (rage) c.set('#ff2f1f'); else if (a === 'gold') c.set('#ffb81f'); else if (a === 'eis') c.set('#8fe6ff'); else if (a === 'gift') c.set('#7dff3a'); else if (a === 'regenbogen') c.setHSL(time * .5 % 1, 1, .5); else if (a === 'sterne') c.setHSL(.6 + Math.sin(time * 3) * .08, .9, .6 + Math.sin(time * 17) * .15); else c.copy(this.elColor);
-    this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : .55 + Math.sin(time * 11) * .2;
+    this.auraMat.opacity = left < 90 && Math.floor(left / 8) % 2 ? .15 : Math.min(.95, .5 + Math.min(25, this.rang || 0) * .012 + Math.sin(time * 11) * .2 + (stark ? .25 : 0));
   }
   // Kampfschaden: 0 = heil, 1 = zerfetzt. Im Match bleibt der schlimmste Stand, im Training heilt er mit
   hurt(loss, keep) { this.wear = keep ? Math.max(this.wear, loss) : loss; }
@@ -85,6 +85,8 @@ export class FighterView {
     const Mo = this.motion, fresh = key !== this.key || f.sf + sub < this.lastT - 2; if (fresh) { if (['hit', 'airhit', 'bstun'].includes(f.state) && dt < .2) Mo.jolt(f.state === 'bstun' ? 3 : 4 + (f.stun || 20) * .28, f.hitLevel !== 'low'); this.key = key; }
     this.lastT = f.sf + sub; Mo.blend(this.pose ||= new Float32Array(SIZE), target, fresh, blendTime(f.state), this.first ? 9 : dt); c.set(this.pose); Mo.sway(c, f, L, this.first ? 9 : dt);
 
+    // Sichtbarer Fortschritt: mit dem Level steht er aufrechter und ruhiger, ab Level 10 trägt er Narben (abschaltbar)
+    const lv = this.rang || 0; if (lv > 3 && UPRIGHT.has(f.state)) { const h = Math.min(1, (lv - 3) / 15); c[J.sp + 2] += 3 * h; c[J.ch + 2] += 5 * h; c[J.hd + 2] -= 5 * h; } this.mat.userData.narbe.value = lv >= 10 && this.look.narbe !== 0 && !this.look.crew ? Math.min(1, .55 + (lv - 10) * .05) : 0;
     const yaw = Math.atan2(-f.fz, f.fx); if (this.yaw === null) this.yaw = yaw;
     this.yaw += wrap(yaw - this.yaw) * (1 - Math.exp(-dt * (f.state === 'attack' ? 30 : 15)));
     const side = Math.sin(this.yaw) * Math.sin(camYaw) + Math.cos(this.yaw) * Math.cos(camYaw); // > 0: Brust zur Kamera
@@ -165,4 +167,5 @@ export class FighterView {
   get limbs() { return { handL: this.nodes.handL, handR: this.nodes.handR }; }
   limbPosition(name, out) { return out.set(0, -.08, 0).applyMatrix4((this.nodes[name] || this.nodes.handR).matrixWorld); }
 }
+const UPRIGHT = new Set(['idle', 'idle0', 'walk', 'hero', 'win']);
 const MOVES_HOOK = f => f.move === 'bogen_hook';
