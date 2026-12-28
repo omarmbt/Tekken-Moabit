@@ -109,7 +109,12 @@ function cluster(pos, nor, head, mat, tri, cell, fine, flat, uv) {
 // ---- Material für die ganze Figur: Rauheit, Metall und Leuchten stehen in jedem Punkt ----
 // Licht in zwei klaren Stufen wie im Anime. Augen, Brauen und Mund werden direkt im Grafikchip aufs Gesicht gezeichnet:
 // gestochen scharf bei jedem Zoom und frei beweglich für die Mimik.
+// Weicher Stoff: Saum von Jacke, Rock und Gürtel weht hinterher (uWeh: Richtung und Zeit). Er bewegt sich nur nach außen, so kommt nie ein Bein durch.
 const MORPH = `
+if (aHead.w > 9.5 && aHead.w < 10.5 && aMat.y < .5 && aHead.y < 1.04) {
+  float h = smoothstep(1.04, .62, aHead.y) * smoothstep(.3, .5, aHead.y), st = length(uWeh.xyz);
+  transformed += normalize(normal) * h * min(.055, max(0., dot(normalize(normal), uWeh.xyz)) + st * .22 * (1. + sin(aHead.y * 26. + aHead.x * 9. + aHead.z * 13. - uWeh.w)));
+}
 if (aHead.w > .5 && aHead.w < 2.5) { // Kiefer und Wangen
   vec3 p = aHead.xyz, o = vec3(0.); float s = p.z < 0. ? -1. : 1., a = abs(p.z), ang = uFace.x, pain = uFace.y, op = uFace.w;
   float mz = uMouth.y, mid = .0588 + uMouth.x * pow(min(a / mz, 1.2), 2.), out_ = smoothstep(mz * .72, mz * 1.5, a), band = .003 + .03 * out_, jw = (1. - smoothstep(mid - band, mid, p.y)) * smoothstep(-.035, .03, p.x) * (1. - .35 * out_) * smoothstep(-.03, .012, p.y);
@@ -178,7 +183,7 @@ if (w > 9.5 && w < 10.5 || w > 13.5) { // Kleidung, Rüstung, Waffen
 diffuseColor.rgb = col; }`;
 const BUMP = `
 if (bump != 0.) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), R1 = cross(sy, normal), R2 = cross(normal, sx); float dt = dot(sx, R1); vec3 gr = sign(dt) * (dFdx(bump) * R1 + dFdy(bump) * R2); normal = normalize(abs(dt) * normal - gr); }`;
-const HEADV = 'attribute vec3 aMat; attribute vec4 aHead; varying vec3 vMat; varying vec4 vHead; uniform vec4 uFace, uMouth;\n';
+const HEADV = 'attribute vec3 aMat; attribute vec4 aHead; varying vec3 vMat; varying vec4 vHead; uniform vec4 uFace, uMouth, uWeh;\n';
 const FACE = `
 float shine = 0., hr = 1.; vec3 lit = vec3(0.);
 if (vHead.w > .5) {
@@ -237,11 +242,11 @@ const WHITE = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 // Muster, Stoff und Wappen aus dem Aussehen in das Material eintragen (nur Zahlen, kein neues Grafikprogramm). Der Boxer hat feste Kleidung.
 export function stilen(U, L) { const nr = k => L.figur || L.crew ? 0 : Math.max(0, OPTIONS[k].findIndex(([v]) => v === (L[k] || ''))), w = L.figur || L.crew ? 0 : wappenNr(L.wappen); U.stil.value.set(nr('muster'), nr('stoff'), w, U.stil.value.w); U.dritt.value.set(L.dritt || '#e6dfd2'); U.wappen.value = w ? wappenBild() : LEER; }
 export function fighterMaterial(glow) {
-  const m = new THREE.MeshStandardMaterial({ map: WHITE, vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.pulse = { value: 1 }; U.flash = { value: 0 };
+  const m = new THREE.MeshStandardMaterial({ map: WHITE, vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: .75 }), U = m.userData; U.glow = { value: new THREE.Color(glow) }; U.weh = { value: new THREE.Vector4() }; U.pulse = { value: 1 }; U.flash = { value: 0 };
   U.face = { value: new THREE.Vector4() }; U.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen
   U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.narbe = { value: 0 }; U.stil = { value: new THREE.Vector4(0, 0, 0, 1) }; U.dritt = { value: new THREE.Color('#e6dfd2') }; U.wappen = { value: LEER }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uNarbe: U.narbe, uStil: U.stil, uDritt: U.dritt, uWappen: U.wappen, uBlood: U.blood, uFlash: U.flash, uRim: RIM });
+    Object.assign(s.uniforms, { uWeh: U.weh, uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uNarbe: U.narbe, uStil: U.stil, uDritt: U.dritt, uWappen: U.wappen, uBlood: U.blood, uFlash: U.flash, uRim: RIM });
     s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH);
     s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair, uRim, uDritt; uniform vec4 uStil; uniform sampler2D uWappen; uniform float uFlash, uPulse, uDmg, uTear, uBlood, uNarbe; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x * hr + dr, .08, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vMat.y, me) * mm;')
@@ -252,6 +257,6 @@ export function fighterMaterial(glow) {
 // Dunkle Umrisslinie in der Farbe des Teils. Bleibt auf dem Bildschirm etwa gleich dick.
 export function inkMaterial(main) {
   const m = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#241b26', side: THREE.BackSide });
-  m.onBeforeCompile = s => { s.uniforms.uDmg = main.userData.dmg; s.uniforms.uTear = main.userData.tear; s.uniforms.uFace = main.userData.face; s.uniforms.uMouth = main.userData.mouth; s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH + '\nfloat far_ = -(modelViewMatrix * vec4(0., 1., 0., 1.)).z; transformed += normalize(normal) * clamp(far_ * .00066, .0009, .0050) * (aHead.w > 4.5 ? 0. : 1.);'); s.fragmentShader = 'varying vec4 vHead; uniform float uDmg, uTear;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vHead.w > 4.5 && vHead.w < 5.5) discard; if (uTear > .5 && uDmg > .05 && vHead.y > 1.13 && vHead.w > 9.5 && vHead.w < 10.5) discard;'); };
+  m.onBeforeCompile = s => { s.uniforms.uWeh = main.userData.weh; s.uniforms.uDmg = main.userData.dmg; s.uniforms.uTear = main.userData.tear; s.uniforms.uFace = main.userData.face; s.uniforms.uMouth = main.userData.mouth; s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH + '\nfloat far_ = -(modelViewMatrix * vec4(0., 1., 0., 1.)).z; transformed += normalize(normal) * clamp(far_ * .00066, .0009, .0050) * (aHead.w > 4.5 ? 0. : 1.);'); s.fragmentShader = 'varying vec4 vHead; uniform float uDmg, uTear;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif (vHead.w > 4.5 && vHead.w < 5.5) discard; if (uTear > .5 && uDmg > .05 && vHead.y > 1.13 && vHead.w > 9.5 && vHead.w < 10.5) discard;'); };
   return m;
 }
