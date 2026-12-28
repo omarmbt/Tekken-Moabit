@@ -202,7 +202,7 @@ export class View {
     if (e.type === 'roller') { this.fx.dust(f.x, f.z, 3); return; }
     if (['stufe', 'torauf'].includes(e.type)) return;
     if (e.type === 'helped') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.glow(f.x, 1, f.z, 3, '#7dffb0', .35); return; } if (e.type === 'arrive') { this.fx.dust(f.x, f.z, e.boss ? 9 : 5); if (e.boss) { this.fx.ring(f.x, f.z, el.light, .4, 10, .6); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); this.shake = .12; } return; }
-    if (e.type === 'abhau') { this.fx.dust(e.x, e.z, 8); return; } if (e.type === 'paket') { this.fx.ring(e.x, e.z, '#7dffb0', .25, 5, .5); this.fx.glow(e.x, .8, e.z, 2.6, '#ffd98a', .35); return; } if (e.type === 'dieb') { this.fx.dust(f.x, f.z, 5); return; } if (e.type === 'erwischt') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.dust(f.x, f.z, 7); return; } if (['street', 'cleared', 'entkommen'].includes(e.type)) return;
+    if (e.type === 'abhau') { this.fx.dust(e.x, e.z, 8); return; } if (e.type === 'paket') { this.fx.ring(e.x, e.z, '#7dffb0', .25, 5, .5); this.fx.glow(e.x, .8, e.z, 2.6, '#ffd98a', .35); return; } if (e.type === 'dieb') { this.fx.dust(f.x, f.z, 5); return; } if (e.type === 'erwischt') { this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.dust(f.x, f.z, 7); return; } if (['street', 'cleared', 'entkommen', 'spaet'].includes(e.type)) return;
     if (e.type === 'tech') { this.fx.block({ ...e, y: 1.2 }); return; }
     if (e.type === 'rage') { this.fx.glow(f.x, 1, f.z, 4, '#ff3b2f', .4); this.fx.ring(f.x, f.z, '#ff3b2f', .3, 9, .5); this.fx.ring(f.x, f.z, '#ffb21f', .2, 5, .7); this.shake = Math.max(this.shake, .1); this.zoom = 1; return; }
     if (e.type === 'duel') { this.shake = .16; this.fx.glow(f.x, 1.2, f.z, 5, '#ffffff', .3); return; }

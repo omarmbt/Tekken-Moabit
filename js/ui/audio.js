@@ -87,7 +87,7 @@ export class Sound {
       case 'duel': this.duck(.4, .8); this.loud(() => { this.noise(.7, 1.2, 'bandpass', 400, 3800); this.tone(.5, 1.1, 'sawtooth', 80, 520); }); break;
       case 'duelend': this.duck(.7, .4); this.loud(() => { this.noise(1, .8, 'lowpass', 3200, 60); this.tone(1, .7, 'sine', 160, 26); }); break;
       case 'round': this.bell(); this.bell(.2); break;
-      case 'go': case 'show': case 'street': case 'dieb': this.stab('go'); this.tone(.9, .6, 'sine', 110, 30); this.loud(() => this.noise(.5, .3, 'lowpass', 2600, 120)); break;
+      case 'go': case 'show': case 'street': case 'dieb': case 'spaet': this.stab('go'); this.tone(.9, .6, 'sine', 110, 30); this.loud(() => this.noise(.5, .3, 'lowpass', 2600, 120)); break;
       case 'time': [0, .22, .44].forEach(d => this.bell(d)); break;
       case 'match': this.stab('win', .65); break;
       case 'crate': this.noise(.7, .22, 'lowpass', 2200, 300); this.noise(.4, .12, 'highpass', 1500, 900, .04); this.tone(.4, .14, 'square', 180, 60); break;
