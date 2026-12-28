@@ -103,6 +103,12 @@ export class Effects {
     const w = e.quiet ? null : e.ko ? 'ko' : null;
     if (w) this.spawn(w, { x: e.x + this.rx * dir * .25, y: Math.min(e.y + .6, 1.95), z: e.z + this.rz * dir * .25, size: .56, aspect: 2, grow: .35, life: .62, vy: .5, order: 7, pop: true });
   }
+  // Perfekter Block: Lichtring genau dort, wo es klirrt, Lichtstern und ein Funkenregen nach allen Seiten. Im ruhigen Modus nur ein weicher Ring, im Akku-Modus halb so viele Funken
+  klirr(e) {
+    const P = { x: e.x, y: e.y, z: e.z }; this.spawn('shock', { ...P, size: .2, grow: this.calm ? 3 : 7.5, life: .3, alpha: this.calm ? .4 : .95, add: true }); if (this.calm) return;
+    for (const rot of [0, Math.PI / 2, .75]) this.spawn('ray', { ...P, size: .09, grow: .2, aspect: rot === .75 ? 12 : 22, life: .16, rot, color: '#fff6d8', add: true });
+    for (let i = 0, n = Math.round(24 * this.k); i < n; i++) { const a = i / n * 6.283 + R() * .3, v = 2.2 + R() * 5; this.spawn('shard', { ...P, vr: Math.cos(a) * v, vy: Math.sin(a) * v + 1.6, g: 10, size: .1 + R() * .14, aspect: .36, life: .28 + R() * .34, align: true, color: i % 3 ? '#ffd27a' : '#ffffff', add: true }); }
+  }
   // Gekaufte Trefferfunken: ein paar besondere Teilchen zusätzlich
   sparks(S, e, f) {
     const hard = e.power >= 9 || e.ko, dir = Math.sign(f.fx * this.rx + f.fz * this.rz) || 1, n = S.tex ? Math.ceil((hard ? S.n * 2 : S.n) * this.k) : 0;

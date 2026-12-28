@@ -6,7 +6,8 @@ import { FORM, typName } from '../data/rollen.js';
 import { STREETS, GANG, KREIS, DIEB, streetOf, zeitDa, paketeDa, foesLeft } from '../sim/mission.js';
 import { aufRoute } from '../sim/route.js';
 import { bossOf } from '../sim/boss.js';
-import { KONTER, konterOf, gapOf } from '../sim/konter.js';
+import { KONTER, konterOf, gapOf, schlussOf } from '../sim/konter.js';
+import { KLETTER } from '../sim/klettern.js';
 import { remaining, zoneWait, outside, RUMBLE } from '../sim/rumble.js';
 import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM, kiCost } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
@@ -33,6 +34,8 @@ export class Hud {
     if (e.type === 'round') this.banner(e.last ? 'Letzte Runde' : 'Runde ' + e.n); if (e.type === 'go') { this.banner('Kampf!', '#ff6a4a'); $('ko').classList.remove('show'); this.koT = 0; } if (e.type === 'time') this.banner(e.who < 0 ? 'Unentschieden' : 'Zeit um!');
     if (e.type === 'rage' && !(s.r && e.who !== me && s.f[me].tg !== e.who)) this.banner(e.who === me ? e.heal ? `Wut! +${e.heal} Leben` : 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech' && !(s.r && ![e.who, s.f[e.who].tg].includes(me))) this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch && !e.konter) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'konter' && e.to === me && !this.watch) this.note('Er weicht aus und kontert!'); if (e.type === 'duel' && !(s.r && ![e.who, e.to].includes(me))) this.banner('Strahlenduell!', '#ffffff');
     if (e.type === 'cine' && e.who === me) this.special = cineName(e); if (e.type === 'poor' && e.who === me && !this.watch) this.note(`Zu wenig Energie, du brauchst ${SIDE_COST}`);
+    if (e.type === 'hit' && e.strafe && e.who === me && !this.watch) this.note('Bestraft! Extra Schaden', true);
+    if (e.type === 'hit' && e.schluss && e.who === me && !this.watch) this.note(e.riese ? 'Gipfelschlag!' : schlussOf(s.f[me].weapon).name + '!', true);
     if (e.type === 'hit' && e.who === me) {
       $('move').textContent = e.move === 'special' ? this.special : (e.surge ? ELEMENTS[this.el].name + ' + ' : '') + (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); c.dataset.heat = e.combo >= 6 ? 2 : e.combo >= 3 ? 1 : 0;
@@ -52,8 +55,8 @@ export class Hud {
   }
   // Konter-Moment: Aufforderung mit Balken. Der Balken zeigt, wie viel Zeit bis zum nächsten Tipper bleibt
   konter(s, eye) {
-    const q = this.watch ? null : konterOf(s, eye), on = !!q && q.who === eye && eye === this.me && q.p !== 'end', n = on ? q.p === 'wait' ? 0 : Math.max(1, q.n) : -1; if (this.last.kont !== n) { this.last.kont = n; $('kont').hidden = !on; document.body.classList.toggle('kontern', on); if (on) { $('kontt').textContent = n ? n >= KONTER.max ? 'Volle Kombo!' : 'Weiter tippen!' : 'Jetzt angreifen!'; $('konts').textContent = n ? `Treffer ${n} von ${KONTER.max}` : 'Schlag antippen, so schnell du kannst'; } }
-    if (on) this.set('kontb', 'transform', `scaleX(${Math.max(0, q.p === 'wait' ? 1 - q.t / KONTER.wait : q.p === 'slip' || q.t <= KONTER.blow ? 1 : 1 - (q.t - KONTER.blow) / gapOf(q.n)).toFixed(2)})`);
+    const q = this.watch ? null : konterOf(s, eye), on = !!q && q.who === eye && eye === this.me && q.p !== 'end', n = on ? q.p === 'wait' ? 0 : q.p === 'lauf' ? .5 : Math.max(1, q.n) : -1, max = q?.riese ? KLETTER.max : KONTER.max; if (this.last.kont !== n) { this.last.kont = n; $('kont').hidden = !on; document.body.classList.toggle('kontern', on); if (on) { $('kontt').textContent = n === .5 ? 'Hoch da!' : n ? n >= max ? 'Volle Kombo!' : 'Weiter tippen!' : q.riese ? 'Klettern!' : 'Jetzt angreifen!'; $('konts').textContent = n === .5 ? 'Oben weiter tippen' : n ? `Treffer ${n} von ${max}` : q.riese ? 'Schlag antippen: am Riesen hoch!' : 'Schlag antippen, so schnell du kannst'; } }
+    if (on) this.set('kontb', 'transform', `scaleX(${Math.max(0, q.p === 'wait' ? 1 - q.t / KONTER.wait : ['slip', 'lauf'].includes(q.p) || q.t <= KONTER.blow ? 1 : 1 - (q.t - KONTER.blow) / gapOf(q.n)).toFixed(2)})`);
   }
   // Boss-Kampf: Ansagen zum Riesen. Bei den ersten Malen steht dabei, wie man dem Angriff entkommt
   boss(e, s) {

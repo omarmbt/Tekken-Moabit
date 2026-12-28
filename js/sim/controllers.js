@@ -55,6 +55,7 @@ export function bossController(seed, helper = 'medium') {
   return {
     read(s, i) {
       const q = s.q, f = s.f[i], b = s.f[q.n]; if (i >= q.n || f.hp <= 0 || q.phase !== 'fight') return 0; if (tapped) { tapped = false; return 0; }
+      if (f.state === 'kontA') { const k = konterOf(s, i); return k && !(k.p === 'wait' && k.t < KONTER.deaf + 8) && rnd() < .035 + .17 * L.smart * L.smart ? press(IN.PUNCH) : 0; } // am Riesen hoch
       const free = ['idle', 'walk', 'run', 'block'].includes(f.state), bx = b.x - f.x, bz = b.z - f.z, dist = Math.sqrt(bx * bx + bz * bz) || 1, ux = bx / dist, uz = bz / dist, edge = bodyOf(b) + .95, go = (v, w) => dirBits(ux * v - uz * w, uz * v + ux * w);
       let weg = 0; for (const z of q.zones) {
         sieht[z.id] ??= rnd() < .55 + L.block * .5; const left = z.at - z.t; if (!sieht[z.id] || z.t < L.late * 2) continue;
