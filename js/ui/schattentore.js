@@ -10,6 +10,8 @@ import { KARTEN, STRASSEN, kiezBei, nachbar, strasseBei, wegfeld, weg, voraus } 
 import { BILD } from '../render/stadt.js';
 import { FUNDE, cleanFund } from '../data/fund.js';
 import { tragVon, siegelbar, torOffen, torDran, torBei, torBereit, torGrund, torZeit, zielOrt, inStadt, gefahr, GEFAHR, laeuferVon, WELT, wachsen, darfRollen, bahnhofBei } from '../sim/welt.js';
+import { Kiezleute } from './kiezleute.js';
+import { LEUTE } from '../data/geheim.js';
 import { wetterVon } from '../sim/wetter.js';
 import { fieldOf } from '../sim/fight.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
@@ -25,6 +27,7 @@ export class Schattentore {
   // o: konto, view, sound, hud, toast, state() -> laufender Zustand, me(), online(), start(), friends(), join(), weiter(), name()
   constructor(o) {
     this.o = o; this.live = false; this.reden = []; this.satz = null; this.t = 0; this.n = 0; this.basis = null; this.sent = 0;
+    this.kiezleute = new Kiezleute({ ...o, sag: L => this.sag(L), frei: () => !this.satz });
     $('wgo').onclick = () => this.live ? o.weiter() : o.start(); $('wfriends').onclick = () => o.friends(); $('wjoin').onclick = () => o.join(); $('wreset').onclick = () => { for (const k in KOENNEN) (FIGHTERS[HAUPT]?.stats || wallet.welt.pkt)[k] = 0; this.punkte(); };
     $('wflag').onclick = () => { $('wbook').hidden = true; const b = $('wfahne'); b.hidden = !b.hidden; if (!b.hidden) { this.fahneMalen(); b.scrollIntoView({ block: 'nearest' }); } };
     $('wstory').onclick = () => { $('wfahne').hidden = true; const b = $('wbook'); b.hidden = !b.hidden; if (!b.hidden) { this.buch(); b.scrollIntoView({ block: 'nearest' }); } }; $('talk').onclick = () => { if (this.satz) this.satz.t = 1e9; };
@@ -56,7 +59,7 @@ export class Schattentore {
   }
   eintragen() { const f = this.o.fighter(); this.o.konto.welt(wallet.welt, f.look, f.el); }
   sag(L) { this.reden.push(...L); if (!this.satz) this.naechster(); }
-  naechster() { const r = this.reden.shift(); this.satz = r ? { r, t: 0, dauer: 1.5 + r[1].length * .052 } : null; const T = $('talk'); T.hidden = !r; if (!r) { if (this.ziel) { this.ziel = false; this.zielBanner(); } return; } const wer = r[0]; $('twho').textContent = wer; $('twho').hidden = !wer; T.classList.toggle('boese', !!wer && wer !== 'NURI'); $('tsay').textContent = r[1]; T.classList.remove('neu'); void T.offsetWidth; T.classList.add('neu'); this.o.sound.play({ type: 'ui' }); }
+  naechster() { const r = this.reden.shift(); this.satz = r ? { r, t: 0, dauer: 1.5 + r[1].length * .052 } : null; const T = $('talk'); T.hidden = !r; if (!r) { if (this.ziel) { this.ziel = false; this.zielBanner(); } return; } const wer = r[0]; $('twho').textContent = wer; $('twho').hidden = !wer; T.classList.toggle('boese', !!wer && wer !== 'NURI' && !LEUTE.some(p => p.name === wer)); $('tsay').textContent = r[1]; T.classList.remove('neu'); void T.offsetWidth; T.classList.add('neu'); this.o.sound.play({ type: 'ui' }); }
   zielBanner() { const q = this.o.state().q; if (q?.welt && this.o.view.ruhig) this.o.hud.note('Neues Ziel: ' + STUFEN[q.stufe].ziel, true, true); }
   event(e, s) {
     if (!this.live || !s.q?.welt) return; const q = s.q, me = this.o.me(), h = this.o.hud;
@@ -98,7 +101,7 @@ export class Schattentore {
     const b = stadt ? S.art === 'jagd' ? `${q.zahl} von ${S.n}` : S.art === 'licht' ? `${Math.min(S.n, q.licht)} von ${S.n} Licht` : S.art === 'ende' ? `${q.licht} Licht` : S.art === 'tor' ? `${TORE[S.tor].ort} · ab Level ${TORE[S.tor].lv}` : '' : q.phase === 'sieg' ? 'Tor geschlossen' : TORE[q.tor].gruppen ? q.boss ? SCHATTEN[TORE[q.tor].chef].name : `Lager ${Math.min(q.lager + 1, TORE[q.tor].gruppen.length)} von ${TORE[q.tor].gruppen.length}${q.n < 2 && q.lives ? ' · ' + '❤️'.repeat(q.lives + 1) : ''}` : rest === 1 ? 'nur noch der Wächter' : `noch ${rest} Schatten${q.n < 2 && q.lives ? ' · ❤️❤️' : ''}`;
     const zo = stadt && zielOrt(s, me), fern = zo ? Math.round((this.route?.meter ?? Math.hypot(zo.x - s.f[me].x, zo.z - s.f[me].z)) / 10) * 10 : 0, bw = [b, fern > 10 ? `${fern} m` : ''].filter(Boolean).join(' · '), text = [a, bw, L.lv, frei].join('|'); if (this.zuletzt !== text) { this.zuletzt = text; $('mname').textContent = a; $('minfo').textContent = bw; $('wlv').textContent = `Level ${L.lv}${frei > 0 ? ` · ${frei} ${frei === 1 ? 'Punkt' : 'Punkte'}` : ''}`; } const u = (L.rest / L.ziel).toFixed(3); if (this.bar !== u) { this.bar = u; $('wxp').style.transform = `scaleX(${u})`; }
     this.wetter = wetterVon(q); this.o.sound.regen(stadt ? this.wetter.regen * (.7 + .3 * this.wetter.sturm) : 0); const kampf = !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.radar(s, me); } return; }
-    if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.fuehren(s, me); this.karte(s, me); this.knopf(s, me); } this.leute(s, me, dt);
+    if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.fuehren(s, me); this.karte(s, me); this.knopf(s, me); } this.leute(s, me, dt); if (me === this.o.me()) this.kiezleute.step(q, s.f[me], this.wetter, this.o.view.ruhig && q.phase === 'fight', dt);
   }
   // Am Tor: ein großer Knopf sagt, ob es offen ist und wie man hineinkommt, oder warum es noch zu ist
   tor(s, me) {
@@ -117,9 +120,9 @@ export class Schattentore {
   }
   // Nuri steht immer am Späti. Freunde, die gerade nicht da sind, stehen als Lichtgestalt daneben: Ihr Eintrag ist ja in derselben Welt.
   leute(s, me, dt) {
-    const f = s.f[me], nah = Math.hypot(f.x - LAGER.x, f.z - LAGER.z) < 32, G = !nah ? [] : this.gaeste ||= [{ id: 900, key: 'nuri', name: 'NURI', look: NURI.look, el: NURI.el, x: SPAETI.x + 1.9, z: SPAETI.z + .3 }, ...this.o.konto.welten().filter(w => w.look && !s.f.slice(0, s.q.n).some((_, i) => this.name(s, i) === w.name)).slice(0, 3).map((w, i) => ({ id: 901 + i, key: w.name + w.el, name: `${w.name} · Level ${levelOf(w.xp).lv}`, look: w.look, el: w.el, x: LAGER.x + [-3.4, 3.4, -5][i], z: LAGER.z + [-1.9, -1.9, .6][i], geist: true }))];
+    const f = s.f[me], nah = Math.hypot(f.x - LAGER.x, f.z - LAGER.z) < 32, W = this.wetter, G = !nah ? this.kiezleute.figuren(s.q, f, W) : this.gaeste ||= [{ id: 900, key: 'nuri', name: 'NURI', look: NURI.look, el: NURI.el, x: SPAETI.x + 1.9, z: SPAETI.z + .3 }, ...this.o.konto.welten().filter(w => w.look && !s.f.slice(0, s.q.n).some((_, i) => this.name(s, i) === w.name)).slice(0, 3).map((w, i) => ({ id: 901 + i, key: w.name + w.el, name: `${w.name} · Level ${levelOf(w.xp).lv}`, look: w.look, el: w.el, x: LAGER.x + [-3.4, 3.4, -5][i], z: LAGER.z + [-1.9, -1.9, .6][i], geist: true }))];
     const T = this.steh ||= { state: 'idle', sf: 0, y: 0, vx: 0, vy: 0, vz: 0, hp: 1000, energy: 0, power: 0, rage: 0, jumps: 1, weapon: 'faust', move: null, hitLevel: 'high', stun: 0 };
-    this.o.view.guests(G.map(g => { const d = Math.hypot(f.x - g.x, f.z - g.z) || 1, w = d < 9; return { ...g, f: { ...T, x: g.x, z: g.z, fx: w ? (f.x - g.x) / d : 0, fz: w ? (f.z - g.z) / d : 1 } }; }), dt); this.tags = G.map(g => ({ x: g.x, y: 0, z: g.z, text: g.name, cls: g.geist ? 'fern' : 'nuri', top: 124 })).concat(this.torSchilder(s, me));
+    this.o.view.guests(G.map(g => { const d = Math.hypot(f.x - g.x, f.z - g.z) || 1, w = d < 9; return { ...g, f: { ...T, x: g.x, z: g.z, fx: w ? (f.x - g.x) / d : 0, fz: w ? (f.z - g.z) / d : 1 } }; }), dt); this.tags = G.map(g => ({ x: g.x, y: 0, z: g.z, text: g.name, cls: g.mensch ? 'mensch' : g.geist ? 'fern' : 'nuri', top: 124 })).concat(this.torSchilder(s, me));
     if (Math.random() < dt * 6) for (const g of G) if (g.geist) this.o.view.fx.glow(g.x + Math.random() - .5, .3 + Math.random() * 1.5, g.z, .5, ELEMENTS[g.el].light, .5, 3);
   }
   // Der Weg zum Ziel führt um die Häuser herum: gestrichelt auf der Karte, der gelbe Pfeil zeigt zur nächsten Ecke
@@ -142,6 +145,7 @@ export class Schattentore {
   zeichen(c, s, me, X, Z, W, H, g = 1) {
     const q = s.q, f = s.f[me], dot = (o, r, col, fest) => { let x = X(o.x), y = Z(o.z); if (fest) { x = Math.max(9, Math.min(W - 9, x)); y = Math.max(9, Math.min(H - 9, y)); } c.beginPath(); c.arc(x, y, r * g, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17121f'; c.stroke(); };
     s.f.forEach((o, i) => { if (i < q.n || o.out || o.hp <= 0) return; if (q.tor < 0 && laeuferVon(s, i)) dot(o, 8, GEFAHR[gefahr(s, me, i)][1], true); else { c.globalAlpha = o.wach || o.big ? 1 : .5; dot(o, o.big ? 9 : 5.5, '#ff3b2f'); c.globalAlpha = 1; } if (i === f.tg && (o.wach || o.big)) { c.beginPath(); c.arc(X(o.x), Z(o.z), 10 * g, 0, 7); c.lineWidth = 2.5; c.strokeStyle = '#ffffff'; c.stroke(); } });
+    if (q.tor < 0) for (const o of this.kiezleute.orte(q)) dot(o, 7, '#5ab8ff', true);
     s.f.slice(0, q.n).forEach((o, i) => { if (i !== me) dot(o, 7, FREUND[i], true); }); c.save(); c.translate(X(f.x), Z(f.z)); c.rotate(Math.atan2(f.fz, f.fx)); c.scale(g, g); c.beginPath(); c.moveTo(12, 0); c.lineTo(-8, 8); c.lineTo(-4, 0); c.lineTo(-8, -8); c.closePath(); c.fillStyle = '#ffd21f'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17121f'; c.stroke(); c.restore();
   }
   karte(s, me) {
@@ -175,6 +179,6 @@ export class Schattentore {
     $('wshared').textContent = !k.active ? 'Diese Welt liegt noch nur auf deinem Gerät. Mach mit, dann ist es mit deinen Freunden dieselbe.' : F.length ? 'Alle hier spielen in derselben Welt. Jeder bringt Licht hinein und schließt Tore für alle. Spitzname, Level und Aussehen sind öffentlich.' : 'Sobald deine Freunde auch mitspielen, erscheinen sie hier und es ist dieselbe Welt.';
     $('wjoin').hidden = k.active; $('wgo').textContent = this.live ? 'Weiterspielen' : 'Welt betreten'; $('wfriends').hidden = $('wfighter').hidden = this.live; $('wback').dataset.back = this.live ? 'pause' : 'title';
   }
-  buch() { const W = this.welt(); $('wbook').replaceChildren(...STUFEN.slice(0, W.stufe + 1).flatMap((S, i) => { const t = S.art === 'tor' && i < W.stufe ? W.zu[TORE[S.tor].id] : null; return [...S.sagt.map(([w, x]) => { const p = el('p'); if (w) p.append(el('b', '', w + ': ')); p.append(x); return p; }), ...(t ? [el('p', 'zu', `${TORE[S.tor].name} geschlossen von ${t.von}, ${new Date(t.at * 1000).toLocaleDateString('de-DE')}`)] : [])]; })); }
+  buch() { const W = this.welt(), [kopf, L] = this.kiezleute.buch(); $('wbook').replaceChildren(el('h3', '', kopf), ...(L.length ? L : [['', 'Sprich mit den Leuten auf der Straße. Manche haben etwas gesehen.']]).map(([w, x]) => { const p = el('p'); if (w) p.append(el('b', '', w + ': ')); p.append(x); return p; }), el('h3', '', 'Was bisher geschah'), ...STUFEN.slice(0, W.stufe + 1).flatMap((S, i) => { const t = S.art === 'tor' && i < W.stufe ? W.zu[TORE[S.tor].id] : null; return [...S.sagt.map(([w, x]) => { const p = el('p'); if (w) p.append(el('b', '', w + ': ')); p.append(x); return p; }), ...(t ? [el('p', 'zu', `${TORE[S.tor].name} geschlossen von ${t.von}, ${new Date(t.at * 1000).toLocaleDateString('de-DE')}`)] : [])]; })); }
 }
 export const FIGUREN = { ...Object.fromEntries(Object.entries(SCHATTEN).map(([k, v]) => [k, { name: v.name, look: v.look }])) };

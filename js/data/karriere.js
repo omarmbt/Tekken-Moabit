@@ -1,11 +1,12 @@
 // Karriere eines eigenen Kämpfers: was er erlebt hat, dazu Titel zum Tragen. Reine Anzeige, nichts davon macht stärker.
 import { WEAPONS } from './looks.js';
+import { GEHEIM } from './geheim.js';
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
 export const RIESEN_NAMEN = { beton: 'Beton-Bruno', glut: 'Glut-Greta', nacht: 'Nachtwächter' };
-// k Kämpfe, s Siege, serie jetzt, best längste Serie, kombo längste Kombo, r besiegte Riesen, tor geschlossene Schattentore, str geschaffte Straßenkämpfe, ring Siege im Kiez-Rumble, w Treffer je Waffe
+// k Kämpfe, s Siege, serie jetzt, best längste Serie, kombo längste Kombo, r besiegte Riesen, tor geschlossene Schattentore, str geschaffte Straßenkämpfe, ring Siege im Kiez-Rumble, geh gefundene geheime Orte, w Treffer je Waffe
 export function cleanKar(o, wins = 0) {
   const s = Math.max(int(o?.s, 99999), int(wins, 99999)); // alte Stände kennen nur die Siege
-  return { k: Math.max(s, int(o?.k, 99999)), s, serie: int(o?.serie, 9999), best: int(o?.best, 9999), kombo: int(o?.kombo, 99), r: Object.fromEntries(Object.keys(RIESEN_NAMEN).map(k => [k, int(o?.r?.[k], 9999)])), tor: int(o?.tor, 9999), str: int(o?.str, 9999), ring: int(o?.ring, 9999), w: Object.fromEntries(Object.keys(WEAPONS).map(k => [k, int(o?.w?.[k], 999999)])) };
+  return { k: Math.max(s, int(o?.k, 99999)), s, serie: int(o?.serie, 9999), best: int(o?.best, 9999), kombo: int(o?.kombo, 99), r: Object.fromEntries(Object.keys(RIESEN_NAMEN).map(k => [k, int(o?.r?.[k], 9999)])), tor: int(o?.tor, 9999), str: int(o?.str, 9999), ring: int(o?.ring, 9999), geh: int(o?.geh, 99), w: Object.fromEntries(Object.keys(WEAPONS).map(k => [k, int(o?.w?.[k], 999999)])) };
 }
 // Titel: Name, wofür es ihn gibt, geschafft? f = eigener Kämpfer. Die Schlüssel stehen in gespeicherten Aussehen, nie umbenennen. Namen für alle Geschlechter.
 export const TITEL = {
@@ -23,6 +24,7 @@ export const TITEL = {
   riesen:   ['Riesen-Albtraum', 'Alle drei Riesen besiegen', f => Object.values(f.kar.r).every(Boolean)],
   schule:   ['Lernt beim Sensei', 'Eine Prüfung bestehen', f => f.weg.tech.length >= 1],
   lehre:    ['Lehrt den Sensei', 'Alle Prüfungen bestehen', f => f.weg.tech.includes('lehrer')],
+  kenner:   ['Kiez-Kenner', 'Alle geheimen Orte finden', f => f.kar.geh >= GEHEIM.length],
   voll:     ['Vollendet', 'Level 25', f => f.level >= 25],
   rangs:    ['Rang S', 'Level 81', f => f.level >= 81],
 };
