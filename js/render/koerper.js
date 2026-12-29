@@ -15,7 +15,7 @@ export function messen(geometry, names, inverses, joints) {
   const p = geometry.attributes.position, si = geometry.attributes.skinIndex, sw = geometry.attributes.skinWeight, v = V(), pts = Object.fromEntries(BONES.map(n => [n, []]));
   for (let i = 0; i < p.count; i++) { let b = 0, w = 0, sum = 0; for (let k = 0; k < 4; k++) { const x = sw.getComponent(i, k); sum += x; if (x > w) { w = x; b = si.getComponent(i, k); } } const n = names[b]; if (w < sum * .6 || !pts[n]) continue; v.fromBufferAttribute(p, i).applyMatrix4(inverses[b]); pts[n].push([v.x, v.y, v.z]); }
   const M = {}, up = { pel: joints.sp[1][1], sp: joints.ch[1][1], ch: Math.max(joints.sl[1][1], .1) };
-  for (const n of TRUNK) { const y0 = n === 'pel' ? -.06 : 0, y1 = up[n], L = pts[n].filter(q => q[1] > y0 && q[1] < y1), X = L.map(q => q[0]), a = quantil(X, .06), b = quantil(X, .94); M[n] = { y0, y1, cx: (a + b) / 2, rx: Math.max(.06, (b - a) / 2), rz: Math.max(.08, quantil(L.map(q => Math.abs(q[2])), .88)) }; }
+  for (const n of TRUNK) { const y0 = n === 'pel' ? -.06 : 0, y1 = up[n], L = pts[n].filter(q => q[1] > y0 && q[1] < y1), X = L.map(q => q[0]), a = quantil(X, .06), b = quantil(X, .94); M[n] = { y0, y1, cx: clamp((a + b) / 2, -.03, .07), rx: Math.max(.09, (b - a) / 2), rz: Math.max(n === 'pel' ? .13 : .1, quantil(L.map(q => Math.abs(q[2])), .88)) }; }
   const dick = (list, lo, hi, d) => quantil(list.filter(q => q[1] < lo && q[1] > hi).map(q => Math.hypot(q[0], q[2])), .6) || d;
   M.up = Math.min(.075, dick([...pts.sl, ...pts.sr], -.1, -.24, .05)); M.fore = Math.min(.06, dick([...pts.el, ...pts.er], -.04, -.22, .042)); M.thigh = Math.min(.1, dick([...pts.hl, ...pts.hr], -.16, -.36, .075)); M.shin = Math.min(.08, dick([...pts.kl, ...pts.kr], -.06, -.34, .055)); M.hand = clamp(dick([...pts.handL, ...pts.handR], -.02, -.2, .045), .035, .085); M.head = .1;
   const hand = quantil([...pts.handL, ...pts.handR].map(q => -q[1]), .8); M.reach = clamp(hand * .75, .07, .18); return M;
@@ -59,11 +59,12 @@ export class Koerper {
   winkel(S, E, sign) { o1.copy(DOWN).applyQuaternion(this.R[E]).applyQuaternion(q0.copy(this.R[S]).invert()); const beugt = Math.acos(clamp(-o1.y, -1, 1)) / RAD, vor = o1.x * sign; return { quer: Math.asin(clamp(Math.abs(o1.z), 0, 1)) / RAD, falsch: vor < 0 ? Math.asin(clamp(-vor, 0, 1)) / RAD : 0, stark: Math.max(0, beugt - 150) }; }
 
   // Haltung berichtigen. Erst Winkel und Rumpf, dann Arme gegeneinander und gegen die Beine
-  loesen(view, f) {
-    if (!this.M) return; this.lesen(view); const { P, M } = this, rag = view.rag.busy; let an = false;
+  // nur = Nummer eines Arms: nur diesen berichtigen (zweite Hand an der Waffe)
+  loesen(view, nur = -1) {
+    if (!this.M) return; if (nur < 0) this.lesen(view); const { P, M } = this, allein = nur >= 0, rag = view.rag.busy || allein;
     if (!rag) for (let i = 0; i < 2; i++) this.knick(LEGS[i], -1);
-    for (let i = 0; i < 2; i++) this.knick(ARMS[i], 1);
-    for (let n = 0; n < 4; n++) {
+    if (!allein) for (let i = 0; i < 2; i++) this.knick(ARMS[i], 1);
+    for (let n = 0; n < 7; n++) {
       let tief = 0;
       if (!rag) { // Beine auseinander: jedes weicht halb aus
         const [a, b] = LEGS; for (const [g, h, r, lo] of [[1, 1, 2 * M.shin, 0], [0, 0, 2 * M.thigh, .5], [1, 0, M.shin + M.thigh, .3], [0, 1, M.shin + M.thigh, .3]]) {
@@ -71,15 +72,16 @@ export class Koerper {
           this.stoss(a, g, u, w, 1); this.stoss(b, h, v, w, -1); }
         this.laenge(a, view.len.thigh, view.len.shin); this.laenge(b, view.len.thigh, view.len.shin);
       }
-      for (let i = 0; i < 2; i++) { const L = ARMS[i], [S, E, H] = L, T = this.tip[i], o = ARMS[1 - i];
-        for (const u of TEIL) { t.copy(P[E]).lerp(T, u); const x = this.rumpf(t, u < .8 ? M.fore : M.hand * .8, w) - SOFT; if (x > 0) { tief = Math.max(tief, x); this.stoss(L, 1, u * 1.25, w.multiplyScalar(x), 1); this.laenge(L, view.len.up, view.len.fore, i); } }
+      for (let i = 0; i < 2; i++) { if (allein && i !== nur) continue; const L = ARMS[i], E = L[1], T = this.tip[i], o = ARMS[1 - i];
+        let x = 0, wo = 0; for (const u of TEIL) { t.copy(P[E]).lerp(T, u); const y = this.rumpf(t, u < .8 ? M.fore : M.hand * .8, o2) - SOFT; if (y > x) { x = y; wo = u; w.copy(o2); } } // die tiefste Stelle zuerst, tief drin lieber zur eigenen Seite hinaus
+        if (x > 0) { tief = Math.max(tief, x); s.copy(P[L[0]]).sub(P[o[0]]).normalize(); w.addScaledVector(s, glatt(.03, .09, x) * .9).normalize(); this.stoss(L, 1, wo * 1.25, w.multiplyScalar(x), 1); this.laenge(L, view.len.up, view.len.fore, i); }
         for (const [a, b, r, wer] of [[LEGS[0][0], LEGS[0][1], M.thigh, 0], [LEGS[1][0], LEGS[1][1], M.thigh, 0], [LEGS[0][1], LEGS[0][2], M.shin, 0], [LEGS[1][1], LEGS[1][2], M.shin, 0], [o[0], o[1], M.up, 0], [o[1], '', M.fore, 1]]) {
-          if (wer && i) continue; const B = b ? P[b] : this.tip[1 - i]; s.copy(P[a]); if (a === o[0]) s.lerp(B, .35); const l = strecken(P[E], T, s, B), x = M.fore + r - SOFT - l; if (x <= 0) continue; tief = Math.max(tief, x); w.copy(c1).sub(c2); if (l < .01) w.set(1, 0, 0); w.normalize().multiplyScalar(wer ? x * .5 : x); const u = near.u, v = near.v; this.stoss(L, 1, u * 1.25, w, 1); this.laenge(L, view.len.up, view.len.fore, i); if (wer) { this.stoss(o, 1, v * 1.25, w, -1); this.laenge(o, view.len.up, view.len.fore, 1 - i); }
+          if (wer && i && !allein) continue; const B = b ? P[b] : this.tip[1 - i]; s.copy(P[a]); if (a === o[0]) s.lerp(B, .35); const l = strecken(P[E], T, s, B), x = M.fore + r - SOFT - l; if (x <= 0) continue; tief = Math.max(tief, x); w.copy(c1).sub(c2); if (l < .01) w.set(1, 0, 0); w.normalize().multiplyScalar(wer && !allein ? x * .5 : x); const u = near.u, v = near.v; this.stoss(L, 1, u * 1.25, w, 1); this.laenge(L, view.len.up, view.len.fore, i); if (wer && !allein) { this.stoss(o, 1, v * 1.25, w, -1); this.laenge(o, view.len.up, view.len.fore, 1 - i); }
         }
       }
-      if (tief < .002) break; an = true;
+      if (tief < .002) break;
     }
-    void an; void f; this.schreiben(view, rag);
+    this.schreiben(view, rag, nur);
   }
   // Glied an der Stelle u (0 = oberes, 1 = unteres Gelenk) verschieben. g = 0 Oberteil, 1 Unterteil
   stoss(L, g, u, v, k) { const { P } = this; if (!g) { P[L[1]].addScaledVector(v, k / Math.max(.4, u)); return; } const a = Math.max(0, 1 - u), q = a * a + u * u; P[L[1]].addScaledVector(v, k * a / q); P[L[2]].addScaledVector(v, k * u / q); }
@@ -88,14 +90,24 @@ export class Koerper {
   // Beugt das Gelenk in die falsche Richtung, wird es auf die andere Seite gespiegelt. Gestreckt ist beides gleich, deshalb springt nichts.
   knick(L, sign) { const { P, R } = this, [A, B, C] = L; n1.copy(P[C]).sub(P[A]); const l = n1.length(); if (l < .05) return; n1.divideScalar(l); o1.copy(P[B]).sub(P[A]); o1.addScaledVector(n1, -o1.dot(n1)); o2.set(-sign, 0, 0).applyQuaternion(R[A]); o2.addScaledVector(n1, -o2.dot(n1)); if (o2.lengthSq() < .04) return; o2.normalize(); const x = o1.dot(o2); if (x < 0) P[B].addScaledVector(o2, -2 * x); }
   // Punkte zurück in Drehungen: Oberteil dreht sich um die eigene Achse, bis das Gelenk wie ein Scharnier beugt. Hand und Fuß behalten ihre Richtung.
-  schreiben(view, rag) {
+  schreiben(view, rag, nur) {
     const N = view.nodes, { P, R } = this;
     for (let i = 0; i < 4; i++) {
-      const bein = i > 1; if (bein && rag) continue; const L = bein ? LEGS[i - 2] : ARMS[i], [A, B, C] = L, par = bein ? 'pel' : 'ch';
+      const bein = i > 1; if (bein && rag || nur >= 0 && i !== nur) continue; const L = bein ? LEGS[i - 2] : ARMS[i], [A, B, C] = L, par = bein ? 'pel' : 'ch';
       q1.copy(R[A]); o1.copy(DOWN).applyQuaternion(q1); o2.copy(P[B]).sub(P[A]).normalize(); q1.premultiply(q3.setFromUnitVectors(o1, o2));
       o2.copy(P[C]).sub(P[B]).normalize(); t.copy(o2).applyQuaternion(q0.copy(q1).invert()); const sg = bein ? -1 : 1, flex = Math.hypot(t.x, t.z), roll = clamp(Math.atan2(-t.z * sg, t.x * sg), bein ? -1.2 : -1.5, bein ? 1.2 : 1.5) * glatt(.08, .4, flex); q1.multiply(q3.setFromAxisAngle(c1.set(0, 1, 0), roll));
-      q2.copy(R[B]); o1.copy(DOWN).applyQuaternion(q2); q2.premultiply(q3.setFromUnitVectors(o1, o2)); if (bein || i >= 0) { q2.multiply(q3.setFromAxisAngle(c1.set(0, 1, 0), roll * (bein ? 1 : .55))); }
+      q2.copy(R[B]); o1.copy(DOWN).applyQuaternion(q2); q2.premultiply(q3.setFromUnitVectors(o1, o2)); q2.multiply(q3.setFromAxisAngle(c1.set(0, 1, 0), roll * (bein ? 1 : .55)));
       N[A].quaternion.copy(q0.copy(R[par]).invert()).multiply(q1); N[B].quaternion.copy(q0.copy(q1).invert()).multiply(q2); N[C].quaternion.copy(q0.copy(q2).invert()).multiply(R[C]); N[A].updateMatrixWorld(true);
     }
+  }
+  // Die zweite Hand liegt an der Waffe: der Ellbogen schwenkt so um die Linie Schulter bis Hand, dass der Arm am Körper vorbeigeht.
+  // Geht das nicht, lässt die Hand los und der Arm nimmt die Haltung von vorher (alt) ein.
+  greifen(view, i, alt, dt) {
+    if (!this.M) return; this.lesen(view); const { P, M } = this, L = ARMS[i], [S, E, H] = L, W = this.griff ||= { a: 0, los: 0 }, k = dt > .2 ? 1 : 1 - Math.exp(-dt * 20), T = this.tip[i], N = view.nodes, l = view.len;
+    s.copy(P[S]); e.copy(P[E]); w.copy(P[H]); n1.copy(w).sub(s).normalize(); const nx = n1.clone(), mitte = s.clone().addScaledVector(nx, e.clone().sub(s).dot(nx)), arm = e.clone().sub(mitte), ziel = w.clone(), hand = T.clone(), von = P[ARMS[1 - i][0]].clone().lerp(P[ARMS[1 - i][1]], .35);
+    const probe = x => { e.copy(arm).applyAxisAngle(nx, x).add(mitte); let sum = 0, max = 0; for (const u of TEIL) { t.copy(e).lerp(hand, u); const y = Math.max(0, this.rumpf(t, u < .8 ? M.fore : M.hand * .8, o2) - SOFT); sum += y; max = Math.max(max, y); } const y = Math.max(0, M.fore + M.up - SOFT - strecken(e, hand, von, P[ARMS[1 - i][1]])); return [sum + y, Math.max(max, y)]; };
+    let best = 9, wahl = 0; for (let n = -6; n <= 6; n++) { const [c] = probe(n * .32), kost = c + Math.abs(n) * .004 + Math.abs(n * .32 - W.a) * .012; if (kost < best) { best = kost; wahl = n * .32; } }
+    W.a += (wahl - W.a) * k; const rest = probe(W.a)[1]; W.los += (glatt(.035, .09, rest) - W.los) * k; P[E].copy(e); P[H].copy(ziel); this.schreiben(view, true, i);
+    if (W.los > .01) L.forEach((n, j) => N[n].quaternion.slerp(alt[j], W.los)); N[S].updateMatrixWorld(true); this.lesen(view); this.loesen(view, i); void l;
   }
 }

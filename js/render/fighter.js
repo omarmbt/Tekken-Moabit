@@ -20,7 +20,7 @@ export const DECK = .17, ROLLT = new Set(['idle', 'walk', 'run', 'land']); // E-
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), CAN_FLIP = new Set(['run', 'jump', 'dash', 'airhit', 'getup', 'cineA', 'cineD', 'fly', 'hero', 'crew', 'stunt', 'roller']);
 // Wo greift die zweite Hand (Meter entlang der Waffe)? Klinge von wo bis wo (für die Schlagspur)?
 const GRIP = { hammer: -.3, stab: .46 }, EDGE = { schwert: [.35, 1.1], hammer: [.5, .86], stab: [.45, .98], bogen: [.2, .72], box: null };
-const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4(), m3 = new THREE.Matrix3();
+const DOWN = new THREE.Vector3(0, -1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), mr = new THREE.Matrix4(), m3 = new THREE.Matrix3(), ALT = [0, 1, 2].map(() => new THREE.Quaternion());
 
 const LEN = { up: UP, fore: FORE, thigh: .42, shin: .41, ankle: .095 }; // Knochenlängen, der Boxer hat eigene
 // Wirft nur Schatten, gezeichnet wird nichts
@@ -106,7 +106,7 @@ export class FighterView {
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(off[0], n[0] === 'a' ? -this.len.ankle : off[1], off[2]).applyMatrix4(this.nodes[n].matrixWorld).y - r);
     this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : sideLift(f, f.sf + sub)), 0); this.tilt = (this.tilt || 0) + ((f.tilt || 0) - (this.tilt || 0)) * (1 - Math.exp(-dt * 16)); if (this.tilt > .5) { const w = this.tilt * RAD, b = this.body; b.rotation.z = w; b.position.set(min / this.tall * Math.sin(w), (p.y - min * Math.cos(w)) / this.tall, 0); } /* läuft an einem Riesen hoch */ if (f.sprung) this.body.position.y += f.sprung / this.tall; if (f.salto) { const w = f.salto * RAD, b = this.body, h = .95; b.rotation.z = w; b.position.x += h * Math.sin(w); b.position.y += h * (1 - Math.cos(w)); } /* Schlusshieb */ this.root.updateMatrixWorld(true);
-    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub); if (!this.ohneKoerper) this.koerper.loesen(this, f);
+    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub); if (!this.ohneKoerper) this.koerper.loesen(this);
     if (this.fresh) { this.fresh = false; if (this.eigen) this.eigen.visible = true; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.wehen(dt); this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
 
@@ -141,7 +141,7 @@ export class FighterView {
       this.nock.visible = pulling && this.root.visible; if (pulling) { this.nock.position.copy(v2); v3.set(0, -.2, 0).applyMatrix4(N.wp.matrixWorld).sub(v2).normalize(); this.nock.quaternion.setFromUnitVectors(v4.set(1, 0, 0), v3); }
     }
     const amount = bow ? Math.max(this.ik, shotAt ? 1 : 0) * Math.min(1, this.draw * 3) : this.ik; if (amount < .02) return;
-    const [S, E, H] = bow ? [N.sr, N.er, N.handR] : [N.sl, N.el, N.handL], inv = m1.copy(N.ch.matrixWorld).invert();
+    const [S, E, H] = bow ? [N.sr, N.er, N.handR] : [N.sl, N.el, N.handL], alt = [S, E, H].map((n, i) => ALT[i].copy(n.quaternion)), inv = m1.copy(N.ch.matrixWorld).invert();
     const grip = (bow ? v1.set(0, .15 + this.draw * .42, 0) : v1.set(GRIP[w], 0, 0)).applyMatrix4(N.wp.matrixWorld).applyMatrix4(inv), axis = v2.set(1, 0, 0).transformDirection(m2.multiplyMatrices(inv, N.wp.matrixWorld)), from = v3.copy(S.position);
     const dir = v4.copy(grip).sub(from), full = dir.length(); dir.normalize(); const d = Math.min(UP + FORE - .004, Math.max(.12, full - HAND * .8));
     const cos = Math.min(1, Math.max(-1, (UP * UP + d * d - FORE * FORE) / (2 * UP * d))), sin = Math.sqrt(1 - cos * cos), pole = new THREE.Vector3(-.35, -.8, bow ? .9 : -.7); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
@@ -149,7 +149,7 @@ export class FighterView {
     q1.setFromUnitVectors(DOWN, u); S.quaternion.slerp(q1, amount); q2.copy(q1).invert(); E.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(DOWN, fd.clone().applyQuaternion(q2)), amount);
     // Hand so drehen, dass die Finger um den Schaft greifen
     if (!bow) { const X = axis.clone(), Y = fd.clone().negate().addScaledVector(X, fd.dot(X)).normalize(), Z = X.clone().cross(Y), q = new THREE.Quaternion().setFromRotationMatrix(mr.makeBasis(X, Y, Z)); const parent = q1.clone().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, fd.clone().applyQuaternion(q2))); H.quaternion.slerp(parent.invert().multiply(q), amount * .85); }
-    S.updateMatrixWorld(true);
+    S.updateMatrixWorld(true); if (!this.ohneKoerper) this.koerper.greifen(this, bow ? 1 : 0, alt, dt);
   }
   // Leuchtspur hinter Faust und Fuß: ein Band, das immer zur Kamera zeigt. Harte Schläge ziehen eine breitere Spur.
   limbTrail(dt, t, camYaw) {
