@@ -145,7 +145,7 @@
 </div>
 
 <div id="coach" hidden><div class="ctop"><b id="cname"></b><span id="cprog"></span></div><div id="ckeys"></div><p id="ctext"></p><button id="cdemo" type="button">Zeig es mir</button><button id="cnext" type="button">Nächste Übung</button></div>
-<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gslow" data-i="🐢" aria-label="Zeitlupe" hidden></button><button type="button" id="greset" data-i="🔄" aria-label="Alles zurücksetzen" hidden></button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gstart" data-i="▶️" hidden>Start</button><p id="gtip" class="tip" hidden></p></div>
+<div id="gym"><b id="gtitle"></b><span id="ginfo"></span><button type="button" id="gshare" data-i="🔗">Link</button><button type="button" id="gslow" data-i="🐢" aria-label="Zeitlupe" hidden></button><button type="button" id="greset" data-i="🔄" aria-label="Alles zurücksetzen" hidden></button><button type="button" id="gset" data-i="🔧" aria-label="Training einstellen"></button><button type="button" id="gwho" data-i="🥋" hidden>Kämpfer</button><button type="button" id="gstart" data-i="▶️" hidden>Start</button><p id="gtip" class="tip" hidden></p></div>
 <div id="mission"><b id="mname"></b><span id="minfo"></span><div id="wep2"><span id="wlv"></span><i><u id="wxp"></u></i></div></div>
   <canvas id="wmap" width="280" height="184" aria-hidden="true"></canvas>
   <button type="button" id="wtor"><b></b><span></span></button>
@@ -206,7 +206,7 @@
   <section class="screen" id="m-kampf" hidden>
     <h2>Kämpfen</h2>
     <div class="tiles">
-      <button type="button" class="tile t0" data-go="fighter" data-i="🥊"><b>Schnelles Spiel</b><span id="qinfo"></span></button>
+      <button type="button" class="tile t0" data-go="art" data-i="🥊"><b>Neuer Kampf</b><span id="qinfo"></span></button>
       <button type="button" class="tile t3" data-go="arcade" data-i="🏆"><b>Arcade</b><span id="arcinfo"></span></button>
       <button type="button" class="tile t5" data-go="mini" data-i="🎮"><b>Minispiele</b><span id="miniinfo"></span></button>
       <button type="button" class="tile t1" data-go="tutorial" data-i="🎓"><b>Tutorial</b><span id="tutinfo"></span></button>
@@ -316,8 +316,26 @@
     <div class="row"><button class="big" type="button" id="kgo" data-i="▶️"></button><button type="button" id="kfriends" data-i="👥">Mit Freunden</button><button type="button" id="kfight" data-fighter="rumble" data-i="🥋">Kämpfer</button><button type="button" id="kset" data-i="🔧">Einstellen</button><button type="button" class="back" id="kback">Zurück</button></div>
   </section>
 
+  <section class="screen pick" id="m-art" hidden>
+    <div class="head"><h2><i class="step">1</i>Dein Kampf</h2></div>
+    <div class="zwei"><div>
+    <h3>Was für ein Kampf?</h3>
+    <div class="chips" id="kart"></div>
+    <p class="hint" id="kartinfo"></p>
+    <h3>Wie viele spielen mit?</h3>
+    <div class="chips seg" id="kwer"></div>
+    <p class="hint" id="kwerinfo"></p></div>
+    <div id="kregeln">
+      <h3>Regeln <small id="rshort"></small></h3>
+      <div class="chips seg" id="rpreset"></div>
+      <div class="chips seg" id="arms"></div>
+      <p class="hint" id="armhint"></p>
+    </div></div>
+    <div class="nav"><button type="button" data-back="kampf">Zurück</button><button type="button" id="mode" data-i="🔧">Feinheiten</button><button class="big" type="button" data-go="fighter">Weiter</button></div>
+  </section>
+
   <section class="screen pick" id="m-fighter" hidden>
-    <div class="head"><h2><i class="step">1</i>Dein Kämpfer</h2><div class="own" id="own"><button type="button" id="edit" data-i="✏️">Anpassen</button><button type="button" id="fdel" data-i="🗑️" aria-label="Kämpfer löschen"></button></div></div>
+    <div class="head"><h2><i class="step">2</i>Dein Kämpfer</h2><div class="own" id="own"><button type="button" id="edit" data-i="✏️">Anpassen</button><button type="button" id="fdel" data-i="🗑️" aria-label="Kämpfer löschen"></button></div></div>
     <div class="cards" id="p1fig"></div>
     <button type="button" class="kk" id="p1kk" aria-describedby="kmore"></button>
     <div class="info"><p class="hint" id="p1info"></p><button type="button" id="kmore" data-i="🌳">Fähigkeiten</button></div>
@@ -325,7 +343,7 @@
     <div class="chips" id="p1el"></div>
     <h3>Stil</h3>
     <div class="chips" id="p1stil"></div>
-    <div class="nav"><button type="button" data-back="kampf">Zurück</button><button type="button" id="quick" data-i="⚡">Sofort kämpfen</button><button class="big" type="button" id="fnext">Weiter</button></div>
+    <div class="nav"><button type="button" data-back="art">Zurück</button><button type="button" id="quick" data-i="⚡">Sofort kämpfen</button><button class="big" type="button" id="fnext">Weiter</button></div>
   </section>
 
   <section class="screen pick" id="m-kraft" hidden>
@@ -351,7 +369,7 @@
   </section>
 
   <section class="screen pick" id="m-npc" hidden>
-    <div class="head"><h2><i class="step">2</i>Dein Gegner</h2></div>
+    <div class="head"><h2><i class="step">3</i>Dein Gegner</h2></div>
     <div class="chips seg" id="level"></div>
     <p class="hint" id="levelhint"></p>
     <div class="cards small" id="p2fig"></div>
@@ -362,15 +380,9 @@
   </section>
 
   <section class="screen pick" id="m-place" hidden>
-    <div class="head"><h2><i class="step">3</i>Arena</h2></div>
-    <div class="places" id="arenas"></div>
-    <h3>Waffen</h3>
-    <div class="chips seg" id="arms"></div>
-    <p class="hint" id="armhint"></p>
-    <h3>Länge</h3>
-    <div class="chips seg" id="rpreset"></div>
-    <p class="hint" id="rshort"></p>
-    <div class="nav"><button type="button" data-back="npc">Zurück</button><button type="button" id="mode" data-i="🔧">Feinheiten</button><button class="big" id="start" type="button" data-i="▶️">Kampf starten</button></div>
+    <div class="head"><h2><i class="step" id="pstep">4</i>Arena</h2></div>
+    <div class="ort"><figure><img id="ortbild" alt=""><figcaption id="ortname"></figcaption></figure><div class="places" id="arenas"></div></div>
+    <div class="nav"><button type="button" data-back="npc">Zurück</button><button class="big" id="start" type="button" data-i="▶️">Kampf starten</button></div>
   </section>
 
   <section class="screen" id="m-pause" hidden>
