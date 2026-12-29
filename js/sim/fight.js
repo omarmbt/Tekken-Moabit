@@ -120,16 +120,18 @@ const HURT = new Set(['hit', 'airhit', 'down', 'ko', 'cineD', 'kontD', 'held']);
 export const HURT_ENERGY = 4; // je Treffer im Konter-Moment, weniger als bei einer selbst gebauten Kombo
 
 // Werte müssen im Kampf spürbar sein (Wunsch des Besitzers): Wirkung je Punkt, dazu Talente ab 5 und noch einmal ab 10 Punkten (tal = 0, 1 oder 2).
-// Kraft zerrt je Talent mehr am Block, Leben heilt beim Wutausbruch, Tempo spart Ausdauer, Energie bringt Startenergie mit. Anzeige: power.js
-export const PER_POINT = { kraft: .025, leben: .03, tempo: .02, energie: .04 };
-export const TALENT = { kraft: .25, leben: 60, tempo: .2, energie: 50, at: [5, 10] };
+// Kraft zerrt je Talent mehr am Block, Leben heilt beim Wutausbruch, Tempo spart Puste, Ausdauer schont den Block, Mana (energie) bringt Startenergie mit. Anzeige: power.js
+export const PER_POINT = { kraft: .025, leben: .03, tempo: .02, ausdauer: .03, energie: .04 };
+export const TALENT = { kraft: .25, leben: 60, tempo: .2, ausdauer: .15, energie: 50, at: [5, 10] };
 export const talentOf = v => TALENT.at.filter(n => (v || 0) >= n).length;
 const effort = f => 1 - TALENT.tempo * f.tal.tempo; // Ausdauer beim Rennen und Ausweichen
-// stats: verteilte Punkte des Kämpfers (0 bis 10 je Wert, Rito auch mehr)
+export const wucht = q => Math.sqrt((1 + PER_POINT.leben * (q?.leben || 0)) * (1 + PER_POINT.kraft * (q?.kraft || 0))); // wie stark diese Werte im Kampf machen, für den Schub im Team
+export const talente = q => ({ kraft: talentOf(q.kraft), leben: talentOf(q.leben), tempo: talentOf(q.tempo), ausdauer: talentOf(q.ausdauer), energie: talentOf(q.energie) });
+// stats: wirksame Punkte des Kämpfers (statsOf in fighters.js), extra = kleiner Schub für Schwächere im Team (schub in level.js)
 const banOf = v => (SCHWUR[cleanSchwur(v)].ban || []).reduce((n, k) => n | IN[k], 0);
 const START = { 2: [[-1.1, 0], [1.1, 0]], 4: [[-1.6, -1.3], [1.6, -1.3], [-1.6, 1.3], [1.6, 1.3]] };
-export const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1, stil, kann = [], schwur = '' }, i, n, at = START[n][i]) => ({
-  tg: i ^ 1, fest: false, halt: 0, wisch: 0, paar: false, by: -1, id, el, weapon, maxHp: Math.round(HP * bulk * (SCHWUR[cleanSchwur(schwur)].hp || 1) * (1 + PER_POINT.leben * (q.leben || 0))), mDmg: 1 + PER_POINT.kraft * (q.kraft || 0), mSpeed: 1 + PER_POINT.tempo * (q.tempo || 0), mEnergy: 1 + PER_POINT.energie * (q.energie || 0), tal: { kraft: talentOf(q.kraft), leben: talentOf(q.leben), tempo: talentOf(q.tempo), energie: talentOf(q.energie) }, mad: 0, home: -1, x: at[0], y: 0, z: at[1], vx: 0, vy: 0, vz: 0, fx: i & 1 ? -1 : 1, fz: 0, hp: Math.round(HP * bulk * (SCHWUR[cleanSchwur(schwur)].hp || 1) * (1 + PER_POINT.leben * (q.leben || 0))), energy: TALENT.energie * talentOf(q.energie), level: 0,
+export const newFighter = ({ id, el, weapon = 'box', stats: q = {}, bulk = 1, stil, kann = [], schwur = '', extra = 0 }, i, n, at = START[n][i]) => ({
+  tg: i ^ 1, fest: false, halt: 0, wisch: 0, paar: false, by: -1, id, el, weapon, maxHp: Math.round(HP * bulk * (SCHWUR[cleanSchwur(schwur)].hp || 1) * (1 + PER_POINT.leben * (q.leben || 0)) * (1 + extra)), mDmg: (1 + PER_POINT.kraft * (q.kraft || 0)) * (1 + extra), mSpeed: 1 + PER_POINT.tempo * (q.tempo || 0), mStam: 1 + PER_POINT.ausdauer * (q.ausdauer || 0), mEnergy: 1 + PER_POINT.energie * (q.energie || 0), tal: talente(q), mad: 0, home: -1, x: at[0], y: 0, z: at[1], vx: 0, vy: 0, vz: 0, fx: i & 1 ? -1 : 1, fz: 0, hp: Math.round(HP * bulk * (SCHWUR[cleanSchwur(schwur)].hp || 1) * (1 + PER_POINT.leben * (q.leben || 0)) * (1 + extra)), energy: TALENT.energie * talentOf(q.energie), level: 0,
   stil: stilOf(stil, weapon), kann, ban: banOf(schwur), voll: 0, form: 0, brand: 0, // Kämpfertyp, Techniken aus dem Baum, vom Schwur gesperrte Tasten, Verwandlung (Ladung, Restzeit), brennt noch so lange
   state: 'idle', sf: 0, move: null, connected: false, stun: 0, hitLevel: 'high',
   prev: 0, neu: 0, buf: null, bufT: 0, bufDir: 0, bufV: 0, str: 0, flow: false, w0: weapon, uses: -1, tapDir: 0, tapT: 0, safeT: 0, offen: 0, juggle: 0, jumps: 0, jumpHit: false, held: 0, guard: MAX_GUARD, guardT: 0, power: 0, fly: FLY.max, flying: false, shot: null, armor: 0, wins: 0, blockT: 0, offT: 99, mash: 0, rage: 0, raged: false, away: 0, stam: STAM.max, tired: false, taken: 0, lock: 0, loose: 0, safe: 0, crack: false, evade: false, tell: 0, lag: 0, surge: 0, mask: 0, alt: 0, hand: 0, tip: 0, kont: 0, drop: false, poor: false,
@@ -409,7 +411,7 @@ function control(s, i, input, tap) {
     else if (dir) {
       // Weit weg vom Gegner: frei rennen. Nah dran: Blick auf den Gegner und in jede Richtung umkreisen.
       const ux = (o.x - f.x) / (dist || 1), uz = (o.z - f.z) / (dist || 1), from = dir[0] * ux + dir[1] * uz < (f.state === 'run' ? .1 : -.4), was = f.state === 'run'; f.away = from ? f.away + 1 : 0;
-      const flee = from && !f.tired && (was || f.away > STAM.turn); if (from && dist < 5.5 && (was || flee)) { f.stam -= effort(f) + STAM.refill; if (f.stam <= 0) f.tired = true; }
+      const flee = from && !f.tired && (was || f.away > STAM.turn); if (from && dist < 5.5 && (was || flee)) { f.stam -= effort(f) + STAM.refill * f.mStam; if (f.stam <= 0) f.tired = true; }
       const free = flee || (dist > RUN_DIST && !(from && f.tired)) || (was && dist > RUN_DIST - .5 && !(from && f.tired));
       if (free) { next = 'run'; const v = RUN * fast * (f.sprint || 1); f.vx = dir[0] * v; f.vz = dir[1] * v; f.fx = dir[0]; f.fz = dir[1]; }
       else {
@@ -595,7 +597,7 @@ function strike(s, i, j) {
   if (m.cine && d.state === 'attack' && MOVES[d.move].cine && d.y <= 0 && a.y <= 0) { startDuel(s, i, j); return; }
   if (blocked) {
     anger(s, d);
-    d.guard = Math.max(0, d.guard - GUARD_COST(m) * (1 + TALENT.kraft * a.tal.kraft) * (d.power > 0 ? POWER.guard : 1) * (a.power > 0 ? POWER.dmg : 1) * (d.el === 'water' ? ROLLE.water.guard : 1) - (a.surge ? SURGE.guard : 0)); d.guardT = 0;
+    d.guard = Math.max(0, d.guard - GUARD_COST(m) * (1 + TALENT.kraft * a.tal.kraft) * (1 - TALENT.ausdauer * d.tal.ausdauer) * (d.power > 0 ? POWER.guard : 1) * (a.power > 0 ? POWER.dmg : 1) * (d.el === 'water' ? ROLLE.water.guard : 1) - (a.surge ? SURGE.guard : 0)); d.guardT = 0;
     const broken = d.guard <= 0; if (d.el === 'water' && !broken && !m.cine && heavyOf(m)) { a.lag = Math.max(a.lag, ROLLE.water.lag); s.events.push({ type: 'lenk', who: j, to: i }); }
     s.stop = broken ? 14 : 4; d.stun = m.bstun; push(m.push * 1.2); a.vx -= a.fx * .03; a.vz -= a.fz * .03;
     set(d, broken ? 'broken' : 'bstun'); if (broken) d.buf = null;
@@ -811,7 +813,7 @@ export function step(s, ...ins) {
     const f = s.f[i]; if (pause[i] || bound(s, f)) continue;
     if (f.bufT > 0 && --f.bufT === 0) f.buf = null;
     if (f.y <= 0) f.fly = Math.min(FLY.max, f.fly + 2.5);
-    f.stam = Math.min(STAM.max, f.stam + STAM.refill); if (f.tired && f.stam > STAM.max * .4) f.tired = false;
+    f.stam = Math.min(STAM.max, f.stam + STAM.refill * f.mStam); if (f.tired && f.stam > STAM.max * .4) f.tired = false;
     if (f.tapT > 0) f.tapT--; if (f.kont > 0) f.kont--; if (f.offen > 0) f.offen--;
     if (f.rage > 0) f.rage--; typStep(s, i, live);
     if (f.safe > 0) f.safe--;

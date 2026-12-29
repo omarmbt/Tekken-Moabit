@@ -6,7 +6,7 @@ export const AUFGABE = {
   water: ['Lenkt um', 'Dein Block hält länger und lenkt starke Angriffe um.'],
   bolt:  ['Ist schnell', 'Du läufst schneller und schlägst schneller zu.'],
   earth: ['Schützt', 'Du steckst bei jedem Treffer weniger ein.'],
-  dark:  ['Klaut Energie', 'Element-Treffer klauen dem Gegner Energie.'],
+  dark:  ['Klaut Mana', 'Element-Treffer klauen dem Gegner Mana.'],
 };
 // fire: alle every Schritte dmg Schaden, time Schritte lang, besiegt nie. water: guard = so viel kostet Blocken noch, lag = so viel länger steht ein starker Angreifer offen.
 // bolt: speed = Tempo, step = jeder wievielte Schritt im Schlag zählt doppelt. earth: hurt = so viel Schaden kommt noch an. dark: so viel Energie wandert je Treffer

@@ -24,6 +24,7 @@ export const TITEL = {
   schule:   ['Lernt beim Sensei', 'Eine Prüfung bestehen', f => f.weg.tech.length >= 1],
   lehre:    ['Lehrt den Sensei', 'Alle Prüfungen bestehen', f => f.weg.tech.includes('lehrer')],
   voll:     ['Vollendet', 'Level 25', f => f.level >= 25],
+  rangs:    ['Rang S', 'Level 81', f => f.level >= 81],
 };
 export const titelVon = f => f?.kar ? Object.keys(TITEL).filter(k => TITEL[k][2](f)) : [];
 export const titelName = k => Object.hasOwn(TITEL, String(k)) ? TITEL[k][0] : '';

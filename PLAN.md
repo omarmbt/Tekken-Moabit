@@ -11,7 +11,8 @@ Ursprünglicher Wunsch: Ganzes Spiel auf Fehler prüfen, effizienter machen, ver
 - Jetzt testet der Besitzer.
 
 ## 2. Ein Hauptkämpfer für alles
-Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.
+Fertig (5.69): ein Level bis 100 mit Rängen E bis S, fünf Werte mit Mana, Zusammenlegen mit Auswahl und Sicherung, Muskeln durch Training, „Schlank bleiben“, Schub für Schwächere, „Fair“ oder „Mit Level“. Jetzt testet der Besitzer. Noch offen: Meisterklasse ab Level 40.
+Ursprünglicher Wunsch: Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.
 Entschieden: Wer beide Kämpfer hat, bekommt beim nächsten Start einen Hinweis und wählt, welcher bleibt und welcher geht. Wer nur einen hat, wird nicht gefragt: Dann gilt der Kämpfer aus den normalen Kämpfen auch online, der Online-Spieler fällt weg. Beim Besitzer bleibt „Abu Vegeta“. Vorschlag: vom entfernten Kämpfer eine Sicherung aufheben.
 - Muskeln wachsen langsam mit dem Training, vor allem werden sie definierter. Wer schlank bleiben will, stellt das im Editor ein (Wachstum nicht zeigen).
 - Ein einziges Level bis 100. Ränge: E bis 10, D bis 25, C bis 40, B bis 60, A bis 80, S ab 81. Je höher das Level, desto länger dauert das nächste.

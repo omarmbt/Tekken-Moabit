@@ -2,6 +2,7 @@
 // Name, Figuren und Geschichte sind frei erfunden.
 import { cleanFahne } from './fahne.js';
 import { cleanLook } from './looks.js';
+import { XP_MAX, WERT_MAX, levelOf, weich } from './level.js';
 import { KARTEN, FELD, kiezBei, raus } from '../sim/karte.js';
 
 export const TITEL = 'Schattentore'; // hier umbenennen genügt
@@ -98,18 +99,12 @@ export const STUFEN = [
   { art: 'tor', tor: 5, ziel: 'Schließ das Echotor im Stadtgarten', sagt: [['REIF', 'Du … bist … laut. Er mag keine lauten Gäste.'], ['NURI', 'Schon wieder „Er“. Im Stadtgarten, oben am alten Güterbahnhof, hört man Schritte. Aber da geht niemand.']] },
   { art: 'ende', ziel: 'Kapitel 2 geschafft. Halte beide Kieze hell', sagt: [['ECHO', 'Halt … halt … halt. Er kommt … kommt … kommt.'], ['NURI', 'Beide Kieze leuchten wieder! Aber irgendwas Großes läuft jetzt durch die Straßen hier.'], ['', 'Ende von Kapitel 2. Der Boss vom Kiez kommt mit einem der nächsten Updates. Die Tore flackern weiter, du kannst sie immer wieder schließen.']] },
 ];
-// Titel je Level, eigene Namen
-export const RAENGE = [[0, 'Neuling'], [3, 'Nachtgänger'], [6, 'Laternenwache'], [10, 'Schattenjäger'], [15, 'Torwächter'], [20, 'Licht von Moabit'], [30, 'Legende']];
-export const rangOf = lv => RAENGE.reduce((a, [n, t]) => lv >= n ? t : a, '');
-
-// ---- Level in der Welt: jeder beginnt bei 0. Gespeichert wird nur die gesamte Erfahrung, das Level folgt daraus. ----
-export const LEVEL_MAX = 40, brauch = lv => 30 + 20 * lv; // von Level lv zum nächsten
-export const XP_MAX = Array.from({ length: LEVEL_MAX }, (_, i) => brauch(i)).reduce((a, b) => a + b, 0);
-export function levelOf(xp) { let lv = 0; while (lv < LEVEL_MAX && xp >= brauch(lv)) { xp -= brauch(lv); lv++; } return { lv, rest: lv >= LEVEL_MAX ? 0 : xp, ziel: brauch(lv) }; }
-// Je Level ein Punkt, den man selbst verteilt. Dazu macht jedes Level von allein etwas stärker (GRUND).
-export const GRUND = { hp: .05, dmg: .04 };
-export const KOENNEN = { kraft: ['Kraft', 'Schläge machen mehr Schaden, +3 % je Punkt', .03], leben: ['Leben', 'Mehr Lebenspunkte, +4 % je Punkt', .04], tempo: ['Tempo', 'Schneller laufen, +1 % je Punkt', .01], energie: ['Energie', 'Spezial lädt schneller, +4 % je Punkt', .04] };
-export const PUNKT_MAX = 15;
+// ---- Level: seit 5.69 das des Hauptkämpfers (level.js), auch hier. In den Einträgen steht die gesamte Erfahrung, das Level folgt daraus. ----
+export { LEVEL_MAX, XP_MAX, levelOf, rangOf } from './level.js';
+// Jedes Level macht von allein etwas stärker (GRUND, ab Level 41 nur noch halb so viel), dazu kommt je Level ein Punkt.
+export const GRUND = { hp: .05, dmg: .04 }, stufe = lv => weich(lv - 1, 40, .5);
+export const KOENNEN = { kraft: ['Kraft', 'Schläge machen mehr Schaden', .03], leben: ['Leben', 'Mehr Lebenspunkte', .04], tempo: ['Tempo', 'Schneller laufen', .01], ausdauer: ['Ausdauer', 'Deine Puste kommt schneller zurück', .03], energie: ['Mana', 'Spezial und Ki laden schneller', .04] };
+export const PUNKT_MAX = WERT_MAX, punkt = v => weich(v, 15, 1 / 3); // bis 15 Punkte zählt jeder voll, wie schon immer
 
 // ---- Der eigene Eintrag im gemeinsamen Buch der Welt. Alles Gespeicherte und Fremde läuft hier durch. ----
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0)), name = n => String(n ?? '').replace(/[^\p{L}\p{N} .-]/gu, '').trim().slice(0, 10).toUpperCase();
