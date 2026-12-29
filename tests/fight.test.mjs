@@ -728,12 +728,25 @@ test('Tipps: kurze Texte, nur Tasten, die es gibt', async () => {
   const { TIPS } = await import('../js/data/tips.js'), { KEY } = await import('../js/ui/coach.js'); assert.ok(TIPS.length >= 15);
   for (const q of TIPS) { assert.ok(q.t.length <= 78, q.t); for (const k of q.k) for (const p of k.split('+')) assert.ok(p in KEY, p); }
 });
-test('Musik: jeder Takt ist voll beschrieben, kein Ton läuft über das Stück hinaus', async () => {
-  const { TRACKS } = await import('../js/ui/music.js');
-  for (const T of Object.values(TRACKS)) {
-    assert.equal(T.guitar.length, T.bars); assert.equal(T.drums.length, T.bars); for (const g of T.guitar) for (const [i, l] of g) assert.ok(i + l <= 16);
-    for (const d of T.drums) for (const k of ['k', 's', 'h', 't']) assert.ok(!d[k] || d[k].length === 16, k + d[k]); for (const [bar, L] of T.lead) for (const [i, l] of L) assert.ok(bar * 16 + i + l <= T.bars * 16);
+test('Musik: jedes Lied ist spielbar, die Töne passen zum Akkord', async () => {
+  const { LIEDER, LEITER, GITARRE, BASS, SCHLAGZEUG, WIRBEL } = await import('../js/data/lieder.js'), { Band } = await import('../js/ui/music.js');
+  for (const L of [GITARRE, BASS]) for (const P of Object.values(L)) for (const F of P) F.forEach(([s, l], i) => { assert.ok(s + l <= 16); if (i) assert.ok(s >= F[i - 1][0] + F[i - 1][1]); });
+  for (const F of [...Object.values(SCHLAGZEUG).flat(), ...WIRBEL]) for (const z of Object.values(F)) assert.equal(z.length, 16);
+  for (const [n, L] of Object.entries(LIEDER)) {
+    for (const k of L.ablauf + (L.heiss || '') + (L.auftakt || '')) assert.ok(L.teile[k], n + k); assert.ok(LEITER[L.leiter]); assert.equal(!!L.heiss, ['kampf', 'riese'].includes(L.art)); // nur im Kampf wird es heiß
+    for (const [k, T] of Object.entries(L.teile)) {
+      assert.ok(T.a.length % 2 === 0); if (T.g) assert.ok(GITARRE[T.g]); if (T.b) assert.ok(BASS[T.b]); if (T.d) assert.ok(SCHLAGZEUG[T.d]); const B = Object.create(Band.prototype); for (const a of T.a) { const A = B.akkord(L, a); assert.equal(A.T[2] - A.T[0], 7, `${n} ${k} ${a}: reine Quinte`); }
+      if (!T.l) continue; const alle = new Set(); for (let q = 1; q < 40; q++) { let x = q * 7919; B.r = () => (x = x * 48271 % 2147483647) / 2147483647; const M = B.melodie(L, T); alle.add(JSON.stringify(M)); for (const [s, l, v] of M) { assert.ok(s < T.a.length * 16 && v >= -5 && v <= 21, `${n} ${k} ${v}`); assert.ok(s % 16 + l <= 16, `${n} ${k}: Ton bleibt im Takt`); if (l >= 4) assert.ok(B.akkord(L, T.a[Math.floor(s / 16)]).T.some(t => (v - t) % 12 === 0), `${n} ${k}: langer Ton im Akkord`); } } assert.ok(alle.size > 5, `${n} ${k}: zu wenig Abwechslung`);
+    }
   }
+});
+test('Musik: wechselt mit der Situation, wiederholt sich nicht und setzt nach kurzer Pause fort', async () => {
+  const { LIEDER } = await import('../js/data/lieder.js'), { Band } = await import('../js/ui/music.js'); const knoten = new Proxy(function () {}, { get: (_, k) => k === Symbol.toPrimitive ? () => 0 : knoten, set: () => true, apply: () => knoten });
+  let x = 5, takte = []; const B = new Band(knoten, knoten, { leicht: true, zufall: () => (x = x * 48271 % 2147483647) / 2147483647 }); B.toene = Object.fromEntries(['git', 'geige', 'klavier', 'chor'].map(k => [k, { fertig: true }])); B.bereit = art => Object.keys(LIEDER).filter(n => LIEDER[n].art === art); B.ton = B.haue = B.setTimeout = () => {}; const takt = B.takt; B.takt = function (X, t, len) { takte.push({ name: X.name, key: X.key, t, len }); return takt.call(this, X, t, len); };
+  let t = 0; const spiel = (sek, art, stufe) => { const von = takte.length; for (const e = t + sek; t < e; t += 1 / 30) B.update(art, stufe, t); return takte.slice(von); };
+  const w = spiel(600, 'welt', 1), lieder = w.map(q => q.name).filter((n, i, L) => n !== L[i - 1]); assert.ok(new Set(lieder).size === 3 && lieder.length >= 4, lieder.join()); for (let i = 1; i < w.length; i++) if (w[i].name === w[i - 1].name) assert.ok(Math.abs(w[i].t - w[i - 1].t - w[i].len) < 1e-6);
+  const war = B.nimm.name; assert.ok(spiel(6, 'kampf', 0).every(q => LIEDER[q.name].auftakt === q.key)); spiel(20, 'kampf', 1); const h = spiel(12, 'kampf', 2); assert.ok(LIEDER[h[3].name].heiss.includes(h.at(-1).key)); assert.equal(B.nimm.heiss, true); spiel(2, 'welt', 1); assert.equal(B.nimm.name, war); // kurzer Kampf: das Lied der Welt geht weiter
+  spiel(1, '', 1); assert.equal(B.nimm, null);
 });
 
 // ---- Nebenfähigkeiten, Waffen-Spezial, Wegschubsen ----
