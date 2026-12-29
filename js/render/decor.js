@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { box, cyl, blob, torus, canvasTexture } from './build.js';
 import { feld } from './orte.js';
+import { schmuck } from './stimmung.js';
 
 let seed = 77; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a);
 // Pfützen und blanke Stellen je Arena: [x, z, Breite, Tiefe] in Metern
@@ -86,5 +87,6 @@ export function dress(id, o) {
   const [n, color, size, op, sink, wind] = MOTES[id], P = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); for (let i = 0; i < n; i++) P.set([rr(-9, 9), rr(.1, 4.6), rr(-7, 7)], i * 3); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
   const motes = new THREE.Points(geo, new THREE.PointsMaterial({ map: soft, color, size, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending })); motes.frustumCulled = false; scene.add(motes); extra.push(motes);
   anim.push((t, dt) => { if (!motes.visible) return; for (let i = 0; i < n; i++) { const k = i * 3; P[k] += (wind + Math.sin(t * .7 + i) * .12) * dt; P[k + 1] += (sink + Math.sin(t * .9 + i * 1.7) * .1) * dt; P[k + 2] += Math.cos(t * .6 + i * 2.3) * .1 * dt; if (P[k] > 9) P[k] = -9; if (P[k + 1] < .05) P[k + 1] = 4.6; if (P[k + 1] > 4.8) P[k + 1] = .1; } geo.attributes.position.needsUpdate = true; });
+  schmuck(id, o, o, extra);
   return { eco(on) { for (const m of extra) m.visible = !on; } };
 }

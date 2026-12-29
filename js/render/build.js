@@ -5,8 +5,11 @@ import * as THREE from 'three';
 export const toon = (opts = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, metalness: 0, envMapIntensity: .6, ...opts });
 
 // Düstere Farbstimmung für alles, was beleuchtet ist: weniger bunt, mehr Kontrast, kühle Schatten. Energie-Effekte bleiben leuchtend.
+// Dazu die Farbabstimmung der Arena (film in stimmung.js): neun Zahlen, die alle Materialien gemeinsam lesen
+export const GRADE = new Float32Array(9), HAUT = new Float32Array(9); // HAUT: schwächer getönt, nur für Figuren, damit Hautfarben echt bleiben
 export function moody(renderer) {
-  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 c ) { c = max( c * toneMappingExposure, 0. ); float l = dot( c, vec3( .2126, .7152, .0722 ) ); c = mix( vec3( l ), c, mix( .68, .92, smoothstep( .35, 1., l ) ) ); c = pow( c * 1.06, vec3( 1.20, 1.17, 1.12 ) ); c = c * ( 1. + c * .10 ) / ( 1. + c * .22 ); return c + vec3( .000, .0012, .0035 ) * ( 1. - l ); }`);
+  for (const k in THREE.ShaderLib) THREE.ShaderLib[k].uniforms.uGrade = { value: GRADE };
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `uniform vec3 uGrade[3]; vec3 CustomToneMapping( vec3 c ) { c = max( c * toneMappingExposure, 0. ); float l = dot( c, vec3( .2126, .7152, .0722 ) ); c = mix( vec3( l ), c, mix( .68, .92, smoothstep( .35, 1., l ) ) ); c = pow( c * 1.06, vec3( 1.20, 1.17, 1.12 ) ); c = c * ( 1. + c * .10 ) / ( 1. + c * .22 ); c += vec3( .000, .0012, .0035 ) * ( 1. - l ); float m = smoothstep( .0, .42, dot( c, vec3( .2126, .7152, .0722 ) ) ); c *= ( 1. + mix( uGrade[0], uGrade[1], m ) ) * ( 1. + uGrade[2].y * ( m - .4 ) + uGrade[2].z ); return max( mix( vec3( dot( c, vec3( .2126, .7152, .0722 ) ) ), c, 1. + uGrade[2].x ), 0. ); }`);
   renderer.toneMapping = THREE.CustomToneMapping;
 }
 export function outlineMaterial(width = .013, color = '#14101c', extra = {}) {

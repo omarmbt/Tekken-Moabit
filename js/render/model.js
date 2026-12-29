@@ -1,6 +1,7 @@
 // Setzt eine Figur aus den Teilen des Baukastens zusammen: lädt die Dateien, färbt sie ein und formt den Körper.
 import { hole } from './datei.js';
 import * as THREE from 'three';
+import { HAUT } from './build.js';
 import { OPTIONS } from '../data/looks.js';
 import { LEER, wappenBild, wappenNr } from './wappen.js';
 import { loadBoxer } from './boxer.js';
@@ -260,7 +261,7 @@ export function fighterMaterial(glow) {
   U.face = { value: new THREE.Vector4() }; U.mouth = { value: new THREE.Vector4(0, .0215, 0, 1) }; // face: böse, Schmerz, Augen zu, Mund auf | mouth: Mundwinkel, Mundbreite, Zähne zusammen
   U.eye = { value: new THREE.Vector4(.023, .019, .05, 0) }; U.gaze = { value: new THREE.Vector2() }; U.iris = { value: new THREE.Color('#3a6ea5') }; U.dmg = { value: 0 }; U.tear = { value: 0 }; U.narbe = { value: 0 }; U.stil = { value: new THREE.Vector4(0, 0, 0, 1) }; U.dritt = { value: new THREE.Color('#e6dfd2') }; U.wappen = { value: LEER }; U.blood = BLOOD; U.hair = { value: new THREE.Color('#201814') }; // eye: halbe Breite, halbe Höhe, Schräge, 1 = weiblich
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uWeh: U.weh, uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uNarbe: U.narbe, uStil: U.stil, uDritt: U.dritt, uWappen: U.wappen, uBlood: U.blood, uFlash: U.flash, uRim: RIM });
+    Object.assign(s.uniforms, { uWeh: U.weh, uGlow: U.glow, uPulse: U.pulse, uFace: U.face, uMouth: U.mouth, uEye: U.eye, uGaze: U.gaze, uIris: U.iris, uHair: U.hair, uDmg: U.dmg, uTear: U.tear, uNarbe: U.narbe, uStil: U.stil, uDritt: U.dritt, uWappen: U.wappen, uBlood: U.blood, uFlash: U.flash, uRim: RIM, uGrade: { value: HAUT } });
     s.vertexShader = HEADV + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vHead = aHead;' + MORPH);
     s.fragmentShader = 'uniform vec3 uGlow, uIris, uHair, uRim, uDritt; uniform vec4 uStil; uniform sampler2D uWappen; uniform float uFlash, uPulse, uDmg, uTear, uBlood, uNarbe; uniform vec4 uFace, uMouth, uEye; uniform vec2 uGaze; varying vec3 vMat; varying vec4 vHead;\nfloat seg(vec2 p, vec2 a, vec2 b) { vec2 q = b - a; return length(p - a - q * clamp(dot(p - a, q) / dot(q, q), 0., 1.)); }\n' + NOISE + s.fragmentShader.replace('#include <lights_physical_pars_fragment>', TOON).replace('#include <color_fragment>', '#include <color_fragment>\n' + FACE + SURFACE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + BUMP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMat.x * hr + dr, .08, 1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = max(vMat.y, me) * mm;')

@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS, FREUND } from '../data/elements.js';
 import { MOVES, SHOTS, warnOf } from '../data/moves.js';
+import { Himmel, film } from './stimmung.js';
 import { moody, merge, toon, box, cyl, blob, torus, canvasTexture } from './build.js';
 import { ROLLT } from './fighter.js';
 import { figur } from './kaefer.js';
 import { BLOOD, loadWeapon } from './model.js';
 import { BagView } from './bag.js';
-import { buildArena, bauArena, buildLights } from './arena.js';
+import { buildArena, bauArena, buildLights, SKY, LIGHT } from './arena.js';
 import { Effects } from './fx.js';
 import { sceneFx, shotFx, shotBurst, flyFx, auraFx, waveFx, strikeFx, rushFx, quakeFx } from './scenes.js';
 import { CAGE } from './arena.js';
@@ -38,11 +39,7 @@ export class View {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     moody(this.r); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(34, 2, .1, 120);
-    // Umgebungslicht für Metall und Leder: Abendhimmel, warme Laternen, blauer Boden
-    const env = new THREE.Scene(), pm = new THREE.PMREMGenerator(this.r); env.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#3a3470'], [.38, '#8a5a96'], [.5, '#ffb98a'], [.54, '#54486e'], [1, '#1d4a9a']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })));
-    for (const [x, y, z, k, c] of [[-7, 7, 8, 4, '#fff0d0'], [9, 5, 3, 2.4, '#ffd9a0'], [2, 6, -10, 3, '#ff9ab8'], [-10, 4, -4, 2, '#bcd0ff']]) { const m = new THREE.Mesh(new THREE.SphereGeometry(k * .5, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(7) })); m.position.set(x, y, z); env.add(m); }
-    this.scene.environment = this.env = pm.fromScene(env, .03).texture;
-    const cold = new THREE.Scene(); cold.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: canvasTexture(256, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); [[0, '#2a3a58'], [.4, '#5a7088'], [.5, '#a8b8b8'], [.54, '#46525e'], [1, '#2c3a3c']].forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); }) })), ...env.children.slice(1).map(m => { const k = m.clone(); k.material = new THREE.MeshBasicMaterial({ color: new THREE.Color('#dfeaff').multiplyScalar(5) }); return k; })); this.envCold = pm.fromScene(cold, .03).texture; pm.dispose(); // kühler Himmel für Sturm, Dschungel und Bergnacht, gleiche Größe, darum ohne neue Grafikprogramme
+    this.himmel = new Himmel(this.r); this.scene.environment = this.env = this.himmel.von('platz', SKY.platz, LIGHT.platz); // Umgebungslicht für Metall und Leder, je Arena aus ihrem Himmel (stimmung.js)
     this.arrows = Array.from({ length: 6 }, () => { const g = new THREE.Group(), a = new THREE.Mesh(merge([[cyl(.008, .008, .8, 6), '#c9a877', [0, 0, 0], [0, 0, 90]], [cyl(.001, .022, .08, 8), '#d6dbe8', [.43, 0, 0], [0, 0, -90]], [blob(.14, .07, .006, .5, 6), '#ffffff', [-.34, 0, 0]], [blob(.14, .006, .07, .5, 6), '#ffffff', [-.34, 0, 0]]]), toon()); g.add(a); g.visible = false; this.scene.add(g); return g; });
     this.lights = buildLights(this.scene); this.arenas = {}; this.setArena(start); this.fx = new Effects(this.scene); this.craters = new Craters(this.scene, CAGE.x, CAGE.z); this.craters.use(this.arenaId); this.teile = new Truemmer(this.scene); this.blow = [];
     // Verdunkelt bei Spezialangriffen alles hinter den Kämpfern, dazu Licht in der Farbe des Elements
@@ -89,7 +86,7 @@ export class View {
   setArena(id) {
     if (this.arenaId === id) { this.arena.reset(); return; } const gross = GROSS.includes(id); if (id !== 'stadt' && !gross && !Object.hasOwn(ARENAS, id)) id = 'platz';
     if (this.bau) { while (this.bau.id === id && this.bau.g) this.vorbauen(id); this.abreissen(this.bau); }
-    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); Spiegel.use(id); this.scene.environment = ORTE[id]?.cold ? this.envCold : this.env; this.craters?.use(id); this.teile?.clear(); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.env.calm = !!this.calm; this.arena.eco(!!this.lite);
+    const old = this.arena; this.arena = this.arenas[id] ||= buildArena(this.scene, id, this.lights); if (old && old !== this.arena) old.root.visible = false; this.arena.root.visible = true; this.arenaId = id; const far = id === 'stadt' ? 420 : 120; if (this.cam.far !== far) { this.cam.far = far; this.cam.updateProjectionMatrix(); } this.tidy(id); this.lights.use(id); Spiegel.use(id); film(id); this.scene.environment = this.env = this.himmel.von(id, SKY[id], LIGHT[id]); this.craters?.use(id); this.teile?.clear(); if (this.craters) [this.craters.X, this.craters.Z] = id === 'stadt' ? [STADT.x, STADT.z] : gross ? [PLATZ.x, PLATZ.z] : [CAGE.x, CAGE.z]; { const c = this.lights.sun.shadow.camera, k = gross ? 8.5 : 4.6; if (c.right !== k) { Object.assign(c, { left: -k, right: k, top: k, bottom: -k, far: gross ? 34 : 20 }); c.updateProjectionMatrix(); } } /* Riesen werfen große Schatten */ this.arena.reset(); this.arena.env.calm = !!this.calm; this.arena.eco(!!this.lite);
   }
   // Nur die letzten vier Arenen bleiben im Speicher (so viele braucht der Straßenkampf), sonst wird es auf dem Handy eng. Grafikprogramme bleiben absichtlich erhalten.
   tidy(id) {
@@ -160,7 +157,7 @@ export class View {
   }
   // Kleines Porträt für die Auswahl
   async portrait(look, size = 144) {
-    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(19, 1, .1, 20), r = this.r; sc.environment = this.env;
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(19, 1, .1, 20), r = this.r; sc.environment = this.himmel.von('platz', SKY.platz, LIGHT.platz);
     // Gleiche Zahl und Art von Lichtern wie in der Arena, dazu Nebel in weiter Ferne: so passen die schon gebauten Grafikprogramme, sonst baut jedes Bild eigene (dauert Sekunden)
     sc.fog = new THREE.Fog('#000000', 900, 1000); sc.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 1.2), new THREE.PointLight('#ffffff', 0)); const l = new THREE.DirectionalLight('#fff0d8', 2.6); l.position.set(2, 3, 3); const k = new THREE.DirectionalLight('#ff9ac0', 2); k.position.set(-3, 2, -2); sc.add(l, k); l.castShadow = r.shadowMap.enabled; l.shadow.intensity = 0;
     const v = figur(sc, look, ELEMENTS.fire, look.weapon); await v.ready; v.update({ state: 'hero', sf: 0, fx: .4, fz: .9165, vx: 0, vy: 0, vz: 0, energy: 0, power: 0, weapon: look.weapon }, { x: 0, y: 0, z: 0 }, 0, 0, 1, 0, 0, 'fire'); v.trailMesh.visible = false;
