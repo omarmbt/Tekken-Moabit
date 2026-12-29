@@ -23,6 +23,12 @@ export class Sound {
     if (!this.cr) { const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = this.noiseBuf; s.loop = true; f.type = 'bandpass'; f.frequency.value = 720; f.Q.value = .55; h.type = 'peaking'; h.frequency.value = 1150; h.gain.value = 9; h.Q.value = 1.6; g.gain.value = 0; l.frequency.value = 5.2; lg.gain.value = 160; l.connect(lg).connect(f.frequency); s.connect(f).connect(h).connect(g).connect(this.gain); s.start(); l.start(); this.cr = { f, g }; }
     this.cr.g.gain.setTargetAtTime(k < 0 ? 0 : .012 + k * k * .13, c.currentTime, .22); this.cr.f.frequency.setTargetAtTime(560 + k * 420, c.currentTime, .3);
   }
+  // Regen: gleichmäßiges Rauschen, k = Stärke 0 bis 1
+  regen(k) {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.rg && !k || Math.abs((this.rk ?? -1) - k) < .02 && k) return; if (this.rk === 0 && !k) return; this.rk = k; const c = this.ctx;
+    if (!this.rg) { const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(); this.rg = c.createGain(); this.rg.gain.value = 0; s.buffer = this.noiseBuf; s.loop = true; f.type = 'lowpass'; f.frequency.value = 2100; f.Q.value = .2; h.type = 'highpass'; h.frequency.value = 320; s.connect(h).connect(f).connect(this.rg).connect(this.out); s.start(); }
+    this.rg.gain.setTargetAtTime(k * .055, c.currentTime, .8);
+  }
   // Tonspur für die Aufnahme eines Clips
   stream() { if (!this.ctx?.createMediaStreamDestination) return null; if (!this.rec) { this.rec = this.ctx.createMediaStreamDestination(); this.end.connect(this.rec); } return this.rec.stream; }
   // Die harten Akkorde gleich, Instrumente erst, wenn ein Lied sie braucht (Band.bereit). Ohne Musik wird keines gerechnet.

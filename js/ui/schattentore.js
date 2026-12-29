@@ -10,6 +10,7 @@ import { KARTEN, STRASSEN, kiezBei, nachbar, strasseBei, wegfeld, weg, voraus } 
 import { BILD } from '../render/stadt.js';
 import { FUNDE, cleanFund } from '../data/fund.js';
 import { tragVon, siegelbar, torOffen, torDran, torBei, torBereit, torGrund, torZeit, zielOrt, inStadt, gefahr, GEFAHR, laeuferVon, WELT, wachsen, darfRollen, bahnhofBei } from '../sim/welt.js';
+import { wetterVon } from '../sim/wetter.js';
 import { fieldOf } from '../sim/fight.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', ausdauer: '🫁', energie: '🔋' }, LOHN = { neu: 40, alt: 10, laeufer: 25 }, NIEDERLAGE = { anteil: .05, hoechstens: 50 }; // Taler
@@ -47,7 +48,7 @@ export class Schattentore {
   // Ein Freund kommt dazu: erst abrechnen, was bis hierher gesammelt ist (der Stand des Gastgebers gilt), dann ohne Unterbrechung weiter
   abrechnen(o) { const q = this.o.state().q, me = this.o.me(); q.neu = o.neu; q.kills = o.kills; q.stufe = Math.max(q.stufe, o.stufe); if (o.xp) q.xp[me] = o.xp; this.save(true); }
   weiter() { this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.gaeste = null; this.zuletzt = ''; this.wf = null; this.o.view.wegpunkt = null; }
-  end() { if (!this.live) return; this.save(true); this.live = false; this.reden = []; this.satz = null; $('talk').hidden = true; document.body.classList.remove('welt', 'draussen', 'amtor'); this.route = this.o.view.wegpunkt = null; this.blick = false; this.o.view.guests([], 0); }
+  end() { if (!this.live) return; this.save(true); this.live = false; this.o.sound.regen(0); this.reden = []; this.satz = null; $('talk').hidden = true; document.body.classList.remove('welt', 'draussen', 'amtor'); this.route = this.o.view.wegpunkt = null; this.blick = false; this.o.view.guests([], 0); }
   // Mein Anteil: Erfahrung ganz, Licht wird in der Gruppe geteilt
   save(jetzt) {
     const s = this.o.state(), q = s?.q, me = this.o.me(), B = this.basis; if (!q?.welt || me < 0 || me >= q.n) return; const w = wallet.welt; erreicht(q.xp[me]); w.xp = Math.max(w.xp, q.xp[me]); w.licht = B.licht + Math.floor(q.neu / q.n) + (me < q.neu % q.n ? 1 : 0); w.stufe = Math.max(w.stufe, q.stufe); w.siege = B.siege + q.kills; wallet.welt = cleanWelt(w); const f = s.f[me]; wallet.fund = cleanFund({ ...wallet.fund, siegel: f.siegel, trag: tragVon(f) }); store();
@@ -63,6 +64,8 @@ export class Schattentore {
     else if (e.type === 'wlevel') { if (e.who === me) { h.banner(`Level ${e.n}!`, '#ffd21f'); this.save(); this.o.toast(rangOf(e.n) !== rangOf(e.n - 1) ? `Neuer ${rangOf(e.n)}! Dazu ein Punkt und ein Geschenk im Shop` : 'Ein Punkt zu verteilen: tippe auf Menü. Im Shop liegt ein Geschenk'); this.o.sound.play({ type: 'level' }); } else h.note(`${this.name(s, e.who)} ist jetzt Level ${e.n}`, true, true); }
     else if (e.type === 'laeufer') { const g = gefahr(s, Math.max(0, me), e.who), wer = this.name(s, e.who); h.note(g > 1 ? `${wer} läuft hier herum: ${GEFAHR[g][0]}! Halt Abstand.` : `${wer} läuft hier herum: ${GEFAHR[g][0]}.`, true, true); }
     else if (e.type === 'wach' && e.stark) { const g = gefahr(s, Math.max(0, me), e.who); h.note(`${this.name(s, e.who)} hat euch gesehen!${g > 2 ? ' Lauf weg!' : ''}`.replace('euch', q.n > 1 ? 'euch' : 'dich'), true, true); this.o.sound.play({ type: 'show' }); }
+    else if (e.type === 'wetter') { if (q.tor < 0) h.note(['Der Himmel wird klar.', 'Wolken ziehen auf.', 'Es fängt an zu regnen.', 'Ein Sturm zieht auf! Fliegen kostet mehr Kraft.'][e.n], true, true); }
+    else if (e.type === 'morgen') { h.banner('Die Sonne geht auf!', '#ffb45a'); this.o.sound.play({ type: 'level' }); }
     else if (e.type === 'verloren') h.note(`${this.name(s, e.who)} hat ${q.n > 1 ? 'euch' : 'dich'} verloren.`, true, true);
     else if (e.type === 'funke' && e.n > 1 && q.tor < 0) { h.banner(`${this.name(s, e.who)} besiegt!`, '#ffd21f'); if (me >= 0) { wallet.coins += LOHN.laeufer; this.o.toast(`+${LOHN.laeufer} Taler`); this.save(true); } this.o.sound.play({ type: 'level' }); }
     else if (e.type === 'funke') this.o.sound.play({ type: 'count' });
@@ -94,7 +97,7 @@ export class Schattentore {
     const L = levelOf(q.xp[me]), rest = stadt ? 0 : q.reihe.length + s.f.filter((f, i) => i >= q.n && !f.out && f.hp > 0).length, a = stadt ? S.ziel : TORE[q.tor].name, frei = freiePunkte({ xp: q.xp[me], pkt: this.o.online() ? q.pkt[me] : wallet.welt.pkt });
     const b = stadt ? S.art === 'jagd' ? `${q.zahl} von ${S.n}` : S.art === 'licht' ? `${Math.min(S.n, q.licht)} von ${S.n} Licht` : S.art === 'ende' ? `${q.licht} Licht` : S.art === 'tor' ? `${TORE[S.tor].ort} · ab Level ${TORE[S.tor].lv}` : '' : q.phase === 'sieg' ? 'Tor geschlossen' : TORE[q.tor].gruppen ? q.boss ? SCHATTEN[TORE[q.tor].chef].name : `Lager ${Math.min(q.lager + 1, TORE[q.tor].gruppen.length)} von ${TORE[q.tor].gruppen.length}${q.n < 2 && q.lives ? ' · ' + '❤️'.repeat(q.lives + 1) : ''}` : rest === 1 ? 'nur noch der Wächter' : `noch ${rest} Schatten${q.n < 2 && q.lives ? ' · ❤️❤️' : ''}`;
     const zo = stadt && zielOrt(s, me), fern = zo ? Math.round((this.route?.meter ?? Math.hypot(zo.x - s.f[me].x, zo.z - s.f[me].z)) / 10) * 10 : 0, bw = [b, fern > 10 ? `${fern} m` : ''].filter(Boolean).join(' · '), text = [a, bw, L.lv, frei].join('|'); if (this.zuletzt !== text) { this.zuletzt = text; $('mname').textContent = a; $('minfo').textContent = bw; $('wlv').textContent = `Level ${L.lv}${frei > 0 ? ` · ${frei} ${frei === 1 ? 'Punkt' : 'Punkte'}` : ''}`; } const u = (L.rest / L.ziel).toFixed(3); if (this.bar !== u) { this.bar = u; $('wxp').style.transform = `scaleX(${u})`; }
-    const kampf = !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.radar(s, me); } return; }
+    this.wetter = wetterVon(q); this.o.sound.regen(stadt ? this.wetter.regen * (.7 + .3 * this.wetter.sturm) : 0); const kampf = !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.radar(s, me); } return; }
     if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.fuehren(s, me); this.karte(s, me); this.knopf(s, me); } this.leute(s, me, dt);
   }
   // Am Tor: ein großer Knopf sagt, ob es offen ist und wie man hineinkommt, oder warum es noch zu ist

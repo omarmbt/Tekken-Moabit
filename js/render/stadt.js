@@ -7,6 +7,7 @@ import { toon, merge, box, cyl, blob, canvasTexture } from './build.js';
 import { FLOOR } from './crater.js';
 import { Crowd } from './crowd.js';
 import { sign, glowTex } from './arena.js';
+import { Passanten } from './passanten.js';
 import { baum, gras, auto, schatten, LAUB, WIND, BOE } from './strassenrand.js';
 import { LAGER, LICHTER, BAHN, SPAETI, TORE } from '../data/welt.js';
 import { malFahne } from './fahne.js';
@@ -153,6 +154,7 @@ const swirlTex = () => canvasTexture(256, 256, c => { // Strudel im Tor, weiß, 
 });
 const saeule = () => canvasTexture(8, 128, (c, W, H) => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,1)'); c.fillStyle = g; c.fillRect(0, 0, W, H); });
 
+const NIEMAND = { n: 0, regen: 0, flucht: false, offen: 1 };
 export function buildStadt(world, lights) {
   seed = 91; const scene = new THREE.Group(); world.add(scene); const { sun, rim } = lights, extra = [], P = [], add = (...a) => P.push(a), gt = glowTex();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(330, 32, 16, 0, Math.PI * 2, 0, Math.PI * .6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvasTexture(1024, 512, (c, W, H) => {
@@ -234,7 +236,7 @@ export function buildStadt(world, lights) {
   });
   // Dunkle Funken, die überall in der Luft hängen: wandern mit der Kamera mit
   const N = 110, mp = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) mp[i] = rnd() * 26; const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); const mote = new THREE.Points(mg, new THREE.PointsMaterial({ map: gt, size: .13, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#b48aff', fog: false })); mote.frustumCulled = false; scene.add(mote); extra.push(mote);
-  const zelt = new Himmelszelt(scene, lights, { boden: kacheln.M.boden, waende: Object.values(kacheln.M.wand).concat(kacheln.M.zier), wasser: wasserMat, lampen: { punkt: punktMat, pool: poolMat, an: kugelMat[1] }, funken: mote.material }); let wetter = null, sparsam = false;
+  const zelt = new Himmelszelt(scene, lights, { boden: kacheln.M.boden, waende: Object.values(kacheln.M.wand).concat(kacheln.M.zier), wasser: wasserMat, lampen: { punkt: punktMat, pool: poolMat, an: kugelMat[1] }, funken: mote.material }); let wetter = null, sparsam = false, leben = null; const leute = new Passanten(scene, S);
   const env = { x: 0, z: 0, cam: { x: 0, y: 2, z: 9 }, feet: [], mood: 0, boom: 0, rumble: 0, flash: 0, say: null }, wrap = (v, c, r) => ((v - c + r) % (2 * r) + 2 * r) % (2 * r) + c - r;
   return {
     root: scene, props: [], crowd: new Crowd(), env, eco(on) { sparsam = on; for (const o of extra) o.visible = !on; }, audience() {}, reset() {}, smash: () => [], rattle() {},
@@ -244,9 +246,10 @@ export function buildStadt(world, lights) {
     // Kiez-Fahnen am Tor: L = Fahnen der Leute, die es zuletzt geschlossen haben
     fahnen(t, L) { const o = tore[t], x = JSON.stringify(L); if (o.fahne === x) return; o.fahne = x; const c = o.bild.image.getContext('2d'); L.forEach((f, k) => { c.save(); c.translate(k * 192, 0); malFahne(c, 192, 128, f); c.restore(); }); o.bild.needsUpdate = true; o.masten.forEach((m, k) => { m.m.visible = k < L.length; }); },
     // Tageszeit und Wetter (wetterVon in sim/wetter.js). Straßenkampf: immer Nacht
-    wetter(w) { wetter = w; }, get nass() { return zelt.nass; },
+    wetter(w) { wetter = w; }, leben(o) { leben = o; }, leute, // leben: wie viele Leute unterwegs sind
+    get nass() { return zelt.nass; },
     // Straßenkampf: dieselben Straßen ohne Tore und Lager, alle Laternen an
-    kiez() { wetter = null; zelt.nachts(); this.kieze(1); TORE.forEach((_, k) => licht(k, true)); for (const o of tore) { o.stand = -1; o.g.visible = false; } kreis.visible = false; },
+    kiez() { wetter = null; leben = null; zelt.nachts(); this.kieze(1); TORE.forEach((_, k) => licht(k, true)); for (const o of tore) { o.stand = -1; o.g.visible = false; } kreis.visible = false; },
     // Welche Kieze sind offen? Zwischen zwei offenen verschwindet der Nebel
     kieze(bits) { if (bits === offen) return; offen = bits; for (const [o, a, b] of waende) o.visible = !!(bits & a) !== !!(bits & b); },
     // Gleich steigt jemand dort aus der U-Bahn: schon einmal bauen, solange es dunkel ist. null = angekommen
@@ -254,6 +257,7 @@ export function buildStadt(world, lights) {
     update(time, dt, cx, cz, yaw, cam) {
       const s = Math.sin(yaw), c = Math.cos(yaw); sun.target.position.set(cx, 0, cz); sun.position.set(cx - 3 * c + 6 * s, 8, cz + 3 * s + 6 * c); rim.target.position.set(cx, 0, cz); rim.position.set(cx + 4 * c - 5 * s, 3, cz - 4 * s - 5 * c); sky.position.set(cam.x, 0, cam.z); const sprung = !teil || Math.hypot(cx - teil[0], cz - teil[1]) > 60; teil = [cx, cz]; kacheln.um(ziel ? [teil, [ziel.x, ziel.z]] : [teil], ziel ? 11 : 4, sprung);
       if (!letzt || Math.hypot(cx - letzt[0], cz - letzt[1]) > 12) { letzt = [cx, cz]; for (const n of nah) n.um(cx, cz); } if (!graszeit || Math.hypot(cx - graszeit[0], cz - graszeit[1]) > 3 || graszeit[2] !== sparsam || time - graszeit[3] > 2) { graszeit = [cx, cz, sparsam, time]; graesern(cx, cz, sparsam ? 11 : 19); } WIND.value = time % 900; BOE.value = zelt.ist ? .25 + zelt.ist.sturm * .9 : .25; S.mat.opacity = .3 + .25 * HELL.value; nebel.map.offset.x = time * .012; env.boom = 0; env.rumble = Math.max(0, env.rumble - dt * .9); wasserMat.map.offset.set(time * .006, time * .012); kreis.material.opacity = .24 + Math.sin(time * 2) * .08; for (const r of uRing) r.material.opacity = offen & offen - 1 ? .5 + Math.sin(time * 3) * .2 : .12;
+      leute.update(Math.min(dt, .1), cx, cz, yaw, leben ? { ...leben, n: Math.round(leben.n * (sparsam ? .45 : 1)) } : NIEMAND);
       if (wetter && zelt.update(wetter, dt, time, cam, cx, cz, sparsam, env.calm)) env.say?.('donner');
       for (const o of tore) { if (!o.g.visible) continue; const zu = o.stand > 1, f = o.stand === 3 ? .1 : zu ? (Math.sin(time * 9 + o.t.x) * Math.sin(time * 3.1) > .3 ? .5 : .28) : 1; o.a.rotation.z = -time * (zu ? .3 : 1.1); o.b.rotation.z = time * (zu ? .5 : 1.9); o.b.scale.setScalar(1 + Math.sin(time * 2.6) * .05); o.a.material.opacity = f; o.b.material.opacity = .7 * f; o.strahl.material.opacity = o.stand === 3 ? 0 : zu ? .05 : (o.ziel ? .5 : .3) + Math.sin(time * 3) * .05; o.strahl.scale.y = o.ziel ? 2 : 1; o.strahl.position.y = 17 * o.strahl.scale.y; o.ring.material.opacity = (zu ? .35 : .65) + Math.sin(time * 4) * .2; o.voll.material.opacity = o.u > 0 ? .55 : .1; o.voll.scale.setScalar(o.u > 0 ? Math.max(.05, o.u) : 1); o.boden.material.opacity = .55 * f; }
       for (const o of tore) if (o.g.visible && Math.abs(o.t.x - cx) + Math.abs(o.t.z - cz) < 90) o.masten.forEach(({ m, c }, k) => { if (!m.visible) return; const p = c.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 3.4 - time * 5.2 + k) * .13 * x); } p.needsUpdate = true; });

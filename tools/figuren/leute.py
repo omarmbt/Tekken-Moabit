@@ -1,4 +1,4 @@
-# Zuschauer: acht sparsame Leute in fertiger Haltung, x = seitlich, y = oben, z = vorn. Ergebnis: assets/figuren/leute.bin
+# Zuschauer: acht sparsame Leute in fertiger Haltung, dazu sechs mit hängenden Armen als Passanten für die offene Welt (passanten.bin), x = seitlich, y = oben, z = vorn. Ergebnis: assets/figuren/leute.bin
 # Farbplätze: 0 fest, 1 Haut, 2 Oberteil, 3 Hose, 4 Haar, 5 Akzent (Tuch, Mütze). aufruf: python3 tools/figuren/leute.py
 import gzip
 import json, os, struct
@@ -35,7 +35,7 @@ def person(top='hoodie', hair='kurz', fem=False, L=((.27, 1.16, .02), (.22, .93,
     if top == 'jacke': s.add(box((0, 1.2, .112), (.006, .25, .012), .002), 0, '#8a8d95', 12, .005)
     # Arme
     for q, (el, ha) in ((-1, L), (1, R)):
-        el, ha = A([q * el[0], *el[1:]]), A([q * ha[0], *ha[1:]]); sh = A([q * sw * 1.02, sy - .015, -.005]); d = (ha - el) / np.linalg.norm(ha - el); mask = (lambda v, sh=sh: np.clip((np.linalg.norm(v - sh, axis=1) - .05) / .1, 0, 1)) if raised(ha) else None
+        el, ha = A([q * el[0], *el[1:]]), A([q * ha[0], *ha[1:]]); sh = A([q * sw * 1.02, sy - .015, -.005]); d = (ha - el) / np.linalg.norm(ha - el); mask = (lambda v, sh=sh: np.clip((np.linalg.norm(v - sh, axis=1) - .05) / .1, 0, 1)) if raised(ha) or L is AB else None
         s.add(cloth(union([cone(sh, el, .066 if not fem else .055, .053 if not fem else .046), cone(el, ha - d * .05, .054 if not fem else .046, .043 if not fem else .038), torus(ha - d * .06, .0, .043, 1)], .02), 1.2), 2, '', 190, arm=mask)
         s.add(union([ell(ha + d * .02, (.036, .042, .034)), cone(ha + d * .03, ha + d * .075, .024, .018), cone(ha + A([-q * .03, .0, .01]), ha + A([-q * .034, 0, .02]) + d * .035, .013, .011)], .02), 1, '', 74, .009, mask)
     # Hals und Kopf
@@ -64,10 +64,13 @@ LEUTE = [ # Haltung, Fahne in der rechten Hand?
     (dict(top='jacke', hair='lang', fem=True, L=((.23, 1.2, .1), (.03, 1.32, .27)), R=((.23, 1.2, .1), (.03, 1.34, .27))), 0), (dict(top='shirt', hair='tuch', fem=True, coat=True, L=DOWN, R=FLAG), 1),
     (dict(top='hoodie', hair='cap', L=((.23, 1.27, .17), (.045, 1.58, .32)), R=((.23, 1.27, .17), (.045, 1.58, .32)), phone=True, mouth=False), 0), (dict(top='jacke', hair='muetze', beard=True, L=DOWN, R=FLAG), 1),
     (dict(top='hoodie', hair='dutt', fem=True, L=UP(.24), R=FLAG), 1), (dict(top='jacke', hair='locken', L=((.26, 1.25, .1), (.1, 1.5, .16)), R=((.26, 1.25, .1), (.1, 1.5, .16))), 0)]
-out, blob, o = [], b'', 0
-for kw, flag in LEUTE:
-    P = person(**kw); n = sum(len(p[0]) for p in P); v = np.concatenate([p[0] for p in P]); nn = np.concatenate([p[1] for p in P]); c = np.concatenate([p[2] for p in P]); sl = np.concatenate([p[3] for p in P]); ar = np.concatenate([p[4] for p in P]); t, b = [], 0
-    for p in P: t.append(p[5][:, ::-1] + b); b += len(p[0])
-    t = np.concatenate(t); V = np.zeros((n, 4), np.int16); V[:, :3] = np.round(v * 10000); V[:, 3] = np.round(ar * 1000); N = np.zeros((n, 4), np.int8); N[:, :3] = np.round(nn * 127); C = np.zeros((n, 4), np.uint8); C[:, :3] = c; C[:, 3] = sl
-    T = t.astype(np.uint16).tobytes(); T += b'\0' * (-len(T) % 4); out.append({'n': n, 't': len(t), 'flag': flag, 'fem': int(kw.get('fem', False))}); blob += V.tobytes() + N.tobytes() + C.tobytes() + T; print(kw['hair'], n, len(t))
-h = json.dumps(out).encode(); h += b' ' * (-len(h) % 4); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/figuren/leute.bin'), 'wb').write(gzip.compress(struct.pack('<I', len(h)) + h + blob, 9, mtime=0)); print(len(blob))
+AB = ((.225, 1.15, -.01), (.225, .92, .05)) # Passanten: Arme und Beine schwingt der Grafikchip (js/render/passanten.js)
+GEHER = [(dict(L=AB, R=AB, mouth=False, stance=.0, **k), 0) for k in (dict(top='hoodie', hair='kurz'), dict(top='jacke', hair='lang', fem=True), dict(top='jacke', hair='muetze', beard=True), dict(top='shirt', hair='dutt', fem=True), dict(top='jacke', hair='locken', coat=True), dict(top='hoodie', hair='cap'))]
+for name, L_ in (('leute.bin', LEUTE), ('passanten.bin', GEHER)):
+    out, blob, o = [], b'', 0
+    for kw, flag in L_:
+        P = person(**kw); n = sum(len(p[0]) for p in P); v = np.concatenate([p[0] for p in P]); nn = np.concatenate([p[1] for p in P]); c = np.concatenate([p[2] for p in P]); sl = np.concatenate([p[3] for p in P]); ar = np.concatenate([p[4] for p in P]); t, b = [], 0
+        for p in P: t.append(p[5][:, ::-1] + b); b += len(p[0])
+        t = np.concatenate(t); V = np.zeros((n, 4), np.int16); V[:, :3] = np.round(v * 10000); V[:, 3] = np.round(ar * 1000); N = np.zeros((n, 4), np.int8); N[:, :3] = np.round(nn * 127); C = np.zeros((n, 4), np.uint8); C[:, :3] = c; C[:, 3] = sl
+        T = t.astype(np.uint16).tobytes(); T += b'\0' * (-len(T) % 4); out.append({'n': n, 't': len(t), 'flag': flag, 'fem': int(kw.get('fem', False))}); blob += V.tobytes() + N.tobytes() + C.tobytes() + T; print(kw['hair'], n, len(t))
+    h = json.dumps(out).encode(); h += b' ' * (-len(h) % 4); open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/figuren/' + name), 'wb').write(gzip.compress(struct.pack('<I', len(h)) + h + blob, 9, mtime=0)); print(len(blob))

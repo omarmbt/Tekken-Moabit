@@ -1,4 +1,5 @@
 // Anzeige über dem Spiel. Ändert die Seite nur, wenn sich ein Wert geändert hat.
+import { NACHT_BIS } from '../sim/wetter.js';
 import { ELEMENTS, FREUND, mixName } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { MOVES, SIDE_COST, SHOTS, ART_NAMES, FIN_NAMES, comboVon, artOf, warnOf } from '../data/moves.js';
@@ -168,7 +169,7 @@ export class Hud {
     const c = s.combo[this.me], show = c.hits > 0 && c.t < 75;
     if (show) { this.set('hits', 'text', String(c.hits)); this.assist = Math.max(0, this.assist - dt); this.set('hitw', 'text', this.assist > 0 ? 'Team-Kombo!' : c.hits === 1 ? 'Treffer' : 'Treffer!'); this.set('kname', 'text', this.kname); }
     if (this.last.show !== show) { this.last.show = show; $('combo').classList.toggle('show', show); }
-    const me = s.f[this.me], flying = me.fly < FLY.max - 5, run = !flying && me.stam < STAM.max - 8, bar = flying ? 'Flug' : run ? me.tired ? 'Puste weg' : 'Ausdauer' : ''; if (this.last.fl !== bar) { this.last.fl = bar; $('flybar').classList.toggle('show', !!bar); $('flybar').classList.toggle('low', me.tired); if (bar) $('flylabel').textContent = bar; } this.set('flyfill', 'transform', `scaleX(${(flying ? me.fly / FLY.max : me.stam / STAM.max).toFixed(2)})`);
+    const me = s.f[this.me], flying = me.fly < FLY.max - 5 && !(s.q?.welt && s.q.stufe < NACHT_BIS) /* in der Welt lernt man es erst */, run = !flying && me.stam < STAM.max - 8, bar = flying ? 'Flug' : run ? me.tired ? 'Puste weg' : 'Ausdauer' : ''; if (this.last.fl !== bar) { this.last.fl = bar; $('flybar').classList.toggle('show', !!bar); $('flybar').classList.toggle('low', me.tired); if (bar) $('flylabel').textContent = bar; } this.set('flyfill', 'transform', `scaleX(${(flying ? me.fly / FLY.max : me.stam / STAM.max).toFixed(2)})`);
     // Finisher am Spezial-Knopf: 1 = verdient (goldener Rand), 2 = bereit (leuchtet). Dazu die zweite Waffe
     if (this.last.fin !== me.fin) { this.last.fin = me.fin; this.last.lv = -1; const B = $('btnSpecial').classList; B.toggle('verdient', me.fin === 1); B.toggle('fin', me.fin === 2); }
     const w2 = me.w2, wx = w2 ? `${w2.weapon}|${w2.beute}|${me.uses}` : ''; if (this.last.wx !== wx) { this.last.wx = wx; if (w2) { $('wneu').textContent = WAFFE[w2.weapon]; const wenig = me.uses > 0 && me.uses <= WECHSEL.warn; $('wuses').textContent = me.uses > 0 ? me.uses : ''; $('btnWechsel').classList.toggle('low', wenig); $('btnWechsel').style.borderColor = waffeVon(w2.beute)?.farbe || ''; } }
