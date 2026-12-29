@@ -12,15 +12,38 @@ Ursprünglicher Wunsch: Ganzes Spiel auf Fehler prüfen, effizienter machen, ver
 - Fertig (5.67): Konter mit fester Zeit statt Höchstzahl, Ki-Bomben werden abgelenkt, Doppel-Ki, Zuspiel, Teamangriff auch in Welt und Straßenkampf, Fliegen schneller als Laufen, kleinere Schrift.
 - Jetzt testet der Besitzer. Danach kommt erst das nächste Thema.
 
+Antworten des Besitzers (29.12.2026): Wunsch, wird noch besprochen. Erst Verbesserungsvorschläge machen, nichts davon bauen.
+- Dauer: schwere Gegner länger und taktisch, leichte kurz und heftig. Eine Runde höchstens 5 Minuten, nur Bossrunden bis 10 Minuten.
+- Schwierigkeit: am Anfang leicht, um reinzukommen. Je weiter man kommt, desto fordernder.
+- Zeitlupe nur bei besonderen Momenten.
+- Kombos: feste kurze Reihenfolgen, leicht zu merken, nicht schwer zu drücken, aber mit coolen Moves. Es gibt nur wenige Knöpfe, also nicht kompliziert.
+- Schadenszahlen weg.
+- Finisher nicht automatisch und nicht jedes Mal: Man muss ihn sich im Kampf erarbeiten. Womit, ist noch offen.
+- Waffe wechseln können.
+- Handy vibriert bei Treffern (seine Antwort war undeutlich, als Ja verstanden).
+- Zwei Steuerungen zur Wahl: einfacher Modus und fortgeschrittener Modus mit mehr Knöpfen.
+- Tutorial ganz am Anfang: Schritt für Schritt jede Taste und einzelne Kombinationen, wie für ein Kind erklärt, aber mit Spaß.
+
 ## 3. Ein Hauptkämpfer für alles
 Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.
 Entschieden: Wer beide Kämpfer hat, bekommt beim nächsten Start einen Hinweis und wählt, welcher bleibt und welcher geht. Wer nur einen hat, wird nicht gefragt: Dann gilt der Kämpfer aus den normalen Kämpfen auch online, der Online-Spieler fällt weg. Beim Besitzer bleibt „Abu Vegeta“. Vorschlag: vom entfernten Kämpfer eine Sicherung aufheben.
+
+Antworten des Besitzers (29.12.2026): Wunsch, wird noch besprochen. Erst Verbesserungsvorschläge machen, nichts davon bauen.
+- Muskeln wachsen langsam mit dem Training, vor allem werden sie definierter. Wer schlank bleiben will, stellt das im Editor ein (Wachstum nicht zeigen).
 
 ## 4. Lebendigere Welt
 Echter Rasen, echte Bordsteinkanten, realistischere Häuser, strukturierte Bäume, mehr Textur und Leben. U-Bahn: kurze Animation der Fahrt statt schwarzem Bildschirm.
 - Mehr Abwechslung: Bisher läuft man nur von Tor zu Tor und kämpft gegen Figuren, die anders aussehen. Es braucht verschiedene Dinge zu tun, die einen voranbringen, und mehr zu sehen, zu erleben und vor allem zu entdecken. Eine große Welt, die man sich erschließt (Gefühl wie Zelda Breath of the Wild, Assassin's Creed, GTA, nichts kopieren).
 - Laufen sieht aus wie bei einem Menschen und fühlt sich schneller an. Scooter etwas schneller. Beim schnellen Fliegen und Fahren kleine Windstreifen.
 - Autos echter und mit mehr Details, überhaupt alles echter und detailreicher. Licht und Schatten fallen sichtbar.
+
+Antworten des Besitzers (29.12.2026): Wunsch, wird noch besprochen. Erst Verbesserungsvorschläge machen, nichts davon bauen.
+- Geheime Orte reizen mehr. Man entdeckt selbst und bekommt nur Hinweise.
+- Autos sind nur Dekoration.
+- Fliegen muss man freischalten, aber ziemlich am Anfang.
+- Ein paar besondere Häuser kann man betreten.
+- Menschen: Manche laufen nur herum. Wer etwas für einen hat, reagiert auf einen, auch wenn es nur ein Hinweis oder ein Item ist.
+- Wetter mit Regen und Sturm, Wechsel von Tag und Nacht.
 
 ## 5. Geschichte und Level-System
 Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt, nur online oder auch allein (zusammen überlegen, der Besitzer liefert immer wieder neue Ideen).
@@ -73,9 +96,21 @@ Offene Vorschläge, noch NICHT entschieden:
 - Höchstes Level 100, dazu Ränge von E bis S.
 - Keine zusätzlichen Klassen: Die vier Kampfstile mal fünf Elemente erfüllen das schon. Dafür ab Level 40 eine fortgeschrittene Klasse zur Auswahl.
 
+Antworten des Besitzers (29.12.2026): Wunsch, wird noch besprochen. Erst Verbesserungsvorschläge machen, nichts davon bauen.
+- Niederlage: zurück zum letzten Speicherpunkt. Man verliert nur ein paar Taler, sonst nichts.
+- Beute gibt es eigentlich immer, sie ist leicht zu sammeln und hilft beim Leveln. Je höher das Level, desto länger dauert das nächste.
+- Waffen findet man. Nach einer bestimmten Zahl von Treffern gehen sie kaputt, dann braucht man eine neue.
+- Ein besonderes Item macht eine Waffe zur eigenen: Sie geht nie kaputt und man verliert sie nicht. Dieses Item liegt auf dem Weg, kurz bevor man eine richtig starke Waffe findet.
+
 ## 6. Zusammen spielen
 Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
 Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
+
+Antworten des Besitzers (29.12.2026): Wunsch, wird noch besprochen. Erst Verbesserungsvorschläge machen, nichts davon bauen.
+- Freunde helfen einander auf.
+- Unterschiedliche Level: Der Stärkere zieht die anderen mit.
+- Beute im Team wird aufgeteilt.
+- Freunde kann man in der Welt immer angreifen. Andere Leute vorerst nicht, darüber reden wir später.
 
 ## 7. Musik
 Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
