@@ -82,6 +82,10 @@ test('Scooter: deutlich schneller als Laufen, im Kampf steigt man ab', () => {
   const weit = roll => { const s = createWelt({ team: [held()], welt: { stufe: 4 }, ort: { x: 0, z: -64 } }); RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); run(s, 80); s.f[0].x = -60; s.f[0].z = -57; if (roll) run(s, 1, () => IN.ROLL); run(s, 2); const x = s.f[0].x; run(s, 200, () => dirBits(1, 0)); return [Math.abs(s.f[0].x - x), s]; }, [zu] = weit(false), [mit, s] = weit(true); assert.ok(mit > zu * 1.3, `${mit} gegen ${zu}`); assert.equal(s.f[0].roll, 1);
   run(s, 3, () => 0); run(s, 1, () => IN.PUNCH); const ev = run(s, 2); assert.equal(s.f[0].roll, 0); s.f[0].roll = 0; run(s, 60); run(s, 1, () => IN.ROLL); run(s, 1); assert.equal(s.f[0].roll, 1); run(s, 1, () => IN.ROLL); run(s, 1); assert.equal(s.f[0].roll, 0);
 });
+test('Scooter: Wer durch ein Tor fährt, steht drinnen auf den Füßen, und die Taste tut dort nichts', () => {
+  const s = createWelt({ team: [held(3000), held(3000)], welt: { stufe: 4 } }); run(s, 80); s.f[0].roll = s.f[1].roll = 1; s.q.ziel = 0; s.q.phase = 'fade'; s.q.t = 0; for (let k = 0; k < 400 && s.q.phase !== 'fight' || s.q.tor < 0; k++) run(s, 1); assert.equal(s.q.tor, 0); assert.deepEqual(s.f.slice(0, 2).map(f => f.roll), [0, 0]);
+  for (let k = 0; k < 30; k++) { run(s, 1, () => IN.ROLL); run(s, 2); assert.equal(s.f[0].roll, 0); } assert.equal(s.f[0].umstieg, false);
+});
 test('Karte: Was man sieht, passt zu jedem Kiez und deckt auch die Grenze ab', async () => {
   const { KARTEN, STRASSEN } = await import('../js/sim/karte.js'), B = await Promise.all(KARTEN.map(k => import(`../js/data/karten/${k.id}_bild.js`).then(m => m.default)));
   B.forEach((b, i) => { assert.equal(b.id, KARTEN[i].id); for (const n of ['haeuser', 'boden', 'laternen', 'baeume', 'schilder', 'laeden']) assert.ok(b[n].length, n); });
