@@ -25,6 +25,7 @@ import { Flaechen, bossEvent } from './flaechen.js';
 import { Strecke } from './strecke.js';
 import { STREETS, PAKET } from '../sim/mission.js';
 import { aufRoute, punkt } from '../sim/route.js';
+import { HelferBild } from './helfer.js';
 import { TORE, STADT, BAHN } from '../data/welt.js';
 import { sicht, wandNah } from '../sim/karte.js';
 import { torOffen, torDran, torZeit, inStadt, zielOrt, wachNah, laeuferVon, gefahr, GEFAHR } from '../sim/welt.js';
@@ -216,6 +217,7 @@ export class View {
     if (e.type === 'wach') { this.fx.ring(f.x, f.z, '#c07aff', .3, 6, .5); this.fx.glow(f.x, 1.6, f.z, 1.6, '#ff3b5a', .35); return; }
     if (e.type === 'einsteigen') { if (e.who === this.me) this.arena.fahrt?.(BAHN[e.n]); return; }
     if (e.type === 'bahn') { const v = this.views[e.who]; if (v) v.first = true; if (e.who === this.me) { this.cx = f.x; this.cz = f.z; this.yaw = this.freiYaw(f, 0); this.arena.fahrt?.(null); } return; }
+    if (e.type[0] === 'h' && ['hschlag', 'hlevel', 'hlos', 'hvoll'].includes(e.type)) { this.helfer?.event(e, s); if (e.zu && e.who === this.me) this.shake = Math.max(this.shake, .1); return; }
     if (e.type === 'roller') { this.fx.dust(f.x, f.z, 3); return; }
     if (['stufe', 'torauf'].includes(e.type)) return;
     if (e.type === 'helped') { if (s.f[e.by]) { const h = s.f[e.by]; this.fx.glow(h.x, 1, h.z, 2.4, '#ffd21f', .35); this.fx.ring(h.x, h.z, '#ffd21f', .3, 5, .5); } this.fx.ring(f.x, f.z, '#7dffb0', .3, 8, .5); this.fx.glow(f.x, 1, f.z, 3, '#7dffb0', .35); return; } if (e.type === 'arrive') { this.fx.dust(f.x, f.z, e.boss ? 9 : 5); if (e.boss) { this.fx.ring(f.x, f.z, el.light, .4, 10, .6); this.fx.glow(f.x, 1.1, f.z, 5, el.light, .4); this.shake = .12; } return; }
@@ -531,7 +533,7 @@ export class View {
     const env = this.arena.env; env.wende = !!(s.q?.boss && s.q.halb && !this.menu); env.mood = this.mood; env.say = this.menu ? null : this.onNature; if (env.rumble > 0 && !this.menu && !this.cine) this.shake = Math.max(this.shake, env.rumble * .016); // Beben im Vulkan, Donner im Sturm: nur ein leichtes Zittern
     this.arena.update(this.time, animDt, this.cx, this.cz, this.yaw, P, s.f.map((f, i) => ({ ...pos[i], speed: Math.hypot(f.vx, f.vz) + (f.state === 'attack' ? .05 : 0) })), this.crew?.live ? this.crew.people : []);
     this.cam.updateMatrixWorld(); if (s.free) { const w = this.cam.getWorldDirection(this.v), at = p => (p.x - P.x) * w.x + (1 - P.y) * w.y + (p.z - P.z) * w.z, me = at(pos[mine?.to ?? 0]); s.f.forEach((f, i) => { if (f.bag) this.views[i].clear?.(!this.menu && f.state !== 'cineD' && s.f[0].tg !== i && at(pos[i]) < me - .8, dt); }); }
-    this.flaechen.update(s, alpha, this.time, animDt, this.fx, !!this.menu); this.showItem(s, dt); this.showArm(s, dt); this.welt(s, dt); this.scooter(s, pos); this.zone_(s); this.marks(s, pos); this.way(s, pos);
+    this.flaechen.update(s, alpha, this.time, animDt, this.fx, !!this.menu); this.showItem(s, dt); this.showArm(s, dt); this.welt(s, dt); this.scooter(s, pos); if (s.q?.welt || this.helfer) (this.helfer ||= new HelferBild(this.scene, this.fx)).update(this.menu ? {} : s, pos, animDt, this.time, Math.max(0, this.me ?? 0), this.ruhig && s.q?.tor < 0 ? this.wegpunkt || zielOrt(s, Math.max(0, this.me ?? 0)) : null, (x, z) => GROUND.at(x, z)); this.zone_(s); this.marks(s, pos); this.way(s, pos);
     const big = this.r.domElement.height * 1.8 / (2 * Math.tan(this.cam.fov * Math.PI / 360)); this.staff(s, pos, F2, animDt, E, P); for (const q of [...this.views, ...[...this.mates?.values() || []].map(g => g.v)]) q?.detail(this.eco ? 0 : big * (q.look?.big || 1) / this.cam.position.distanceTo(q.root.position)); if (this.crew?.live) for (const p of this.crew.people) p.v.detail(this.eco ? 0 : big * .7 / this.cam.position.distanceTo(p.v.root.position)); /* Nebenfiguren früher sparsam */ if (this.halb && this.shaded) this.r.shadowMap.needsUpdate = (this.takt = !this.takt); this.r.render(this.scene, this.cam);
   }
 }

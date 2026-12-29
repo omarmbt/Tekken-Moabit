@@ -5,6 +5,8 @@ import { ELEMENTS } from '../data/elements.js';
 import { TITEL, KIEZE, LAGER, LICHTER, BAHN, kiezVon, offenBei, NURI, TORE, STUFEN, KOENNEN, PUNKT_MAX, SCHATTEN, SPAETI, cleanWelt, zusammen, freiePunkte, levelOf, rangOf } from '../data/welt.js';
 import { FARBEN, besitzer, fahneAus, weiterBei, nameBei } from '../data/fahne.js';
 import { malFahne } from '../render/fahne.js';
+import { HELFER, FRAGEN, helferLevel } from '../data/helfer.js';
+import { helferDa } from '../sim/helfer.js';
 import { bezirkVon } from '../data/berlin.js';
 import { KARTEN, STRASSEN, kiezBei, nachbar, strasseBei, wegfeld, weg, voraus } from '../sim/karte.js';
 import { BILD } from '../render/stadt.js';
@@ -22,8 +24,9 @@ export class Schattentore {
   constructor(o) {
     this.o = o; this.live = false; this.reden = []; this.satz = null; this.t = 0; this.n = 0; this.basis = null; this.sent = 0;
     $('wgo').onclick = () => this.live ? o.weiter() : o.start(); $('wfriends').onclick = () => o.friends(); $('wjoin').onclick = () => o.join(); $('wreset').onclick = () => { for (const k in KOENNEN) wallet.welt.pkt[k] = 0; this.punkte(); };
-    $('wflag').onclick = () => { $('wbook').hidden = true; const b = $('wfahne'); b.hidden = !b.hidden; if (!b.hidden) { this.fahneMalen(); b.scrollIntoView({ block: 'nearest' }); } };
-    $('wstory').onclick = () => { $('wfahne').hidden = true; const b = $('wbook'); b.hidden = !b.hidden; if (!b.hidden) { this.buch(); b.scrollIntoView({ block: 'nearest' }); } }; $('talk').onclick = () => { if (this.satz) this.satz.t = 1e9; };
+    $('whelfer').onclick = () => { $('wbook').hidden = $('wfahne').hidden = true; const b = $('whilf'); b.hidden = !b.hidden; if (!b.hidden) { $('whsagt').textContent = ''; this.helferMalen(); b.scrollIntoView({ block: 'nearest' }); } };
+    $('wflag').onclick = () => { $('wbook').hidden = $('whilf').hidden = true; const b = $('wfahne'); b.hidden = !b.hidden; if (!b.hidden) { this.fahneMalen(); b.scrollIntoView({ block: 'nearest' }); } };
+    $('wstory').onclick = () => { $('wfahne').hidden = $('whilf').hidden = true; const b = $('wbook'); b.hidden = !b.hidden; if (!b.hidden) { this.buch(); b.scrollIntoView({ block: 'nearest' }); } }; $('talk').onclick = () => { if (this.satz) this.satz.t = 1e9; };
     for (const b of [$('wtor')]) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.o.roller(); }); this.map = $('wmap'); this.grund = {}; $('wroll').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.o.roller(); }); this.map.onclick = () => { this.gross = !this.gross; document.body.classList.toggle('grosskarte', this.gross); this.map.width = this.gross ? 720 : 280; this.map.height = this.gross ? 640 : 184; this.mapN = -9; };
   }
   // Die gemeinsame Welt: mein Eintrag und die der Freunde
@@ -39,6 +42,19 @@ export class Schattentore {
     const meine = TORE.filter((_, t) => this.halter(t).some(p => p.me)).map(T => T.name); $('wftext').textContent = meine.length ? `Hängt gerade am: ${meine.join(', ')}.` : 'Schließ ein Tor, dann hängt sie dort und alle deine Freunde sehen sie.';
   }
 
+  // Der kleine Helfer: aussuchen und fragen. Die Antworten sind fertige Sätze (data/helfer.js), die zum Stand passen.
+  helfer() { return HELFER[wallet.welt.helfer.art]; }
+  helferMalen() {
+    const w = wallet.welt, H = w.helfer, da = helferDa(this.welt()), L = helferLevel(H.xp); $('whwahl').hidden = $('whfragen').hidden = $('whbar').parentNode.hidden = !da;
+    $('whtext').textContent = da ? `${this.helfer().name} ist Level ${L.lv}${L.rest === L.ziel ? ', mehr geht nicht!' : `. Noch ${L.ziel - L.rest} Schatten bis zum nächsten.`} Der Level bleibt, auch wenn du wechselst.` : 'Im Wurzeltor sitzt jemand in einem Käfig. Schließ das Tor, dann ist er frei und kommt mit dir.'; $('whbar').style.transform = `scaleX(${L.rest / L.ziel})`; if (!da) return;
+    $('whwahl').replaceChildren(...Object.entries(HELFER).map(([k, h]) => { const b = el('button', k === H.art ? 'an' : ''); b.append(el('b', '', h.name), el('span', '', h.art), el('small', '', h.kann)); b.style.borderColor = h.farbe; b.setAttribute('aria-pressed', k === H.art); b.onclick = () => { H.art = k; store(); const s = this.o.state(); if (this.live && !this.o.online()) s.q.helf[0].art = k; this.o.sound.play({ type: 'ui' }); $('whsagt').textContent = this.live && this.o.online() ? `${h.name} kommt, sobald ihr die Welt das nächste Mal betretet.` : ''; this.helferMalen(); }; return b; }));
+    $('whfragen').replaceChildren(...FRAGEN.map(([f, antwort]) => { const b = el('button', '', f); b.onclick = () => { this.o.sound.play({ type: 'ui' }); $('whsagt').replaceChildren(el('b', '', this.helfer().name + ': '), antwort(this.lage())); $('whsagt').scrollIntoView({ block: 'nearest' }); }; return b; }));
+  }
+  lage() {
+    const w = wallet.welt, W = this.welt(), S = STUFEN[W.stufe], s = this.live ? this.o.state() : null, me = Math.max(0, this.o.me()), z = s && inStadt(s) && zielOrt(s, me), k = Object.keys(KOENNEN).sort((a, b) => w.pkt[a] - w.pkt[b])[0], tor = STUFEN.slice(W.stufe).find(o => o.art === 'tor');
+    return { ziel: S.ziel, weg: z ? Math.round((this.route?.meter ?? Math.hypot(z.x - s.f[me].x, z.z - s.f[me].z)) / 10) * 10 : 0, lv: levelOf(w.xp).lv, frei: freiePunkte(w), tor: tor ? TORE[tor.tor] : null, kleinster: KOENNEN[k][0], hlv: helferLevel(w.helfer.xp).lv, offen: TORE.find(T => T.ab && W.stufe >= T.ab && !w.zu[T.id]) };
+  }
+
   // ---- Während man in der Welt ist ----
   begin(s) { this.live = true; wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(NACHTS); this.hissen(); const weg = TORE.findIndex((T, t) => wallet.welt.nr[T.id] && !this.masten[t].some(p => p.me)); if (weg >= 0) this.o.hud.note(`Am ${TORE[weg].name} hängt jetzt die Fahne von ${this.haltNamen(weg)}. Hol es dir zurück!`, true, true); }
   // Ein Freund kommt dazu: erst abrechnen, was bis hierher gesammelt ist (der Stand des Gastgebers gilt), dann ohne Unterbrechung weiter
@@ -47,17 +63,20 @@ export class Schattentore {
   end() { if (!this.live) return; this.save(true); this.live = false; this.reden = []; this.satz = null; $('talk').hidden = true; document.body.classList.remove('welt', 'draussen', 'amtor'); this.route = this.o.view.wegpunkt = null; this.blick = false; this.o.view.guests([], 0); }
   // Mein Anteil: Erfahrung ganz, Licht wird in der Gruppe geteilt
   save(jetzt) {
-    const s = this.o.state(), q = s?.q, me = this.o.me(), B = this.basis; if (!q?.welt || me < 0 || me >= q.n) return; const w = wallet.welt; w.xp = Math.max(w.xp, q.xp[me]); w.licht = B.licht + Math.floor(q.neu / q.n) + (me < q.neu % q.n ? 1 : 0); w.stufe = Math.max(w.stufe, q.stufe); w.siege = B.siege + q.kills; wallet.welt = cleanWelt(w); store();
+    const s = this.o.state(), q = s?.q, me = this.o.me(), B = this.basis; if (!q?.welt || me < 0 || me >= q.n) return; const w = wallet.welt; w.xp = Math.max(w.xp, q.xp[me]); w.licht = B.licht + Math.floor(q.neu / q.n) + (me < q.neu % q.n ? 1 : 0); w.stufe = Math.max(w.stufe, q.stufe); w.helfer.xp = Math.max(w.helfer.xp, q.helf[me].xp); w.siege = B.siege + q.kills; wallet.welt = cleanWelt(w); store();
     if (jetzt || Date.now() - this.sent > 90000) { this.sent = Date.now(); this.eintragen(); }
   }
   eintragen() { const f = this.o.fighter(); this.o.konto.welt(wallet.welt, f.look, f.el); }
   sag(L) { this.reden.push(...L); if (!this.satz) this.naechster(); }
-  naechster() { const r = this.reden.shift(); this.satz = r ? { r, t: 0, dauer: 1.5 + r[1].length * .052 } : null; const T = $('talk'); T.hidden = !r; if (!r) { if (this.ziel) { this.ziel = false; this.zielBanner(); } return; } const wer = r[0]; $('twho').textContent = wer; $('twho').hidden = !wer; T.classList.toggle('boese', !!wer && wer !== 'NURI'); $('tsay').textContent = r[1]; T.classList.remove('neu'); void T.offsetWidth; T.classList.add('neu'); this.o.sound.play({ type: 'ui' }); }
+  naechster() { const r = this.reden.shift(); this.satz = r ? { r, t: 0, dauer: 1.5 + r[1].length * .052 } : null; const T = $('talk'); T.hidden = !r; if (!r) { if (this.ziel) { this.ziel = false; this.zielBanner(); } return; } const wer = r[0] === 'HELFER' ? this.helfer().name.toUpperCase() : r[0]; $('twho').textContent = wer; $('twho').hidden = !wer; T.classList.toggle('boese', !!wer && !['NURI', 'HELFER'].includes(r[0])); $('tsay').textContent = r[1]; T.classList.remove('neu'); void T.offsetWidth; T.classList.add('neu'); this.o.sound.play({ type: 'ui' }); }
   zielBanner() { const q = this.o.state().q; if (q?.welt) this.o.hud.note('Neues Ziel: ' + STUFEN[q.stufe].ziel, true, true); }
   event(e, s) {
     if (!this.live || !s.q?.welt) return; const q = s.q, me = this.o.me(), h = this.o.hud;
     if (e.type === 'stufe') { const S = STUFEN[e.n]; if (e.erst && e.n) { this.sag([['NURI', e.n === STUFEN.length - 1 ? 'Da bist du ja! Beide Kieze sind hell, aber die Tore flackern noch.' : 'Gut, dass du wieder da bist. Weiter geht es!'], ...TORE.filter(T => T.ab && e.n >= T.ab && !wallet.welt.zu[T.id]).slice(0, 1).map(T => ['NURI', T.lockt])]); this.ziel = true; } else { this.sag(S.sagt); this.ziel = true; } if (!e.erst) this.save(true); }
     else if (e.type === 'wlevel') { if (e.who === me) { h.banner(`Level ${e.n}!`, '#ffd21f'); wallet.coins += LOHN.level; this.save(); this.o.toast(rangOf(e.n) !== rangOf(e.n - 1) ? `Neuer Rang: ${rangOf(e.n)}!` : 'Ein Punkt zu verteilen: tippe auf Menü'); this.o.sound.play({ type: 'level' }); } else h.note(`${this.name(s, e.who)} ist jetzt Level ${e.n}`, true, true); }
+    else if (e.type === 'hlevel') { if (e.who === me) { h.note(`${this.helfer().name} ist jetzt Level ${e.n}!`, true, true); this.o.sound.play({ type: 'level' }); this.save(); } }
+    else if (e.type === 'hvoll') { if (e.who === me && !this.leucht) { this.leucht = true; h.note(`${this.helfer().name} leuchtet! Triff jetzt, dann greift ihr zusammen an.`, true, true); } }
+    else if (e.type === 'hschlag') { if (e.zu && e.dmg && e.who === me) { h.note(`Zusammen mit ${this.helfer().name}: ${e.dmg} Schaden!`, true); this.o.sound.play({ type: 'show' }); } }
     else if (e.type === 'laeufer') { const g = gefahr(s, Math.max(0, me), e.who), wer = this.name(s, e.who); h.note(g > 1 ? `${wer} läuft hier herum: ${GEFAHR[g][0]}! Halt Abstand.` : `${wer} läuft hier herum: ${GEFAHR[g][0]}.`, true, true); }
     else if (e.type === 'wach' && e.stark) { const g = gefahr(s, Math.max(0, me), e.who); h.note(`${this.name(s, e.who)} hat euch gesehen!${g > 2 ? ' Lauf weg!' : ''}`.replace('euch', q.n > 1 ? 'euch' : 'dich'), true, true); this.o.sound.play({ type: 'show' }); }
     else if (e.type === 'verloren') h.note(`${this.name(s, e.who)} hat ${q.n > 1 ? 'euch' : 'dich'} verloren.`, true, true);
@@ -65,7 +84,7 @@ export class Schattentore {
     else if (e.type === 'funke') this.o.sound.play({ type: 'count' });
     else if (e.type === 'herz' && e.who === me) { h.note('Leben zurück!', true); this.o.sound.play({ type: 'coin' }); }
     else if (e.type === 'toran') { this.o.sound.play({ type: 'show' }); if (e.weit) h.note(e.who === me ? 'Deine Freunde sind weiter weg. Gleich kommen alle mit.' : `${this.name(s, e.who)} öffnet das ${TORE[e.n].name}. Gleich gehen alle mit hinein!`, true, true); }
-    else if (e.type === 'torauf') { this.reden = []; h.banner(TORE[e.n].name, TORE[e.n].farbe); this.o.sound.play({ type: 'show' }); if (TORE[e.n].sagt) { if (wallet.welt.zu[TORE[e.n].id]) this.sag(TORE[e.n].sagt.slice(0, 1)); else this.sag(TORE[e.n].sagt); } if (TORE[e.n].gruppen) this.o.view.stock([...new Set([...TORE[e.n].gruppen.flatMap(G => G.wer), TORE[e.n].chef])].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe }))); } // Käfer im Dunkeln bauen, nicht im Kampf
+    else if (e.type === 'torauf') { this.reden = []; h.banner(TORE[e.n].name, TORE[e.n].farbe); this.o.sound.play({ type: 'show' }); if (e.n === 0 && !helferDa(q)) this.sag([['HELFER', 'Hilfe, hier hinten im Käfig! Besieg den Wächter, dann geht er auf!']]); if (TORE[e.n].sagt) { if (wallet.welt.zu[TORE[e.n].id]) this.sag(TORE[e.n].sagt.slice(0, 1)); else this.sag(TORE[e.n].sagt); } if (TORE[e.n].gruppen) this.o.view.stock([...new Set([...TORE[e.n].gruppen.flatMap(G => G.wer), TORE[e.n].chef])].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe }))); } // Käfer im Dunkeln bauen, nicht im Kampf
     else if (e.type === 'bossda') { this.reden = []; if (TORE[q.tor]?.vorher) this.sag(TORE[q.tor].vorher); }
     else if (e.type === 'torzu') {
       const T = TORE[e.n]; if (T.ab && me >= 0) e = { ...e, neu: !wallet.welt.zu[T.id] }; if (T.nachher) this.sag(T.nachher); const vor = this.halter(e.n).filter(p => !p.me).map(p => p.name); if (me >= 0) { wallet.welt.nr[T.id] = Math.floor(Date.now() / 1000); this.hissen(); h.note(vor.length && !e.neu ? `Deine Fahne hängt jetzt am ${T.name} statt der von ${liste(vor)}!` : `Deine Kiez-Fahne hängt jetzt am ${T.name}!`, true, true); } h.banner(e.neu ? 'Tor geschlossen!' : 'Geschafft!', T.farbe); if (!wallet.welt.zu[T.id] && me >= 0) wallet.welt.zu[T.id] = { at: Math.floor(Date.now() / 1000), von: this.o.name() };
@@ -141,7 +160,7 @@ export class Schattentore {
   }
 
   // ---- Bildschirm ----
-  show(screen) { this.screen = screen; if (screen === 'title') { const w = wallet.welt, { lv } = levelOf(w.xp); $('weltinfo').textContent = w.xp ? `Level ${lv}, ${rangOf(lv)}` : 'Offene Welt mit Geschichte'; } if (screen === 'welt') { if (this.live) this.save(); $('wbook').hidden = $('wfahne').hidden = true; this.redraw(); } }
+  show(screen) { this.screen = screen; if (screen === 'title') { const w = wallet.welt, { lv } = levelOf(w.xp); $('weltinfo').textContent = w.xp ? `Level ${lv}, ${rangOf(lv)}` : 'Offene Welt mit Geschichte'; } if (screen === 'welt') { if (this.live) this.save(); $('wbook').hidden = $('wfahne').hidden = $('whilf').hidden = true; this.redraw(); } }
   punkte() { store(); const s = this.o.state(); if (this.live && !this.o.online() && s.q?.welt) { s.q.pkt[0] = { ...wallet.welt.pkt }; wachsen(s.f[0], s.q.xp[0], s.q.pkt[0]); } this.redraw(); }
   redraw() {
     if (this.screen !== 'welt') return; const w = wallet.welt, W = this.welt(), L = levelOf(w.xp), frei = freiePunkte(w), k = this.o.konto, S = STUFEN[W.stufe], zu = STUFEN.filter((q, i) => q.art === 'tor' && i < W.stufe).length;
@@ -154,6 +173,6 @@ export class Schattentore {
     $('wshared').textContent = !k.active ? 'Diese Welt liegt noch nur auf deinem Gerät. Mach mit, dann ist es mit deinen Freunden dieselbe.' : F.length ? 'Alle hier spielen in derselben Welt. Jeder bringt Licht hinein und schließt Tore für alle. Spitzname, Level und Aussehen sind öffentlich.' : 'Sobald deine Freunde auch mitspielen, erscheinen sie hier und es ist dieselbe Welt.';
     $('wjoin').hidden = k.active; $('wgo').textContent = this.live ? 'Weiterspielen' : 'Welt betreten'; $('wfriends').hidden = $('wfighter').hidden = this.live; $('wback').dataset.back = this.live ? 'pause' : 'title';
   }
-  buch() { const W = this.welt(); $('wbook').replaceChildren(...STUFEN.slice(0, W.stufe + 1).flatMap((S, i) => { const t = S.art === 'tor' && i < W.stufe ? W.zu[TORE[S.tor].id] : null; return [...S.sagt.map(([w, x]) => { const p = el('p'); if (w) p.append(el('b', '', w + ': ')); p.append(x); return p; }), ...(t ? [el('p', 'zu', `${TORE[S.tor].name} geschlossen von ${t.von}, ${new Date(t.at * 1000).toLocaleDateString('de-DE')}`)] : [])]; })); }
+  buch() { const W = this.welt(); $('wbook').replaceChildren(...STUFEN.slice(0, W.stufe + 1).flatMap((S, i) => { const t = S.art === 'tor' && i < W.stufe ? W.zu[TORE[S.tor].id] : null; return [...S.sagt.map(([w, x]) => { const p = el('p'); if (w) p.append(el('b', '', (w === 'HELFER' ? this.helfer().name.toUpperCase() : w) + ': ')); p.append(x); return p; }), ...(t ? [el('p', 'zu', `${TORE[S.tor].name} geschlossen von ${t.von}, ${new Date(t.at * 1000).toLocaleDateString('de-DE')}`)] : [])]; })); }
 }
 export const FIGUREN = { ...Object.fromEntries(Object.entries(SCHATTEN).map(([k, v]) => [k, { name: v.name, look: v.look }])) };

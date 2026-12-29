@@ -1,5 +1,6 @@
 // Schattentore: die offene Welt als reine Daten. Karte, Schatten, Tore und Geschichte. Regeln in sim/welt.js, Grafik in render/stadt.js, Bildschirm in ui/schattentore.js.
 // Name, Figuren und Geschichte sind frei erfunden.
+import { cleanHelfer } from './helfer.js';
 import { cleanFahne } from './fahne.js';
 import { cleanLook } from './looks.js';
 import { KARTEN, FELD, kiezBei, raus } from '../sim/karte.js';
@@ -85,7 +86,7 @@ export const STUFEN = [
   { art: 'geh', ziel: 'Geh zu Nuri am Späti', sagt: [['', 'Moabit, 3 Uhr nachts. Auf einen Schlag gehen alle Laternen aus.'], ['', 'Mitten auf den Straßen stehen auf einmal leuchtende Tore. Und aus ihnen kommt etwas heraus.']] },
   { art: 'jagd', n: 4, ziel: 'Vertreibe Schatten', sagt: [['NURI', 'Endlich ein Mensch! Ich bin Nuri. Mein Späti ist das letzte Licht im Kiez.'], ['NURI', 'Diese Schatten haben Angst vor Licht. Schlägst du sie, bleibt ein Funken Licht übrig.'], ['NURI', 'Fang klein an. Lauf in die Straßen rundherum und vertreib vier von ihnen.']] },
   { art: 'tor', tor: 0, ziel: 'Schließ das Wurzeltor im Ottopark', sagt: [['NURI', 'Nicht schlecht! Merkst du es? Jeder Kampf macht dich stärker.'], ['NURI', 'Solange die Tore offen sind, kommen immer neue. Eins steht im Ottopark, im Westen.'], ['NURI', 'Lauf in den leuchtenden Kreis davor, dann geht es auf. Komm vorher auf Level 3, sonst wird es hart.']] },
-  { art: 'geh', ziel: 'Geh zurück zu Nuri', sagt: [['WURZEL', 'Du … machst … nur … eine Tür zu. Er hat noch viele.']] },
+  { art: 'geh', ziel: 'Geh zurück zu Nuri', sagt: [['WURZEL', 'Du … machst … nur … eine Tür zu. Er hat noch viele.'], ['HELFER', 'Der Käfig ist auf! Danke! Ab jetzt bleibe ich bei dir. Im Menü kannst du dir aussuchen, wie ich aussehe, und mich alles fragen.']] },
   { art: 'tor', tor: 1, ziel: 'Schließ das Aschetor im Kleinen Tiergarten', sagt: [['NURI', '„Er“? Dann schickt sie jemand. Meine Oma hat davon erzählt: vom Türsteher.'], ['NURI', 'Er entscheidet, wer durch die Nacht kommt. Wir brauchen mehr Licht, um ihn zu finden.'], ['NURI', 'Hinter der alten Brauerei, im Osten vom Kleinen Tiergarten, brennt die Luft. Schließ das Tor dort.'], ['NURI', 'Auf dem Weg, an der Parkbank, summt noch ein Tor. Das ist anders: Dahinter liegt eine eigene Welt.']] },
   { art: 'tor', tor: 2, ziel: 'Schließ das Sturmtor am Bundesratufer', sagt: [['NURI', 'Zwei zu! Drüben in der Turmstraße geht schon wieder eine Laterne an.'], ['NURI', 'Aber an der Spree zieht ein Sturm auf. Das ist kein Wetter.']] },
   { art: 'licht', n: 110, ziel: 'Sammelt zusammen Licht', sagt: [['NURI', 'Hinter der Arminiusmarkthalle ist ein viertes Tor aufgegangen, das größte. Es lässt niemanden hinein.'], ['NURI', 'Wir brauchen das Licht von allen. Was deine Freunde sammeln, zählt mit, auch wenn sie gerade nicht da sind.']] },
@@ -117,7 +118,7 @@ export function cleanWelt(o) {
   const xp = int(o?.xp, XP_MAX), zu = {}; let frei = levelOf(xp).lv; for (const t of TORE) { const q = o?.zu?.[t.id]; if (q && int(q.at, 4e9)) zu[t.id] = { at: int(q.at, 4e9), von: name(q.von) || 'GAST' }; }
   const pkt = {}; for (const k in KOENNEN) { pkt[k] = Math.min(frei, int(o?.pkt?.[k], PUNKT_MAX)); frei -= pkt[k]; }
   const nr = {}; for (const t of TORE) if (int(o?.nr?.[t.id], 4e9)) nr[t.id] = int(o.nr[t.id], 4e9); // wann ich das Tor zuletzt geschlossen habe: danach richtet sich, wessen Kiez-Fahne dort hängt
-  return { nr, fahne: cleanFahne(o?.fahne), xp, licht: int(o?.licht, 1e5), stufe: int(o?.stufe, STUFEN.length - 1), zu, pkt, siege: int(o?.siege, 1e5) };
+  return { nr, helfer: cleanHelfer(o?.helfer), fahne: cleanFahne(o?.fahne), xp, licht: int(o?.licht, 1e5), stufe: int(o?.stufe, STUFEN.length - 1), zu, pkt, siege: int(o?.siege, 1e5) };
 }
 // Eine Welt für alle: Geschichte = so weit wie der Weiteste, Licht = von allen zusammen, Tore = wer zuerst da war.
 // Niemand kann so den Beitrag eines anderen löschen, und die Reihenfolge der Meldungen ist egal.

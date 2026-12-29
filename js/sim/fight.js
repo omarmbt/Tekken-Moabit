@@ -191,7 +191,7 @@ function aim(s, i, input) {
 }
 // Szenen und Duelle: zu zweit gibt es höchstens eins (s.cine, s.duel) und alles andere wartet.
 // Zu viert laufen sie neben dem Kampf her (s.cines, s.duels): nur die Beteiligten sind gebunden, alle anderen kämpfen weiter.
-const crowd = s => s.f.length > 2, BOUND = new Set(['cineA', 'cineD', 'duel']), bound = (s, f) => crowd(s) && BOUND.has(f.state) || f.state === 'kontA' || f.state === 'kontD' && !f.big; // einen Riesen dürfen die Freunde weiter schlagen, während einer an ihm hochklettert
+const crowd = s => s.f.length > 2, BOUND = new Set(['cineA', 'cineD', 'duel']); export const bound = (s, f) => crowd(s) && BOUND.has(f.state) || f.state === 'kontA' || f.state === 'kontD' && !f.big; // einen Riesen dürfen die Freunde weiter schlagen, während einer an ihm hochklettert
 export const sceneOf = (s, i) => s.cine || (i >= 0 && s.cines.find(c => c.who === i || c.to === i || c.mate === i)) || null;
 export const duelOf = (s, i) => s.duel || s.duels.find(q => q.who.includes(i)) || null;
 // Durch wessen Augen sieht man? Durch die eigenen, nach dem K.o. durch die des Partners. -1 = Zuschauer
