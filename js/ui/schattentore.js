@@ -17,7 +17,7 @@ const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', ausdauer: '🫁', 
 const liste = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' und ' + L.at(-1) : L[0] || '';
 const wo = K => K.name === K.teil ? K.name : `${K.name} in ${K.teil}`;
 
-export const NACHTS = ['huscher', 'klinge', 'glut', 'brocken'].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe })); // stehen als fertige Figuren bereit
+export const NACHTS = ['huscher', 'klinge', 'glut', 'brocken'].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe, z0: SCHATTEN[id].zweit })); // stehen als fertige Figuren bereit
 
 const merk = (k, v) => { try { if (v) localStorage.setItem('merk_' + k, v); return localStorage.getItem('merk_' + k); } catch { return 1; } }; // einmalige Hinweise
 export class Schattentore {
@@ -71,7 +71,7 @@ export class Schattentore {
     else if (e.type === 'siegel') { h.note('Ein Siegel! Es macht eine gefundene Waffe zu deiner eigenen', true, true); this.save(); if (!merk('siegel')) { merk('siegel', 1); this.sag([['NURI', 'Heb es gut auf! Gleich kommt der Wächter, und seine Waffe ist viel stärker als alles hier draußen.']]); } }
     else if (e.type === 'gebunden') { const W = FUNDE[e.beute]; if (e.who === me) { wallet.fund = cleanFund({ ...wallet.fund, eigen: [...wallet.fund.eigen, e.beute] }); h.banner(`${W.name} gehört dir!`, W.farbe); this.o.toast('Unter Mein Kämpfer, Waffe kannst du sie immer tragen'); this.save(true); } else h.note(`${W.name} gehört jetzt ${this.name(s, e.who)}`, true, true); }
     else if (e.type === 'toran') { this.o.sound.play({ type: 'show' }); if (e.weit) h.note(e.who === me ? 'Deine Freunde sind weiter weg. Gleich kommen alle mit.' : `${this.name(s, e.who)} öffnet das ${TORE[e.n].name}. Gleich gehen alle mit hinein!`, true, true); }
-    else if (e.type === 'torauf') { this.reden = []; h.banner(TORE[e.n].name, TORE[e.n].farbe); this.o.sound.play({ type: 'show' }); if (TORE[e.n].sagt) { if (wallet.welt.zu[TORE[e.n].id]) this.sag(TORE[e.n].sagt.slice(0, 1)); else this.sag(TORE[e.n].sagt); } if (TORE[e.n].gruppen) this.o.view.stock([...new Set([...TORE[e.n].gruppen.flatMap(G => G.wer), TORE[e.n].chef])].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe }))); } // Käfer im Dunkeln bauen, nicht im Kampf
+    else if (e.type === 'torauf') { this.reden = []; h.banner(TORE[e.n].name, TORE[e.n].farbe); this.o.sound.play({ type: 'show' }); if (TORE[e.n].sagt) { if (wallet.welt.zu[TORE[e.n].id]) this.sag(TORE[e.n].sagt.slice(0, 1)); else this.sag(TORE[e.n].sagt); } if (TORE[e.n].gruppen) this.o.view.stock([...new Set([...TORE[e.n].gruppen.flatMap(G => G.wer), TORE[e.n].chef])].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe, z0: SCHATTEN[id].zweit }))); } // Käfer im Dunkeln bauen, nicht im Kampf
     else if (e.type === 'bossda') { this.reden = []; if (TORE[q.tor]?.vorher) this.sag(TORE[q.tor].vorher); }
     else if (e.type === 'torzu') {
       const T = TORE[e.n]; if (T.ab && me >= 0) e = { ...e, neu: !wallet.welt.zu[T.id] }; if (T.nachher) this.sag(T.nachher); const vor = this.halter(e.n).filter(p => !p.me).map(p => p.name); if (me >= 0) { wallet.welt.nr[T.id] = Math.floor(Date.now() / 1000); this.hissen(); h.note(vor.length && !e.neu ? `Deine Fahne hängt jetzt am ${T.name} statt der von ${liste(vor)}!` : `Deine Kiez-Fahne hängt jetzt am ${T.name}!`, true, true); } h.banner(e.neu ? 'Tor geschlossen!' : 'Geschafft!', T.farbe); if (!wallet.welt.zu[T.id] && me >= 0) wallet.welt.zu[T.id] = { at: Math.floor(Date.now() / 1000), von: this.o.name() };
