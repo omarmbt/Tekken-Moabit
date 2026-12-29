@@ -46,6 +46,8 @@ Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 - Menschen: Manche laufen nur herum. Wer etwas für einen hat, reagiert auf einen, auch wenn es nur ein Hinweis oder ein Item ist.
 - Wechsel von Tag und Nacht. Wetter: Bei Regen spiegeln die Straßen, Sturm macht das Fliegen schwerer. Auf schwachen Handys einfacher.
 
+Stand 5.74: fertig sind Tag und Nacht, Wetter, Gras, Bordsteine, Bäume, Autos, Passanten, Leute mit Bitten, geheime Orte, Fliegen nach dem ersten Tor, schnelleres Laufen, Windstreifen und die U-Bahn-Fahrt. Als Nächstes: Häuser zum Betreten, dann echtere Hauswände.
+
 ## 5. Geschichte und Level-System
 Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt, nur online oder auch allein (zusammen überlegen, der Besitzer liefert immer wieder neue Ideen).
 1. Ganz normale Jungs hängen in Moabit ab, manche machen etwas Kampfsport. Vor ihnen geht das erste Tor auf, keiner weiß warum. Ein schwaches Monster kommt heraus. Mit Ach und Krach und unüblichen Mitteln (ein Stock über den Kopf) besiegen sie es. Es löst sich in Pixel oder Rauch auf, genau wie später alle Monster in den Dungeons.
@@ -132,3 +134,4 @@ Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 ## 12. Bosse, dann der Rest
 Vor jedem Boss eine kleine Szene: Er bekommt einen eigenen Auftritt, droht, lacht oder sagt etwas, das zur Geschichte passt. Kiez- und Bezirksbosse erst mit dem Besitzer besprechen. Besondere Bosse dürfen sich unmenschlich bewegen (Schlangenmensch).
 Rest: kleiner Helfer (halb fertig auf dem Zweig `claude/project-thread-8uakfu`, Commit 19043f7: es fehlen lesbare Frageknöpfe, Tests, Prüfung online), Völker, Sammelbuch, Rivale, Tag und Nacht, Versteck, Turnier, Handel.
+- Idee für später: Jeder Wächter bekommt seinen eigenen Finisher.
