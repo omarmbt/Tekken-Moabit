@@ -442,10 +442,10 @@ function poseBase(f, t, time, walk, loc) {
       tmp[J.sl] = 8; tmp[J.sr] = -8; tmp[J.sl + 2] = 24 + w; tmp[J.sr + 2] = 24 - w; tmp[J.el + 2] = 50; tmp[J.er + 2] = 50; return tmp;
     }
     case 'run': {
-      tmp.set(P.run1); const u = walk * .60, L = cyc(RUN_LEG, u), R = cyc(RUN_LEG, u + .5), q = Math.PI * 2 * u; // u = Umlauf, das linke Bein setzt bei 0 auf
-      tmp[J.hl + 2] = L[0]; tmp[J.kl + 2] = L[1]; tmp[J.al + 2] = L[2]; tmp[J.hr + 2] = R[0]; tmp[J.kr + 2] = R[1]; tmp[J.ar + 2] = R[2]; tmp[J.pel] = Math.cos(q * 1) * -3;
-      const w = Math.cos(q - .5); tmp[J.pel + 1] = -6 + w * 9; tmp[J.sp + 1] = -w * 8; tmp[J.ch + 1] = -w * 15; tmp[J.hd + 1] = -8 + w * 13; tmp[J.pel + 2] = -9 + Math.cos(q * 2) * 2; tmp[J.sp + 2] = -9; tmp[J.ch + 2] = -6 - Math.cos(q * 2) * 2; tmp[J.hd + 2] = 20;
-      const arm = f.weapon === 'box' || f.weapon === 'faust' ? 1 : .38; tmp[J.sl + 2] = 6 - w * 50; tmp[J.sr + 2] = 6 + w * 50 * arm; tmp[J.sl] = 12; tmp[J.sr] = -12; tmp[J.el + 2] = 88 - w * 24; tmp[J.er + 2] = 88 + w * 24 * arm; return tmp;
+      tmp.set(P.run1); const u = walk * .60, L = cyc(RUN_LEG, u), R = cyc(RUN_LEG, u + .5), v = loc.v || 0, V = 1 + v * .2, q = Math.PI * 2 * u; // u = Umlauf, das linke Bein setzt bei 0 auf
+      tmp[J.hl + 2] = L[0] * V + v * 5; tmp[J.kl + 2] = L[1]; tmp[J.al + 2] = L[2]; tmp[J.hr + 2] = R[0] * V + v * 5; tmp[J.kr + 2] = R[1]; tmp[J.ar + 2] = R[2]; tmp[J.pel] = Math.cos(q * 1) * -3;
+      const w = Math.cos(q - .5); tmp[J.pel + 1] = -6 + w * 9; tmp[J.sp + 1] = -w * 8; tmp[J.ch + 1] = -w * 15; tmp[J.hd + 1] = -8 + w * 13; tmp[J.pel + 2] = -9 - v * 7 + Math.cos(q * 2) * 2; tmp[J.sp + 2] = -9; tmp[J.ch + 2] = -6 - Math.cos(q * 2) * 2; tmp[J.hd + 2] = 20 + v * 7;
+      const arm = f.weapon === 'box' || f.weapon === 'faust' ? 1 : .38; tmp[J.sl + 2] = 6 - w * 50 * V; tmp[J.sr + 2] = 6 + w * 50 * arm * V; tmp[J.sl] = 12; tmp[J.sr] = -12; tmp[J.el + 2] = 88 - w * 24; tmp[J.er + 2] = 88 + w * 24 * arm; return tmp;
     }
     case 'jump': tmp.set(P.air); if (f.jumps === 2) { const u = Math.min(1, t / 24); tmp[J.pel + 2] -= 360 * u * u * (3 - 2 * u); if (u < 1) { tmp[J.hr + 2] = 84; tmp[J.kr + 2] = -112; tmp[J.hl + 2] = 92; tmp[J.kl + 2] = -116; } } return tmp;
     case 'broken': { const w = s(t * .16); lerp(tmp, P.hitHigh, P.float, .45); tmp[J.sp] += w * 14; tmp[J.sp + 2] += Math.cos(t * .16) * 9; tmp[J.hd] += w * 20; tmp[J.sl + 2] = 14; tmp[J.sr + 2] = 6; return tmp; }

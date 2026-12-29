@@ -5,7 +5,7 @@ import { createMission, GANG, STREETS } from './sim/mission.js';
 import { createBoss, BOSSE, RIESEN, cleanStufe } from './sim/boss.js';
 import { createWelt, wuchtWelt, wachNah, WELT, passt, standVon, gefahr, GEFAHR, laeuferVon } from './sim/welt.js';
 import { rangOf, schub, wirksam } from './data/level.js';
-import { SCHATTEN, TORE, cleanWelt, zusammen } from './data/welt.js';
+import { SCHATTEN, TORE, BAHN, cleanWelt, zusammen } from './data/welt.js';
 import { Schattentore, FIGUREN, NACHTS } from './ui/schattentore.js';
 import { createRumble, ranking } from './sim/rumble.js';
 import { View } from './render/view.js';
@@ -18,6 +18,7 @@ import { load, store, erreicht, kannVon, danke, gainXp, XP_FACTOR, wallet, progr
 import { ELEMENTS, FREUND } from './data/elements.js';
 import { OPTIONS, WEAPONS, zweitVon } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
+import { Ubahn } from './ui/ubahn.js';
 import { naturTon } from './ui/naturton.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
 import { IN, SHOW, mehrere, BAGS, TEMPO, createGym, shell, shove, sceneOf, teamOf, side as sideOf } from './sim/fight.js';
@@ -62,7 +63,7 @@ const COINS = { weak: 8, medium: 15, strong: 25, boss: 40, online: 25 };
 async function start() {
   await Promise.all(['900 italic 40px "Barlow Condensed"', '600 20px "Barlow Condensed"'].map(f => document.fonts.load(f, 'Ä'))).catch(() => {});
   load(); wieFrueher(wallet.fights); const cfg = loadSettings(), view = new View($('scene'), cfg.arena), input = new Input($('controls')), sound = new Sound(), replay = new Replay(), tips = new Tips(), talk = new Kommentar(), body = document.body.classList;
-  let s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, seen = '', gym = null, shop = null, street = false, welt = null, inWelt = false, rumble = false, riese = false, probe = null, kspiel = null, naechste = '', gezaehlt = false, geist = null; // geist: Gegner ist der Kämpfer eines Freundes, gespielt vom Computer
+  let zug = null, s, prev, controllers, acc = 0, last = 0, playing = false, slowmo = 0, xp = 0, stage = -1, ended = null, net = null, film = null, lobby = null, coach = null, seen = '', gym = null, shop = null, street = false, welt = null, inWelt = false, rumble = false, riese = false, probe = null, kspiel = null, naechste = '', gezaehlt = false, geist = null; // geist: Gegner ist der Kämpfer eines Freundes, gespielt vom Computer
   const pos = () => s.f.map(f => ({ x: f.x, y: f.y, z: f.z })), names = () => s.f.map(f => FIGHTERS[f.id].name), sides = () => s.f.length > 2 ? ['Team Rot', 'Team Blau'] : names();
   const pitch = L => (L.sex === 'f' ? 215 : 128) * (1.12 - L.tall * .12 - L.broad * .1) / (L.big ? 1.6 : 1);
   function begin(state, me) { // gemeinsamer Anfang für alle Kampfarten
@@ -251,10 +252,10 @@ async function start() {
     const st = createWelt({ team: [{ ...me, fund: wallet.fund, xp: wallet.welt.xp, pkt: wallet.welt.pkt }], welt: W, seed: rnd() }); controllers = st.f.map((_, i) => i ? missionController(rnd()) : humanController(input)); begin(st, 0); welt.begin(s); view.menu = null; setPlaying(true); document.activeElement?.blur();
   }
   function weltHaupt() { if (FIGHTERS[HAUPT] && cfg.p1.id !== HAUPT) { cfg.p1.id = HAUPT; menu.mark(); menu.keep(); } } // in die Welt geht immer der Hauptkämpfer
-  function weltEnd() { welt?.end(); inWelt = false; $('fade').style.opacity = 0; }
+  function weltEnd() { welt?.end(); inWelt = false; $('fade').style.opacity = 0; zug?.draw(0); }
   const karte = new Streckenkarte($('wmap'));
   function streetDraw() { // Aufblenden am Anfang, kleine Karte. Offene Welt: Schauplatz wechseln, solange das Bild dunkel ist
-    if (s.q.welt) { const q = s.q, dark = q.phase === 'fade' ? Math.min(1, q.t / 24) : q.phase === 'start' ? Math.max(0, 1 - q.t / 30) : 0, a = q.tor < 0 ? 'stadt' : TORE[q.tor].arena, bahn = s.f[Math.max(0, view.me ?? 0)].fahrt || 0, v = Math.max(dark, bahn ? Math.min(1, bahn / 20, (WELT.fahrt - bahn) / 40) : 0).toFixed(2); if (view.arenaId !== a) { view.setArena(a); view.arena.audience(false); view.fx.heal(); view.fx.clear(); view.home(); view.prime(); if (q.tor < 0) view.yaw = Math.PI; } if ($('fade').style.opacity !== v) $('fade').style.opacity = v; if (q.auf >= 0 || q.phase === 'fade' && q.ziel >= 0) view.vorbauen(TORE[q.auf >= 0 ? q.auf : q.ziel].arena); /* im Kreis vor dem Tor */ return; }
+    if (s.q.welt) { const q = s.q, dark = q.phase === 'fade' ? Math.min(1, q.t / 24) : q.phase === 'start' ? Math.max(0, 1 - q.t / 30) : 0, a = q.tor < 0 ? 'stadt' : TORE[q.tor].arena, bahn = s.f[Math.max(0, view.me ?? 0)].fahrt || 0, v = Math.max(dark, bahn ? Math.min(1, bahn / 20, (WELT.fahrt - bahn) / 40) : 0).toFixed(2); if (view.arenaId !== a) { view.setArena(a); view.arena.audience(false); view.fx.heal(); view.fx.clear(); view.home(); view.prime(); if (q.tor < 0) view.yaw = Math.PI; } if ($('fade').style.opacity !== v) $('fade').style.opacity = v; if (bahn || zug) (zug ||= new Ubahn()).draw(bahn, WELT.fahrt, bahn ? BAHN[s.f[Math.max(0, view.me ?? 0)].nach].name : '', opt.calm); if (q.auf >= 0 || q.phase === 'fade' && q.ziel >= 0) view.vorbauen(TORE[q.auf >= 0 ? q.auf : q.ziel].arena); /* im Kreis vor dem Tor */ return; }
     const q = s.q, v = (q.phase === 'start' ? Math.max(0, 1 - q.t / 30) : 0).toFixed(2); if ($('fade').style.opacity !== v) $('fade').style.opacity = v; karte.draw(s, view.me, welt.plan(0), view.time);
   }
   function streetEnd(winner) {

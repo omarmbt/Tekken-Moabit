@@ -49,3 +49,12 @@ export function auto(art) {
 
 // Weicher Schatten unter allem, was dasteht
 export const schatten = () => ({ form: new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), mat: new THREE.MeshBasicMaterial({ color: '#0c0a18', transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: canvasTexture(64, 64, c => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.5, 'rgba(255,255,255,.7)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }) }) });
+
+// Fahrtwind: dünne Striche, die in der Luft stehen. Wer schnell läuft, fährt oder fliegt, saust an ihnen vorbei
+export class Fahrtwind {
+  constructor(scene) { const n = 30; this.m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }), n); this.m.frustumCulled = false; this.m.visible = false; scene.add(this.m); this.o = Array.from({ length: n }, () => [Math.random() * 14, Math.random() * 3.6, Math.random() * 14, .5 + Math.random()]); this.v = new THREE.Vector3(); this.war = null; this.X = new THREE.Vector3(); this.Y = new THREE.Vector3(); this.Z = new THREE.Vector3(); this.L = new THREE.Vector3(); this.M = new THREE.Matrix4(); }
+  update(dt, x, z, cam, aus) {
+    if (this.war && dt > 0) { const dx = (x - this.war[0]) / dt, dz = (z - this.war[1]) / dt; if (Math.hypot(dx, dz) < 40) this.v.lerp(this.X.set(dx, 0, dz), 1 - Math.exp(-dt * 5)); } this.war = [x, z]; const s = this.v.length(), k = aus ? 0 : Math.max(0, Math.min(1, (s - 7.5) / 6)); this.m.visible = k > .02; if (!this.m.visible) return; this.m.material.opacity = k * .3;
+    const X = this.X.copy(this.v).divideScalar(s), wrap = (a, c) => ((a - c + 7) % 14 + 14) % 14 + c - 7; this.o.forEach((o, i) => { const a = wrap(o[0], x), b = wrap(o[2], z), y = Math.max(.15, cam.y - 1.9 + o[1]), l = (.5 + k * 1.9) * o[3], r = Math.abs((a - x) * X.z - (b - z) * X.x) < .8 ? 0 : 1; this.Z.set(cam.x - a, cam.y - y, cam.z - b); this.Y.crossVectors(this.Z, X).normalize(); this.M.makeBasis(this.L.copy(X).multiplyScalar(l), this.Y.multiplyScalar(.012 * r), this.Z.normalize()); this.M.setPosition(a, y, b); this.m.setMatrixAt(i, this.M); }); this.m.instanceMatrix.needsUpdate = true;
+  }
+}

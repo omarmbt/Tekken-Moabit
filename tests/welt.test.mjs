@@ -75,8 +75,8 @@ test('Kieze: Birkenstraße geht erst nach Kapitel 1 auf, alte Spielstände bleib
 const amGleis = (s, k) => { s.f[0].x = BAHN[k].x; s.f[0].z = BAHN[k].z; };
 test('U-Bahn: kurz stehen bleiben, nur einer fährt, nur in offene Kieze', () => {
   const a = createWelt({ team: [held(), held()], welt: { stufe: 3 } }); amGleis(a, 0); run(a, 300); assert.ok(!a.f[0].fahrt && a.f[0].z > -100);
-  const s = createWelt({ team: [held(), held()], welt: { stufe: 9 } }); run(s, 80); amGleis(s, 0); const ev = run(s, 260); assert.ok(ev.some(e => e.type === 'einsteigen' && e.who === 0 && e.n === 1) && ev.some(e => e.type === 'bahn' && e.who === 0)); assert.ok(distance(s.f[0], BAHN[1]) < 3); assert.ok(s.f[1].z > -100, 'der Freund bleibt'); assert.equal(s.q.stufe, 10);
-  run(s, 200); assert.ok(distance(s.f[0], BAHN[1]) < 3, 'fährt nicht sofort zurück'); s.f[0].x += 8; run(s, 5); amGleis(s, 1); run(s, 260); assert.ok(distance(s.f[0], BAHN[0]) < 3);
+  const s = createWelt({ team: [held(), held()], welt: { stufe: 9 } }); run(s, 80); amGleis(s, 0); const ev = run(s, 340); assert.ok(ev.some(e => e.type === 'einsteigen' && e.who === 0 && e.n === 1) && ev.some(e => e.type === 'bahn' && e.who === 0)); assert.ok(distance(s.f[0], BAHN[1]) < 3); assert.ok(s.f[1].z > -100, 'der Freund bleibt'); assert.equal(s.q.stufe, 10);
+  run(s, 200); assert.ok(distance(s.f[0], BAHN[1]) < 3, 'fährt nicht sofort zurück'); s.f[0].x += 8; run(s, 5); amGleis(s, 1); run(s, 340); assert.ok(distance(s.f[0], BAHN[0]) < 3);
 });
 test('Scooter: deutlich schneller als Laufen, im Kampf steigt man ab', () => {
   const weit = roll => { const s = createWelt({ team: [held()], welt: { stufe: 4 }, ort: { x: 0, z: -64 } }); RUDEL.forEach((_, k) => { s.q.rudel[k] = { n: 0, t: 0 }; }); run(s, 80); s.f[0].x = -60; s.f[0].z = -57; if (roll) run(s, 1, () => IN.ROLL); run(s, 2); const x = s.f[0].x; run(s, 200, () => dirBits(1, 0)); return [Math.abs(s.f[0].x - x), s]; }, [zu] = weit(false), [mit, s] = weit(true); assert.ok(mit > zu * 1.3, `${mit} gegen ${zu}`); assert.equal(s.f[0].roll, 1);

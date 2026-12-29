@@ -12,7 +12,7 @@ import { wetterStep, NACHT_BIS, STUNDE } from './wetter.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
 import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, stufe, punkt, levelOf, XP_MAX } from '../data/welt.js';
 
-export const WELT = { gemeinsam: 1.25 /* mehr Erfahrung, wenn mehrere Freunde den Gegner getroffen haben */, sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, flug: 2.6 /* fliegen ist immer schneller als laufen: FLY.speed mal 1.5 mal flug */, ohneRoller: 18 /* so nah darf kein wacher Gegner sein, sonst kein Aufsteigen */, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
+export const WELT = { gemeinsam: 1.25 /* mehr Erfahrung, wenn mehrere Freunde den Gegner getroffen haben */, sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.6, roller: 4.3, flug: 2.9 /* fliegen ist immer schneller als laufen: FLY.speed mal 1.5 mal flug */, ohneRoller: 18 /* so nah darf kein wacher Gegner sein, sonst kein Aufsteigen */, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 220, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
 kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 for (const b of BAHN) kasten(b.x, b.z - 1.9, 0, 1.7, 1.5, 1.2); // Treppen der U-Bahnhöfe, man steht davor (nach Süden)
 export { raus, inWand } from './karte.js';
@@ -170,7 +170,7 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   streifen(s, team); laufen(s, team); wetterStep(s, team, raus); const ruhe = i => !wachNah(s, i, 11); tasten(s, team);
   team.forEach((f, i) => {
     const still = ruhe(i); roller(s, f, i, still); bahn(s, f, i, still);
-    f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 26 : 60)) : still && f.state === 'fly' && f.sf > 12 ? Math.min(WELT.flug, 1 + (f.sf - 12) / 30) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
+    f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 24 : 45)) : still && f.state === 'fly' && f.sf > 12 ? Math.min(WELT.flug, 1 + (f.sf - 12) / 30) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
     if (f.hp <= 0 || !still) return;
     const heim = LICHTER.some(l => distance(f, l) < l.r); if (f.hp < f.maxHp && s.frame % 6 === 0) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * (heim ? .02 : .003)));
   });
