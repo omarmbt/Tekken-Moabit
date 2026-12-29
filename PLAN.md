@@ -20,6 +20,7 @@ Entschieden: Wer beide Kämpfer hat, bekommt beim nächsten Start einen Hinweis 
 - Fünf Werte: Kraft, Leben, Tempo, Ausdauer, Mana. Mana ist die Quelle für Spezialangriffe und Ki-Bomben. Die Punkte verteilt man selbst.
 
 ## 3. Kampfregeln
+Fertig (5.72), wartet auf das Urteil des Besitzers: alles aus der Liste. Offen: Lektionen im Tutorial für Finisher, Waffenwechsel und Siegel (kommen mit Thema 5).
 Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 - Dauer: schwere Gegner länger und taktisch, leichte kurz und heftig. Eine Runde höchstens 5 Minuten, Bosse bis 10 Minuten.
 - Schwierigkeit: am Anfang leicht, dann immer fordernder. Neue Gegner bekommen neue Tricks, nicht nur mehr Leben.
@@ -110,6 +111,7 @@ Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 
 ## 7. Musik
 Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
+Fertig (5.71), wartet auf das Urteil des Besitzers: 12 neue Lieder, live gespielt ohne Schleife, weicher Klang, eigene Musik für Menü, Stadt, Tore, Training, Kampf (drei Stufen) und Riesen. Offen: eigene Musik je Boss und Kapitel, Lautstärkeregler.
 Entschieden: Anime-Rock. Am meisten nervt die Wiederholung, also keine hörbare Schleife. Offene Welt: spannend. Kampf: ernster und böser.
 
 ## 8. Menüs und Sprache

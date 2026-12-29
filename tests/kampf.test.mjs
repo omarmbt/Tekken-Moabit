@@ -1,4 +1,4 @@
-// 5.71 Kampfregeln: kurze Kombos, Finisher, zwei Waffen, gefundene Waffen, leichte und schwere Gegner, Zeitgrenzen
+// 5.72 Kampfregeln: kurze Kombos, Finisher, zwei Waffen, gefundene Waffen, leichte und schwere Gegner, Zeitgrenzen
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { createState, step, IN, FINISH, WECHSEL, MATCH } from '../js/sim/fight.js';
 import { MOVES, COMBOS, FINISHER, KILL, FIN_NAMES, comboVon } from '../js/data/moves.js';

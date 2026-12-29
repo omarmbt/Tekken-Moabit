@@ -1,6 +1,8 @@
 // Alle Geräusche, die Musik und die Rufe werden im Browser erzeugt, es gibt keine Audiodateien. Musikstücke und harte Akkorde: music.js.
 import { opt } from './settings.js';
-import { track, stab, STABS } from './music.js';
+import { Band, stab, STABS } from './music.js';
+// Stimmung: [Art der Lieder, Stufe (0 Auftakt, 1 normal, 2 heiß), Lautstärke]
+const STIMMUNG = { menu: ['menu', 1, .3], gym: ['gym', 1, .26], welt: ['welt', 1, .33], tor: ['tor', 1, .33], auftakt: ['kampf', 0, .32], fight: ['kampf', 1, .34], hot: ['kampf', 2, .38], riese0: ['riese', 0, .34], riese: ['riese', 1, .36], riese2: ['riese', 2, .4] };
 export class Sound {
   constructor() { this.on = true; try { this.on = localStorage.getItem('ton') !== 'aus'; } catch { /* privat */ } }
   unlock() {
@@ -23,21 +25,19 @@ export class Sound {
   }
   // Tonspur für die Aufnahme eines Clips
   stream() { if (!this.ctx?.createMediaStreamDestination) return null; if (!this.rec) { this.rec = this.ctx.createMediaStreamDestination(); this.end.connect(this.rec); } return this.rec.stream; }
-  // Die harten Akkorde gleich, ein Musikstück erst, wenn es gebraucht wird (beat, need). Bis es fertig ist, läuft das andere weiter. Ohne Musik wird keines gerechnet.
-  async compose() { this.busy = true; try { for (const n in STABS) this.bufs[n] = await stab(n); } catch (e) { console.warn('Musik', e); } this.busy = false; }
-  need(n) { if (this.busy || this.bufs[n] !== undefined || !this.ctx || !this.on || !opt.music) return; this.busy = true; track(this.ctx, n).then(b => { this.bufs[n] = b; }, e => { this.bufs[n] = null; console.warn('Musik', e); }).finally(() => { this.busy = false; }); }
+  // Die harten Akkorde gleich, Instrumente erst, wenn ein Lied sie braucht (Band.bereit). Ohne Musik wird keines gerechnet.
+  async compose() { try { for (const n in STABS) this.bufs[n] = await stab(n); } catch (e) { console.warn('Musik', e); } }
   // Handy gesperrt oder anderes Programm vorn: Der Ton rechnet nichts mehr
   sleep(on) { if (this.ctx) (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); }
-  // mood: 'menu', 'fight', 'hot' (wenig Leben: einen Halbton höher und schneller), '' = aus. Wird bei jedem Bild aufgerufen.
+  // mood siehe STIMMUNG, '' = aus. Wird bei jedem Bild aufgerufen, die Band wechselt dann von selbst im Takt.
   beat(mood) {
-    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, t = c.currentTime, on = this.on && opt.music && mood, want = on ? { menu: .26, fight: .36, hot: .41, riese: .36, riese2: .42 }[mood] : 0; if (this.vol !== want) { this.vol = want; this.music.gain.setTargetAtTime(want, t, .2); this.idle = t; }
-    if (!on) { if (this.song && t - this.idle > 1.5) { this.song.s.stop(); this.song = null; } return; }
-    const name = mood === 'menu' ? 'menu' : mood === 'riese2' && this.bufs.riese ? 'riese' : 'fight', B = this.bufs[name]; this.need(mood.startsWith('riese') ? 'riese' : name); if (this.soon) this.need('fight'); if (B && this.song?.name !== name) { const g = c.createGain(), s = c.createBufferSource(), old = this.song; if (old) { old.g.gain.setTargetAtTime(0, t, .12); old.s.stop(t + .9); } s.buffer = B; s.loop = true; s.connect(g).connect(this.music); s.start(); this.song = { name, s, g, rate: 1 }; }
-    const rate = mood === 'hot' ? 1.0595 : 1; if (this.song && this.song.rate !== rate && this.song.name === 'fight') { this.song.rate = rate; this.song.s.playbackRate.setTargetAtTime(rate, t, .15); }
+    if (!this.ctx || this.ctx.state !== 'running') return; const c = this.ctx, t = c.currentTime, S = this.on && opt.music && STIMMUNG[mood]; if (!S && !this.band) return;
+    this.band ||= new Band(c, this.music, { leicht: opt.eco }); const v = S ? S[2] : 0; if (this.vol !== v) { this.vol = v; this.music.gain.setTargetAtTime(v, t, S ? .3 : .2); }
+    this.band.update(S ? S[0] : '', S ? S[1] : 1); if (S && S[0] !== 'kampf' && this.band.nimm && !this.band.busy) this.band.bereit('kampf'); // schon im Menü vorbereiten, damit im Kampf nichts gerechnet wird
   }
   // Musik kurz leiser: so schlagen harte Treffer durch
   duck(k, len) { const g = this.dip.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - k, t, .008); g.setTargetAtTime(1, t + len, .16); }
-  stab(n, v = .6) { const b = this.bufs[n]; if (!b) { this.tone(.4, .5, 'sawtooth', 110, 73); return; } const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = v; s.connect(g).connect(this.out); s.start(); this.duck(.6, b.duration * .6); }
+  stab(n, v = .6) { const b = this.bufs[n]; if (!b) { this.tone(.4, .5, 'sawtooth', 110, 73); return; } const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = b; g.gain.value = v; s.playbackRate.value = 2 ** ((this.band?.grund || 0) / 12); /* gleiche Tonart wie das Lied */ s.connect(g).connect(this.out); s.start(); this.duck(.6, b.duration * .6); }
   // Ringglocke
   bell(delay = 0) { for (const [f, v, l] of [[830, .2, 1.1], [1660, .14, .8], [2290, .1, .6], [3180, .07, .4]]) this.tone(v, l, 'triangle', f, f * .998, delay); this.noise(.3, .02, 'highpass', 3000, 2000, delay); }
   loud(fn) { this.bus = this.hard; fn(); this.bus = null; } // alles darin läuft durch die Verzerrung

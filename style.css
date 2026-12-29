@@ -428,7 +428,7 @@ body.welt.playing #tags { display: block; } .welt #tags .torauf { color: #ffd21f
 /* Ein Hauptkämpfer: Auswahl beim Start, fünf Werte */
 #wahl .wer { display: flex; gap: 10px; justify-content: center; } #wahl .wer button { flex: 0 1 150px; display: grid; justify-items: center; gap: 2px; padding: 6px; background: rgb(255 243 220 / .1); border: 3px solid var(--paper); color: var(--paper); } #wahl .wer img { height: min(120px, 21vh); } #wahl .wer b { font-size: 24px; } #wahl .wer small { font-size: 16px; } #wahl .hint { font-size: 16px; } #wahl p { font-size: 18px; }
 #rups { grid-template-columns: repeat(5, 1fr); } #rups small { font-size: 12px; letter-spacing: -.2px; } @media (max-height: 420px) { #wahl > div { gap: 6px; padding: 10px 18px; } } @media (max-height: 420px) { #m-fighter .kkv > div { font-size: 14px; } }
-/* 5.71: zweite Waffe, Finisher, einfache Steuerung */
+/* 5.72: zweite Waffe, Finisher, einfache Steuerung */
 .btn.wechsel { left: 0; bottom: 0; width: calc(var(--u) * .74); height: calc(var(--u) * .74); background: #17121f; color: #fff; border-color: #fff3dc; font-size: calc(var(--u) * .36); align-content: center; }
 .btn.wechsel small { position: absolute; right: calc(var(--u) * -.1); top: calc(var(--u) * -.12); min-width: calc(var(--u) * .3); padding: 1px 4px 2px; background: #fff3dc; color: var(--ink); border: 2px solid var(--ink); font: italic 900 calc(var(--u) * .24)/1 "Barlow Condensed", sans-serif; text-align: center; } .btn.wechsel small:empty { display: none; }
 .btn.wechsel.low { animation: want .4s ease-in-out infinite alternate; opacity: 1; } .btn.wechsel.low small { background: var(--red); color: #fff; }

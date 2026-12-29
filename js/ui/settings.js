@@ -15,5 +15,5 @@ export function cleanLay(o) {
 export const opt = Object.fromEntries(Object.entries(OPT).map(([k, [, d]]) => [k, d])); opt.size = '1'; opt.lay = cleanLay(null);
 try { const o = JSON.parse(localStorage.getItem('einstellungen')) || {}; for (const k in OPT) if (typeof o[k] === 'boolean') opt[k] = o[k]; if (SIZES.some(([v]) => v === o.size)) opt.size = o.size; opt.lay = cleanLay(o.lay); } catch { /* privat */ }
 export function setOpt(k, v) { opt[k] = v; try { localStorage.setItem('einstellungen', JSON.stringify(opt)); } catch { /* privat */ } }
-export const wieFrueher = fights => { try { const o = JSON.parse(localStorage.getItem('einstellungen')); if (typeof o?.einfach !== 'boolean' && (fights >= 4 || o?.few === false)) setOpt('einfach', false); } catch { /* privat */ } }; // Wer schon länger spielt, behält beim Umstieg auf 5.71 alle Knöpfe
+export const wieFrueher = fights => { try { const o = JSON.parse(localStorage.getItem('einstellungen')); if (typeof o?.einfach !== 'boolean' && (fights >= 4 || o?.few === false)) setOpt('einfach', false); } catch { /* privat */ } }; // Wer schon länger spielt, behält beim Umstieg auf 5.72 alle Knöpfe
 export const buzz = ms => { if (opt.vib && navigator.vibrate) navigator.vibrate(opt.calm ? Math.ceil(ms / 2) : ms); };
