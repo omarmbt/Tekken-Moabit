@@ -5,9 +5,10 @@
 import { plusVon } from '../data/beute.js';
 import { FUNDE, SCHWACH, STARK, SIEGEL_MAX, cleanTrag, cleanFund, fundWaffe } from '../data/fund.js';
 import { schub } from '../data/level.js';
-import { createState, distance, newFighter, set, talente, wechseln, aufnehmen, IN, LOCK, POWER } from './fight.js';
+import { createState, distance, newFighter, set, talente, wechseln, aufnehmen, IN, LOCK, POWER, FLY } from './fight.js';
 import { MISSION, SLOTS, SCALE } from './mission.js';
 import { WELTBOSSE, flaechen } from './boss.js';
+import { wetterStep, NACHT_BIS, STUNDE } from './wetter.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
 import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, stufe, punkt, levelOf, XP_MAX } from '../data/welt.js';
 
@@ -36,7 +37,7 @@ export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null
   const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1] + 1 /* der letzte Platz gehört den starken Läufern */, s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
   s.f = team.slice(0, n).map(({ id, el, weapon, zweit, beute }) => newFighter({ id, el, weapon, zweit, beute }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'bolt', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
-  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, ausdauer: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], boss: '', zones: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0, auf: -1 /* Tor, das gerade aufgeht */, wer: -1 /* wer es öffnet */, knopf: false };
+  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, uhr: 8 + seed % 1100 / 100 /* Uhrzeit beim Betreten: irgendwann zwischen 8 und 19 Uhr */, wet: seed % 99991 /* Wetter dieser Runde */, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, ausdauer: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], boss: '', zones: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0, auf: -1 /* Tor, das gerade aufgeht */, wer: -1 /* wer es öffnet */, knopf: false };
   for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].plus = plusVon(s.f[i].beute); tragen(s.f[i], team[i].fund); s.f[i].hp = 1000; s.f[i].maxHp = 1000; s.f[i].raged = false; s.f[i].umstieg = false; } alleWachsen(s); stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
 }
 // ---- Dazukommen: Wer in eine laufende Welt will, für den fangen alle im selben Augenblick mit demselben Stand neu an ----
@@ -46,16 +47,16 @@ export function passt(s, eilig = false) {
 }
 // Alles, was bleiben muss, als kurze Liste. wer = alte Plätze in neuer Reihenfolge, -1 = ist neu
 export function standVon(s, wer) {
-  const q = s.q, r = v => Math.round(v * 100) / 100; return { stufe: q.stufe, zahl: q.zahl, licht: q.licht, neu: q.neu, kills: q.kills, time: q.time, rudel: structuredClone(q.rudel), tot: { ...q.tot }, p: wer.map(i => { const f = s.f[i]; return f ? [r(f.x), r(f.z), r(f.fx), r(f.fz), Math.round(f.hp), Math.round(f.energy), f.roll ? 1 : 0, f.bahn < 0 ? 1 : 0, f.raged ? 1 : 0, q.xp[i], tragVon(f), f.siegel, f.slot] : null; }) };
+  const q = s.q, r = v => Math.round(v * 100) / 100; return { stufe: q.stufe, zahl: q.zahl, licht: q.licht, neu: q.neu, kills: q.kills, time: q.time, uhr: r(q.uhr), wet: q.wet, rudel: structuredClone(q.rudel), tot: { ...q.tot }, p: wer.map(i => { const f = s.f[i]; return f ? [r(f.x), r(f.z), r(f.fx), r(f.fz), Math.round(f.hp), Math.round(f.energy), f.roll ? 1 : 0, f.bahn < 0 ? 1 : 0, f.raged ? 1 : 0, q.xp[i], tragVon(f), f.siegel, f.slot] : null; }) };
 }
 // Der Stand kommt über die Leitung, darum wird alles begrenzt
 export function cleanStand(o, n) {
   if (!o || typeof o !== 'object' || !Array.isArray(o.p)) return null; const v = (x, a, b) => Math.max(a, Math.min(b, Number(x) || 0)), g = (x, b) => Math.floor(v(x, 0, b)), rudel = {};
   RUDEL.forEach((r, k) => { const R = o.rudel?.[k]; if (R) rudel[k] = { n: g(R.n, (1 << r.wer.length) - 1), t: g(R.t, WELT.wieder) }; });
-  return { stufe: g(o.stufe, STUFEN.length - 1), zahl: g(o.zahl, 999), licht: g(o.licht, 1e6), neu: g(o.neu, 1e5), kills: g(o.kills, 1e5), time: g(o.time, 1e8), rudel, tot: Object.fromEntries(LAEUFER.map((_, k) => [k, g(o.tot?.[k], WELT.wieder * 3)]).filter(([, t]) => t)), p: Array.from({ length: n }, (_, i) => { const a = o.p[i]; return Array.isArray(a) ? [v(a[0], -5000, 5000), v(a[1], -5000, 5000), v(a[2], -1, 1), v(a[3], -1, 1), g(a[4], 1e5), g(a[5], 300), g(a[6], 1), g(a[7], 1), g(a[8], 1), g(a[9], XP_MAX), cleanTrag(a[10]), g(a[11], SIEGEL_MAX), g(a[12], 1)] : null; }) };
+  return { stufe: g(o.stufe, STUFEN.length - 1), zahl: g(o.zahl, 999), licht: g(o.licht, 1e6), neu: g(o.neu, 1e5), kills: g(o.kills, 1e5), time: g(o.time, 1e8), uhr: v(o.uhr, 0, 24), wet: g(o.wet, 1e5), rudel, tot: Object.fromEntries(LAEUFER.map((_, k) => [k, g(o.tot?.[k], WELT.wieder * 3)]).filter(([, t]) => t)), p: Array.from({ length: n }, (_, i) => { const a = o.p[i]; return Array.isArray(a) ? [v(a[0], -5000, 5000), v(a[1], -5000, 5000), v(a[2], -1, 1), v(a[3], -1, 1), g(a[4], 1e5), g(a[5], 300), g(a[6], 1), g(a[7], 1), g(a[8], 1), g(a[9], XP_MAX), cleanTrag(a[10]), g(a[11], SIEGEL_MAX), g(a[12], 1)] : null; }) };
 }
 function weiterMit(s, o) {
-  const q = s.q; if (o.stufe === q.stufe) q.zahl = o.zahl; q.licht = o.licht; q.time = Math.max(3, o.time); q.rudel = structuredClone(o.rudel); q.tot = { ...o.tot }; go(q, 'fight'); const da = o.p.find(Boolean); o.p.slice(0, q.n).forEach((a, i) => { if (a) q.xp[i] = a[9]; }); alleWachsen(s);
+  const q = s.q; if (o.stufe === q.stufe) q.zahl = o.zahl; q.licht = o.licht; q.time = Math.max(3, o.time); q.uhr = o.uhr; q.wet = o.wet; q.rudel = structuredClone(o.rudel); q.tot = { ...o.tot }; go(q, 'fight'); const da = o.p.find(Boolean); o.p.slice(0, q.n).forEach((a, i) => { if (a) q.xp[i] = a[9]; }); alleWachsen(s);
   o.p.slice(0, q.n).forEach((a, i) => {
     const f = s.f[i]; if (a) { [f.x, f.z] = a; if (Math.hypot(a[2], a[3]) > .5) { f.fx = a[2]; f.fz = a[3]; } f.hp = Math.max(1, Math.min(f.maxHp, a[4])); f.energy = a[5]; f.roll = a[6]; f.bahn = -a[7]; f.raged = !!a[8]; if (f.slot) wechseln(f); f.w2 = f.z0 ? { weapon: f.z0, uses: -1, beute: '', plus: 1 } : null; tragen(f, { trag: a[10], siegel: a[11] }, a[12]); } // schon dabei: bleibt, wo er ist
     else if (da) { f.x = da[0] + [0, 1.3, -1.3, 2.6][i]; f.z = da[1] + 1.2; f.bahn = -1; } raus(s, f); // neu: taucht neben den anderen auf
@@ -85,7 +86,7 @@ function stell(s, i, id, lv, x, z, chef) {
 export const wachNah = (s, i, r) => s.f.some((f, k) => k >= s.q.n && !f.out && f.hp > 0 && f.wach && distance(f, s.f[i]) < r);
 const frei = s => s.f.findIndex((f, i) => i >= s.q.n && i < s.f.length - 1 && f.out);
 // Nächste Stufe der Geschichte. Schon Erreichtes (Licht) zählt sofort.
-function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; q.offen = offenBei(q.stufe); s.events.push({ type: 'stufe', n: q.stufe }); }
+function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; q.offen = offenBei(q.stufe); if (q.stufe === NACHT_BIS) { q.uhr = ((5 - q.time / STUNDE) % 24 + 24) % 24; for (const f of s.f.slice(0, q.n)) f.fly = FLY.max; s.events.push({ type: 'morgen' }); } s.events.push({ type: 'stufe', n: q.stufe }); } // Nach dem ersten Tor geht zum ersten Mal die Sonne auf, und man kann fliegen
 export const torOffen = (q, t) => { if (TORE[t].ab) return q.stufe >= TORE[t].ab; const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t); return q.stufe >= k; };
 // Warum ist ein Tor noch zu? Kurz und so, dass man weiß, was zu tun ist
 export function torGrund(q, t) {
@@ -159,13 +160,14 @@ function aufheben(s, team) { const q = s.q; for (const b of q.beute) { b.t++; if
 
 export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   const q = s.q, team = s.f.slice(0, q.n); q.t++; q.time++; if (q.time === 2) s.events.push({ type: 'stufe', n: q.stufe, erst: true });
+  if (q.stufe < NACHT_BIS) for (const f of team) f.fly = 0; // Fliegen lernt man mit dem ersten geschlossenen Tor
   if (q.phase === 'fade') { if (q.t < MISSION.fade) return; const t = q.ziel; if (t >= 0) hinein(s, t); else stadt(s, q.heim || LAGER); q.heim = null; go(q, 'start'); return; }
   if (q.phase === 'lost') { if (q.t < WELT.heim) return; for (const f of team) { f.hp = Math.round(f.maxHp * .7); f.raged = false; } q.heim = q.tor >= 0 ? draussen(q.tor) : LICHTER[Math.max(0, kiezBei(team[0].x, team[0].z))]; q.ziel = -1; go(q, 'fade'); return; }
   if (q.phase === 'start') { if (q.t >= (q.tor < 0 ? 20 : WELT.start)) { go(q, 'fight'); if (q.tor >= 0) s.events.push({ type: 'go' }); } return; }
   for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && !s.f[i].tot) lohn(s, i);
   besiegeln(s, team); aufheben(s, team); hilfe(s, team); if (q.phase !== 'fight') return;
   if (q.tor >= 0) { for (const f of team) f.umstieg = false; imTor(s); return; }
-  streifen(s, team); laufen(s, team); const ruhe = i => !wachNah(s, i, 11); tasten(s, team);
+  streifen(s, team); laufen(s, team); wetterStep(s, team, raus); const ruhe = i => !wachNah(s, i, 11); tasten(s, team);
   team.forEach((f, i) => {
     const still = ruhe(i); roller(s, f, i, still); bahn(s, f, i, still);
     f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 26 : 60)) : still && f.state === 'fly' && f.sf > 12 ? Math.min(WELT.flug, 1 + (f.sf - 12) / 30) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt

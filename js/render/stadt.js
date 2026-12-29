@@ -3,12 +3,14 @@
 // Gebaut wird in Kacheln von 160 Metern, nur rund um die Figur und je Bild nur wenige Millisekunden lang (Kacheln): So kann die Karte wachsen, ohne dass das Handy mehr zu tun bekommt.
 // Was es hundertfach gibt (Bäume, Laternen, Autos, Bänke), wird nur rund um die Figur gezeichnet, siehe Nahes.
 import * as THREE from 'three';
-import { toon, merge, box, cyl, blob, limb, canvasTexture } from './build.js';
+import { toon, merge, box, cyl, blob, canvasTexture } from './build.js';
 import { FLOOR } from './crater.js';
 import { Crowd } from './crowd.js';
-import { sign, glowTex, car } from './arena.js';
+import { sign, glowTex } from './arena.js';
+import { baum, gras, auto, schatten, LAUB, WIND, BOE } from './strassenrand.js';
 import { LAGER, LICHTER, BAHN, SPAETI, TORE } from '../data/welt.js';
 import { malFahne } from './fahne.js';
+import { Himmelszelt } from './himmelszelt.js';
 import { KARTEN, nachbar, kiezBei } from '../sim/karte.js';
 
 let seed = 91; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
@@ -34,8 +36,8 @@ function bodenArten() {
   const black = canvasTexture(2, 2, c => c.fillRect(0, 0, 2, 2)), rau = tile(256, (c, W) => { c.fillStyle = 'rgb(150,205,0)'; c.fillRect(0, 0, W, W); for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(${rnd() * 255 | 0},${150 + rnd() * 90 | 0},0,.2)`; c.fillRect(rnd() * W, rnd() * W, 1.6, 1.6); } });
   return Object.fromEntries(Object.keys(BODEN).map(k => [k, new THREE.MeshStandardMaterial({ map: BODEN[k][1](), roughnessMap: rau, bumpMap: rau, bumpScale: 1.4, roughness: 1, emissiveMap: black, emissive: '#000000', envMapIntensity: .8 })]));
 }
-function* boeden(L, M, G) {
-  const geo = {}; for (const [k, , , ...ringe] of L) { const B = geo[k] ||= { p: [], u: [], n: [] }, s = BODEN[k][0]; flaeche(ringe, (...T) => { for (const v of T) { B.p.push(v.x, 0, v.y); B.n.push(0, 1, 0); B.u.push(v.x / s, -v.y / s); } }); yield; }
+function* boeden(L, M, G, halme) {
+  const geo = {}; for (const [k, , , ...ringe] of L) { const B = geo[k] ||= { p: [], u: [], n: [] }, s = BODEN[k][0]; flaeche(ringe, (...T) => { for (const v of T) { B.p.push(v.x, 0, v.y); B.n.push(0, 1, 0); B.u.push(v.x / s, -v.y / s); } if (k !== 'park') return; const [a, b, c] = T, n = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2 * 1.5; for (let i = rnd(); i < n; i++) { let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; } halme.push(a.x + (b.x - a.x) * u + (c.x - a.x) * v, a.y + (b.y - a.y) * u + (c.y - a.y) * v); } }); yield; }
   for (const k in geo) { const B = geo[k], o = new THREE.Mesh(form(B.p, B.n, B.u), M[k]); o.renderOrder = FLOOR; o.receiveShadow = true; G.add(o); }
 }
 
@@ -68,9 +70,10 @@ class Netz { constructor() { this.p = []; this.n = []; this.u = []; this.c = [];
   mesh(mat) { return new THREE.Mesh(form(this.p, this.n, this.u.length ? this.u : null, this.c), mat); } }
 const farbe = (h, k = 1) => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
 
+export const HELL = { value: 0 }; // Tageslicht: Erleuchtete Fenster gehen am Tag aus
 function wandArten() {
-  const wand = o => new THREE.MeshBasicMaterial({ map: o, vertexColors: true }), M = { a0: wand(altbau('#a9748a', '#e6c3b4')), a1: wand(altbau('#c08a6c', '#f4d9b8', true)), a2: wand(altbau('#9c86a4', '#e2d0dc')), a3: wand(altbau('#b09a72', '#f3e4c2', true)), z: wand(ziegel()), n: wand(neubau()), h0: wand(hinten('#8d7488')), h1: wand(hinten('#7c7c98')), b: wand(brand()) };
-  FRONT.forEach((f, i) => { M['e' + i] = wand(sockel(...f)); }); return M;
+  const wand = o => { const m = new THREE.MeshBasicMaterial({ map: o, vertexColors: true }); m.onBeforeCompile = s => { s.uniforms.uTag = HELL; s.fragmentShader = 'uniform float uTag;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float w = smoothstep(.5, .66, diffuseColor.r - diffuseColor.b) * uTag; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10, .15, .21) + .12 * diffuseColor.g, w); }'); }; m.customProgramCacheKey = () => 'wand'; return m; }, laden_ = o => new THREE.MeshBasicMaterial({ map: o, vertexColors: true }), M = { a0: wand(altbau('#a9748a', '#e6c3b4')), a1: wand(altbau('#c08a6c', '#f4d9b8', true)), a2: wand(altbau('#9c86a4', '#e2d0dc')), a3: wand(altbau('#b09a72', '#f3e4c2', true)), z: wand(ziegel()), n: wand(neubau()), h0: wand(hinten('#8d7488')), h1: wand(hinten('#7c7c98')), b: wand(brand()) };
+  FRONT.forEach((f, i) => { M['e' + i] = laden_(sockel(...f)); }); return M;
 }
 function* haeuser(L, M, zm, G) {
   const N = {}, T = new Netz(), netz = k => N[k] ||= new Netz(), nacht = .62;
@@ -99,7 +102,7 @@ const tafel = (N, uv, x, y, z, a, w, h) => { const c = Math.cos(a), s = Math.sin
 // Bäume, Laternen, Autos, Bänke: eine Form, viele Plätze. Gezeichnet werden nur die im Umkreis der Figur.
 class Nahes {
   constructor(scene, geo, mat, max, weit) { this.L = []; this.weit = weit; this.m = new THREE.InstancedMesh(geo, mat, max); this.m.frustumCulled = false; this.m.count = 0; this.max = max; this.m.setColorAt(0, new THREE.Color()); this.o = new THREE.Object3D(); this.f = new THREE.Color(); scene.add(this.m); }
-  um(x, z) { const N = this.L.map(p => [Math.hypot(p.x - x, p.z - z), p]).filter(q => q[0] < this.weit).sort((a, b) => a[0] - b[0]).slice(0, this.max); N.forEach(([, p], i) => { this.o.position.set(p.x, 0, p.z); this.o.rotation.y = p.a || 0; this.o.scale.set(p.k || 1, p.ky || p.k || 1, p.k || 1); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); this.m.setColorAt(i, this.f.set(p.f || '#ffffff')); }); this.m.count = N.length; this.m.instanceMatrix.needsUpdate = this.m.instanceColor.needsUpdate = true; }
+  um(x, z) { const N = this.L.map(p => [Math.hypot(p.x - x, p.z - z), p]).filter(q => q[0] < this.weit).sort((a, b) => a[0] - b[0]).slice(0, this.max); N.forEach(([, p], i) => { this.o.position.set(p.x, p.y || 0, p.z); this.o.rotation.y = p.a || 0; this.o.scale.set(p.k || 1, p.ky || p.k || 1, p.kz || p.k || 1); this.o.updateMatrix(); this.m.setMatrixAt(i, this.o.matrix); this.m.setColorAt(i, this.f.set(p.f || '#ffffff')); }); this.m.count = N.length; this.m.instanceMatrix.needsUpdate = this.m.instanceColor.needsUpdate = true; }
 }
 
 // ---- Die Kacheln: rund um die Figur bauen, weit dahinter wieder wegwerfen ----
@@ -113,10 +116,10 @@ class Kacheln {
   zeig(mat) { const o = new THREE.Mesh(form([0, 0, 0, .1, 0, 0, 0, .1, 0], [0, 0, 1, 0, 0, 1, 0, 0, 1], [0, 0, 1, 0, 0, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1]), mat); o.receiveShadow = true; this.probe.add(o); return mat; }
   // Daten eines Kiezes auf Kacheln verteilen, Schildertexturen malen
   rein(k, D) {
-    seed = 500 + k; const T = new Map(), t = (x, z) => { const i = Math.floor(x / KA), j = Math.floor(z / KA), n = `${k}/${i}/${j}`; if (!T.has(n)) { const q = { k, x0: i * KA, z0: j * KA, stand: 0, boden: [], haeuser: [], strich: [], ufer: [], schilder: [], laeden: [] }; T.set(n, q); this.K.set(n, q); } return T.get(n); };
+    seed = 500 + k; const T = new Map(), t = (x, z) => { const i = Math.floor(x / KA), j = Math.floor(z / KA), n = `${k}/${i}/${j}`; if (!T.has(n)) { const q = { k, x0: i * KA, z0: j * KA, stand: 0, boden: [], haeuser: [], strich: [], kante: [], ufer: [], schilder: [], laeden: [] }; T.set(n, q); this.K.set(n, q); } return T.get(n); };
     for (const b of D.boden) t((b[1] + .5) * KA / 2, (b[2] + .5) * KA / 2).boden.push(b); for (const h of D.haeuser) t(m(h[2][0]), m(h[2][1])).haeuser.push(h);
-    const linie = (L, f) => { for (let i = 2, s = 0; i < L.length; i += 2) { const q = [m(L[i - 2]), m(L[i - 1]), m(L[i]), m(L[i + 1])]; f(t((q[0] + q[2]) / 2, (q[1] + q[3]) / 2), q, s); s += Math.hypot(q[2] - q[0], q[3] - q[1]); } }, hell = farbe('#b9b2c4'), matt = farbe('#c9c6d6'), weiss = farbe('#d2cfdc');
-    for (const L of D.kante) linie(L, (q, a) => q.strich.push([...a, .11, .012, hell])); for (const L of D.linien) linie(L, (q, a, s) => q.strich.push([...a, .07, .01, matt, s, 3, 5])); for (const L of D.ufer) linie(L, (q, a) => q.ufer.push(a));
+    const linie = (L, f) => { for (let i = 2, s = 0; i < L.length; i += 2) { const q = [m(L[i - 2]), m(L[i - 1]), m(L[i]), m(L[i + 1])]; f(t((q[0] + q[2]) / 2, (q[1] + q[3]) / 2), q, s); s += Math.hypot(q[2] - q[0], q[3] - q[1]); } }, matt = farbe('#c9c6d6'), weiss = farbe('#d2cfdc');
+    for (const L of D.kante) linie(L, (q, a) => q.kante.push(a)); for (const L of D.linien) linie(L, (q, a, s) => q.strich.push([...a, .07, .01, matt, s, 3, 5])); for (const L of D.ufer) linie(L, (q, a) => q.ufer.push(a));
     for (const [x, z, a, b] of D.zebra) { const c = Math.cos(a * GRAD), s = Math.sin(a * GRAD), n = Math.floor(b / 10); for (let i = 0; i < n; i++) { const v = (i - (n - 1) / 2) * 10; t(m(x), m(z)).strich.push([m(x - s * v - c * 15), m(z + c * v - s * 15), m(x - s * v + c * 15), m(z + c * v + s * 15), .26, .011, weiss]); } }
     for (const S of D.schilder) t(m(S[0]), m(S[1])).schilder.push(S); D.laeden.forEach((S, i) => t(m(S[0]), m(S[1])).laeden.push([...S, i]));
     const namen = [...new Set(D.schilder.flatMap(s => [s[2], s[4]]))], S = schilder(namen, (c, t, w, h) => { c.fillStyle = '#f6f6f2'; c.fillRect(0, 0, w, h); c.strokeStyle = '#17121f'; c.lineWidth = 5; c.strokeRect(5, 5, w - 10, h - 10); c.fillStyle = '#17121f'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 44px "Barlow Condensed", sans-serif'; c.fillText(t, w / 2, h / 2 + 3, w - 30); });
@@ -124,8 +127,9 @@ class Kacheln {
     this.da[k] = { namen, S, W, schild: this.zeig(new THREE.MeshBasicMaterial({ map: S.t, vertexColors: true, color: '#c9c4dc' })), laden: this.zeig(new THREE.MeshBasicMaterial({ map: W.t, vertexColors: true, fog: false })) }; this.neu(k, D);
   }
   *bau(q) {
-    const G = new THREE.Group(), M = this.M, D = this.da[q.k], P = [], add = (...a) => P.push(a); yield* boeden(q.boden, M.boden, G); yield* haeuser(q.haeuser, M.wand, M.zier, G);
+    const G = new THREE.Group(), M = this.M, D = this.da[q.k], P = [], add = (...a) => P.push(a); yield* boeden(q.boden, M.boden, G, q.halme = []); yield* haeuser(q.haeuser, M.wand, M.zier, G);
     if (q.strich.length) { const B = new Netz(); for (const [ax, az, bx, bz, w, y, col, s, an, aus] of q.strich) band(B, ax, az, bx, bz, w, y, col, s, an, aus); if (B.p.length) { const o = B.mesh(M.strich); o.renderOrder = FLOOR + .2; o.receiveShadow = true; G.add(o); } yield; } // Bordsteine, Mittellinien, Zebrastreifen: flach auf dem Boden
+    if (q.kante.length) { const B = new Netz(), O = farbe('#b4b0b8'), V = farbe('#8a8790'), h = .075, b = .075; for (const [ax, az, bx, bz] of q.kante) { const l = Math.hypot(bx - ax, bz - az); if (l < .05) continue; const tx = (bx - ax) / l, tz = (bz - az) / l, st = Math.max(1, Math.round(l / 1.1)); for (let i = 0; i < st; i++) { const u = l * i / st + (i ? .012 : 0), w = l * (i + 1) / st, k = .9 + ((i * 7 + (ax * 3 | 0)) % 5 + 5) % 5 * .045, P = (a, s, y) => [ax + tx * a - tz * s, y, az + tz * a + tx * s]; B.vier(P(u, -b, h), P(w, -b, h), P(w, b, h), P(u, b, h), auf, O.map(v => v * k)); B.vier(P(w, b, 0), P(u, b, 0), P(u, b, h), P(w, b, h), [-tz, 0, tx], V.map(v => v * k)); B.vier(P(u, -b, 0), P(w, -b, 0), P(w, -b, h), P(u, -b, h), [tz, 0, -tx], V.map(v => v * k)); } } if (B.p.length) { const o = B.mesh(M.ufer); o.receiveShadow = true; G.add(o); } yield; } // Bordsteine: einzelne Steine, leicht erhöht
     if (q.ufer.length) { const K = new Netz(), g = farbe('#5a5468'), e = farbe('#22283a'); for (const [ax, az, bx, bz] of q.ufer) { const l = Math.hypot(bx - ax, bz - az); if (l < .1) continue; const v = (y, Y, c) => K.vier([ax, y, az], [bx, y, bz], [bx, Y, bz], [ax, Y, az], auf, c); v(-1.6, .12, g); v(1, 1.07, e); v(.52, .57, e); const tx = (bx - ax) / l * .03, tz = (bz - az) / l * .03; for (let u = 1; u < l; u += 2) { const x = ax + (bx - ax) * u / l, z = az + (bz - az) * u / l; K.vier([x - tx, 0, z - tz], [x + tx, 0, z + tz], [x + tx, 1.05, z + tz], [x - tx, 1.05, z - tz], auf, e); } } if (K.p.length) G.add(K.mesh(M.ufer)); yield; } // Kaimauer und Geländer
     // Straßenschilder an den Ecken, Leuchtschilder und Markisen der Läden
     if (q.schilder.length) { const T = new Netz(); for (const [x, z, a, wa, b, wb] of q.schilder) { add(cyl(.04, .05, 3.1, 8), '#6a6878', [m(x), 1.55, m(z)]); for (const [t, w, y] of [[a, wa, 2.95], [b, wb, 2.68]]) for (const v of [90, -90]) { const r = (w + v) * GRAD; tafel(T, D.S.uv(D.namen.indexOf(t)), m(x) + Math.cos(r) * .05, y, m(z) + Math.sin(r) * .05, r, 1.9, .24); } } G.add(T.mesh(D.schild)); yield; }
@@ -186,17 +190,20 @@ export function buildStadt(world, lights) {
   { const o = new THREE.Mesh(merge(P), toon()); o.receiveShadow = true; scene.add(o); }
 
   // Was es oft gibt, nur in der Nähe
-  const teile = f => { const L = []; f((...a) => L.push(a)); return merge(L); }, ort = L => L.map(([x, z, a = 0, f]) => ({ x: m(x), z: m(z), a: -a * GRAD, f })), LACK = ['#5b8f9f', '#a8536b', '#d8a24a', '#6a7ac8', '#9aa0ac', '#4a9a80'];
-  const baum = teile(add => { add(limb(.1, .17, 4.4), '#5a4048', [0, 4.4, 0]); for (let i = 0; i < 7; i++) add(blob(2.5, 1.9, 2.4, .9, 8), ['#8a5a3a', '#9a6a3c', '#7a4a3a'][i % 3], [Math.cos(i * 2.4) * (i ? 1.15 : 0), 5.6 + (i * .37) % 1.9, Math.sin(i * 2.4) * (i ? 1.15 : 0)]); });
+  const teile = f => { const L = []; f((...a) => L.push(a)); return merge(L); }, ort = L => L.map(([x, z, a = 0, f]) => ({ x: m(x), z: m(z), a: -a * GRAD, f })), LACK = ['#c8ccd2', '#22262e', '#7a2630', '#2f4668', '#8a9098', '#3a5a4c', '#e4e2da', '#b08a4a'];
+  const B = baum(), S = schatten(), H = gras();
   const lampe = teile(add => { add(cyl(.05, .07, 4.3, 7), '#1d2834', [0, 2.15, 0]); add(cyl(.13, .17, .4, 7), '#1d2834', [0, .2, 0]); add(cyl(.05, .3, .2, 6), '#1d2834', [0, 4.82, 0]); }), bank = teile(add => { add(box(1.7, .06, .42), '#8a5a3a', [0, .45, 0]); add(box(1.7, .34, .05), '#8a5a3a', [0, .78, -.2]); for (const q of [-.7, .7]) add(box(.06, .45, .4), '#2a2a3c', [q, .22, 0]); });
-  const nah = [new Nahes(scene, baum, toon(), 170, 170), new Nahes(scene, lampe, toon(), 90, 150), new Nahes(scene, teile(add => car(add, 0, 0, '#ffffff')), toon(), 60, 120), new Nahes(scene, bank, toon(), 60, 80)]; let letzt = null, ziel = null, teil = null;
+  const nah = [new Nahes(scene, B.stamm, toon(), 170, 170), new Nahes(scene, lampe, toon(), 90, 150), ...['limo', 'kombi', 'bus'].map(k => new Nahes(scene, auto(k), toon({ roughness: .42, metalness: .12, envMapIntensity: 1.1 }), 34, 120)), new Nahes(scene, bank, toon(), 60, 80), new Nahes(scene, B.krone, B.laub, 170, 170), new Nahes(scene, S.form, S.mat, 200, 90)]; nah[7].m.renderOrder = 1; for (const k of [0, 2, 3, 4, 5]) nah[k].m.receiveShadow = true;
+  const HALME = 1500, halm = new THREE.InstancedMesh(H.form, H.mat, HALME), hm = new THREE.Matrix4(); halm.frustumCulled = false; halm.count = 0; halm.receiveShadow = true; scene.add(halm); let graszeit = null;
+  const graesern = (x, z, weit) => { let n = 0; for (const q of kacheln.K.values()) { if (q.stand !== 2 || !q.halme?.length || kacheln.weit(q, x, z) > weit) continue; const L = q.halme; for (let i = 0; i < L.length && n < HALME; i += 2) { const d = Math.hypot(L[i] - x, L[i + 1] - z); if (d > weit) continue; const k = Math.min(1, (weit - d) / 5) * (.7 + (i * 37 % 60) / 100), a = i * 2.4, c = Math.cos(a) * k, s = Math.sin(a) * k; hm.set(c, 0, s, L[i], 0, k, 0, 0, -s, 0, c, L[i + 1], 0, 0, 0, 1); halm.setMatrixAt(n++, hm); } } halm.count = n; halm.instanceMatrix.needsUpdate = true; };
+  let letzt = null, ziel = null, teil = null;
 
   // ---- Laternen: Anfangs brennt nur das Licht am Lager. Mit jedem geschlossenen Tor geht in seiner Gegend das Licht wieder an. ----
   const punktMat = new THREE.PointsMaterial({ map: gt, size: 3.4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: '#ffd9a0' }), poolMat = new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#8a6a3c', polygonOffset: true, polygonOffsetFactor: -3 }), kugel = cyl(.24, .13, .42, 6), kugelMat = [false, true].map(an => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, color: an ? '#ffe6a0' : '#2a2a3c' })), hell = {}, gruppen = {};
   const licht = (t, an) => { hell[t] = an; for (const G of gruppen[t] || []) { G.k.material = kugelMat[an ? 1 : 0]; G.g.visible = G.f.visible = an; } };
   // Ein Kiez ist geladen: Bäume, Laternen, Autos, Bänke, Wasser dazustellen
   const kacheln = new Kacheln(scene, (kiez, D) => {
-    nah[0].L.push(...D.baeume.map(([x, z]) => ({ x: m(x), z: m(z), a: rnd() * 6.3, k: rr(.85, 1.35), ky: rr(1, 1.6), f: pick(['#ffffff', '#ffd9b0', '#e8ffc8', '#ffc8a0']) }))); const L = ort(D.laternen); nah[1].L.push(...L); nah[2].L.push(...ort(KARTEN[kiez].autos).map(o => ({ ...o, f: LACK[o.f] }))); nah[3].L.push(...ort(D.baenke).map(o => ({ ...o, a: rnd() * 6.3 }))); letzt = null;
+    { const W = D.baeume.map(([x, z]) => ({ x: m(x), z: m(z), a: rnd() * 6.3, k: rr(.85, 1.35), ky: rr(1, 1.45) })); nah[0].L.push(...W); nah[6].L.push(...W.map(o => ({ ...o, f: pick(LAUB) }))); nah[7].L.push(...W.map(o => ({ x: o.x, z: o.z, y: .02, k: o.k * 2.9 }))); } const L = ort(D.laternen); nah[1].L.push(...L); ort(KARTEN[kiez].autos).forEach((o, i) => { nah[2 + [0, 1, 0, 1, 0, 2, 1][i % 7]].L.push({ ...o, k: .94, f: LACK[(o.f + i) % LACK.length] }); nah[7].L.push({ x: o.x, z: o.z, y: .02, a: o.a, k: 2.6, kz: 1.35 }); }); nah[5].L.push(...ort(D.baenke).map(o => ({ ...o, a: rnd() * 6.3 }))); letzt = null;
     const wp = [], wu = []; for (const p of D.wasser) flaeche([p], (...T) => { for (const v of T) { wp.push(v.x, -1.3, v.y); wu.push(v.x / 8, v.y / 5); } }); if (wp.length) { const o = new THREE.Mesh(form(wp, null, wu), wasserMat); o.renderOrder = FLOOR; scene.add(o); }
     const je = {}; for (const { x, z } of L) { let t = -1, d = 1e9; if (LICHTER.every(l => Math.hypot(x - l.x, z - l.z) > 40)) TORE.forEach((o, i) => { const v = Math.hypot(o.x - x, o.z - z); if (o.kiez === kiez && v < d) { d = v; t = i; } }); (je[t] ||= []).push([x, z]); }
     for (const t in je) {
@@ -227,23 +234,27 @@ export function buildStadt(world, lights) {
   });
   // Dunkle Funken, die überall in der Luft hängen: wandern mit der Kamera mit
   const N = 110, mp = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) mp[i] = rnd() * 26; const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); const mote = new THREE.Points(mg, new THREE.PointsMaterial({ map: gt, size: .13, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#b48aff', fog: false })); mote.frustumCulled = false; scene.add(mote); extra.push(mote);
+  const zelt = new Himmelszelt(scene, lights, { boden: kacheln.M.boden, waende: Object.values(kacheln.M.wand).concat(kacheln.M.zier), wasser: wasserMat, lampen: { punkt: punktMat, pool: poolMat, an: kugelMat[1] }, funken: mote.material }); let wetter = null, sparsam = false;
   const env = { x: 0, z: 0, cam: { x: 0, y: 2, z: 9 }, feet: [], mood: 0, boom: 0, rumble: 0, flash: 0, say: null }, wrap = (v, c, r) => ((v - c + r) % (2 * r) + 2 * r) % (2 * r) + c - r;
   return {
-    root: scene, props: [], crowd: new Crowd(), env, eco(on) { for (const o of extra) o.visible = !on; }, audience() {}, reset() {}, smash: () => [], rattle() {},
+    root: scene, props: [], crowd: new Crowd(), env, eco(on) { sparsam = on; for (const o of extra) o.visible = !on; }, audience() {}, reset() {}, smash: () => [], rattle() {},
     // Stand der Tore: 0 nicht zu sehen (Kiez zu), 1 offen, 2 geschlossen (flackert schwach weiter), 3 noch verschlossen (Kette). ziel = Tor, zu dem die Geschichte führt
     stand(L, ziel) { kreis.visible = true; L.forEach((n, i) => { const o = tore[i]; o.ziel = i === ziel; if (o.stand === n) return; o.stand = n; o.g.visible = n > 0; o.zu.visible = n === 3; o.ring.visible = o.voll.visible = n !== 3; licht(i, n === 2); }); },
     oeffnen(t, u) { tore.forEach((o, i) => { o.u = i === t ? u : 0; }); },
     // Kiez-Fahnen am Tor: L = Fahnen der Leute, die es zuletzt geschlossen haben
     fahnen(t, L) { const o = tore[t], x = JSON.stringify(L); if (o.fahne === x) return; o.fahne = x; const c = o.bild.image.getContext('2d'); L.forEach((f, k) => { c.save(); c.translate(k * 192, 0); malFahne(c, 192, 128, f); c.restore(); }); o.bild.needsUpdate = true; o.masten.forEach((m, k) => { m.m.visible = k < L.length; }); },
+    // Tageszeit und Wetter (wetterVon in sim/wetter.js). Straßenkampf: immer Nacht
+    wetter(w) { wetter = w; }, get nass() { return zelt.nass; },
     // Straßenkampf: dieselben Straßen ohne Tore und Lager, alle Laternen an
-    kiez() { this.kieze(1); TORE.forEach((_, k) => licht(k, true)); for (const o of tore) { o.stand = -1; o.g.visible = false; } kreis.visible = false; },
+    kiez() { wetter = null; zelt.nachts(); this.kieze(1); TORE.forEach((_, k) => licht(k, true)); for (const o of tore) { o.stand = -1; o.g.visible = false; } kreis.visible = false; },
     // Welche Kieze sind offen? Zwischen zwei offenen verschwindet der Nebel
     kieze(bits) { if (bits === offen) return; offen = bits; for (const [o, a, b] of waende) o.visible = !!(bits & a) !== !!(bits & b); },
     // Gleich steigt jemand dort aus der U-Bahn: schon einmal bauen, solange es dunkel ist. null = angekommen
     fahrt(o) { ziel = o; }, get fertig() { return kacheln.fertig; },
     update(time, dt, cx, cz, yaw, cam) {
       const s = Math.sin(yaw), c = Math.cos(yaw); sun.target.position.set(cx, 0, cz); sun.position.set(cx - 3 * c + 6 * s, 8, cz + 3 * s + 6 * c); rim.target.position.set(cx, 0, cz); rim.position.set(cx + 4 * c - 5 * s, 3, cz - 4 * s - 5 * c); sky.position.set(cam.x, 0, cam.z); const sprung = !teil || Math.hypot(cx - teil[0], cz - teil[1]) > 60; teil = [cx, cz]; kacheln.um(ziel ? [teil, [ziel.x, ziel.z]] : [teil], ziel ? 11 : 4, sprung);
-      if (!letzt || Math.hypot(cx - letzt[0], cz - letzt[1]) > 12) { letzt = [cx, cz]; for (const n of nah) n.um(cx, cz); } nebel.map.offset.x = time * .012; env.boom = 0; env.rumble = Math.max(0, env.rumble - dt * .9); wasserMat.map.offset.set(time * .006, time * .012); kreis.material.opacity = .24 + Math.sin(time * 2) * .08; for (const r of uRing) r.material.opacity = offen & offen - 1 ? .5 + Math.sin(time * 3) * .2 : .12;
+      if (!letzt || Math.hypot(cx - letzt[0], cz - letzt[1]) > 12) { letzt = [cx, cz]; for (const n of nah) n.um(cx, cz); } if (!graszeit || Math.hypot(cx - graszeit[0], cz - graszeit[1]) > 3 || graszeit[2] !== sparsam || time - graszeit[3] > 2) { graszeit = [cx, cz, sparsam, time]; graesern(cx, cz, sparsam ? 11 : 19); } WIND.value = time % 900; BOE.value = zelt.ist ? .25 + zelt.ist.sturm * .9 : .25; S.mat.opacity = .3 + .25 * HELL.value; nebel.map.offset.x = time * .012; env.boom = 0; env.rumble = Math.max(0, env.rumble - dt * .9); wasserMat.map.offset.set(time * .006, time * .012); kreis.material.opacity = .24 + Math.sin(time * 2) * .08; for (const r of uRing) r.material.opacity = offen & offen - 1 ? .5 + Math.sin(time * 3) * .2 : .12;
+      if (wetter && zelt.update(wetter, dt, time, cam, cx, cz, sparsam, env.calm)) env.say?.('donner');
       for (const o of tore) { if (!o.g.visible) continue; const zu = o.stand > 1, f = o.stand === 3 ? .1 : zu ? (Math.sin(time * 9 + o.t.x) * Math.sin(time * 3.1) > .3 ? .5 : .28) : 1; o.a.rotation.z = -time * (zu ? .3 : 1.1); o.b.rotation.z = time * (zu ? .5 : 1.9); o.b.scale.setScalar(1 + Math.sin(time * 2.6) * .05); o.a.material.opacity = f; o.b.material.opacity = .7 * f; o.strahl.material.opacity = o.stand === 3 ? 0 : zu ? .05 : (o.ziel ? .5 : .3) + Math.sin(time * 3) * .05; o.strahl.scale.y = o.ziel ? 2 : 1; o.strahl.position.y = 17 * o.strahl.scale.y; o.ring.material.opacity = (zu ? .35 : .65) + Math.sin(time * 4) * .2; o.voll.material.opacity = o.u > 0 ? .55 : .1; o.voll.scale.setScalar(o.u > 0 ? Math.max(.05, o.u) : 1); o.boden.material.opacity = .55 * f; }
       for (const o of tore) if (o.g.visible && Math.abs(o.t.x - cx) + Math.abs(o.t.z - cz) < 90) o.masten.forEach(({ m, c }, k) => { if (!m.visible) return; const p = c.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 3.4 - time * 5.2 + k) * .13 * x); } p.needsUpdate = true; });
       if (mote.visible) { for (let i = 0; i < N; i++) { const a = i * 3; mp[a] = wrap(mp[a] + dt * .18, cx, 13); mp[a + 1] = (mp[a + 1] + dt * (.1 + i % 5 * .05)) % 7; mp[a + 2] = wrap(mp[a + 2] + Math.sin(time + i) * dt * .2, cz, 13); } mg.attributes.position.needsUpdate = true; }
