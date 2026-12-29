@@ -106,7 +106,7 @@ export class FighterView {
     this.body.position.y = 0; this.root.updateMatrixWorld(true);
     let min = 9; for (const [n, off, r] of GROUND) min = Math.min(min, this.v.set(off[0], n[0] === 'a' ? -this.len.ankle : off[1], off[2]).applyMatrix4(this.nodes[n].matrixWorld).y - r);
     this.lift = (this.lift || 0) + ((f.state === 'run' ? runLift(this.walk) : 0) - (this.lift || 0)) * (1 - Math.exp(-dt * 25)); this.body.position.set(0, (p.y - min) / this.tall + this.lift + (f.state === 'flip' ? flipLift(f, f.sf + sub) : sideLift(f, f.sf + sub)), 0); this.tilt = (this.tilt || 0) + ((f.tilt || 0) - (this.tilt || 0)) * (1 - Math.exp(-dt * 16)); if (this.tilt > .5) { const w = this.tilt * RAD, b = this.body; b.rotation.z = w; b.position.set(min / this.tall * Math.sin(w), (p.y - min * Math.cos(w)) / this.tall, 0); } /* läuft an einem Riesen hoch */ if (f.sprung) this.body.position.y += f.sprung / this.tall; if (f.salto) { const w = f.salto * RAD, b = this.body, h = .95; b.rotation.z = w; b.position.x += h * Math.sin(w); b.position.y += h * (1 - Math.cos(w)); } /* Schlusshieb */ this.root.updateMatrixWorld(true);
-    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub); if (!this.ohneKoerper) this.koerper.loesen(this);
+    const step = this.first ? 9 : dt; this.first = false; Mo.legs(this, f, p, step); Mo.gaze(this, f, step); this.rag.update(this, f, p, f.sf + sub, step); this.strike.update(this, f, this.aim, f.sf + sub); if (!this.ohneKoerper) { this.koerper.loesen(this); this.koerper.waffe(this, step); }
     if (this.fresh) { this.fresh = false; if (this.eigen) this.eigen.visible = true; if (this.hairMesh) this.hairMesh.visible = true; this.meshes[0].visible = this.shade.visible = true; this.meshes[2].visible = this.ink !== false; } // erst zeigen, wenn die Haltung einmal berechnet ist
     this.wehen(dt); this.secondHand(f, dt); this.weaponTrail(f, dt, f.sf + sub); this.limbTrail(dt, f.sf + sub, camYaw);
 
@@ -142,7 +142,7 @@ export class FighterView {
     }
     const amount = bow ? Math.max(this.ik, shotAt ? 1 : 0) * Math.min(1, this.draw * 3) : this.ik; if (amount < .02) return;
     const [S, E, H] = bow ? [N.sr, N.er, N.handR] : [N.sl, N.el, N.handL], alt = [S, E, H].map((n, i) => ALT[i].copy(n.quaternion)), inv = m1.copy(N.ch.matrixWorld).invert();
-    const grip = (bow ? v1.set(0, .15 + this.draw * .42, 0) : v1.set(GRIP[w], 0, 0)).applyMatrix4(N.wp.matrixWorld).applyMatrix4(inv), axis = v2.set(1, 0, 0).transformDirection(m2.multiplyMatrices(inv, N.wp.matrixWorld)), from = v3.copy(S.position);
+    const grip = (bow ? v1.set(0, .15 + this.draw * .42, 0) : v1.set(GRIP[w] * (this.look.figur === 'boxer' ? 1.22 : 1), 0, 0)).applyMatrix4(N.wp.matrixWorld).applyMatrix4(inv), axis = v2.set(1, 0, 0).transformDirection(m2.multiplyMatrices(inv, N.wp.matrixWorld)), from = v3.copy(S.position);
     const dir = v4.copy(grip).sub(from), full = dir.length(); dir.normalize(); const d = Math.min(UP + FORE - .004, Math.max(.12, full - HAND * .8));
     const cos = Math.min(1, Math.max(-1, (UP * UP + d * d - FORE * FORE) / (2 * UP * d))), sin = Math.sqrt(1 - cos * cos), pole = new THREE.Vector3(-.35, -.8, bow ? .9 : -.7); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const u = dir.clone().multiplyScalar(cos).addScaledVector(pole, sin), elbow = from.clone().addScaledVector(u, UP), wrist = from.clone().addScaledVector(dir, d), fd = wrist.sub(elbow).normalize();
