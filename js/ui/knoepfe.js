@@ -5,9 +5,9 @@ import { wallet } from '../data/profile.js';
 import { SHOTS, SIDE_COST, artOf } from '../data/moves.js';
 const $ = id => document.getElementById(id), NAME = { stick: 'Joystick', punch: 'Schlag', kick: 'Kick', block: 'Block', dodge: 'Ausweichen', jump: 'Sprung', special: 'Spezial', ki: 'Ki' };
 export const AB = { jump: 2, ki: 4 }; // so viele Kämpfe braucht es, bis der Knopf erscheint
-// Welche Knöpfe fehlen gerade? all = im Tutorial und Training immer alle, frei = Spielarten, die Sprung und Ki von Anfang an brauchen
-export function fehlen(f, fights, { all = false, frei = false, few = opt.few } = {}) {
-  const w = []; if (!few || all) return w; const neu = k => !frei && fights < AB[k];
+// Welche Knöpfe fehlen gerade? all = im Tutorial und Training immer alle, frei = Spielarten, die Sprung und Ki von Anfang an brauchen, ruhig = offene Welt ohne Gegner in der Nähe
+export function fehlen(f, fights, { all = false, frei = false, ruhig = false, few = opt.few } = {}) {
+  if (ruhig) return ['block', 'kick', 'dodge', 'ki', 'special']; const w = []; if (!few || all) return w; const neu = k => !frei && fights < AB[k];
   if (neu('jump')) w.push('jump'); if (neu('ki') || f.energy < SHOTS.ki.cost) w.push('ki'); if (f.energy < SIDE_COST && !artOf(f)) w.push('special'); return w;
 }
 export class Knoepfe {

@@ -17,6 +17,7 @@ const wo = K => K.name === K.teil ? K.name : `${K.name} in ${K.teil}`;
 
 export const NACHTS = ['huscher', 'klinge', 'glut', 'brocken'].map(id => ({ id, el: SCHATTEN[id].el, w0: SCHATTEN[id].waffe })); // stehen als fertige Figuren bereit
 
+const merk = (k, v) => { try { if (v) localStorage.setItem('merk_' + k, v); return localStorage.getItem('merk_' + k); } catch { return 1; } }; // einmalige Hinweise
 export class Schattentore {
   // o: konto, view, sound, hud, toast, state() -> laufender Zustand, me(), online(), start(), friends(), join(), weiter(), name()
   constructor(o) {
@@ -40,7 +41,7 @@ export class Schattentore {
   }
 
   // ---- Während man in der Welt ist ----
-  begin(s) { this.live = true; wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(NACHTS); this.hissen(); const weg = TORE.findIndex((T, t) => wallet.welt.nr[T.id] && !this.masten[t].some(p => p.me)); if (weg >= 0) this.o.hud.note(`Am ${TORE[weg].name} hängt jetzt die Fahne von ${this.haltNamen(weg)}. Hol es dir zurück!`, true, true); }
+  begin(s) { this.live = true; this.neueSteuerung = !merk('steuerung'); wegfeld(LAGER.x, LAGER.z, s.q.offen); this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.reden = []; this.satz = null; $('talk').hidden = true; this.n = 0; this.ruhe = 0; this.zuletzt = ''; this.bar = null; this.gaeste = null; document.body.classList.add('welt'); this.war = this.kampf = undefined; this.o.view.stock(NACHTS); this.hissen(); const weg = TORE.findIndex((T, t) => wallet.welt.nr[T.id] && !this.masten[t].some(p => p.me)); if (weg >= 0) this.o.hud.note(`Am ${TORE[weg].name} hängt jetzt die Fahne von ${this.haltNamen(weg)}. Hol es dir zurück!`, true, true); }
   // Ein Freund kommt dazu: erst abrechnen, was bis hierher gesammelt ist (der Stand des Gastgebers gilt), dann ohne Unterbrechung weiter
   abrechnen(o) { const q = this.o.state().q, me = this.o.me(); q.neu = o.neu; q.kills = o.kills; q.stufe = Math.max(q.stufe, o.stufe); if (o.xp) q.xp[me] = o.xp; this.save(true); }
   weiter() { this.basis = { ...wallet.welt, zu: { ...wallet.welt.zu } }; this.gaeste = null; this.zuletzt = ''; this.wf = null; this.o.view.wegpunkt = null; }
@@ -53,7 +54,7 @@ export class Schattentore {
   eintragen() { const f = this.o.fighter(); this.o.konto.welt(wallet.welt, f.look, f.el); }
   sag(L) { this.reden.push(...L); if (!this.satz) this.naechster(); }
   naechster() { const r = this.reden.shift(); this.satz = r ? { r, t: 0, dauer: 1.5 + r[1].length * .052 } : null; const T = $('talk'); T.hidden = !r; if (!r) { if (this.ziel) { this.ziel = false; this.zielBanner(); } return; } const wer = r[0]; $('twho').textContent = wer; $('twho').hidden = !wer; T.classList.toggle('boese', !!wer && wer !== 'NURI'); $('tsay').textContent = r[1]; T.classList.remove('neu'); void T.offsetWidth; T.classList.add('neu'); this.o.sound.play({ type: 'ui' }); }
-  zielBanner() { const q = this.o.state().q; if (q?.welt) this.o.hud.note('Neues Ziel: ' + STUFEN[q.stufe].ziel, true, true); }
+  zielBanner() { const q = this.o.state().q; if (q?.welt && this.o.view.ruhig) this.o.hud.note('Neues Ziel: ' + STUFEN[q.stufe].ziel, true, true); }
   event(e, s) {
     if (!this.live || !s.q?.welt) return; const q = s.q, me = this.o.me(), h = this.o.hud;
     if (e.type === 'stufe') { const S = STUFEN[e.n]; if (e.erst && e.n) { this.sag([['NURI', e.n === STUFEN.length - 1 ? 'Da bist du ja! Beide Kieze sind hell, aber die Tore flackern noch.' : 'Gut, dass du wieder da bist. Weiter geht es!'], ...TORE.filter(T => T.ab && e.n >= T.ab && !wallet.welt.zu[T.id]).slice(0, 1).map(T => ['NURI', T.lockt])]); this.ziel = true; } else { this.sag(S.sagt); this.ziel = true; } if (!e.erst) this.save(true); }
@@ -82,11 +83,12 @@ export class Schattentore {
   // Je Bild: Anzeige oben, Gespräch, Karte, Leute am Lager
   draw(s, dt) {
     const q = s.q, me = Math.max(0, this.o.me()), S = STUFEN[q.stufe], stadt = inStadt(s); this.ruhe = this.o.view.ruhig ? this.ruhe + dt : 0;
-    const amTor = stadt && this.tor(s, me); if (this.am !== amTor) { this.am = amTor; document.body.classList.toggle('amtor', amTor); } if (this.satz && !amTor && (this.satz.t += dt) > this.satz.dauer) this.naechster();
+    const amTor = stadt && this.tor(s, me); if (this.am !== amTor) { this.am = amTor; document.body.classList.toggle('amtor', amTor); } if (this.satz && !(stadt && !this.o.view.ruhig) && (this.satz.t += dt) > this.satz.dauer) this.naechster();
+    if (this.neueSteuerung && this.n > 240 && this.o.view.ruhig && !this.satz) { this.neueSteuerung = false; merk('steuerung', 1); this.sag([['', document.body.classList.contains('keyboard') ? 'Kamera drehen: Tasten Komma und Punkt, oder mit der Maus ziehen. Taste R: allein weiterlaufen.' : 'Neu: Wisch über eine freie Stelle, dann dreht sich die Kamera.'], ...(document.body.classList.contains('keyboard') ? [] : [['', 'Halt den Joystick nach vorn und schieb ihn auf das Schloss: Du läufst allein weiter. Am Auge oben rechts kannst du dich dabei umsehen.']])]); }
     const L = levelOf(q.xp[me]), rest = stadt ? 0 : q.reihe.length + s.f.filter((f, i) => i >= q.n && !f.out && f.hp > 0).length, a = stadt ? S.ziel : TORE[q.tor].name, frei = freiePunkte({ xp: q.xp[me], pkt: this.o.online() ? q.pkt[me] : wallet.welt.pkt });
     const b = stadt ? S.art === 'jagd' ? `${q.zahl} von ${S.n}` : S.art === 'licht' ? `${Math.min(S.n, q.licht)} von ${S.n} Licht` : S.art === 'ende' ? `${q.licht} Licht` : S.art === 'tor' ? `${TORE[S.tor].ort} · ab Level ${TORE[S.tor].lv}` : '' : q.phase === 'sieg' ? 'Tor geschlossen' : TORE[q.tor].gruppen ? q.boss ? SCHATTEN[TORE[q.tor].chef].name : `Lager ${Math.min(q.lager + 1, TORE[q.tor].gruppen.length)} von ${TORE[q.tor].gruppen.length}${q.n < 2 && q.lives ? ' · ' + '❤️'.repeat(q.lives + 1) : ''}` : rest === 1 ? 'nur noch der Wächter' : `noch ${rest} Schatten${q.n < 2 && q.lives ? ' · ❤️❤️' : ''}`;
     const zo = stadt && zielOrt(s, me), fern = zo ? Math.round((this.route?.meter ?? Math.hypot(zo.x - s.f[me].x, zo.z - s.f[me].z)) / 10) * 10 : 0, bw = [b, fern > 10 ? `${fern} m` : ''].filter(Boolean).join(' · '), text = [a, bw, L.lv, frei].join('|'); if (this.zuletzt !== text) { this.zuletzt = text; $('mname').textContent = a; $('minfo').textContent = bw; $('wlv').textContent = `Level ${L.lv}${frei > 0 ? ` · ${frei} ${frei === 1 ? 'Punkt' : 'Punkte'}` : ''}`; } const u = (L.rest / L.ziel).toFixed(3); if (this.bar !== u) { this.bar = u; $('wxp').style.transform = `scaleX(${u})`; }
-    const kampf = stadt && !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); return; }
+    const kampf = !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); return; }
     if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.fuehren(s, me); this.karte(s, me); this.knopf(s, me); } this.leute(s, me, dt);
   }
   // Am Tor: ein großer Knopf sagt, ob es offen ist und wie man hineinkommt, oder warum es noch zu ist
