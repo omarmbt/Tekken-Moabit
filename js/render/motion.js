@@ -39,11 +39,11 @@ export class Motion {
     const { thigh: THIGH, shin: SHIN } = view.len, REACH = THIGH + SHIN - .008, N = view.nodes, root = view.root, big = dt > .2, d = Math.max(dt, 1e-5), tall = view.tall, G_ = view.look.big || 1; /* Riesen machen große, langsamere Schritte */ inv.copy(root.matrixWorld).invert();
     if (this.px !== null && dt > 0 && !big) { const e = 1 - Math.exp(-dt * 18); this.vx += ((p.x - this.px) / d - this.vx) * e; this.vz += ((p.z - this.pz) / d - this.vz) * e; } if (big) this.vx = this.vz = 0; this.px = p.x; this.pz = p.z;
     const speed = Math.hypot(this.vx, this.vz), stand = p.y < .02 && STAND.has(f.state) && !f.tilt && !f.salto && !f.sprung, M = f.state === 'attack' ? MOVES[f.move] : null, end = M ? M.start + M.active + 7 : 0, air = p.y > .3;
-    const legs = [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']], fk = [];
+    const legs = [['hl', 'kl', 'al'], ['hr', 'kr', 'ar']], fk = []; const dreh = view.body.rotation.y, wirbel = !big && Math.abs(dreh - (this.dreh ?? dreh)) / d > 5; this.dreh = dreh; // dreht sich der Körper schnell, dürfen die Füße nicht stehen bleiben, sonst verknoten sich die Beine
     for (let i = 0; i < 2; i++) {
-      const F = this.foot[i], A = N[legs[i][2]].getWorldPosition(V()), kicks = M && M.limb === 'footR' && i === 1 && f.sf < end, want = stand && !kicks ? 1 : 0; fk.push(A);
+      const F = this.foot[i], A = N[legs[i][2]].getWorldPosition(V()), kicks = M && M.limb === 'footR' && i === 1 && f.sf < end, want = stand && !kicks && !wirbel ? 1 : 0; fk.push(A);
       if (F.w < .04 && want || big || Math.hypot(A.x - F.x, A.z - F.z) > 1.1 * G_) { F.x = A.x; F.z = A.z; F.u = 1; }
-      F.w += (want - F.w) * (big ? 1 : 1 - Math.exp(-dt * (want ? 16 : 26))); F.up = 0; F.want = want;
+      F.w += (want - F.w) * (big ? 1 : 1 - Math.exp(-dt * (want ? 16 : wirbel ? 60 : 26))); F.up = 0; F.want = want;
     }
     for (let i = 0; i < 2 && dt > 0; i++) {
       const F = this.foot[i], G = this.foot[1 - i], A = fk[i]; if (!F.want) continue; const err = Math.hypot(A.x - F.x, A.z - F.z);

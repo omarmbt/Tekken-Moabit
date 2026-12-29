@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="de"><meta charset="utf-8"><body style="font:14px monospace;white-space:pre-wrap">rechnet …</body>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.js"}}</script>
+<script type="module">
+// Prüft jeden Schlag und jede Haltung Bild für Bild: Schneiden sich Körperteile, knickt ein Gelenk unmöglich? Nichts wird gezeichnet.
+// ?aus=1 ohne Ausgleich, ?w=faust,schwert nur diese Waffen, ?nur=jab nur diese Bewegung. Ergebnis auch in window.ergebnis
+const base = document.createElement('base'); base.href = '../'; document.head.append(base);
+import * as THREE from 'three';
+const { FighterView } = await import('../js/render/fighter.js'), { Koerper, messen } = await import('../js/render/koerper.js'), { MOVES, armed } = await import('../js/data/moves.js'), { ELEMENTS } = await import('../js/data/elements.js'), { cleanLook } = await import('../js/data/looks.js'), { TEMPLATES } = await import('../js/data/fighters.js');
+const q = new URLSearchParams(location.search), list = Object.values(TEMPLATES).map(f => f.look), basis = s => list.find(l => l.sex === s) || list[0];
+const BAUTEN = { mann: { ...basis('m') }, kraft: { ...basis('m'), muscle: 1, broad: 1, fat: .4 }, frau: { ...basis('f') }, boxer: { figur: 'boxer' } };
+const WAFFEN = (q.get('w') || 'faust,box,schwert,hammer,stab,bogen').split(','), ZUSTAND = { idle: 60, walk: 60, run: 60, block: 20, bstun: 20, hit: 24, jump: 30, dash: 14, fly: 40, flip: 24, broken: 40, shoot: 40, duel: 40, throwA: 36, hero: 60, win: 120, getup: 30, cineA: 150, land: 8 };
+const scene = new THREE.Scene(), alle = {}, winkel = /ellbogen|knie._/;
+for (const [bau, look] of Object.entries(BAUTEN)) for (const w of WAFFEN) {
+  if (q.has('bau') && q.get('bau') !== bau) continue; const l = { ...(look.figur ? { ...cleanLook(look), ...look } : cleanLook(look)), weapon: w }, v = new FighterView(scene, l, ELEMENTS.fire, w); await v.ready; if (q.has('aus')) v.ohneKoerper = true;
+  const K = v.koerper || Object.assign(new Koerper(), { M: messen(v.lod[1], v.meshes[0].skeleton.bones.map(b => Object.keys(v.nodes).find(n => v.nodes[n] === b)), v.meshes[0].skeleton.boneInverses, Object.fromEntries(Object.entries(v.nodes).map(([n, b]) => [n, [null, b.position.toArray()]]))) }); (window.masse ||= {})[bau] = K.M;
+  const LAEUFE = Object.keys(ZUSTAND).map(s => [s, { state: s }, ZUSTAND[s]]); for (const id in MOVES) { const m = MOVES[id]; if (m.weapon ? m.weapon !== w : armed(w, id) !== id || /^b_/.test(id)) continue; LAEUFE.push([id, { state: 'attack', move: id }, m.start + m.active + m.rec + 4]); }
+  for (const [name, o, n] of LAEUFE) { if (q.has('nur') && q.get('nur') !== name) continue;
+    const lauf = o.state === 'run' ? .09 : o.state === 'walk' ? .035 : 0, luft = MOVES[o.move]?.air || ['jump', 'fly'].includes(o.state), f = { move: null, shot: w === 'bogen' ? 'arrow' : 'ki', stun: 20, hitLevel: 'high', weapon: w, fx: 1, fz: 0, vx: lauf, vy: 0, vz: 0, energy: 0, power: 0, y: luft ? .6 : 0, sf: 0, ...o }; let x = 0, alt1 = null, alt2 = null;
+    try { for (let k = -12; k <= n; k++) { x += k < 0 ? 0 : lauf; const g = k < 0 ? { ...f, state: 'idle', move: null, vx: 0, sf: 40 + k } : { ...f, sf: k }; v.update(g, { x, y: g.y, z: 0 }, 0, 1 + k / 60, k === -12 ? 1 : 1 / 60, 0, 0, 'fire'); if (k < 0) continue; const F = K.pruefen(v), jetzt = ['el', 'er', 'handL', 'handR', 'kl', 'kr'].map(n => K.P[n].clone()); if (alt2) jetzt.forEach((p, i) => { F['ruck' + i] = p.clone().add(alt2[i]).addScaledVector(alt1[i], -2).length(); }); alt2 = alt1; alt1 = jetzt; /* ruck = plötzlicher Sprung eines Gelenks (Meter je Bild) */ for (const p in F) { const W = winkel.test(p), min = W ? 12 : /^ruck/.test(p) ? .16 : .02; if (F[p] < min) continue; const key = name + ' ' + p, A = alle[key] ||= { max: 0, n: 0, wo: '' }; A.n++; if (F[p] > A.max) { A.max = F[p]; A.wo = bau + '/' + w + ':' + k; } } } } catch (e) { alle['FEHLER ' + name] = { max: 0, n: 1, wo: e.message + e.stack }; }
+  } v.dispose();
+}
+const S = Object.entries(alle).map(([k, a]) => ({ k, ...a })), sum = {}; for (const a of S) { const p = a.k.split(' ')[1], T = sum[p] ||= { bilder: 0, max: 0 }; T.bilder += a.n; if (a.max > T.max) { T.max = +a.max.toFixed(3); T.wo = a.k + ' ' + a.wo; } }
+window.ergebnis = { sum, liste: S.sort((a, b) => (winkel.test(b.k) ? b.max / 400 : b.max) - (winkel.test(a.k) ? a.max / 400 : a.max)) }; document.body.textContent = JSON.stringify(sum, null, 1) + '\n\n' + S.slice(0, 200).map(a => `${a.max.toFixed(3)} ${a.n} ${a.k} ${a.wo}`).join('\n'); document.title = 'fertig';
+</script></html>

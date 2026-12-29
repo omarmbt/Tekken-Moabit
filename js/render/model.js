@@ -41,6 +41,19 @@ export async function loadWeapon(kind, L, bind, wp = 0) {
 }
 export const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 
+// Muskeln und Proportionen nach der menschlichen Anatomie, über die Grundform gelegt. Je Knochen eine Liste:
+// [Höhe am Knochen, Länge, Stärke beim Mann, Stärke bei der Frau, vorn/hinten, seitlich]. Stärke = Anteil der Dicke, > 0 Muskelbauch, < 0 Einschnürung (Gelenk, Sehne).
+// vorn/hinten: 1 nur vorn, -1 nur hinten, 0 rundum. seitlich: 1 nur außen, -1 nur innen.
+const ARM = [[-.035, .07, .11, .06, 0, 1], [-.105, .028, -.07, -.03, 0, 1], [-.165, .055, .16, .05, 1, 0], [-.125, .06, .17, .06, -1, 0], [-.265, .035, -.09, -.05, 0, 0]], FOREARM = [[-.06, .05, .17, .07, 0, 0], [-.1, .06, .07, .02, 0, 1], [-.225, .05, -.1, -.1, 0, 0]];
+const THIGH = [[-.16, .1, .1, .06, 1, 0], [-.12, .1, .05, .07, 0, 1], [-.2, .1, .1, .06, -1, 0], [-.335, .04, .08, .02, 1, -1], [-.41, .035, -.08, -.07, 0, 0]], SHIN = [[-.115, .06, .2, .14, -1, 0], [-.1, .05, .07, .04, 0, 0], [-.3, .08, -.1, -.12, 0, 0]];
+const MUSKELN = { sl: ARM, sr: ARM, el: FOREARM, er: FOREARM, hl: THIGH, hr: THIGH, kl: SHIN, kr: SHIN,
+  ch: [[.13, .05, .09, 0, 1, 0], [.12, .08, .07, .0, 0, 1], [.1, .08, .05, .02, -1, 0], [-.02, .05, -.05, -.05, 0, 1]], sp: [[.07, .08, -.05, -.09, 0, 1], [.06, .08, -.03, -.05, 0, 0]], pel: [[.0, .07, -.03, .07, 0, 1], [-.06, .06, .06, .09, -1, 0]] };
+const mk = [1, 1, 0]; // Dicke vorn/hinten, seitlich und wie schnell sie sich längs ändert (für das Licht)
+function muskel(n, l, fem, kraft, aussen) {
+  mk[0] = 1; mk[2] = 0; const M = MUSKELN[n]; if (!M) return mk; const r = Math.hypot(l.x, l.z) || 1e-5, cx = l.x / r, cz = l.z / r * (n === 'ch' || n === 'sp' || n === 'pel' ? Math.sign(l.z) : aussen);
+  for (const m of M) { const u = (l.y - m[0]) / m[1]; if (u > 2.4 || u < -2.4) continue; let a = m[2 + fem]; if (a > 0) a *= kraft; const c = m[4] * cx + m[5] * cz, w = m[4] || m[5] ? Math.max(0, c / Math.hypot(m[4], m[5])) ** 1.5 : 1, g = a * w * Math.exp(-u * u); mk[0] += g; mk[2] -= g * 2 * u / m[1] * r; } return mk;
+}
+
 // Baut Geometrie und Gelenke. Körperform: jeder Punkt wandert vom Knochen weg oder zu ihm hin, Kleidung macht automatisch mit.
 export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
   if (boxer) {
@@ -58,7 +71,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
   const G = { pel: [1 + fat * .34, 1 + fat * .34 + br * .14], sp: mid, ch, hd: [1, 1 + (L.face - .5) * .36 + fat * .1], sl: [arm, arm], sr: [arm, arm], el: [1 + (arm - 1) * .8, 1 + (arm - 1) * .8], er: [1 + (arm - 1) * .8, 1 + (arm - 1) * .8], handL: [1 + (arm - 1) * .3, 1 + (arm - 1) * .3], handR: [1 + (arm - 1) * .3, 1 + (arm - 1) * .3], hl: [leg, leg], hr: [leg, leg], kl: [1 + (leg - 1) * .7, 1 + (leg - 1) * .7], kr: [1 + (leg - 1) * .7, 1 + (leg - 1) * .7], al: [1, 1], ar: [1, 1], tail: [1, 1], wp: [1, 1] };
   const N = parts.reduce((a, p) => a + p.n, 0), T = parts.reduce((a, p) => a + p.tri.length, 0), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), mat = new Float32Array(N * 3), headA = new Float32Array(N * 4), hv = new THREE.Vector3(), idx = new Uint8Array(N * 4), wei = new Float32Array(N * 4), tri = new Uint32Array(T);
   const grund = [null, lin(L.skin), lin(L.hair), lin(L.main), lin(L.second), lin(L.eye)], v = new THREE.Vector3(), l = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3().setFromMatrix4(toWp);
-  let o = 0, t = 0; const side = { sl: -1, el: -1, handL: -1, sr: 1, er: 1, handR: 1, wp: weapon === 'bogen' ? -1 : 1 }, dirs = new Map(names.map(n => [n, new THREE.Matrix3().setFromMatrix4(B0[n])]));
+  const kraft = .55 + L.muscle * .9, mn = new THREE.Vector3(); let o = 0, t = 0; const side = { sl: -1, el: -1, handL: -1, sr: 1, er: 1, handR: 1, wp: weapon === 'bogen' ? -1 : 1 }, dirs = new Map(names.map(n => [n, new THREE.Matrix3().setFromMatrix4(B0[n])]));
   parts.forEach((p, k) => {
     const stueck = /_([ohs])\.bin$/.exec(paths[k])?.[1], eigen = stueck && L['f' + stueck], pal = [...grund, lin(eigen || p.f || L.main)]; if (eigen) pal[3] = pal[6]; // Farbe je Stück
     const arms = paths[k].startsWith('w/'), head = paths[k].includes('/kopf'), beard = paths[k].includes('bart'), name = paths[k].split('/')[1].slice(0, -4), code = arms ? 14 : ['arme', 'torso', 'hals', 'haende'].includes(name) ? 12 : HAIR.test(name) ? 13 : 10, ids = arms ? wrig.names : names;
@@ -79,6 +92,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
             if (L.beard && L.beard !== 'schnurrbart') shade = Math.max(0, Math.min(1, (.079 - l.y + Math.max(0, .03 - f) * 1.3) / .014)) * (l.y > -.02 ? .5 : 0) * (f > -.03 ? 1 : 0);
           }
           let bx = l.x * (g[0] - 1), bz = l.z * (g[1] - 1); if ((n === 'sp' || n === 'pel' || n === 'ch') && fat > 0) { const u = (v.y - 1.08) / .15; bx += Math.max(0, l.x) * fat * 1.05 * Math.exp(-u * u); }
+          if (!head && !beard && !L.crew) { const k = muskel(n, l, fem ? 1 : 0, kraft, side[n] || (n === 'hl' || n === 'kl' ? -1 : 1)); if (k[2]) { mn.set(0, -k[2], 0).applyMatrix3(dirs.get(n)); q.addScaledVector(mn, w); } bx += l.x * (k[0] - 1); bz += l.z * (k[0] - 1); }
           l.set(bx, 0, bz).applyMatrix3(dirs.get(n)); d.addScaledVector(l, w); if (side[n]) d.z += side[n] * sh * w; else if (n === 'ch') d.z += Math.sign(v.z) * Math.min(1, Math.abs(v.z) / .2) * sh * .55 * w;
         }
         v.add(d); if (kind) v.add(hv);
