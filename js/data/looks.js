@@ -57,6 +57,7 @@ export function cleanLook(o) {
   for (const k in STUECKE) if (hex(o[k])) r[k] = o[k]; if (/^[A-Z]$/.test(o.wappen)) r.wappen = o.wappen; // Wappen: auch ein Buchstabe
   r.spruch = cleanSpruch(o.spruch); if (/^[a-z]{2,10}$/.test(o.titel)) r.titel = o.titel; // Titel aus karriere.js, Unbekanntes wird nicht angezeigt
   for (const k of ['hose', 'schuhe']) if (r[k] === r.outfit) r[k] = '';
+  if (o.schlank === true) r.schlank = true; if (o.fit > 0 && o.fit <= 1) r.fit = Math.round(o.fit * 20) / 20; // Training sieht man am Körper (level.js), schlank = nicht zeigen
   if (o.figur === 'boxer') r.figur = 'boxer';
   if (WEAPONS[o.weapon]) r.weapon = o.weapon; const riese = beuteVon({ beute: o.beute, weapon: r.weapon }); if (riese) r.beute = riese; /* Riesenwaffe, data/beute.js */ if (r.sex === 'f') r.beard = ''; for (const k in WOMEN) if (!fitsSex(k, r[k], r.sex)) r[k] = d[k];
   return r;

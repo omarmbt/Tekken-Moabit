@@ -1,6 +1,7 @@
 // Editor für die eigenen Kämpfer: Aussehen, Waffe und Werte. Jede Änderung ist sofort an der Figur zu sehen.
 import { BEUTE, TEILE } from '../data/beute.js';
 import { OPTIONS, WEAPONS, COLORS, SLIDERS, DEFAULT_LOOK, cleanLook, fitsSex, waren } from '../data/looks.js';
+import { rangOf, wirk } from '../data/level.js';
 import { TEMPLATES, FIGHTERS } from '../data/fighters.js';
 import { EXTRAS } from '../data/extras.js';
 import { owns, buy, wallet, STATS, STAT_MAX, LEVEL_MAX, need, points, store, cleanName } from '../data/profile.js';
@@ -25,7 +26,7 @@ export class Editor {
     $('ename').oninput = () => { this.f.name = cleanName($('ename').value) || 'NEU'; }; $('ename').onchange = () => { $('ename').value = this.f.name; store(); }; $('ename').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); };
     $('edone').onclick = () => { store(); this.on.done(this.slot); };
   }
-  open(slot) { this.slot = slot; this.f = FIGHTERS[slot]; $('ename').value = this.f.name; this.tab = points(this.f) > 0 ? 'werte' : 'koerper'; this.draw(); this.on.tab?.(this.tab); }
+  open(slot) { this.slot = slot; this.f = FIGHTERS[slot]; $('ename').value = this.f.name; this.tab = points(this.f) > 0 && this.f.level > 1 ? 'werte' : 'koerper'; this.draw(); this.on.tab?.(this.tab); }
   set(k, v, redraw = false) { this.f.look = cleanLook({ ...this.f.look, [k]: v }); store(); this.on.change(k); if (redraw) this.draw(); }
   chips(label, list, k) {
     const w = el('div', 'op'), c = el('div', 'chips'); if (label) w.append(el('span', '', label));
@@ -80,7 +81,7 @@ export class Editor {
     const B = $('ebody'), S = Object.fromEntries(SLIDERS), L = this.f.look; B.replaceChildren(); $('etabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === this.tab));
     const fest = L.figur === 'boxer'; for (const k of ['gesicht', 'haare', 'outfit']) $('etabs').querySelector(`[data-tab=${k}]`).hidden = fest; if (fest && ['gesicht', 'haare', 'outfit'].includes(this.tab)) { this.tab = 'koerper'; this.draw(); return; }
     if (this.tab === 'koerper') {
-      if (fest) B.append(el('p', 'hint', 'Der Boxer hat ein festes Aussehen. Kampfkunst, Waffe, Siegerpose und Werte kannst du ändern. Mit einer anderen Vorlage gestaltest du wieder alles selbst.')); else { B.append(this.chips('', [['m', 'Mann'], ['f', 'Frau']], 'sex')); for (const k of ['tall', 'muscle', 'broad', 'fat']) B.append(this.slider(k, S[k])); B.append(this.swatch('Haut', 'skin')); }
+      if (fest) B.append(el('p', 'hint', 'Der Boxer hat ein festes Aussehen. Kampfkunst, Waffe, Siegerpose und Werte kannst du ändern. Mit einer anderen Vorlage gestaltest du wieder alles selbst.')); else { B.append(this.chips('', [['m', 'Mann'], ['f', 'Frau']], 'sex')); for (const k of ['tall', 'muscle', 'broad', 'fat']) B.append(this.slider(k, S[k])); B.append(this.chips('Training am Körper sehen', [[undefined, 'Muskeln wachsen mit'], [true, 'Schlank bleiben']], 'schlank')); B.append(this.swatch('Haut', 'skin')); }
       const w = el('div', 'op'), c = el('div', 'chips'); w.append(el('span', '', 'Mit einer Vorlage starten')); for (const t of Object.values(TEMPLATES).filter(q => q !== TEMPLATES.endboss && q !== TEMPLATES.sensei)) { const b = el('button', '', t.name); b.onclick = () => { this.f.look = cleanLook(t.look); store(); this.on.change('sex'); this.draw(); }; c.append(b); } w.append(c); B.append(w);
     } else if (this.tab === 'gesicht') { B.append(this.chips('Ausdruck', OPTIONS.smile, 'smile')); if (this.f.level >= 10) B.append(this.chips('Narben', OPTIONS.narbe, 'narbe')); if (L.sex === 'm') B.append(this.chips('Bart', OPTIONS.beard, 'beard')); for (const k of ['face', 'eyes', 'nose', 'chin', 'lips']) B.append(this.slider(k, S[k])); B.append(this.swatch('Augen', 'eye'), this.swatch('Haut', 'skin')); }
     else if (this.tab === 'haare') B.append(this.chips('Frisur', OPTIONS.style, 'style'), this.swatch('Haarfarbe', 'hair'), ...(['hijab', 'niqab', 'turbanhelm', 'federhelm'].includes(L.hat) ? [el('p', 'hint', 'Die Haare sind gerade bedeckt. Kopfbedeckungen findest du unter „Outfit“.')] : []));
@@ -90,8 +91,8 @@ export class Editor {
     else {
       const free = points(this.f), full = this.f.level >= LEVEL_MAX, bar = el('div', 'xp'), i = el('i'); i.style.transform = `scaleX(${full ? 1 : this.f.xp / need(this.f.level)})`; bar.append(i);
       const kk = el('div', 'kk'); kk.append(badge(this.f)); B.append(kk);
-      B.append(el('h3', '', `Level ${this.f.level}` + (full ? ' (Maximum)' : `, noch ${need(this.f.level) - this.f.xp} Erfahrung bis Level ${this.f.level + 1}`)), bar, el('p', 'hint', free ? `${free} ${free === 1 ? 'Punkt' : 'Punkte'} zu vergeben` : 'Erfahrung gibt es für Kämpfe gegen angreifende Gegner. Jedes Level bringt einen Punkt.'));
-      for (const [k, [n, t]] of Object.entries(STATS)) { const w = el('div', 'stat'), v = this.f.stats[k], m = el('div'), b = el('button', '', '+'); m.append(el('div', 'pips', '●'.repeat(v) + '○'.repeat(STAT_MAX - v)), el('small', '', v < STAT_MAX ? `${wirkung(k, v)}, +${RATING[k]} Kampfkraft` : t), el('small', talentStage(v) ? 'got' : '', (n => `${n ? '✓ ' : ''}${TALENTS[k][0]}: ${TALENTS[k][Math.max(1, n)]}${n < 2 ? ` (${n ? 'stärker ' : ''}ab ${TALENT_AT[n]} Punkten)` : ''}`)(talentStage(v)))); b.disabled = !free || v >= STAT_MAX; b.setAttribute('aria-label', n + ' erhöhen'); b.onclick = () => { this.f.stats[k]++; store(); this.on.change('stats'); this.draw(); }; const nm = el('b', 'v-' + k); nm.append(icon(k), n); w.append(nm, m, b); B.append(w); }
+      B.append(el('h3', '', `Level ${this.f.level}, ${rangOf(this.f.level)}` + (full ? ' (Maximum)' : `, noch ${need(this.f.level) - this.f.xp} Erfahrung bis Level ${this.f.level + 1}`)), bar, el('p', 'hint', free ? `${free} ${free === 1 ? 'Punkt' : 'Punkte'} zu vergeben` : 'Erfahrung gibt es in allen Kämpfen und in der offenen Welt. Jedes Level bringt einen Punkt.'));
+      for (const [k, [n, t]] of Object.entries(STATS)) { const w = el('div', 'stat'), v = this.f.stats[k], m = el('div'), b = el('button', '', '+'); m.append(el('div', 'pips', `${v} von ${STAT_MAX}`), el('small', '', v < STAT_MAX ? `${wirkung(k, v)}, +${String(Math.round(RATING[k] * (wirk(v + 1) - wirk(v)) * 10) / 10).replace('.', ',')} Kampfkraft` : t), el('small', talentStage(v) ? 'got' : '', (n => `${n ? '✓ ' : ''}${TALENTS[k][0]}: ${TALENTS[k][Math.max(1, n)]}${n < 2 ? ` (${n ? 'stärker ' : ''}ab ${TALENT_AT[n]} Punkten)` : ''}`)(talentStage(v)))); b.disabled = !free || v >= STAT_MAX; b.setAttribute('aria-label', n + ' erhöhen'); b.onclick = () => { this.f.stats[k]++; store(); this.on.change('stats'); this.draw(); }; const nm = el('b', 'v-' + k); nm.append(icon(k), n); w.append(nm, m, b); B.append(w); }
       if (Object.values(this.f.stats).some(Boolean)) { const r = el('div', 'chips'), b = el('button', '', 'Punkte neu verteilen'); b.onclick = () => { for (const k in STATS) this.f.stats[k] = 0; store(); this.on.change('stats'); this.draw(); }; r.append(b); B.append(r); }
     }
   }

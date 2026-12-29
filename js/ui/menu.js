@@ -1,5 +1,6 @@
 // Menü: Titel, Kämpfer wählen, Editor, Gegner einstellen, Profil, Move-Liste. Die Auswahl bleibt auf dem Gerät gespeichert.
-import { FIGHTERS, FIXED, SLOTS } from '../data/fighters.js';
+import { rangOf } from '../data/level.js';
+import { FIGHTERS, FIXED, HAUPT, SLOTS } from '../data/fighters.js';
 import { WEAPONS, OPTIONS } from '../data/looks.js';
 import { ELEMENTS, elOf, BEATS, weakTo, effect } from '../data/elements.js';
 import { RULES, cleanRules, cleanGym, ACTS, TEMPO, BOSS_ACTS, BOSS_MOVES } from '../sim/fight.js';
@@ -9,7 +10,7 @@ import { cleanRumble } from '../sim/rumble.js';
 import { ARENAS } from '../render/arena.js';
 import { ARCADE, TASK_REWARD, ALL_REWARD } from '../data/extras.js';
 import { OPT, SIZES, opt, setOpt } from './settings.js';
-import { wallet, daily, store, removeSlot, points, toCode, fromCode, apply } from '../data/profile.js';
+import { wallet, daily, store, anlegen, points, toCode, fromCode, apply } from '../data/profile.js';
 import { LEVELS } from '../sim/controllers.js';
 import { Editor, newSlot } from './editor.js';
 import { LESSONS, DRILLS, keyChips } from './coach.js';
@@ -44,7 +45,7 @@ const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 const MODI = ['npc', 'arcade', 'tutorial', 'training', 'gym', 'sack', 'konter', 'strasse', 'welt', 'boss', 'rumble', 'online', 'geist'], cleanLast = o => MODI.includes(o?.m) ? { m: o.m, ...(RIESEN['boss_' + o.id] ? { id: o.id } : {}) } : null;
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
-  const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
+  const who = (a, d) => { const id = /^p[23]$/.test(a?.id) ? HAUPT : a?.id; return { id: PLAYABLE(id) ? id : d.id, el: elOf(a?.el, d.el) }; }; // p2 und p3 gab es bis 5.68
   return { kampf: cleanKampf(o.kampf), p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), stufe: [0, 1, 2].includes(o.stufe) ? o.stufe : 0, last: cleanLast(o.last), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
@@ -75,7 +76,7 @@ export class Menu {
     }); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
       $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules) + (this.s.schwur ? `, Schwur: ${SCHWUR[this.s.schwur].name}` : ''); this.markPresets(this.s.rules);
-      $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('own').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '. ' + edges(f, foe) }));
+      $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('own').hidden = !own; $('ftausch').hidden = !wallet.alt.length; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '. ' + edges(f, foe) }));
       $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
     chips($('rschwurs'), Object.entries(SCHWUR).map(([k, q]) => [k, q.name]), () => this.s.schwur, v => { this.s.schwur = v; $('rhint').textContent = SCHWUR[v].info; });
@@ -89,7 +90,7 @@ export class Menu {
     for (const [k, [name, , icon, group]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); if (k === 'gun') b.id = 'optgun'; $('opts-' + group).append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', kopf: 'gesicht', oben: 'koerper', muster: 'koerper', wappen: 'koerper', hose: 'beine', schuhe: 'beine' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
-    $('edit').onclick = () => this.edit(this.s.p1.id); $('fdel').onclick = () => this.askDelete(this.s.p1.id); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('sureno').onclick = () => { $('sure').hidden = true; }; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('sure').hidden = true; } }; $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.ctx === 'npc' ? this.weiter() : this.show(this.ctx);
+    $('edit').onclick = () => this.edit(this.s.p1.id); $('ftausch').onclick = () => this.on.tausch(); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.ctx === 'npc' ? this.weiter() : this.show(this.ctx);
     document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
     $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(this.on.konto()); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
@@ -103,21 +104,15 @@ export class Menu {
   mark() { this.marks.forEach(m => m()); }
   keep() { save(this.s); }
   changed() { save(this.s); this.on.change(this.s); }
-  edit(slot) { if (!FIGHTERS[slot]) { FIGHTERS[slot] = newSlot(); store(); } this.s.p1.id = slot; this.changed(); this.editor.open(slot); this.show('edit'); }
-  // Eigenen Kämpfer löschen: erst nachfragen, denn das lässt sich nicht zurücknehmen. Taler und gekaufte Teile bleiben.
-  askDelete(slot) {
-    const f = FIGHTERS[slot]; if (!SLOTS.includes(slot) || !f) return; $('suretitle').textContent = `${f.name} löschen?`;
-    $('suretext').textContent = `Bist du dir sicher? Wenn du ${f.name} löschst, verschwindet dieser Kämpfer für immer, mit Level ${f.level}${f.wins ? ` und ${f.wins} ${f.wins === 1 ? 'Sieg' : 'Siegen'}` : ''}. Deine Taler und alles aus dem Shop behältst du.`;
-    $('sureyes').onclick = () => { $('sure').hidden = true; if (!removeSlot(slot)) return; this.pics[slot] = null; this.cards(); this.mark(); this.changed(); this.on.toast(`${f.name} ist gelöscht`); }; $('sure').hidden = false; $('sureno').focus();
-  }
+  edit(slot) { if (!FIGHTERS[slot]) anlegen(newSlot()); this.s.p1.id = slot; this.changed(); this.editor.open(slot); this.show('edit'); }
   // Karten: feste Kämpfer, eigene Plätze, freie Plätze (nur bei dir selbst)
   // malen = false: beim Start nur prüfen. Die Bilder kommen erst ab Schritt 1, sonst lädt jeder sofort Ritos große Datei
   cards(malen = true) {
     for (const p of ['p1', 'p2']) {
       if (!FIGHTERS[this.s[p].id]) this.s[p].id = DEFAULT[p].id; if (!malen) continue;
-      $(p + 'fig').replaceChildren(...[...FIXED, ...SLOTS].filter(id => FIGHTERS[id] || p === 'p1').map(id => {
+      $(p + 'fig').replaceChildren(...[...SLOTS, ...FIXED].filter(id => FIGHTERS[id] || p === 'p1').map(id => {
         const f = FIGHTERS[id], b = document.createElement('button'); b.type = 'button';
-        if (!f) { b.className = 'free'; b.textContent = '+'; b.setAttribute('aria-label', 'Neuen Kämpfer erstellen'); const s = document.createElement('span'); s.textContent = 'NEU'; b.append(s); b.onclick = () => this.edit(id); return b; }
+        if (!f) { b.className = 'free'; b.textContent = '+'; b.setAttribute('aria-label', 'Neuen Kämpfer erstellen'); const s = document.createElement('span'); s.textContent = 'DEINER'; b.append(s); b.onclick = () => this.edit(id); return b; }
         const img = document.createElement('img'), n = document.createElement('span'); img.alt = ''; n.textContent = f.name; b.append(img, n); if (f.level) { const l = document.createElement('em'); l.textContent = f.level; b.append(l); } b.append(mini(f));
         if (this.pics[id]) img.src = this.pics[id]; else { img.style.visibility = 'hidden'; this.on.portrait(f.look).then(src => { if (FIGHTERS[id] === f) this.pics[id] = src; img.src = src; img.style.visibility = ''; }).catch(() => {}); }
         b.setAttribute('aria-pressed', this.s[p].id === id); b.onclick = () => { this.s[p].id = id; $(p + 'fig').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.mark(); this.changed(); }; return b;
@@ -172,7 +167,7 @@ export class Menu {
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {
     const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? `Hier anfangen: ${LESSONS.length} kurze Übungen` : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
-    $('weitertext').textContent = this.s.last ? 'Weiterspielen' : 'Los geht es'; $('weiterinfo').textContent = this.lastText(); const f = FIGHTERS[this.s.p1.id]; $('ichinfo').textContent = f.name + (f.level ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ''); $('kampfinfo').textContent = 'Allein oder mit Freunden';
+    $('weitertext').textContent = this.s.last ? 'Weiterspielen' : 'Los geht es'; $('weiterinfo').textContent = this.lastText(); const f = FIGHTERS[this.s.p1.id]; $('ichinfo').textContent = f.name + (f.level ? `, Level ${f.level}, ${rangOf(f.level)}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ''); $('kampfinfo').textContent = 'Allein oder mit Freunden';
     $('arcinfo').textContent = wallet.arcade >= ARCADE.length ? 'Durchgespielt' : wallet.arcade ? `${wallet.arcade} von ${ARCADE.length} besiegt` : 'Acht Gegner bis zum Endboss'; document.querySelector('#m-kampf .t1').classList.toggle('first', t === 0);
   }
   drills(box, list, go, keys) { $(box).replaceChildren(...list.map((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('div'); b.type = 'button'; n.textContent = (keys ? '' : i + 1 + '. ') + q.name; if (wallet.learned.includes(q.id)) b.className = 'ok'; b.append(n); if (keys) { k.append(...keyChips(q.keys)); b.append(k); } b.onclick = () => go(i); return b; })); }
@@ -195,7 +190,7 @@ export class Menu {
     const slots = fromCode(code); if (!slots) { $('pinfo').textContent = 'Das ist kein gültiger Sicherungslink.'; return; }
     const names = slots.filter(Boolean).map(f => `${f.name} (Level ${f.level})`).concat(slots.konto ? ['Freunde und Ranglistenpunkte'] : []).join(', '), mine = SLOTS.some(k => FIGHTERS[k]) || slots.konto && this.on.konto();
     if (mine && this.pending !== code) { this.pending = code; $('pcode').value = code; $('pinfo').textContent = `Gefunden: ${names}. Das ersetzt deinen jetzigen Stand auf diesem Gerät. Tippe noch einmal auf Laden, um zu bestätigen.`; return; }
-    this.pending = null; apply(slots); if (slots.konto) this.on.konto(slots.konto); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
+    this.pending = null; apply(slots); if (FIGHTERS[HAUPT]) this.s.p1.id = HAUPT; if (slots.konto) this.on.konto(slots.konto); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
   }
   show(screen) {
     if (screen === 'title' || screen === 'kampf') this.ctx = 'npc'; if (screen === 'art') { this.mark(); this.cards(); } if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc' || this.s.kampf.wer > 1 || this.s.kampf.art !== 'duell'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }

@@ -10,9 +10,9 @@ import { STADT, BAHN, RUDEL, LAEUFER, TORE, STUFEN, SCHATTEN, LAGER, ANFANG, KOE
 
 const held = (xp = 0) => ({ id: 'riko', el: 'fire', weapon: 'faust', xp, pkt: {} }), run = (s, n, f = () => 0) => { const ev = []; for (let k = 0; k < n; k++) { step(s, ...s.f.map((_, i) => i < s.q.n ? f(s, i) : 0)); ev.push(...s.events); } return ev; };
 
-test('Welt: jeder beginnt bei Level 0, Level folgt aus der Erfahrung', () => {
-  assert.equal(levelOf(0).lv, 0); assert.equal(levelOf(XP_MAX).lv, LEVEL_MAX); let last = 0; for (let x = 0; x < 3000; x += 7) { const { lv } = levelOf(x); assert.ok(lv >= last); last = lv; }
-  const s = createWelt({ team: [held(), held(500)] }); assert.equal(s.f[0].wl, 0); assert.ok(s.f[1].wl > 0 && s.f[1].maxHp > s.f[0].maxHp && s.f[1].mDmg > s.f[0].mDmg);
+test('Welt: jeder beginnt bei Level 1, Level folgt aus der Erfahrung', () => {
+  assert.equal(levelOf(0).lv, 1); assert.equal(levelOf(XP_MAX).lv, LEVEL_MAX); let last = 0; for (let x = 0; x < 3000; x += 7) { const { lv } = levelOf(x); assert.ok(lv >= last); last = lv; }
+  const s = createWelt({ team: [held(), held(500)] }); assert.equal(s.f[0].wl, 1); assert.ok(s.f[1].wl > 0 && s.f[1].maxHp > s.f[0].maxHp && s.f[1].mDmg > s.f[0].mDmg);
 });
 test('Welt: Orte liegen frei, kein Rudel und kein Tor steckt in einer Wand', () => {
   for (const p of [...RUDEL, ...TORE, LAGER, ANFANG]) { const f = { x: p.x, y: 0, z: p.z }; assert.equal(raus(f), null, `${p.name || p.x + '/' + p.z}`); assert.ok(Math.abs(p.x) < STADT.x && Math.abs(p.z) < STADT.z); }

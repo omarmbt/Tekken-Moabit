@@ -1,6 +1,6 @@
 // Schattentore, die offene Welt: Bildschirm im Hauptmenü, Gespräche, kleine Karte, Speichern. Regeln in sim/welt.js, Daten in data/welt.js, Grafik in render/stadt.js.
-import { wallet, store } from '../data/profile.js';
-import { FIGHTERS } from '../data/fighters.js';
+import { wallet, store, erreicht } from '../data/profile.js';
+import { FIGHTERS, HAUPT } from '../data/fighters.js';
 import { ELEMENTS, FREUND } from '../data/elements.js';
 import { TITEL, KIEZE, LAGER, LICHTER, BAHN, kiezVon, offenBei, NURI, TORE, STUFEN, KOENNEN, PUNKT_MAX, SCHATTEN, SPAETI, cleanWelt, zusammen, freiePunkte, levelOf, rangOf } from '../data/welt.js';
 import { FARBEN, besitzer, fahneAus, weiterBei, nameBei } from '../data/fahne.js';
@@ -11,7 +11,7 @@ import { BILD } from '../render/stadt.js';
 import { torOffen, torDran, torBei, torBereit, torGrund, torZeit, zielOrt, inStadt, gefahr, GEFAHR, laeuferVon, WELT, wachsen, darfRollen, bahnhofBei } from '../sim/welt.js';
 import { fieldOf } from '../sim/fight.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
-const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', energie: '🔋' }, LOHN = { neu: 40, alt: 10, level: 5, laeufer: 25 }; // Taler
+const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', ausdauer: '🫁', energie: '🔋' }, LOHN = { neu: 40, alt: 10, laeufer: 25 }; // Taler
 
 const liste = L => L.length > 1 ? L.slice(0, -1).join(', ') + ' und ' + L.at(-1) : L[0] || '';
 const wo = K => K.name === K.teil ? K.name : `${K.name} in ${K.teil}`;
@@ -23,7 +23,7 @@ export class Schattentore {
   // o: konto, view, sound, hud, toast, state() -> laufender Zustand, me(), online(), start(), friends(), join(), weiter(), name()
   constructor(o) {
     this.o = o; this.live = false; this.reden = []; this.satz = null; this.t = 0; this.n = 0; this.basis = null; this.sent = 0;
-    $('wgo').onclick = () => this.live ? o.weiter() : o.start(); $('wfriends').onclick = () => o.friends(); $('wjoin').onclick = () => o.join(); $('wreset').onclick = () => { for (const k in KOENNEN) wallet.welt.pkt[k] = 0; this.punkte(); };
+    $('wgo').onclick = () => this.live ? o.weiter() : o.start(); $('wfriends').onclick = () => o.friends(); $('wjoin').onclick = () => o.join(); $('wreset').onclick = () => { for (const k in KOENNEN) (FIGHTERS[HAUPT]?.stats || wallet.welt.pkt)[k] = 0; this.punkte(); };
     $('wflag').onclick = () => { $('wbook').hidden = true; const b = $('wfahne'); b.hidden = !b.hidden; if (!b.hidden) { this.fahneMalen(); b.scrollIntoView({ block: 'nearest' }); } };
     $('wstory').onclick = () => { $('wfahne').hidden = true; const b = $('wbook'); b.hidden = !b.hidden; if (!b.hidden) { this.buch(); b.scrollIntoView({ block: 'nearest' }); } }; $('talk').onclick = () => { if (this.satz) this.satz.t = 1e9; };
     for (const b of [$('wtor')]) b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.o.roller(); }); this.map = $('wmap'); this.grund = {}; $('wroll').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.o.roller(); }); this.map.onclick = () => { this.gross = !this.gross; document.body.classList.toggle('grosskarte', this.gross); this.map.width = this.gross ? 720 : 280; this.map.height = this.gross ? 640 : 184; this.mapN = -9; };
@@ -49,7 +49,7 @@ export class Schattentore {
   end() { if (!this.live) return; this.save(true); this.live = false; this.reden = []; this.satz = null; $('talk').hidden = true; document.body.classList.remove('welt', 'draussen', 'amtor'); this.route = this.o.view.wegpunkt = null; this.blick = false; this.o.view.guests([], 0); }
   // Mein Anteil: Erfahrung ganz, Licht wird in der Gruppe geteilt
   save(jetzt) {
-    const s = this.o.state(), q = s?.q, me = this.o.me(), B = this.basis; if (!q?.welt || me < 0 || me >= q.n) return; const w = wallet.welt; w.xp = Math.max(w.xp, q.xp[me]); w.licht = B.licht + Math.floor(q.neu / q.n) + (me < q.neu % q.n ? 1 : 0); w.stufe = Math.max(w.stufe, q.stufe); w.siege = B.siege + q.kills; wallet.welt = cleanWelt(w); store();
+    const s = this.o.state(), q = s?.q, me = this.o.me(), B = this.basis; if (!q?.welt || me < 0 || me >= q.n) return; const w = wallet.welt; erreicht(q.xp[me]); w.xp = Math.max(w.xp, q.xp[me]); w.licht = B.licht + Math.floor(q.neu / q.n) + (me < q.neu % q.n ? 1 : 0); w.stufe = Math.max(w.stufe, q.stufe); w.siege = B.siege + q.kills; wallet.welt = cleanWelt(w); store();
     if (jetzt || Date.now() - this.sent > 90000) { this.sent = Date.now(); this.eintragen(); }
   }
   eintragen() { const f = this.o.fighter(); this.o.konto.welt(wallet.welt, f.look, f.el); }
@@ -59,7 +59,7 @@ export class Schattentore {
   event(e, s) {
     if (!this.live || !s.q?.welt) return; const q = s.q, me = this.o.me(), h = this.o.hud;
     if (e.type === 'stufe') { const S = STUFEN[e.n]; if (e.erst && e.n) { this.sag([['NURI', e.n === STUFEN.length - 1 ? 'Da bist du ja! Beide Kieze sind hell, aber die Tore flackern noch.' : 'Gut, dass du wieder da bist. Weiter geht es!'], ...TORE.filter(T => T.ab && e.n >= T.ab && !wallet.welt.zu[T.id]).slice(0, 1).map(T => ['NURI', T.lockt])]); this.ziel = true; } else { this.sag(S.sagt); this.ziel = true; } if (!e.erst) this.save(true); }
-    else if (e.type === 'wlevel') { if (e.who === me) { h.banner(`Level ${e.n}!`, '#ffd21f'); wallet.coins += LOHN.level; this.save(); this.o.toast(rangOf(e.n) !== rangOf(e.n - 1) ? `Neuer Rang: ${rangOf(e.n)}!` : 'Ein Punkt zu verteilen: tippe auf Menü'); this.o.sound.play({ type: 'level' }); } else h.note(`${this.name(s, e.who)} ist jetzt Level ${e.n}`, true, true); }
+    else if (e.type === 'wlevel') { if (e.who === me) { h.banner(`Level ${e.n}!`, '#ffd21f'); this.save(); this.o.toast(rangOf(e.n) !== rangOf(e.n - 1) ? `Neuer ${rangOf(e.n)}! Dazu ein Punkt und ein Geschenk im Shop` : 'Ein Punkt zu verteilen: tippe auf Menü. Im Shop liegt ein Geschenk'); this.o.sound.play({ type: 'level' }); } else h.note(`${this.name(s, e.who)} ist jetzt Level ${e.n}`, true, true); }
     else if (e.type === 'laeufer') { const g = gefahr(s, Math.max(0, me), e.who), wer = this.name(s, e.who); h.note(g > 1 ? `${wer} läuft hier herum: ${GEFAHR[g][0]}! Halt Abstand.` : `${wer} läuft hier herum: ${GEFAHR[g][0]}.`, true, true); }
     else if (e.type === 'wach' && e.stark) { const g = gefahr(s, Math.max(0, me), e.who); h.note(`${this.name(s, e.who)} hat euch gesehen!${g > 2 ? ' Lauf weg!' : ''}`.replace('euch', q.n > 1 ? 'euch' : 'dich'), true, true); this.o.sound.play({ type: 'show' }); }
     else if (e.type === 'verloren') h.note(`${this.name(s, e.who)} hat ${q.n > 1 ? 'euch' : 'dich'} verloren.`, true, true);
@@ -159,9 +159,9 @@ export class Schattentore {
   redraw() {
     if (this.screen !== 'welt') return; const w = wallet.welt, W = this.welt(), L = levelOf(w.xp), frei = freiePunkte(w), k = this.o.konto, S = STUFEN[W.stufe], zu = STUFEN.filter((q, i) => q.art === 'tor' && i < W.stufe).length;
     $('wtitle').textContent = TITEL; $('wlevel').textContent = `Level ${L.lv} · ${rangOf(L.lv)}`; $('wep').textContent = `${L.rest} von ${L.ziel} Erfahrung`; $('wbar').style.transform = `scaleX(${L.rest / L.ziel})`;
-    $('wziel').textContent = w.xp || W.stufe ? `Eure Welt: ${zu} von ${TORE.length} Toren zu, ${W.licht} Licht. Nächstes Ziel: ${S.ziel}. Offen: ${KIEZE.filter(K => K.karte >= 0 && offenBei(W.stufe) >> K.karte & 1).map(K => K.name).join(' und ')} in Moabit, Bezirk ${bezirkVon('Moabit').name}.` : 'Moabit, 3 Uhr nachts: Alle Laternen sind aus, auf den Straßen stehen leuchtende Tore. Jeder fängt bei Level 0 an. Die Welt ist für dich und deine Freunde dieselbe, und sie bleibt, wie ihr sie verlasst.';
+    $('wziel').textContent = w.xp || W.stufe ? `Eure Welt: ${zu} von ${TORE.length} Toren zu, ${W.licht} Licht. Nächstes Ziel: ${S.ziel}. Offen: ${KIEZE.filter(K => K.karte >= 0 && offenBei(W.stufe) >> K.karte & 1).map(K => K.name).join(' und ')} in Moabit, Bezirk ${bezirkVon('Moabit').name}.` : 'Moabit, 3 Uhr nachts: Alle Laternen sind aus, auf den Straßen stehen leuchtende Tore. Du spielst deinen Hauptkämpfer, sein Level gilt überall. Die Welt ist für dich und deine Freunde dieselbe, und sie bleibt, wie ihr sie verlasst.';
     $('wpkt').textContent = frei ? `${frei} ${frei === 1 ? 'Punkt' : 'Punkte'} zu verteilen` : 'Deine Punkte'; $('wreset').hidden = !Object.values(w.pkt).some(Boolean); const on = this.live && this.o.online();
-    $('wstats').replaceChildren(...Object.entries(KOENNEN).map(([n, [name, text]]) => { const b = el('button'), t = el('b', '', name); t.dataset.i = ICON[n]; b.append(t, el('span', '', String(w.pkt[n])), el('small', '', text)); b.disabled = !frei || w.pkt[n] >= PUNKT_MAX; b.onclick = () => { w.pkt[n]++; this.o.sound.play({ type: 'coin' }); this.punkte(); }; return b; }));
+    $('wstats').replaceChildren(...Object.entries(KOENNEN).map(([n, [name, text]]) => { const b = el('button'), t = el('b', '', name); t.dataset.i = ICON[n]; b.append(t, el('span', '', String(w.pkt[n])), el('small', '', text)); b.disabled = !frei || w.pkt[n] >= PUNKT_MAX; b.onclick = () => { (FIGHTERS[HAUPT]?.stats || w.pkt)[n]++; this.o.sound.play({ type: 'coin' }); this.punkte(); }; return b; }));
     $('whint').textContent = on ? 'Mit Freunden wirken neue Punkte, sobald ihr die Welt das nächste Mal betretet.' : '';
     const F = k.welten().map(o => ({ name: o.name, xp: o.xp, siege: o.siege })), all = [{ name: this.o.name(), xp: w.xp, siege: w.siege, me: true }, ...F].sort((a, b) => b.xp - a.xp); $('wfolk').replaceChildren(...all.slice(0, 12).map(p => { const li = el('li', p.me ? 'me' : ''), v = levelOf(p.xp).lv; li.append(el('b', '', p.name), el('span', '', rangOf(v)), el('strong', '', `Level ${v}`)); return li; }));
     $('wshared').textContent = !k.active ? 'Diese Welt liegt noch nur auf deinem Gerät. Mach mit, dann ist es mit deinen Freunden dieselbe.' : F.length ? 'Alle hier spielen in derselben Welt. Jeder bringt Licht hinein und schließt Tore für alle. Spitzname, Level und Aussehen sind öffentlich.' : 'Sobald deine Freunde auch mitspielen, erscheinen sie hier und es ist dieselbe Welt.';

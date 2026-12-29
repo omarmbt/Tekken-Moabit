@@ -62,7 +62,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
     if (weapon === 'bogen') { const at = [0, -.088, .018]; joints = { ...joints, wp: ['handL', at] }; inverses = [...inverses]; inverses[boxer.names.indexOf('wp')] = boxer.left.clone().multiply(new THREE.Matrix4().makeTranslation(...at)).invert(); }
     return { ...boxer, joints, inverses, geometry: c(0), far: c(1), low: c(2), hairGeo: boxer.hairGeo.clone() };
   }
-  const mu = L.muscle - .5, br = L.broad - .4, fat = L.fat - .15, fem = L.sex === 'f', J = structuredClone(rig.joints), sh = br * .062 + Math.max(0, mu) * .022 + fat * .012;
+  const fit = L.fit || 0 /* Training */, mu = L.muscle - .5 + fit * .12, br = L.broad - .4, fat = L.fat - .15, fem = L.sex === 'f', J = structuredClone(rig.joints), sh = br * .062 + Math.max(0, mu) * .022 + fat * .012;
   J.sl[1][2] -= sh; J.sr[1][2] += sh; if (weapon === 'bogen') J.wp = ['handL', [0, -.088, .018]];
   const B0 = matrices(rig, rig.joints), B1 = matrices(rig, J), inv = {}, names = rig.names; for (const n of names) inv[n] = B0[n].clone().invert();
   const W0 = matrices(wrig, wrig.joints).wp.clone().invert(), toWp = new THREE.Matrix4().multiplyMatrices(B1.wp, W0);
@@ -71,7 +71,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
   const G = { pel: [1 + fat * .34, 1 + fat * .34 + br * .14], sp: mid, ch, hd: [1, 1 + (L.face - .5) * .36 + fat * .1], sl: [arm, arm], sr: [arm, arm], el: [1 + (arm - 1) * .8, 1 + (arm - 1) * .8], er: [1 + (arm - 1) * .8, 1 + (arm - 1) * .8], handL: [1 + (arm - 1) * .3, 1 + (arm - 1) * .3], handR: [1 + (arm - 1) * .3, 1 + (arm - 1) * .3], hl: [leg, leg], hr: [leg, leg], kl: [1 + (leg - 1) * .7, 1 + (leg - 1) * .7], kr: [1 + (leg - 1) * .7, 1 + (leg - 1) * .7], al: [1, 1], ar: [1, 1], tail: [1, 1], wp: [1, 1] };
   const N = parts.reduce((a, p) => a + p.n, 0), T = parts.reduce((a, p) => a + p.tri.length, 0), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), mat = new Float32Array(N * 3), headA = new Float32Array(N * 4), hv = new THREE.Vector3(), idx = new Uint8Array(N * 4), wei = new Float32Array(N * 4), tri = new Uint32Array(T);
   const grund = [null, lin(L.skin), lin(L.hair), lin(L.main), lin(L.second), lin(L.eye)], v = new THREE.Vector3(), l = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Vector3(), nm = new THREE.Matrix3().setFromMatrix4(toWp);
-  const kraft = .55 + L.muscle * .9, mn = new THREE.Vector3(); let o = 0, t = 0; const side = { sl: -1, el: -1, handL: -1, sr: 1, er: 1, handR: 1, wp: weapon === 'bogen' ? -1 : 1 }, dirs = new Map(names.map(n => [n, new THREE.Matrix3().setFromMatrix4(B0[n])]));
+  const kraft = .55 + L.muscle * .9 + fit * .9, mn = new THREE.Vector3(); let o = 0, t = 0; const side = { sl: -1, el: -1, handL: -1, sr: 1, er: 1, handR: 1, wp: weapon === 'bogen' ? -1 : 1 }, dirs = new Map(names.map(n => [n, new THREE.Matrix3().setFromMatrix4(B0[n])]));
   parts.forEach((p, k) => {
     const stueck = /_([ohs])\.bin$/.exec(paths[k])?.[1], eigen = stueck && L['f' + stueck], pal = [...grund, lin(eigen || p.f || L.main)]; if (eigen) pal[3] = pal[6]; // Farbe je Stück
     const arms = paths[k].startsWith('w/'), head = paths[k].includes('/kopf'), beard = paths[k].includes('bart'), name = paths[k].split('/')[1].slice(0, -4), code = arms ? 14 : ['arme', 'torso', 'hals', 'haende'].includes(name) ? 12 : HAIR.test(name) ? 13 : 10, ids = arms ? wrig.names : names;
@@ -92,7 +92,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
             if (L.beard && L.beard !== 'schnurrbart') shade = Math.max(0, Math.min(1, (.079 - l.y + Math.max(0, .03 - f) * 1.3) / .014)) * (l.y > -.02 ? .5 : 0) * (f > -.03 ? 1 : 0);
           }
           let bx = l.x * (g[0] - 1), bz = l.z * (g[1] - 1); if ((n === 'sp' || n === 'pel' || n === 'ch') && fat > 0) { const u = (v.y - 1.08) / .15; bx += Math.max(0, l.x) * fat * 1.05 * Math.exp(-u * u); }
-          if (!head && !beard && !L.crew) { const k = muskel(n, l, fem ? 1 : 0, kraft, side[n] || (n === 'hl' || n === 'kl' ? -1 : 1)); if (k[2]) { mn.set(0, -k[2], 0).applyMatrix3(dirs.get(n)); q.addScaledVector(mn, w); } bx += l.x * (k[0] - 1); bz += l.z * (k[0] - 1); }
+          if (!head && !beard && !L.crew) { const k = muskel(n, l, fem ? 1 : 0, kraft, side[n] || (n === 'hl' || n === 'kl' ? -1 : 1)); if (k[2]) { mn.set(0, -k[2], 0).applyMatrix3(dirs.get(n)); q.addScaledVector(mn, w * (1 + fit * 1.6)); } bx += l.x * (k[0] - 1); bz += l.z * (k[0] - 1); }
           l.set(bx, 0, bz).applyMatrix3(dirs.get(n)); d.addScaledVector(l, w); if (side[n]) d.z += side[n] * sh * w; else if (n === 'ch') d.z += Math.sign(v.z) * Math.min(1, Math.abs(v.z) / .2) * sh * .55 * w;
         }
         v.add(d); if (kind) v.add(hv);
