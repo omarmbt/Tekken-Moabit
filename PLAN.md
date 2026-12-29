@@ -15,9 +15,15 @@ Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbess
 - Offene Welt: viel höher fliegen. Ein Treffer in der Luft wirft einen nicht gleich auf den Boden, man bleibt oben.
 - Karte (Idee: Call of Duty Mobile, oben rechts): Freunde in ihrer Farbe und leicht zu finden, Gegner als rote Punkte, deutlicher wer wo ist.
 - Notfallknopf (Gag): ging viel zu schnell, der Partner hat nicht verstanden, was passiert. Langsamer und ganz eindeutig.
+- Konter ohne Höchstzahl: Er dauert eine feste, ganz kurze Zeit. Wer in der Zeit schneller tippt (Schlag oder Kick), trifft öfter.
+- Ki-Bomben beim Blocken nicht nur stoppen, sondern auffangen und in eine andere Richtung ablenken.
+- Namen, Level und andere Schrift bleiben, aber kleiner. Wichtig sind: die eigene Figur gut sehen, die Umgebung gut sehen, angenehm steuern, keine Störungen im Kampf.
+- Mehr gemeinsame Angriffe und Kombinationen, mehr Anreize, zusammen zu kämpfen.
+- Fliegen schneller, auf jeden Fall schneller als Laufen.
 
 ## 3. Ein Hauptkämpfer für alles
 Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.
+Entschieden: Wer beide Kämpfer hat, bekommt beim nächsten Start einen Hinweis und wählt, welcher bleibt und welcher geht. Wer nur einen hat, wird nicht gefragt: Dann gilt der Kämpfer aus den normalen Kämpfen auch online, der Online-Spieler fällt weg. Beim Besitzer bleibt „Abu Vegeta“. Vorschlag: vom entfernten Kämpfer eine Sicherung aufheben.
 
 ## 4. Zusammen spielen
 Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
@@ -25,12 +31,16 @@ Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Ni
 
 ## 5. Musik
 Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
+Entschieden: Anime-Rock. Am meisten nervt die Wiederholung, also keine hörbare Schleife. Offene Welt: spannend. Kampf: ernster und böser.
 
 ## 6. Menüs und Sprache
 Übersichtlicher, weniger Reize, professioneller Aufbau, bessere Grafik, auch in den Einstellungen. Alle Erklärungen kurz, eindeutig, in leichter Sprache.
 
 ## 7. Lebendigere Welt
 Echter Rasen, echte Bordsteinkanten, realistischere Häuser, strukturierte Bäume, mehr Textur und Leben. U-Bahn: kurze Animation der Fahrt statt schwarzem Bildschirm.
+- Mehr Abwechslung: Bisher läuft man nur von Tor zu Tor und kämpft gegen Figuren, die anders aussehen. Es braucht verschiedene Dinge zu tun, die einen voranbringen, und mehr zu sehen, zu erleben und vor allem zu entdecken. Eine große Welt, die man sich erschließt (Gefühl wie Zelda Breath of the Wild, Assassin's Creed, GTA, nichts kopieren).
+- Laufen sieht aus wie bei einem Menschen und fühlt sich schneller an. Scooter etwas schneller. Beim schnellen Fliegen und Fahren kleine Windstreifen.
+- Autos echter und mit mehr Details, überhaupt alles echter und detailreicher. Licht und Schatten fallen sichtbar.
 
 ## 8. Geschichte und Level-System
 Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt, nur online oder auch allein (zusammen überlegen, der Besitzer liefert immer wieder neue Ideen).
@@ -38,9 +48,15 @@ Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt
 2. Die Regierung ruft sie. Ab da gehen sie regelmäßig in Dungeons und suchen den Auslöser der Tore.
 3. In einem Tor treffen sie auf übermächtige, rätselhafte Gegner und glauben zu sterben. Sie wachen da auf, wo sie abgehangen haben, und haben plötzlich ein Trainings-System in sich: Fähigkeiten, Level, stärker werden.
 - Leveln, Items und Waffen in der Stimmung von Solo Leveling und Shangri-La Frontier, mit eigenen Namen und eigenem Aussehen.
+Entschieden:
+- Es sind fünf Jungs. In der Geschichte sind immer so viele dabei, wie gerade eingeloggt sind, allein erlebt man sie allein.
+- Erste Szene deutlich kürzer als fünf Minuten. Erst ein Testlauf, dann nach und nach verbessern.
+- Monster lösen sich in dunklen Rauch mit leuchtenden Splittern auf, überall gleich.
+- Untergrundkämpfe: bringen Geld, manchmal besondere Items oder Waffen. Man erfährt davon erst in der Geschichte: Man braucht Geld für etwas Bestimmtes, hat keins und trifft auf der Suche die Person, die einen hinbringt.
+- Regeln guten Erzählens beachten: ein klares Ziel, ein Hindernis, ein Preis, Steigerung, Wendung, Fragen offen lassen.
 
 ## 9. Figuren einzeln durchgehen
-Liste aller Figuren, jede zusammen verbessern, auch neue Namen. Haare viel strukturierter und echter, moderne Frisuren, Bärte. Stimmen: In Szenen wird wirklich gesprochen, nicht nur Sprechblasen. Vorher Vorschläge für Stimmen und Sätze je Figur machen (hebt „keine Computerstimme“ nicht auf, das vorher klären).
+Liste aller Figuren, jede zusammen verbessern, auch neue Namen. Haare viel strukturierter und echter, moderne Frisuren, Bärte. Stimmen: In Szenen wird wirklich gesprochen, nicht nur Sprechblasen. Entschieden: keine Aufnahmen von den Freunden, sondern KI-Stimmen, die wie Synchronsprecher klingen (eigene Stimmen, keine echten Sprecher nachmachen). Vorher Vorschläge für Stimmen und Sätze je Figur machen.
 Fertig: Körper und Gelenke wie beim Menschen (5.61 bis 5.63).
 
 ## 10. Dungeons
