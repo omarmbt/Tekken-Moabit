@@ -90,7 +90,7 @@ import { ORTE, feld } from './orte.js';
 import { NATUR } from './natur.js';
 import { fuse } from './form.js';
 import { buildStadt } from './stadt.js';
-import { GROSS, buildBossArena } from './bossarena.js';
+import { GROSS, bauBossArena } from './bossarena.js';
 // Kleinkram für Straßen, auch für die offene Welt (stadt.js)
 export const car = (add, x, z, col) => {
   add(blob(3.5, .62, 1.45, .4, 18), col, [x, .36, z]); add(blob(1.95, .72, 1.25, .5, 16), '#1d2340', [x - .12, .86, z]); add(blob(1.7, .14, 1.2, .5, 14), col, [x - .12, 1.18, z]); add(box(.09, .5, 1.27), col, [x - .1, .92, z]);
@@ -124,9 +124,11 @@ export function buildLights(scene) {
   return { hemi, sun, rim, flash(k) { const L = LIGHT[this.id]; hemi.intensity = L[4] * (1 + k * 2.4); rim.intensity = L[6] * (1 + k); }, dimTo(k) { const L = LIGHT[this.id]; sun.intensity = L[1] * k; hemi.intensity = L[4] * (.4 + .6 * k); rim.intensity = L[6] * k; }, use(id) { this.id = id; const L = LIGHT[id]; sun.color.set(L[0]); sun.intensity = L[1]; hemi.color.set(L[2]); hemi.groundColor.set(L[3]); hemi.intensity = L[4]; rim.color.set(L[5]); rim.intensity = L[6]; RIM.value.set(L[5]); scene.fog = new THREE.Fog(...FOG[id]); } };
 }
 
-export function buildArena(world, id, lights) {
-  if (id === 'stadt') return buildStadt(world, lights); if (GROSS.includes(id)) return buildBossArena(world, id, lights); // offene Welt und Boss-Kampf
-  const scene = new THREE.Group(); world.add(scene); seed = 21; const city = id === 'platz', wild = NATUR[id], { sun, rim } = lights;
+export function buildArena(world, id, lights) { if (id === 'stadt') return buildStadt(world, lights); const g = bauArena(world, id, lights); for (;;) { const q = g.next(); if (q.done) return q.value; } }
+// In Häppchen bauen: nach jedem yield darf ein Bild gezeigt werden. So wird die Welt hinter einem Tor fertig, während man noch davor steht (vorbauen in view.js)
+export function* bauArena(world, id, lights) {
+  if (GROSS.includes(id)) return yield* bauBossArena(world, id, lights); // offene Welt und Boss-Kampf
+  const scene = new THREE.Group(); scene.visible = false; world.add(scene); seed = 21; const city = id === 'platz', wild = NATUR[id], { sun, rim } = lights;
   const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 32, 16, 0, Math.PI * 2, 0, Math.PI * .6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvasTexture(1024, 512, (c, W, H) => {
     const g = c.createLinearGradient(0, 0, 0, H); (SKY[id] || [[0, '#151823'], [1, '#2a2f3f']]).forEach(q => g.addColorStop(...q)); c.fillStyle = g; c.fillRect(0, 0, W, H); if (wild) { wild.sky(c, W, H); return; }
     if (id === 'platz' || id === 'dach') { c.fillStyle = '#fff3dc'; for (let i = 0; i < (id === 'dach' ? 260 : 90); i++) c.fillRect(rnd() * W, rnd() * H * (id === 'dach' ? .6 : .42), 2, 2); }
@@ -134,9 +136,11 @@ export function buildArena(world, id, lights) {
     if (id !== 'ubahn') { c.fillStyle = id === 'spree' ? 'rgba(255,255,255,.75)' : id === 'dach' ? 'rgba(110,100,170,.35)' : 'rgba(255,190,150,.4)'; for (let i = 0; i < 16; i++) { const x = rnd() * W, y = H * (.45 + rnd() * .2); for (let j = 0; j < 4; j++) { c.beginPath(); c.ellipse(x + j * 24, y - (j % 2) * 5, 40, 6, 0, 0, 7); c.fill(); } } }
   }) })); sky.renderOrder = -2; scene.add(sky);
 
+  yield;
   // Böden: Straße, Gehweg um den Platz, Gehweg vor den Häusern, blauer Kunststoffboden mit Linien
   const cobble = canvasTexture(256, 256, (c) => { c.fillStyle = '#2b2440'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = -1; x < 8; x++) { const v = rnd() * 26; c.fillStyle = `rgb(${82 + v},${72 + v},${102 + v})`; c.beginPath(); c.roundRect(x * 32 + (y % 2) * 16 + 2, y * 32 + 2, 28, 28, 8); c.fill(); } }, { repeat: [22, 20] });
   const paving = canvasTexture(256, 256, (c) => { c.fillStyle = '#4d4562'; c.fillRect(0, 0, 256, 256); for (let y = 0; y < 2; y++) for (let x = -1; x < 2; x++) { const v = rnd() * 14; c.fillStyle = `rgb(${142 + v},${122 + v},${138 + v})`; c.fillRect(x * 128 + y * 64 + 3, y * 128 + 3, 122, 122); } }, { repeat: [1, 1] });
+  yield;
   const court = canvasTexture(2048, 1536, c => { const W = 1024, H = 768; c.scale(2, 2); paintCourt(c, W, H); grime(c, W, H, id); finish(id, c, W, H, v => (v / CAGE.x + 1) * W / 2, v => (v / CAGE.z + 1) * H / 2); }); court.anisotropy = 8;
   function paintCourt(c, W, H) {
     const X = v => (v / CAGE.x + 1) * W / 2, Z = v => (v / CAGE.z + 1) * H / 2, line = f => { c.beginPath(); f(); c.stroke(); };
@@ -149,12 +153,15 @@ export function buildArena(world, id, lights) {
     c.strokeStyle = '#ffd21f'; c.lineWidth = 5; for (const q of [-1, 1]) line(() => c.ellipse(X(q * 9.5), H / 2, X(4.4) - W / 2, Z(4.4) - H / 2, 0, q > 0 ? Math.PI / 2 : -Math.PI / 2, q > 0 ? Math.PI * 1.5 : Math.PI / 2));
     c.save(); c.translate(W / 2, H / 2); c.scale(1, .97); c.globalAlpha = .9; c.fillStyle = '#f7f2e6'; c.font = `italic 900 92px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('21', 0, 6); c.restore();
   }
+  yield;
   let shine, built; const floor = (map, x, z, y, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2), new THREE.MeshStandardMaterial({ map, roughness: .82, envMapIntensity: .5 })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = FLOOR; scene.add(m); return m; }; // Böden zuerst, damit Krater sie überschreiben können
   if (city) floor(cobble, STREET.x + 1, STREET.z + 1, -.13);
   const ring = paving.clone(); ring.repeat.set(12.4, 9.8); if (city) floor(ring, CAGE.x + 1.9, CAGE.z + 1.9, -.02);
+  yield;
   { const f = floor(court, CAGE.x, CAGE.z, 0), t = surface(id, CAGE.x, CAGE.z, wild?.bump), e = wild?.lit ? canvasTexture(1024, 768, (c, W, H) => wild.lit(c, W, H, v => (v / CAGE.x + 1) * W / 2, v => (v / CAGE.z + 1) * H / 2)) : canvasTexture(2, 2, c => c.fillRect(0, 0, 2, 2)); f.receiveShadow = true; shine = f.material; Object.assign(shine, { emissiveMap: e, emissive: new THREE.Color(wild?.lit ? '#ffffff' : '#000000') }); // jeder Boden hat eine Leuchtkarte, damit alle dasselbe Grafikprogramm nutzen
     Object.assign(f.material, { roughnessMap: t, roughness: 1, bumpMap: t, bumpScale: 1.6, envMapIntensity: ORTE[id]?.shine ?? 1 }); }
 
+  yield;
   const facades = !city && id !== 'spree' ? [] : BUILDINGS.map(b => new THREE.MeshBasicMaterial({ map: facade(b) }));
   const steel = '#2a4f9e', dark = '#22303a';
   // Zaun: Gittermatte als Textur, von außen unsichtbar, damit die Kamera hindurchsieht
@@ -212,6 +219,7 @@ export function buildArena(world, id, lights) {
   const anim = [], people = [], crowd = new Crowd();
   // Zuschauer in zwei Reihen, mit Lücken
   const fans = (g, half, z, n, skip = () => false) => { const L = []; for (const row of [0, 1]) for (let i = 0; i < n; i++) { const x = -half + (i + .5 + row * .5) * half * 2 / n + (rnd() - .5) * .3; if (x < half && !skip(x) && rnd() < .9) L.push([x, z - row * .75 - rnd() * .15]); } crowd.row(g, L, rnd); };
+  yield;
   if (city) {
   side({ rot: 0, half: CAGE.x, dist: CAGE.z, deep: STREET.z - CAGE.z, houses: [2, 0, 1, 2, 3, 4, 5], props(add, near) { car(add, 5.2, -4, '#3f9c8f'); car(add, -4.6, -4, '#e0a02f'); lamp(add, near, -4.4, -1.1); lamp(add, near, 4.4, -1.1); bike(add, .6, -.7); banner('BOLZPLATZ MOABIT', 4.2, '#fff3dc', '#16356f', -2.6, 2.85, near); } });
   side({ rot: Math.PI, half: CAGE.x, dist: CAGE.z, deep: STREET.z - CAGE.z, houses: [4, 3, 5, 4, 1, 0, 2], props(add, near) { car(add, 1.5, -4, '#a13f5b'); car(add, -7, -4, '#5b6fd6'); lamp(add, near, -4.4, -1.1); lamp(add, near, 4.4, -1.1); bench(add, -1.4, -.9); bench(add, 1.2, -.9); banner('KIEZ GEGEN KIEZ', 3.8, '#ffd21f', '#17121f', 3, 2.85, near); } });
@@ -219,8 +227,9 @@ export function buildArena(world, id, lights) {
   side({ rot: -Math.PI / 2, half: CAGE.z, dist: CAGE.x, deep: STREET.x - CAGE.x, houses: [2, 0, 1, 3, 5, 4], props(add, near) { goal(add); hoop(add); tree(add, 4.2, -3); tree(add, -3.4, -3.4, 1.1); add(cyl(.62, .62, 2.7, 20), '#e8d8c0', [0, 1.35, -4]); add(cyl(.72, .72, .16, 20), '#2f5d50', [0, 2.75, -4]); add(blob(1.2, .6, 1.2, .9, 12), '#2f5d50', [0, 2.85, -4]); add(box(.6, .85, .04), '#e5383b', [0, 1.75, -3.38]); add(blob(.32, .32, .05, 1, 10), '#ffd21f', [0, 1.7, -3.36]); } });
 
   sides.forEach((q, i) => fans(q.near, i < 2 ? CAGE.x - .5 : CAGE.z - .5, -1.3, i < 2 ? 12 : 8, x => i > 1 && Math.abs(x) < 1.7));
-  } else built = (wild?.set || SETS[id])({ scene, crowd, shine, lights, wing, put, label, sun, sides, glow, glows, anim, facades, CAGE, fans, people });
+  } else { const r = (wild?.set || SETS[id])({ scene, crowd, shine, lights, wing, put, label, sun, sides, glow, glows, anim, facades, CAGE, fans, people }); built = r?.next ? yield* r : r; }
 
+  yield;
   // Ein Fußball zum Wegkicken (nur Deko, ohne Einfluss auf den Kampf)
   const ballGeo = merge([[blob(.24, .24, .24, 1, 16), '#fdf8ee'], ...[[0, 1, 0], [0, -1, 0], [.9, .4, 0], [-.9, .4, 0], [.3, .4, .87], [.3, -.4, -.87], [-.5, -.4, .75], [-.4, .4, -.8], [.8, -.4, .45]].map(([x, y, z]) => { const l = Math.hypot(x, y, z) / .113; return [blob(.07, .07, .07, 1, 8), '#1b1726', [x / l, y / l, z / l]]; })]);
   const ball = new THREE.Group(); ball.add(new THREE.Mesh(ballGeo, toon())); ball.children[0].castShadow = true; ball.position.set(-3.2, .12, -2.4); ball.visible = city; scene.add(ball);
@@ -232,6 +241,7 @@ export function buildArena(world, id, lights) {
     const m = new THREE.Mesh((wild ? fuse : merge)(L), toon()); m.castShadow = true; m.position.set(x, 0, z); m.rotation.y = rnd() * 1.2 - .6; scene.add(m); const wr = new THREE.Mesh(wreck, m.material); wr.position.set(x, 0, z); wr.rotation.y = rnd() * 6; wr.receiveShadow = true; wr.visible = false; scene.add(wr); props.push({ m, w: wr, x, z, ok: true, color: ORTE[id]?.dust || (id === 'ubahn' ? '#d8a21c' : '#a8743c') }); };
   for (const [x, z, k] of [[-9.55, -6.95, 1], [-8.95, -7.05, 0], [9.6, 6.9, 1], [9.0, 7.1, 0], [9.55, -6.9, 0], [-9.55, 6.95, 1], [-3.4, -7.1, 0], [3.7, 7.1, 0], [3.2, -7.1, 1], [-9.6, 2.9, 0], [9.6, -2.9, 0]]) P_(x, z, k);
 
+  yield;
   const env = { x: 0, z: 0, cam: { x: 0, y: 2, z: 9 }, feet: [], mood: 0, boom: 0, rumble: 0, flash: 0, say: null }; // Austausch mit den Natur-Arenen: Stimmung und Einschläge hinein, Beben, Blitzlicht und Geräusche heraus
   const decor = dress(id, { scene, sides, anim, glow, glows, CAGE, wing, put, label });
 

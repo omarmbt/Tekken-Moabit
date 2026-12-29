@@ -42,7 +42,7 @@ const myId = () => { try { let i = sessionStorage.getItem('geraet'); if (!/^[a-f
 const seatsOf = L => L.rumble ? rumbleSeats(L.p.length, L.opts.rumble) : L.p.length + (L.coop ? L.opts.mode === 'boss' ? 1 : SLOTS[L.p.length - 1] + (L.opts.mode === 'welt' ? 1 : 0) : 0); // Kämpfer im laufenden Spiel, auch die Gegnerplätze
 
 export class Room {
-  // on: update(), match(info), input(p, paket), feed(from, listen), forfeit(winner), adopt(platz, name), out(), closed(text)
+  // on: update(), match(info), input(p, paket), feed(from, listen), forfeit(winner), adopt(platz, nurKurz), fern(platz, paket) = Lebenszeichen von einem, für den gerade der Computer spielt, heim(nachricht) = dasselbe beim Gast, out(), closed(text)
   constructor(on, version) { this.on = on; this.version = version; this.players = []; this.opts = cleanOpts({ arena: 'platz', items: true, fair: true }); this.sides = {}; this.bracket = null; this.live = null; this.ready = new Set(); this.places = new Map(); this.run = []; /* wer gerade in der offenen Welt ist, man kann dazukommen */ this.kennt = new Set(); this.me = 0; this.conns = new Map(); this.matchNo = 0; }
   get isHost() { return this.host === true; }
   get team() { return this.opts.mode === 'team'; }
@@ -65,7 +65,7 @@ export class Room {
   }
   leave() { if (this.gone) return; this.gone = true; document.removeEventListener('visibilitychange', this.woke); removeEventListener('online', this.woke); const l = this.link_; if (!l) return; if (l.key) { if (this.isHost) this.all({ t: 'bye' }); else l.send('gast0', { t: 'bye' }); } setTimeout(() => l.close(), 900); }
   // Wer lange nichts von sich hören lässt, ist weg
-  watch() { if (this.gone) return; if (this.isHost) { for (const [p] of [...this.conns]) if (this.link_.silent(p) > (this.live ? 25000 : 100000)) this.drop(p); } else if (this.knock) this.knock(); else if (this.players.length && this.link_.silent('gast0') > 100000) { this.leave(); this.on.closed('Der Gastgeber ist nicht mehr erreichbar.'); } }
+  watch() { if (this.gone) return; if (this.isHost) { for (const [p] of [...this.conns]) { const i = this.seat(this.conns.get(p).id); if (this.link_.silent(p) > (this.live && !this.live.p[i]?.weg ? 25000 : 100000)) this.drop(p); } } else if (this.knock) this.knock(); else if (this.players.length && this.link_.silent('gast0') > 100000) { this.leave(); this.on.closed('Der Gastgeber ist nicht mehr erreichbar.'); } }
   away(id) { const l = this.link_; if (this.isHost) for (const [p, q] of this.conns) if (q.id === id) return l.silent(p) > 9000; return !this.isHost && id === 0 && l?.silent('gast0') > 9000; }
   get direct() { return this.link_ && (this.isHost ? [...this.conns.keys()].every(p => this.link_.direct(p)) : this.link_.direct('gast0')); }
 
@@ -81,16 +81,20 @@ export class Room {
     const q = this.conns.get(peer); if (!q) return; this.conns.delete(peer); setTimeout(() => { if (!this.conns.has(peer)) this.link_.forget(peer); }, 3000); const id = q.id; this.ready.delete(id); this.places.delete(id); this.players = this.players.filter(p => p.id !== id);
     this.lost(this.seat(id)); this.lobby();
   }
+  // Lange nichts gehört (nicht bei 1 gegen 1): Der Computer springt ein, der Platz bleibt aber frei, siehe rueckkehr.js
+  weg(p) { const q = this.live?.p[p]; if (!q || q.bot) return; this.live.p[p] = { ...q, bot: true, weg: true }; this.on.adopt(p, true); this.note(`${q.name} ist weg, der Computer springt ein`); this.lobby(); }
+  zurueck(p) { const q = this.live?.p[p]; if (!q?.weg) return; const { bot, weg, ...rest } = q; this.live.p[p] = rest; this.note(`${q.name} ist zurück`); this.lobby(); }
+  note(text) { this.all({ t: 'note', text }); this.on.note(text); }
   // Ein Kämpfer ist weg. 1 gegen 1: der andere gewinnt. 2 gegen 2: der Computer spielt für ihn weiter.
   lost(p) {
     const L = this.live; if (!L || p < 0) return; if (!L.team && !L.coop && !L.rumble) { this.forfeit(1 - p); return; }
-    const q = L.p[p]; if (q.bot) return; L.p[p] = { ...q, id: -1 - p, bot: true }; this.on.adopt(p, q.name); const text = `${q.name} ist weg, der Computer übernimmt`; this.all({ t: 'note', text }); this.toOne(q.id, { t: 'out' }); this.on.note(text);
+    const q = L.p[p]; if (q.bot && !q.weg) return; L.p[p] = { ...q, id: -1 - p, bot: true, weg: false }; if (!q.weg) this.on.adopt(p); this.toOne(q.id, { t: 'out' }); if (!q.weg) this.note(`${q.name} ist weg, der Computer übernimmt`);
   }
   fromGuest(q, m) {
     if (!m || typeof m !== 'object') return; const L = this.live, p = this.seat(q.id);
     if (m.t === 'gy') { if (this.ready.has(q.id) && !L) { this.places.set(q.id, [q.id, ...cleanPlace(m.d)]); } return; } if (m.t === 'gh') { if (this.ready.has(q.id)) this.gymHit(m.to, m, q.id); return; }
     if (m.t === 'ready') { this.setReady(!!m.v, q.id); return; } if (m.t === 'bag') { this.bagScore(m.n, q.id); return; }
-    if (m.t === 'in' && p >= 0 && m.m === L.no) { if (m.p !== p) return; this.on.input(p, m); if (L.rumble) { this.box.set(p, m); return; } for (const o of L.p) if (o.id > 0 && o.id !== q.id) this.toOne(o.id, m, true); }
+    if (m.t === 'in' && p >= 0 && m.m === L.no) { if (m.p !== p) return; if (L.p[p].weg) { this.on.fern(p, m); return; } this.on.input(p, m); if (L.rumble) { this.box.set(p, m); return; } for (const o of L.p) if (o.id > 0 && o.id !== q.id) this.toOne(o.id, m, true); }
     else if (m.t === 'me' && (!L || L.train || L.opts.mode === 'welt' && p < 0) && !this.bracket) { const i = this.players.findIndex(x => x.id === q.id); if (i >= 0) { this.players[i] = { id: q.id, ...cleanWho(m.who) }; this.lobby(); } }
     else if (m.t === 'gun' && p >= 0 && m.m === L.no) this.gun(p, m, q.id);
     else if (m.t === 'quit' && p >= 0) { if (L.train) this.ready.delete(q.id); this.lost(p); if (L.train) this.lobby(); }
@@ -131,7 +135,7 @@ export class Room {
   get wartet() { const L = this.live; if (!this.isHost || L?.opts.mode !== 'welt') return []; return this.players.filter(p => this.ready.has(p.id) && this.seat(p.id) < 0).slice(0, 4 - L.p.filter(q => !q.bot).length); }
   // stand(plätze) liefert den Stand der Welt, licht(neue) was die Neuen an Licht mitbringen. Wer vorhin schon da war, dessen Licht ist schon mitgezählt.
   einlass(stand, licht) {
-    const L = this.live, neu = this.wartet; if (!neu.length) return; const alt = [...L.p.keys()].filter(i => !L.p[i].bot), S = stand([...alt, ...neu.map(() => -1)]); S.licht += licht(neu.filter(p => !this.kennt.has(this.peerOf(p.id)))); S.stufe = Math.max(S.stufe, ...neu.map(p => p.welt?.stufe || 0));
+    const L = this.live, neu = this.wartet; if (!neu.length) return; L.p.forEach((q, i) => { if (q.weg) this.lost(i); }); const alt = [...L.p.keys()].filter(i => !L.p[i].bot), S = stand([...alt, ...neu.map(() => -1)]); S.licht += licht(neu.filter(p => !this.kennt.has(this.peerOf(p.id)))); S.stufe = Math.max(S.stufe, ...neu.map(p => p.welt?.stufe || 0));
     for (const p of neu) { this.ready.delete(p.id); this.kennt.add(this.peerOf(p.id)); } const info = { ...L, no: ++this.matchNo, p: [...alt.map(i => L.p[i]), ...neu], seed: 1 + crypto.getRandomValues(new Uint32Array(1))[0] % 1e9, welt: cleanWelt({ ...L.welt, stufe: S.stufe, licht: S.licht }), stand: S };
     this.live = info; this.all({ t: 'match', info, bracket: null }); this.on.match(info); this.lobby();
   }
@@ -154,7 +158,7 @@ export class Room {
   // ---- alle ----
   send(p) { const L = this.live; if (!L) return; const m = { t: 'in', m: L.no, ...p }; if (this.isHost) { for (const o of L.p) if (o.id > 0) this.toOne(o.id, m, true); } else this.up(m, true); }
   // Rumble: viele Kämpfer, darum bündelt der Gastgeber alle Tasten in einem Paket je Mitspieler. Sonst gingen über tausend Nachrichten je Sekunde raus.
-  sendAll(list) { const L = this.live; if (!L) return; if (!this.isHost) { for (const p of list) this.send(p); return; } for (const p of list) this.box.set(p.p, p); for (const [i, o] of L.p.entries()) if (o.id > 0) { const b = [...this.box.values()].filter(p => p.p !== i).map(({ p, f, i, c, l, a }) => ({ p, f, i, c, l, a })); if (b.length) this.toOne(o.id, { t: 'ins', m: L.no, b }, true); } this.box.clear(); }
+  sendAll(list) { const L = this.live; if (!L) return; if (!this.isHost) { for (const p of list) this.send(p); return; } for (const p of list) this.box.set(p.p, p); for (const [i, o] of L.p.entries()) if (o.id > 0) { const b = [...this.box.values()].filter(p => p.p !== i || o.weg).map(({ p, f, i, c, l, a }) => ({ p, f, i, c, l, a })); if (b.length) this.toOne(o.id, { t: 'ins', m: L.no, b }, true); } this.box.clear(); }
   // Nachweis für die Pistole (pistole.js): an alle weitergeben, prüfen muss ihn jeder selbst
   gun(p, o, from = this.me) { const L = this.live, q = cleanProof(o); if (!L || !q) return; const m = { t: 'gun', m: L.no, p, ...q }; if (!this.isHost) { this.up(m); return; } for (const [peer, c] of this.conns) if (c.id !== from) this.link_.send(peer, m); if (from !== this.me) this.on.gun(L.no, p, q); }
   quit() { if (this.isHost) { const p = this.seat(0); if (p >= 0) this.forfeit(this.live.coop || this.live.rumble ? 1 : 1 - teamOf(p)); } else this.up({ t: 'quit' }); }
@@ -167,8 +171,9 @@ export class Room {
     if (m.t === 'gy') { if (Array.isArray(m.l)) this.on.gym(m.l.slice(0, MAX_PLAYERS + 3).map(a => [Number(a?.[0]) || 0, ...cleanPlace(a?.slice?.(1))])); return; } if (m.t === 'gh') { this.on.hit(cleanHit(m)); return; }
     if (m.t === 'lobby' && Array.isArray(m.players)) { this.ready = new Set((Array.isArray(m.ready) ? m.ready : []).filter(Number.isInteger).slice(0, 8)); this.players = m.players.slice(0, MAX_PLAYERS).map(who); this.ort = Array.isArray(m.ort) && m.ort.every(Number.isFinite) ? { x: num(m.ort[0], -5000, 5000), z: num(m.ort[1], -5000, 5000) } : null; this.run = (Array.isArray(m.run) ? m.run : []).filter(Number.isInteger).slice(0, 4); this.opts = cleanOpts(m.opts); this.sides = cleanSides(m.sides); this.joined?.(); this.on.update(); }
     else if (m.t === 'match' && Array.isArray(m.info?.p) && (m.info.rumble ? m.info.p.length > 0 && m.info.p.length <= MAX_PLAYERS : m.info.coop ? m.info.p.length > 0 && m.info.p.length < 5 : m.info.p.length === (m.info.team ? 4 : 2))) { const i = m.info; this.live = { no: Number(i.no), team: !!i.team, coop: !!i.coop, rumble: !!i.rumble, p: i.p.map(who), seed: Math.floor(Number(i.seed)) || 1, opts: cleanOpts(i.opts), ...(i.train ? { train: cleanTrain(i.train) } : {}), ...(i.opts?.mode === 'welt' ? { welt: cleanWelt(i.welt), ...(i.stand ? { stand: cleanStand(i.stand, i.p.length) } : {}) } : {}) }; this.on.match(this.live); }
-    else if (m.t === 'in' && L && m.m === L.no) { if (Number.isInteger(m.p) && m.p >= 0 && m.p < seatsOf(L) && m.p !== this.seat(this.me)) this.on.input(m.p, m); }
-    else if (m.t === 'ins' && L && m.m === L.no && Array.isArray(m.b)) { for (const q of m.b.slice(0, MAX_PLAYERS)) if (Number.isInteger(q?.p) && q.p >= 0 && q.p < seatsOf(L) && q.p !== this.seat(this.me)) this.on.input(q.p, q); }
+    else if (m.t === 'in' && L && m.m === L.no) { if (Number.isInteger(m.p) && m.p >= 0 && m.p < seatsOf(L)) this.on.input(m.p, m); }
+    else if (m.t === 'ins' && L && m.m === L.no && Array.isArray(m.b)) { for (const q of m.b.slice(0, MAX_PLAYERS)) if (Number.isInteger(q?.p) && q.p >= 0 && q.p < seatsOf(L)) this.on.input(q.p, q); }
+    else if ((m.t === 'rueck' || m.t === 'nach') && L && m.m === L.no) this.on.heim(m);
     else if (m.t === 'gun') { const q = cleanProof(m); if (q && Number.isInteger(m.p)) this.on.gun(Number(m.m), m.p, q); }
     else if (m.t === 'out') this.on.out();
     else if (m.t === 'feed' && L && m.no === L.no) { if (Array.isArray(m.l) && m.l.length === seatsOf(L)) this.on.feed(m.f, m.l); }

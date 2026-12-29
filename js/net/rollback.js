@@ -9,7 +9,7 @@ const clone = s => structuredClone(s);
 export class Session {
   // local: eigener Kämpfer, -1 = nur zuschauen. own: alle, für die dieses Gerät die Tasten liefert (beim Gastgeber auch Computergegner)
   constructor(state, local, extra = []) {
-    const n = this.n = state.f.length, all = this.all = [...Array(n).keys()]; this.s = state; this.local = local; this.own = new Set(local < 0 ? extra : [local, ...extra]); this.cur = 0; this.inputs = all.map(() => []); this.used = all.map(() => []); this.saved = new Map(); this.seen = new Set(); this.guns = new Set(); /* wer die Pistole ziehen darf, siehe pistole.js */ this.dirty = Infinity; this.far = all.map(() => ({ cur: 0, lead: 0, got: all.map(() => 0) })); this.skip = 0;
+    const n = this.n = state.f.length, all = this.all = [...Array(n).keys()]; this.s = state; this.local = local; this.own = new Set(local < 0 ? extra : [local, ...extra]); this.cur = 0; this.inputs = all.map(() => []); this.used = all.map(() => []); this.saved = new Map(); this.seen = new Set(); this.guns = new Set(); /* wer die Pistole ziehen darf, siehe pistole.js */ this.dirty = Infinity; this.far = all.map(() => ({ cur: 0, lead: 0, got: all.map(() => 0) })); this.skip = 0; this.behalten = MAX_AHEAD + 6; /* so viele alte Zustände bleiben */ this.bis = new Map(); /* Platz, den dieses Gerät nur noch bis zu diesem Schritt spielt, siehe rueckkehr.js */
     for (let i = 0; i < DELAY; i++) for (const I of this.inputs) I[i] = 0;
   }
   confirmed(p) { return this.inputs[p].length; }
@@ -32,20 +32,23 @@ export class Session {
   }
   // Ein Spieler ist weg: dieses Gerät übernimmt ihn. Was bisher geraten war, gilt ab jetzt für alle.
   adopt(p) { if (this.own.has(p)) return; const I = this.inputs[p]; for (let f = I.length; f < this.cur + DELAY; f++) I[f] = this.used[p][f] ?? 0; this.own.add(p); }
+  // Der Computer hat meinen Platz ab Schritt h gespielt: eigene Tasten ab da vergessen. false = der Zustand von damals ist nicht mehr da
+  abgeben(h) { const p = this.local, I = this.inputs[p]; this.own.delete(p); this.halt = false; if (h < I.length) I.length = h; if (h < this.cur) { if (!this.saved.has(h)) return false; this.dirty = Math.min(this.dirty, h); } return true; }
 
-  run(out) { // genau einen Schritt rechnen
-    const f = this.cur; this.saved.set(f, clone(this.s)); this.saved.delete(f - MAX_AHEAD - 6);
+  run(out, sicher = false) { // genau einen Schritt rechnen. sicher = alle Tasten sind da, der Zustand wird nie mehr gebraucht
+    const f = this.cur; if (!sicher) this.saved.set(f, clone(this.s)); this.saved.delete(f - this.behalten);
     const pick = p => { const I = this.inputs[p]; return f < I.length ? I[f] : this.own.has(p) ? 0 : (I[I.length - 1] ?? 0) & ~HIT_BITS | (I[I.length - 1] ?? 0) & 0x340; }, v = this.all.map(pick); // geraten: Richtung, Block, Ausweichen und Sprung bleiben, Schläge nicht
     v.forEach((x, p) => { this.used[p][f] = x; }); step(this.s, ...v); this.cur++;
     for (const e of this.s.events) { const k = f + e.type + (e.who ?? '') + (e.move ?? '') + (this.n > 2 ? e.to ?? '' : ''); if (!this.seen.has(k)) { this.seen.add(k); out.push(e); } }
   }
   // Einen Takt weiter. read(p) liefert die Eingabe für jeden eigenen Kämpfer. Gibt die neuen Ereignisse zurück oder null, wenn gewartet wird.
   tick(read) {
-    const out = [];
+    const out = []; if (this.halt) return null; // wartet auf den Gastgeber, siehe Heimkehr
     if (this.dirty < this.cur) { const to = this.cur, back = this.saved.get(this.dirty); if (back) { this.s = clone(back); this.cur = this.dirty; while (this.cur < to) this.run(out); } this.dirty = Infinity; }
-    if (!this.own.size) { if (this.cur >= this.safe) return out.length ? out : null; this.run(out); return out; }
+    if (!this.own.size) { if (this.cur >= this.safe) return out.length ? out : null; this.run(out, this.dirty === Infinity); return out; }
     const behind = this.cur - Math.min(Infinity, ...this.all.filter(p => !this.own.has(p)).map(p => this.confirmed(p))); if (behind >= MAX_AHEAD) return out.length ? out : null;
     if (++this.skip > 12 && (this.lead - (this.slow?.lead || 0)) / 2 > 1.5) { this.skip = 0; return out; } // wer vorausläuft, wartet ab und zu einen Takt
+    for (const [p, ab] of this.bis) if (this.inputs[p].length >= ab) { this.bis.delete(p); this.own.delete(p); }
     for (const p of this.own) if (this.inputs[p].length <= this.cur + DELAY) this.inputs[p][this.cur + DELAY] = read(p) & INPUT_MASK; this.run(out); return out;
   }
   // Prüfsumme eines Zustands, in dem beide Eingaben sicher sind

@@ -77,20 +77,26 @@ const ORT = {
 // So sieht jeder Schauplatz in der zweiten Hälfte aus: Farbe der Risse, der Sonne und des Himmels
 ORT.kaeferwald = KAEFERWALD; // offene Welt, hinter dem Käfertor
 const WENDE = { kaeferwald: { riss: '#b05aff', sonne: '#d8a0ff', himmel: '#b080ff' }, grube: { riss: '#ff9a2a', sonne: '#ffb27a', himmel: '#ff8a6a' }, schmiede: { riss: '#ff9d1e', sonne: '#ff9a5a', himmel: '#ff7050' }, depot: { riss: '#a050ff', sonne: '#c8a0ff', himmel: '#c070ff' } };
-export function buildBossArena(world, id, lights) {
-  const T = ORT[id]; seed = 7 + id.length * 31; const root = new THREE.Group(); world.add(root); const { sun, rim } = lights, P = [], L = [], gt = glowTex(), S = [], extra = [];
+export function* bauBossArena(world, id, lights) {
+  const T = ORT[id]; seed = 7 + id.length * 31; const root = new THREE.Group(); root.visible = false; world.add(root); const { sun, rim } = lights, P = [], L = [], gt = glowTex(), S = [], extra = [];
   const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 32, 16, 0, Math.PI * 2, 0, Math.PI * .6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvasTexture(1024, 512, (c, W, H) => {
     const g = c.createLinearGradient(0, 0, 0, H); for (const q of T.sky) g.addColorStop(...q); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = '#e8e6ff'; for (let i = 0; i < T.sterne; i++) c.fillRect(rnd() * W, rnd() * H * .55, 1.8, 1.8);
     if (T.mond) { const m = c.createRadialGradient(700, 200, 14, 700, 200, 110); m.addColorStop(0, '#f6f0ff'); m.addColorStop(.36, '#dccfff'); m.addColorStop(.42, 'rgba(180,150,255,.35)'); m.addColorStop(1, 'rgba(150,110,255,0)'); c.fillStyle = m; c.fillRect(580, 80, 240, 240); } for (let i = 0; i < 26; i++) { c.fillStyle = 'rgba(20,10,24,.2)'; c.beginPath(); c.ellipse(rnd() * W, H * rr(.45, .75), rr(60, 170), rr(5, 14), 0, 0, 7); c.fill(); }
   }) })); sky.renderOrder = -2; root.add(sky);
+  yield;
   // Böden: die Kampffläche und das Gelände ringsum
   const black = canvasTexture(2, 2, c => c.fillRect(0, 0, 2, 2)), rau = (x, z) => canvasTexture(256, 256, (c, W) => { c.fillStyle = 'rgb(150,200,0)'; c.fillRect(0, 0, W, W); for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(${rnd() * 255 | 0},${140 + rnd() * 100 | 0},0,.22)`; c.fillRect(rnd() * W, rnd() * W, 1.6, 1.6); } }, { repeat: [x, z] });
   const boden = (map, x, z, y, lit, k) => { const r = rau(x / 3.5, z / 3.5), m = new THREE.Mesh(new THREE.PlaneGeometry(x * 2, z * 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughnessMap: r, bumpMap: r, bumpScale: 1.5, roughness: 1, emissiveMap: lit || black, emissive: lit ? '#ffffff' : '#000000', envMapIntensity: k })); m.position.y = y; m.renderOrder = FLOOR; m.receiveShadow = true; root.add(m); return m; };
+  yield;
   const feld = canvasTexture(2048, 1536, (c, W, H) => T.boden(c, W, H, v => (v / PLATZ.x + 1) * W / 2, v => (v / PLATZ.z + 1) * H / 2)); feld.anisotropy = 8; const glut = T.lit && canvasTexture(1024, 768, (c, W, H) => T.lit(c, W, H)), platte = boden(feld, PLATZ.x, PLATZ.z, 0, glut, .8);
   boden(canvasTexture(512, 512, (c, W, H) => { c.fillStyle = T.aussen[0]; c.fillRect(0, 0, W, H); speckle(c, W, H, 9000, T.aussen[1]); flecken(c, W, H, 14, 'rgba(10,6,14,.12)', 20, 90); }, { repeat: [18, 16] }), 74, 66, -.07, null, .6);
+  yield;
   T.bau({ root, add: (...a) => P.push(a), lit: (...a) => L.push(a), glow(x, y, z, k, col) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, color: col, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .8, fog: false })); m.position.set(x, y, z); m.scale.setScalar(k); root.add(m); S.push(m); } });
+  yield;
   root.add(new THREE.Mesh((T.form ? fuse : merge)(P), toon())); const licht = new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); root.add(licht);
+  yield;
   const N = 90, mp = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) mp[i] = rnd() * 24; const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); const mote = new THREE.Points(mg, new THREE.PointsMaterial({ map: gt, size: T.mote[1], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: T.mote[0], fog: false })); mote.frustumCulled = false; root.add(mote); extra.push(mote);
+  yield;
   // Zweite Hälfte des Kampfs: Der Boden reißt glühend auf, Himmel und Licht wechseln die Farbe. env.wende setzt view.js, hier wird weich übergeblendet. Keine neuen Lichter, nur andere Farben
   const W_ = WENDE[id], spalt = new THREE.Mesh(new THREE.PlaneGeometry(PLATZ.x * 2, PLATZ.z * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTexture(1024, 768, (c, W, H) => { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); for (const [w, a] of [[26, .1], [11, .3], [3.5, 1]]) { seed = 991; c.strokeStyle = `rgba(255,255,255,${a})`; c.lineJoin = 'round'; for (let i = 0; i < 13; i++) { const v = i / 13 * 6.283 + rnd() * .3; let x = W / 2 + Math.cos(v) * 60, y = H / 2 + Math.sin(v) * 45; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 11; k++) c.lineTo(x += Math.cos(v) * 44 + rr(-26, 26), y += Math.sin(v) * 34 + rr(-24, 24)); c.stroke(); } } }), color: W_.riss, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   spalt.position.y = .012; spalt.renderOrder = FLOOR + 1; root.add(spalt); const F = k => new THREE.Color(k), ziel = { sun: F(W_.sonne), rim: F(W_.riss), sky: F(W_.himmel), mote: F(W_.riss) }, basis = { sun: sun.color.clone(), rim: rim.color.clone(), sky: F('#ffffff'), mote: F(T.mote[0]) }; let wk = 0, bilder = 0;

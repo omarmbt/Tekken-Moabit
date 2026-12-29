@@ -226,6 +226,7 @@ test('Gegner greift auch Fliegende an und schlägt nicht unter ihnen in die Luft
   console.log('Treffer gegen Fliegende', JSON.stringify(rate)); assert.ok(rate.weak < rate.medium && rate.medium < rate.boss);
 });
 
+import { Vertretung, Heimkehr, HOLEN, packen, auspacken } from '../js/net/rueckkehr.js';
 import { Session } from '../js/net/rollback.js';
 import { createBracket, nextMatch, report } from '../js/net/bracket.js';
 test('Online: zwei Geräte mit Verzögerung und Paketverlust rechnen exakt denselben Kampf', () => {
@@ -374,6 +375,29 @@ test('Online zu viert: drei Geräte, ein Computergegner, Verlust, und einer vers
   }
   const n = Math.min(S[0].safe, S[1].safe); assert.ok(n > 3000, 'nur ' + n); for (const p of [0, 1, 2, 3]) assert.deepEqual(S[0].inputs[p].slice(0, n), S[1].inputs[p].slice(0, n), 'Tasten ' + p);
   const ref = mk(); for (let f = 0; f < Z.cur; f++) step(ref, ...S[0].inputs.map(I => I[f])); assert.equal(Z.sum(), Z.sum(ref)); for (const q of [S[0], S[1]]) { q.tick(() => 0); const f = Math.min(q.safe, q.cur) - 1; if (q.saved.has(f) && q.dirty === Infinity) { const x = mk(); for (let k = 0; k < f; k++) step(x, ...S[0].inputs.map(I => I[k])); assert.equal(q.sum(q.saved.get(f)), q.sum(x)); } }
+});
+
+// Der Gast ist 13 Sekunden weg: einmal schläft sein Gerät, einmal läuft es ohne Netz weiter. Er holt alles nach und spielt wieder selbst
+test('Online: Computer springt ein, wer zurückkommt, bekommt seinen Platz wieder', () => {
+  for (const [art, stumm] of [['schläft', () => true], ['schläft mit Empfang', () => false], ['ohne Netz', () => true], ['nur Hinweg kaputt', to => to === 0]]) {
+    let r = 77; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, mk = () => four({ items: true, seed: 8, rules: { arms: 1, need: 3 } }), S = [new Session(mk(), 0, [3]), new Session(mk(), 1), new Session(mk(), 2)], ai = [0, 1, 2, 3].map(i => npcController('strong', 20 + i)), net = [], H = new Heimkehr(S[2]), log = [];
+    const put = (t, to, von, f) => { const weg = t > 1000 && t < 2300 && (von === 2 || to === 2) && stumm(to); if (!weg && rnd() > .1) net.push([t + 3 + Math.floor(rnd() * 5), f]); };
+    const V = new Vertretung(S[0], (p, m) => { const c = structuredClone(m); put(T, 2, 0, () => { if (c.t === 'nach') H.nach(c); else { log.push('rueck'); assert.ok(H.rueck(c), 'alter Stand fehlt'); } }); }); let T = 0, fort = false, still = 0;
+    const an = (g, p, m) => { if (g === 2 && p === 2) H.eigen(m); else S[g].onPacket(p, m); };
+    for (T = 0; T < 5200; T++) {
+      const t = T; if (++still > HOLEN.stille && !fort) { fort = true; log.push('weg'); V.weg(2); }
+      S.forEach((q, i) => {
+        if (i === 2 && art.startsWith('schläft') && t > 1000 && t < 2300 || rnd() < .02) return; q.tick(p => ai[p].read(q.s, p)); if (i === 2) { if (H.offen) for (let k = 0; k < 25 && q.cur < q.safe; k++) q.tick(() => 0); if (H.takt()) log.push('da'); }
+        const P = [...q.own].map(p => q.packet(p)); if (i === 2 && H.aktiv) P.push(H.paket);
+        for (const o of P) { const m = structuredClone(o), p = m.p; if (i === 0) { for (const g of [1, 2]) if (g !== p || fort) put(t, g, 0, () => an(g, p, m)); } else put(t, 0, i, () => { if (i === 2) { still = 0; if (fort) { if (V.hoer(2, m, T)) { fort = false; log.push('zurück'); } return; } V.hoer(2, m, T); } S[0].onPacket(p, m); const h = 3 - i; if (h !== 2 || !fort || true) put(T, h, 0, () => an(h, p, m)); }); }
+      });
+      for (let k = net.length - 1; k >= 0; k--) if (net[k][0] <= t) net.splice(k, 1)[0][1]();
+    }
+    assert.deepEqual(log.filter((x, i) => x !== log[i - 1]), ['weg', 'rueck', 'zurück', 'da'], art + ': ' + log); const n = Math.min(...S.map(q => q.safe)); assert.ok(n > 4000, art + ': nur ' + n); assert.ok(S[2].own.has(2) && !S[0].own.has(2));
+    for (const p of [0, 1, 2, 3]) for (const g of [1, 2]) assert.deepEqual(S[0].inputs[p].slice(0, n), S[g].inputs[p].slice(0, n), `${art}: Tasten ${p} bei ${g}`);
+    const ref = mk(); let f = 0; for (const q of S) { q.tick(() => 0); } const at = Math.min(...S.map(q => Math.min(q.safe, q.cur))) - 1; for (; f < at; f++) step(ref, ...S[0].inputs.map(I => I[f])); for (const [g, q] of S.entries()) if (q.saved.has(at) && q.dirty === Infinity) assert.equal(q.sum(q.saved.get(at)), q.sum(ref), `${art}: Gerät ${g}`);
+  }
+  assert.deepEqual(auspacken(packen([1, 1, 5, 0, 0, 0])), [1, 1, 5, 0, 0, 0]); assert.equal(auspacken([1, 1e9]).length, 600); assert.deepEqual(auspacken('x'), []);
 });
 
 // ---- Niemand wird festgehalten ----

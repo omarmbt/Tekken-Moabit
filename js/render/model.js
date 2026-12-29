@@ -112,7 +112,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
 }
 
 // Gröbere Dreiecke über denselben Punkten: nahe Punkte mit gleicher Richtung fallen zusammen. Spart auf Entfernung und beim Schatten sehr viel Arbeit.
-function cluster(pos, nor, head, mat, tri, cell, fine, flat, uv) {
+export function cluster(pos, nor, head, mat, tri, cell, fine, flat, uv) {
   if (!cell) return new Uint32Array(tri);
   const N = pos.length / 3, rep = new Uint32Array(N), M = new Map(), out = new Uint32Array(tri.length); let t = 0;
   for (let i = 0; i < N; i++) { const b = i * 3, w = head[i * 4 + 3], c = w < 5.5 || mat[b + 2] > .1 ? fine : cell, k = ((Math.floor(pos[b] / c) + 512) * 1048576 + (Math.floor((pos[b + 1] + .5) / c) + 64) * 1024 + Math.floor(pos[b + 2] / c) + 512) * 256 + (flat ? 0 : (nor[b] > 0 ? 1 : 0) + (nor[b + 1] > 0 ? 2 : 0) + (nor[b + 2] > 0 ? 4 : 0) + Math.floor(w) * 8) + (uv && !flat ? (Math.floor(uv[i * 2] / 5000) + Math.floor(uv[i * 2 + 1] / 5000) * 14) * 2 ** 44 : 0), r = M.get(k); if (r === undefined) { M.set(k, i); rep[i] = i; } else rep[i] = r; }

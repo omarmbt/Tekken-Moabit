@@ -10,7 +10,7 @@ import { Strike, reactionOf } from './impact.js';
 import { Spiegel } from './spiegel.js';
 import { Koerper, messen } from './koerper.js';
 import { FINALES, MOVES, SHOTS } from '../data/moves.js';
-import { loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial, stilen } from './model.js';
+import { cluster, loadModel, loadWeapon, assemble, fighterMaterial, inkMaterial, stilen } from './model.js';
 
 const RAD = Math.PI / 180, UP = .28, FORE = .25, HAND = .088;
 const NODES = ['pel', 'sp', 'ch', 'hd', 'tail', 'sl', 'el', 'handL', 'sr', 'er', 'handR', 'hl', 'kl', 'al', 'hr', 'kr', 'ar', 'wp'];
@@ -59,8 +59,10 @@ export class FighterView {
   // Aufgehobene Waffe in die Hand geben oder wegnehmen. Die Formen werden vorab gebaut, damit es im Kampf nicht ruckelt.
   async prepare(kinds) { await this.ready; const m = this.meshes[0]; if (this.kit || this.beute || !m || this.gone) return; const K = this.kit = {}, ix = Object.keys(this.nodes).length && m.skeleton.bones.indexOf(this.nodes.wp), bind = m.skeleton.boneInverses[ix].clone().invert(); for (const k of kinds) { const g = await loadWeapon(k, this.look, bind, ix); if (this.gone) return; K[k] = [this.mat, this.inkMat].map(mat => { const q = new THREE.SkinnedMesh(g, mat); q.bind(m.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.visible = false; q.castShadow = mat === this.mat; this.root.add(q); return q; }); } }
   arm(kind) { if (this.held === kind) return; this.held = kind; this.weapon = kind; this.ik = 0; for (const k in this.kit || {}) for (const q of this.kit[k]) q.visible = k === kind; }
+  // Gedränge (Kiez-Rumble): eine dritte, noch sparsamere Form, vorab gebaut. Boxer Rito behält seine zweite.
+  leicht() { const g = this.lod?.[1]; if (!g || this.lod[2] || this.hairMesh) return; const q = new THREE.BufferGeometry(), A = g.attributes, [p, n, h, m] = ['position', 'normal', 'aHead', 'aMat'].map(k => A[k].array); for (const k in A) q.setAttribute(k, A[k]); q.setIndex(new THREE.BufferAttribute(cluster(p, n, h, m, g.index.array, .036, .012), 1)); this.lod[2] = q; }
   // Weit weg genügt die sparsame Form. Kleine Totzone gegen Flackern.
-  detail(px) { if (!this.lod) return; const far = this.isFar ? px < 560 : px < 480; this.isFar = far; for (const k of [0, 1, 2]) this.meshes[k].geometry = this.lod[far || k > 0 ? 1 : 0]; } // die Umrisslinie kommt mit der sparsamen Form aus
+  detail(px, voll = false) { if (!this.lod) return; const far = this.isFar ? px < 560 : px < 480; this.isFar = far; for (const k of [0, 1, 2]) this.meshes[k].geometry = far && voll && this.lod[2] || this.lod[far || k > 0 ? 1 : 0]; } // die Umrisslinie kommt mit der sparsamen Form aus
   dispose() { this.gone = true; if (this.eigen) for (const m of this.eigen.children) m.material.dispose(); if (this.hairMesh) { this.hairMesh.geometry.dispose(); this.hairMat.dispose(); } for (const o of [this.root, this.trailMesh, this.string, this.nock]) if (o) this.scene.remove(o); if (this.meshes[0]) { for (const g of [...this.lod, this.shade.geometry, ...Object.values(this.kit || {}).map(q => q[0].geometry)]) g.dispose(); this.meshes[0].skeleton.dispose(); } this.trailMesh.geometry.dispose(); this.mat.dispose(); this.inkMat.dispose(); this.auraMat.dispose(); }
   show(on) { this.root.visible = on; if (this.string) this.string.visible = on; if (!on) { this.trailMesh.visible = false; if (this.nock) this.nock.visible = false; } }
   // Farbe der Aura: Element, freigeschaltete Aura aus dem Editor oder Rot im Wutmodus
