@@ -3,7 +3,8 @@ Immer nur ein Thema auf einmal, fertig bis es dem Besitzer gefällt, immer auf d
 Leitgedanke: Epische Kämpfe, coole Animationen und krasse Angriffe wie bei Superhelden sind wichtiger als der Sieg. Der Sieg bleibt trotzdem wichtig, um voranzukommen. Vorbilder (Call of Duty Mobile, Solo Leveling, Shangri-La Frontier) nur als Anregung: eigene Namen, eigene Figuren, eigenes Aussehen, nie eine Kopie.
 
 ## 1. Kontrollgang
-Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbesserungsvorschläge für das gesamte Spiel.
+Fertig (5.65 und dieser Stand): ganzes Spiel geprüft, erster Start kleiner, Platz zurück nach Funkloch, Kiez-Rumble leichter, Welt hinter Toren vorbereitet.
+Ursprünglicher Wunsch: Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbesserungsvorschläge für das gesamte Spiel.
 
 ## 2. Steuerung und klare Kämpfe
 - Fertig: Scooter aus im Kampf (5.59). Weniger auf dem Bildschirm, Kamera hält den Gegner im Bild, Kamera drehen, allein laufen mit Schloss, Auge zum Umschauen (5.64).
@@ -82,6 +83,7 @@ Entschieden: Anime-Rock. Am meisten nervt die Wiederholung, also keine hörbare 
 
 ## 8. Menüs und Sprache
 Übersichtlicher, weniger Reize, professioneller Aufbau, bessere Grafik, auch in den Einstellungen. Alle Erklärungen kurz, eindeutig, in leichter Sprache.
+Aus dem Kontrollgang: Zu lange Erklärungen stehen noch bei „Mitmachen“ (Rangliste), „Mit Freunden“ und auf dem Bildschirm der Welt. Doppelt vorhanden sind Riesen (Boss-Kampf) und Kiez-Rumble: Beide stehen in „Neuer Kampf“ und bei den Minispielen, ein Platz genügt.
 
 ## 9. Figuren einzeln durchgehen
 Liste aller Figuren, jede zusammen verbessern, auch neue Namen. Haare viel strukturierter und echter, moderne Frisuren, Bärte. Stimmen: In Szenen wird wirklich gesprochen, nicht nur Sprechblasen. Entschieden: keine Aufnahmen von den Freunden, sondern KI-Stimmen, die wie Synchronsprecher klingen (eigene Stimmen, keine echten Sprecher nachmachen). Vorher Vorschläge für Stimmen und Sätze je Figur machen.
