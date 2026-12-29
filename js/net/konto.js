@@ -11,6 +11,7 @@ import { cleanWelt } from '../data/welt.js';
 import { cleanLook } from '../data/looks.js';
 import { elOf } from '../data/elements.js';
 import { cleanWho } from './room.js';
+import { DA } from './da.js';
 
 const KIND = 30078, START = 1000, MAX = 4000, FRIENDS = 60, RING = 600; // KIND: Einträge, von denen immer nur der neueste zählt. RING: so lange gilt eine Einladung (Sekunden)
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', enc = new TextEncoder(), dec = new TextDecoder();
@@ -74,7 +75,7 @@ export class Konto {
   // ---- Leitung ----
   connect() {
     if (!this.me || this.pool) return; const t = this.app; this.pool = new Pool(this.urls, e => this.push(e), () => { this.changed(); this.heal(); }); this.healed = false; this.found = new Set(); this.alt = []; this.buch = new Set(); this.weltLoad();
-    this.pool.sub('ich', { kinds: [KIND], authors: [this.pub], limit: 200 }); this.pool.sub('post', { kinds: [KIND], '#p': [this.pub], '#t': [t + '-freund', t + '-ruf', t + '-geist'], limit: 300 }); this.watchFriends();
+    this.pool.sub('ich', { kinds: [KIND], authors: [this.pub], limit: 200 }); this.pool.sub('post', { kinds: [KIND], '#p': [this.pub], '#t': [t + '-freund', t + '-ruf', t + '-geist'], limit: 300 }); this.pool.sub('da', { kinds: [DA], '#p': [this.pub], '#t': [t + '-da'], limit: 0 }); this.watchFriends();
   }
   watchFriends() { const L = this.friends().map(f => f.pub).sort(); if (!this.pool) return; if (L.length) this.pool.sub('karten', { kinds: [KIND], authors: L, '#t': [this.app + '-rang'], limit: L.length }); else this.pool.unsub('karten'); if (L.length) this.pool.sub('welten', { kinds: [KIND], authors: L, '#t': [this.app + '-welt'], limit: L.length }); else this.pool.unsub('welten'); }
   close() { this.pool?.close(); this.pool = null; this.cards.clear(); this.worlds.clear(); this.ghosts.clear(); this.theirs.clear(); this.known.clear(); this.queue = []; }
@@ -82,8 +83,9 @@ export class Konto {
 
   // Eingang: erst grob prüfen, dann die Unterschrift. Während eines Kampfs wartet die Prüfung, damit nichts ruckelt.
   push(e) {
+    if (e?.kind === DA) { if (isKey(e.id) && !this.known.has(e.id) && isKey(e.pubkey)) { this.known.add(e.id); this.da?.hoer(e); } return; } // Lebenszeichen, siehe da.js
     if (!e || typeof e !== 'object' || !isKey(e.id) || this.known.has(e.id) || !isKey(e.pubkey) || e.kind !== KIND || !/^[0-9a-f]{128}$/.test(e.sig) || !Number.isInteger(e.created_at) || e.created_at > now() + 600 || typeof e.content !== 'string' || e.content.length > 2000 || !Array.isArray(e.tags) || e.tags.length > 12) return;
-    this.known.add(e.id); if (this.known.size > 3000) this.known.delete(this.known.values().next().value); if (this.queue.length < 600) this.queue.push(e); this.work();
+    this.known.add(e.id); if (this.known.size > 3000) this.known.delete(this.known.values().next().value); if (Array.isArray(e.tags[0]) && e.tags[0][1] === this.app + ':ruf:' + this.pub && this.isFriend(e.pubkey)) { this.take(e).catch(() => {}); return; } /* Einladung vom Freund: Die Verschlüsselung ist schon der Nachweis, sie darf auch mitten im Kampf ankommen */ if (this.queue.length < 600) this.queue.push(e); this.work();
   }
   async work() {
     if (this.working) return; this.working = true;
@@ -101,7 +103,7 @@ export class Konto {
       if (mine) { this.found.add(to); if (isKey(to) && !(this.me.rel[to]?.at >= e.created_at)) { this.me.rel[to] = { s, at: e.created_at, name: cleanName(o.f) }; this.store(); this.watchFriends(); } }
       else if (to === this.pub && !(this.theirs.get(from)?.at >= e.created_at)) { this.theirs.set(from, { s, at: e.created_at, name: cleanName(o.n) || 'GAST' }); const r = this.me.rel[from]; if (s === 'no' && r?.s === 'yes' && e.created_at > r.at) this.relate(from, 'x', r.name); this.watchFriends(); } // der andere hat die Freundschaft beendet
     } else if (what === 'ruf' && to === this.pub && !mine) {
-      if (now() - e.created_at > RING || this.rung.get(from) >= e.created_at || !this.isFriend(from)) return; this.rung.set(from, e.created_at); const o = JSON.parse(await this.open(from, e.content)); if (/^[A-Z0-9]{6}$/.test(o.c)) this.on.ring?.({ pub: from, name: this.nameOf(from), code: o.c, until: e.created_at + RING });
+      if (now() - e.created_at > RING || this.rung.get(from) >= e.created_at || !this.isFriend(from)) return; this.rung.set(from, e.created_at); const o = JSON.parse(await this.open(from, e.content)); if (/^[A-Z0-9]{6}$/.test(o.c) && o.v === from.slice(0, 16)) this.on.ring?.({ pub: from, name: this.nameOf(from), code: o.c, until: e.created_at + RING });
     } else return;
     this.changed();
   }
@@ -156,7 +158,7 @@ export class Konto {
   async secret(pub) { let k = this.secrets.get(this.pub + pub); if (!k) this.secrets.set(this.pub + pub, k = await shared(this.key, pub)); return k; }
   async open(pub, text) { const d = raw(text); return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, await this.secret(pub), d.slice(12))); }
   async seal(pub, o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.secret(pub), enc.encode(JSON.stringify(o)))), d = new Uint8Array(12 + c.length); d.set(iv); d.set(c, 12); return b64(d); }
-  async invite(pub, room) { const text = await this.seal(pub, { c: room }); this.ringAt = Math.max(now(), (this.ringAt || 0) + 1); return this.send([['d', this.app + ':ruf:' + pub], ['p', pub], ['t', this.app + '-ruf'], ['expiration', String(this.ringAt + RING)]], text, this.ringAt); }
+  async invite(pub, room) { const text = await this.seal(pub, { c: room, v: this.pub.slice(0, 16) }); this.ringAt = Math.max(now(), (this.ringAt || 0) + 1); return this.send([['d', this.app + ':ruf:' + pub], ['p', pub], ['t', this.app + '-ruf'], ['expiration', String(this.ringAt + RING)]], text, this.ringAt); }
 
   // ---- Rangliste ----
   watchAll(on) { if (!this.pool) return; if (on) this.pool.sub('alle', { kinds: [KIND], '#t': [this.app + '-rang'], limit: 200 }); else this.pool.unsub('alle'); }

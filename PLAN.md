@@ -46,7 +46,7 @@ Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 - Menschen: Manche laufen nur herum. Wer etwas für einen hat, reagiert auf einen, auch wenn es nur ein Hinweis oder ein Item ist.
 - Wechsel von Tag und Nacht. Wetter: Bei Regen spiegeln die Straßen, Sturm macht das Fliegen schwerer. Auf schwachen Handys einfacher.
 
-Stand 5.74: fertig sind Tag und Nacht, Wetter, Gras, Bordsteine, Bäume, Autos, Passanten, Leute mit Bitten, geheime Orte, Fliegen nach dem ersten Tor, schnelleres Laufen, Windstreifen und die U-Bahn-Fahrt. Als Nächstes: Häuser zum Betreten, dann echtere Hauswände.
+Stand 5.75: fertig sind Tag und Nacht, Wetter, Gras, Bordsteine, Bäume, Autos, Passanten, Leute mit Bitten, geheime Orte, Fliegen nach dem ersten Tor, schnelleres Laufen, Windstreifen und die U-Bahn-Fahrt. Als Nächstes: Häuser zum Betreten, dann echtere Hauswände.
 
 ## 5. Geschichte und Level-System
 Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt, nur online oder auch allein (zusammen überlegen, der Besitzer liefert immer wieder neue Ideen).
@@ -103,6 +103,7 @@ Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 
 ## 6. Zusammen spielen
 Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
+Fertig (5.74): Freunde sehen, wer online ist. Einladen, Beitreten und Mitspielen ohne Link, auch aus dem laufenden Spiel. In die offene Welt jederzeit hinein und hinaus, bei Kämpfen wartet man im Gym. Geht der Gastgeber, spielt man in der Welt allein weiter.
 Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
 
 Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
