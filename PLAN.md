@@ -45,7 +45,7 @@ Entschieden:
 - Regeln guten Erzählens beachten: ein klares Ziel, ein Hindernis, ein Preis, Steigerung, Wendung, Fragen offen lassen.
 
 Der Freund im Koma (Entscheidung des Besitzers, treibt die ganze Geschichte an):
-- Einer der Freunde liegt im Koma. Die Ärzte sagen, er wird sicher sterben. Nur ein ganz bestimmtes Gegenmittel kann ihn retten, und dieses Mittel kennen die Ärzte nicht.
+- Einer der Freunde wird in einem Tor schwer verletzt und liegt im Koma. Die Ärzte sagen, er wird sicher sterben. Nur ein ganz bestimmtes Gegenmittel kann ihn retten, und dieses Mittel kennen die Ärzte nicht.
 - Es gibt Gerüchte: Irgendwo in den Dungeons soll ein Allheilmittel liegen. Darum gehen die Jungs hinein und suchen. Sie hoffen, ihren Freund damit zu retten, und haben Angst, dass er stirbt.
 - Keiner weiß etwas Genaues, die Leute erzählen sich Halbwahrheiten: Es bringt das ewige Leben. Es rettet dich nur, wenn du schon einmal gestorben bist. Es heilt eine tödliche Krankheit. Und so weiter.
 - Es ist nicht das Hauptthema von jedem, und nicht alle wissen davon. Aber die Bossgegner kennen es: Manche glauben daran und wollen es selbst haben, manche nennen es einen Mythos.
