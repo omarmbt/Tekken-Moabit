@@ -68,6 +68,7 @@ const P = Object.fromEntries(Object.entries({
 
   hitHigh: from(GUARD, { pel: [0, -36, 8], sp: [0, -10, 12], ch: [0, -14, 14], hd: [0, 24, 26], sl: [30, 0, 40], el: [0, 0, 52], sr: [-40, 0, 6], er: [0, 0, 60], hl: [8, 0, 30], kl: [0, 0, -20], hr: [-8, 0, -20], kr: [0, 0, -46], ox: -.1 }),
   hitLow: from(GUARD, { sp: [0, -6, -28], ch: [0, -6, -26], hd: [0, 0, -8], sl: [6, 0, 54], el: [0, 0, 96], sr: [-6, 0, 50], er: [0, 0, 92], hl: [8, 0, 44], kl: [0, 0, -56], hr: [-8, 0, -4], kr: [0, 0, -52], ox: -.12 }),
+  wisch: from(GUARD, { sp: [0, -20, 0], ch: [0, -34, 0], hd: [0, 22, 0], sl: [-14, 0, 46], el: [0, 0, 96], sr: [66, 0, 88], er: [0, 0, 24], hl: [8, 0, 38], kl: [0, 0, -44], hr: [-10, 0, -20], kr: [0, 0, -40] }), // Geschoss weggewischt
   bstun: from(GUARD, { sp: [0, 0, 4], ch: [0, 6, -2], hd: [0, 0, -6], sl: [-10, 0, 74], el: [0, 0, 106], sr: [8, 0, 76], er: [0, 0, 100], hl: [8, 0, 40], kl: [0, 0, -40], hr: [-8, 0, -18], kr: [0, 0, -50], ox: -.08 }),
   fly: from(LYING, { pel: [0, -14, 56], sp: [0, 0, -14], ch: [0, 0, -14], hd: [0, 0, -16], sl: [30, 0, 84], el: [0, 0, 14], sr: [-34, 0, 70], er: [0, 0, 18], hl: [8, 0, 52], kl: [0, 0, -40], hr: [-8, 0, 34], kr: [0, 0, -52] }),
   airL: from(AIR, { pel: [0, -30, -8], sp: [0, -12, -10], ch: [0, -26, -14], sl: [0, 0, 104], el: [0, 0, 4], sr: [-20, 0, 40], er: [0, 0, 112] }),
@@ -440,7 +441,7 @@ function poseBase(f, t, time, walk, loc) {
       if (f.stun) { track(HOPS, t, 0); const w = Math.sin(Math.PI * clamp(t / 20, 0, 1)); tmp[J.pel] += loc.l * 16 * w; tmp[J.hl] -= loc.l * 18 * w; tmp[J.hr] -= loc.l * 18 * w; tmp[J.sp] += loc.l * 10 * w; return tmp; }
       track(SALTO, t, 0); const u = clamp((t - 2) / 16, 0, 1); tmp[J.pel + 2] += 360 * u * u * (3 - 2 * u); return tmp;
     }
-    case 'bstun': tmp.set(P.bstun); return tmp;
+    case 'bstun': tmp.set(f.wisch ? t < 10 ? P.wisch : P.block : P.bstun); return tmp;
     case 'dash': tmp.set(loc.f < -.4 ? P.dashB : P.dashF); if (Math.abs(loc.l) > .5) { tmp[J.hl] -= loc.l * 22; tmp[J.hr] -= loc.l * 22; tmp[J.sp] += loc.l * 14; } return tmp;
     case 'fly': tmp.set(FLYING); tmp[J.pel + 2] -= loc.f * 24; tmp[J.sp + 2] -= loc.f * 8; tmp[J.hd + 2] += loc.f * 24; tmp[J.pel] += loc.l * 16; tmp[J.hl + 2] += s(time * 3) * 5 - loc.f * 20; tmp[J.hr + 2] -= s(time * 3) * 5 + loc.f * 16; tmp[J.sl] += s(time * 2.4) * 5; tmp[J.sr] -= s(time * 2.4) * 5; return tmp;
     case 'shoot': {

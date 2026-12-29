@@ -856,19 +856,19 @@ test('Kreativmodus: neue Einstellungen werden geprüft, Aura bleibt an, Boxsäck
 });
 
 // ---- Konter-Moment (konter.js) ----
-import { KONTER, konterOf, gapOf } from '../js/sim/konter.js';
+import { KONTER, konterOf } from '../js/sim/konter.js';
 const tippen = (s, n, every, other = {}) => { const all = []; let k = 0; for (let t = 0; t < n; t++) { const q = konterOf(s, 0), on = q && q.who === 0 && q.t + (q.p === 'wait' ? 0 : 99) > KONTER.deaf; step(s, ...s.f.map((_, i) => i ? (other[i]?.(t) || 0) : on ? k++ % every === 0 ? IN.PUNCH : 0 : t === 20 ? IN.DODGE : 0)); all.push(...s.events); } return all; };
 const angriff = t => t === 2 ? IN.KICK | IN.UP | DEEP : 0, konterHits = ev => ev.filter(e => e.type === 'hit' && e.konter);
 test('Konter-Moment: perfekt ausgewichen, dann entscheidet das Tempo beim Tippen über die Länge der Kombo', () => {
-  const n = [8, 13, 16, 22, 40].map(every => { const s = fresh(.9), ev = tippen(s, 420, every, { 1: angriff }), H = konterHits(ev); assert.equal(ev.filter(e => e.type === 'konter').length, 1); assert.equal(H[0].who, 0); assert.equal(s.konter.length, 0); assert.equal(s.f[0].hp, 1000); assert.ok(H.at(-1).dmg > H[0].dmg, 'Schlusshieb'); assert.ok(['down', 'getup', 'idle'].includes(s.f[1].state), s.f[1].state); return [H.length, 1000 - ev.filter(e => e.type === 'hit').reduce((a, e) => a + e.dmg, 0)]; });
-  assert.equal(n[0][0], KONTER.max + 1); for (let i = 1; i < n.length; i++) assert.ok(n[i][0] < n[i - 1][0], JSON.stringify(n)); assert.ok(n[0][1] >= 780, 'höchstens gut ein Fünftel des Lebens ' + n[0][1]); assert.ok(gapOf(1) > gapOf(9));
+  const n = [6, 8, 13, 20, 38].map(every => { const s = fresh(.9), ev = tippen(s, 420, every, { 1: angriff }), H = konterHits(ev); assert.equal(ev.filter(e => e.type === 'konter').length, 1); assert.equal(H[0].who, 0); assert.equal(s.konter.length, 0); assert.equal(s.f[0].hp, 1000); assert.ok(H.at(-1).dmg > H[0].dmg, 'Schlusshieb'); assert.ok(['down', 'getup', 'idle'].includes(s.f[1].state), s.f[1].state); return [H.length, 1000 - ev.filter(e => e.type === 'hit').reduce((a, e) => a + e.dmg, 0)]; });
+  assert.ok(n[0][0] > 18, 'keine Höchstzahl ' + n[0][0]); for (let i = 1; i < n.length; i++) assert.ok(n[i][0] < n[i - 1][0], JSON.stringify(n)); assert.ok(n[0][1] >= 780, 'höchstens gut ein Fünftel des Lebens ' + n[0][1]); assert.ok(n[0][1] < n[4][1]);
 });
 test('Konter-Moment: ohne Tippen passiert nichts Schlimmes, etwas anderes drücken beendet ihn, danach gibt es eine Pause', () => {
   let s = fresh(.9), ev = tippen(s, 160, 9999, { 1: angriff }); assert.ok(konterHits(ev).length <= 2); s = fresh(.9); ev = run(s, 160, [[20, IN.DODGE]], [[2, IN.KICK | IN.UP | DEEP]]); assert.equal(konterHits(ev).length, 0); assert.equal(s.konter.length, 0); assert.equal(s.f[1].hp, 1000); assert.equal(s.f[1].state, 'idle'); assert.ok(s.f[0].kont > 0);
   s = fresh(.9); s.f[0].energy = 100; ev = run(s, 60, [[20, IN.DODGE], [40, IN.SPECIAL]], [[2, IN.KICK | IN.UP | DEEP]]); assert.ok(ev.some(e => e.type === 'konter')); assert.equal(s.konter.length, 0); assert.ok(ev.some(e => e.type === 'special'), 'Spezial geht sofort los');
 });
 test('Konter-Moment: perfekter Block löst ihn auch aus, in jeder Waffe gleich stark', () => {
-  const D = new Set(); for (const w of Object.keys(ART_NAMES)) { const s = fresh(.8); s.f[1].weapon = w; let k = 0; const all = []; for (let t = 0; t < 400; t++) { const q = konterOf(s, 1); step(s, t === 2 ? IN.PUNCH : 0, q ? q.t + (q.p === 'wait' ? 0 : 99) > KONTER.deaf && k++ % 4 === 0 ? IN.PUNCH : 0 : t > 2 && t < 14 ? IN.BLOCK : 0); all.push(...s.events); } D.add(konterHits(all).reduce((n, e) => n + e.dmg, 0)); assert.equal(konterHits(all).length, KONTER.max + 1, w); } assert.equal(D.size, 1);
+  const D = new Set(); for (const w of Object.keys(ART_NAMES)) { const s = fresh(.8); s.f[1].weapon = w; let k = 0; const all = []; for (let t = 0; t < 400; t++) { const q = konterOf(s, 1); step(s, t === 2 ? IN.PUNCH : 0, q ? q.t + (q.p === 'wait' ? 0 : 99) > KONTER.deaf && k++ % 4 === 0 ? IN.PUNCH : 0 : t > 2 && t < 14 ? IN.BLOCK : 0); all.push(...s.events); } D.add(konterHits(all).reduce((n, e) => n + e.dmg, 0)); assert.ok(konterHits(all).length > 18, w); } assert.equal(D.size, 1);
 });
 test('Konter-Moment zu viert: die anderen beiden kämpfen in normalem Tempo weiter', () => {
   const s = spots(live4(), [-.45, 0], [.45, 0], [5, 3], [6, 3]); s.f[2].tg = 3; s.f[3].tg = 2; let moved = 0, frames = 0; for (let t = 0; t < 200; t++) { const x = s.f[2].x, on = s.konter.length > 0; step(s, t === 20 ? IN.DODGE : 0, angriff(t), t > 30 ? LEFT : 0, 0); if (on && !s.stop) { frames++; moved += s.f[2].x !== x; } } assert.ok(frames > 40, String(frames)); assert.ok(moved > frames * .85, moved + '/' + frames);

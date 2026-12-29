@@ -241,7 +241,8 @@ export class View {
     else if (e.type === 'armed') { this.fx.ring(e.x, e.z, '#ff9a4c', .2, 6, .4); this.fx.glow(e.x, 1, e.z, 2, '#ffb070', .25); }
     else if (e.type === 'wbreak') { this.teile.waffe(this.views[e.who]?.held || this.views[e.who]?.weapon, e.x, e.y, e.z, f.fx, f.fz); for (let k = 0; k < 9; k++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 1 + Math.random() * 3, g: 10, size: .06 + Math.random() * .06, life: .6, color: k % 2 ? '#aab0bd' : '#5a4030', depth: true, order: 4 }); } this.fx.glow(e.x, e.y, e.z, 1.6, '#ffffff', .15); }
     else if (e.type === 'disarm') this.fx.glow(e.x, 1, e.z, 1.8, '#ff9a4c', .25);
-    else if (e.type === 'block') this.fx.block(e);
+    else if (e.type === 'block') { this.fx.block(e); if (e.ab) { this.fx.ring(e.x, e.z, ELEMENTS[e.el]?.light || '#ffffff', .3, 6, .3); this.fx.glow(e.x, e.y, e.z, 1.5, ELEMENTS[e.el]?.light || '#ffffff', .18); } }
+    else if (e.type === 'fusion') { shotBurst(this.fx, e.el, ELEMENTS[e.el], e.x, e.y, e.z, 1.4); shotBurst(this.fx, e.el2, ELEMENTS[e.el2], e.x, e.y, e.z, 1.4); this.fx.ring(e.x, e.z, ELEMENTS[e.el2].light, .4, 8, .4); }
     else if (e.type === 'fire') shotBurst(this.fx, f.el, el, e.x, e.y, e.z, e.kind === 'blast' ? 1 : .55);
     else if (e.type === 'fizzle') { if (e.kind !== 'arrow') shotBurst(this.fx, e.el, el, e.x, e.y, e.z, .8); else this.fx.dust(e.x, e.z, 2); }
     else if (e.type === 'clash') { shotBurst(this.fx, e.el, el, e.x, e.y, e.z, 1.5); this.shake = Math.max(this.shake, .06); }
@@ -483,7 +484,7 @@ export class View {
     // Geschosse und Flug
     let an = 0; this.shotT = (this.shotT || 0) + animDt; const puff = this.shotT > .016; if (puff) this.shotT = 0;
     for (const p of s.shots) {
-      const q = s.stop > 0 ? 0 : alpha - 1, x = p.x + p.vx * q, y = p.y + p.vy * q, z = p.z + p.vz * q, el = ELEMENTS[p.el]; if (puff) shotFx(this.fx, p, x, y, z, el, this.time);
+      const q = s.stop > 0 ? 0 : alpha - 1, x = p.x + p.vx * q, y = p.y + p.vy * q, z = p.z + p.vz * q, el = ELEMENTS[p.el]; if (puff) { shotFx(this.fx, p, x, y, z, el, this.time); if (p.el2) for (const d of [-.22, .22]) shotFx(this.fx, { ...p, id: p.id + '+' + d, el: p.el2 }, x, y + d, z, ELEMENTS[p.el2], this.time + d); }
       if (p.kind === 'arrow' && an < this.arrows.length) { const g = this.arrows[an++]; g.visible = true; g.position.set(x, y, z); g.rotation.set(0, Math.atan2(-p.vz, p.vx), 0); g.children[0].rotation.set(this.time * 9, 0, Math.atan2(p.vy, Math.hypot(p.vx, p.vz)), 'ZXY'); }
     }
     for (; an < this.arrows.length; an++) this.arrows[an].visible = false;

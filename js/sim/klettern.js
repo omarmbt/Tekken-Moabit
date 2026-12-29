@@ -4,13 +4,13 @@
 // Sind es mindestens zwei, macht jeder letzte Hieb mehr Schaden (KLETTER.gemeinsam). Der Riese bleibt dabei broken, nicht kontD.
 import { set, distance, clamp, fieldOf, mult, bodyOf, LOCK } from './fight.js';
 import { bossHurt, wanken } from './boss.js';
-import { KONTER, KETTE, gapOf, release } from './konter.js';
+import { KONTER, KETTE, anteil, release } from './konter.js';
 import { armed } from '../data/moves.js';
 
-// weit = so nah muss man sein, an = Anlauf, hoch = Schritte bis zum Kopf, max Treffer zu je dmg, last = letzter Hieb nach wind Schritten, stand = so viel Standkraft kostet er
+// weit = so nah muss man sein, an = Anlauf, hoch = Schritte bis zum Kopf, zeit, deckel und teil wie in KONTER: so schnell tippen, wie man kann, last = letzter Hieb nach wind Schritten, stand = so viel Standkraft kostet er
 // rest = Pause für den Kletterer, ruhe = so lange lässt sich der Riese nicht noch einmal besteigen (auch nicht vom Nächsten)
-export const KLETTER = { weit: 6, an: 12, hoch: 20, max: 8, dmg: 34, last: 150, wind: 16, end: 46, stand: 24, rest: 480, ruhe: 780, ab: 2.6, nah: 2.2, frueh: 24, warten: 90, gemeinsam: 1.6 }; // Team-Abschluss: nah = Abstand zum Körper, frueh = so lange nach dem Taumeln zählt Tippen noch nicht, warten = so lange wartet man oben
-export const kletterMove = (weapon, n) => armed(weapon, n ? KETTE[n - 1] : 'apunch');
+export const KLETTER = { weit: 6, an: 12, hoch: 20, zeit: 130, deckel: 236, teil: .16, last: 150, wind: 16, end: 46, stand: 24, rest: 480, ruhe: 780, ab: 2.6, nah: 2.2, frueh: 24, warten: 90, gemeinsam: 1.6 }; // Team-Abschluss: nah = Abstand zum Körper, frueh = so lange nach dem Taumeln zählt Tippen noch nicht, warten = so lange wartet man oben
+export const kletterMove = (weapon, n) => armed(weapon, n ? KETTE[(n - 1) % KETTE.length] : 'apunch');
 const oben = d => 1.62 * d.big - 1.4, naheBei = d => .2 * d.big + .42; // Füße an der Brust, Fäuste am Kopf
 
 export function kletterStart(s, j, i, kind) {
@@ -32,20 +32,20 @@ export function zusammen(s) {
 const oben_ = (s, q) => s.konter.filter(c => c.team && c.to === q.to && !c.free && c.p !== 'end');
 const frei = d => { if (d.state === 'kontD') { d.cool = 34; set(d, 'idle'); } };
 function hieb(s, q, dmg) {
-  const a = s.f[q.who], d = s.f[q.to], end = q.p === 'end', m = kletterMove(a.weapon, end ? 0 : q.n); s.combo[q.who].t = 0; q.stop = end ? 6 : 2;
+  const a = s.f[q.who], d = s.f[q.to], end = q.p === 'end', m = kletterMove(a.weapon, end ? 0 : q.n); s.combo[q.who].t = 0; q.stop = end ? 6 : 1;
   bossHurt(s, q.who, q.to, { dmg, stop: 0 }, { who: q.who, to: q.to, x: d.x + q.ox * .3, y: 1.6 * d.big, z: d.z + q.oz * .3, move: m, power: end ? 15 : 7, limb: 'handR', konter: true, riese: true, schluss: end }, mult(a));
 }
 export function kletterStep(s, q) {
   const a = s.f[q.who], d = s.f[q.to], K = KLETTER; if (!q.free && (d.state !== (q.team ? 'broken' : 'kontD') || s.q.phase !== 'fight' || s.phase !== 'fight')) { release(s, q, 0, true); return frei(d); } if (q.stop > 0) { q.stop--; return; }
-  q.t++; a.sf++; a.safeT = 0; if (!q.free) s.combo[q.who].t = 0; const go = p => { q.p = p; q.t = 0; a.sf = 0; }, tap = () => { if (a.tip <= 0) return false; a.tip = 0; return true; }, nah = naheBei(d), hoch = oben(d);
+  q.t++; a.sf++; a.safeT = 0; if (!q.free) s.combo[q.who].t = 0; const go = p => { q.p = p; q.t = 0; a.sf = 0; }, tap = () => { if (a.tip <= 0) return false; a.tip = Math.min(1, a.tip - 1); return true; }, nah = naheBei(d), hoch = oben(d);
   if (q.p === 'wait') {
     if (q.t <= KONTER.deaf) a.tip = 0; else if (tap()) { a.buf = null; go('lauf'); s.events.push({ type: 'slip', who: q.who, to: q.to }); return; }
     if (q.t >= KONTER.wait || q.t > KONTER.deaf && (a.buf && !['punch', 'kick'].includes(a.buf) || a.jumpHit || a.blockT === 1)) { release(s, q, 0, true); return frei(d); } a.buf = null; a.jumpHit = false;
   } else if (q.p === 'lauf') {
-    if (q.t <= K.an) q.r += (nah - q.r) * Math.min(1, 1.6 / (K.an - q.t + 1)); else { q.r = nah; a.y = hoch * (q.t - K.an) / K.hoch; } if (q.t >= K.an + K.hoch) { q.n = 1; go('hit'); }
+    if (q.t <= K.an) q.r += (nah - q.r) * Math.min(1, 1.6 / (K.an - q.t + 1)); else { q.r = nah; a.y = hoch * (q.t - K.an) / K.hoch; } if (q.t >= K.an + K.hoch) { q.n = 1; q.z = 0; go('hit'); }
   } else if (q.p === 'hit') {
-    if (q.t === KONTER.blow) hieb(s, q, K.dmg); if (d.hp <= 0) return release(s, q, 0, true);
-    if (q.t >= KONTER.beat && q.n < K.max && tap()) { q.n++; go('hit'); } else if (q.t > KONTER.blow + (q.n < K.max ? gapOf(q.n) : 4)) go(q.team ? 'warte' : 'end');
+    q.z++; if (q.t === KONTER.blow) hieb(s, q, anteil(q, K)); if (d.hp <= 0) return release(s, q, 0, true);
+    if (q.t >= KONTER.beat) { if (q.z >= K.zeit || q.t > KONTER.leer) go(q.team ? 'warte' : 'end'); else if (tap()) { q.n++; go('hit'); } }
   } else if (q.p === 'warte') { // alle oben? Dann schlagen sie zusammen zu, der Erste in der Liste gibt das Zeichen
     const L = oben_(s, q); if (L[0] === q && (q.t >= K.warten || L.every(c => c.p === 'warte'))) { for (const c of L) { c.p = 'end'; c.t = 0; c.zu = L.length; s.f[c.who].sf = 0; } if (L.length > 1) s.events.push({ type: 'gemeinsam', who: q.who, to: q.to, n: L.length }); }
   } else if (q.t < K.wind) a.y = hoch + 1.3 * (1 - (1 - q.t / K.wind) * (1 - q.t / K.wind));

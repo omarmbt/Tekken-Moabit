@@ -420,3 +420,8 @@ body.welt.playing #tags { display: block; } .welt #tags .torauf { color: #ffd21f
 .btn.jetzt { opacity: 1 !important; box-shadow: 0 0 0 5px #fff; } .btn.dodge.jetzt { background: #ff4a3a; } .btn.block.jetzt { background: #fff; color: var(--ink); }
 .joinin .btn:not(.special) { opacity: .25 !important; } .joinin .btn.special { opacity: 1 !important; box-shadow: 0 0 0 7px #fff; } .joinin #eff, .joinin #banner, .joinin #last { opacity: 0; }
 .sagt #talk, .sagt #gtip { visibility: hidden; } .playing.welt #last { display: none; }
+/* Schrift im Kampf kleiner (Wunsch des Besitzers): zuerst sieht man die Figur und die Umgebung */
+.playing .side > b { font-size: 16px; margin-bottom: 2px; } .playing .side b :is(i, em) { font-size: 13px; } .playing.team #tags b, body.welt.playing #tags b { font-size: 13px; } .playing.team #tags b.ziel, body.welt.playing #tags b.ziel { font-size: 15px; } body.welt.playing #tags :is(.torauf, .stark) { font-size: 14px; }
+.playing #eff { font-size: 24px; -webkit-text-stroke-width: 5px; } .playing #eff.good { font-size: 27px; } .playing #eff.side { font-size: 19px; -webkit-text-stroke-width: 4px; } .playing #toast { font-size: 18px; }
+.playing #banner { font-size: min(12vh, 64px); -webkit-text-stroke-width: 7px; } .playing #combo b { font-size: 46px; } .playing #combo em { font-size: 18px; } .playing #combo small { font-size: 14px; } .playing #last { font-size: 14px; } .playing #last b { font-size: 15px; }
+.playing.welt #talk:not([hidden]) { font-size: 14px; padding: 3px 10px 4px; } .playing.welt #talk b { font-size: 14px; } .playing.welt #mission b { font-size: 15px; } .playing.welt #mission span { font-size: 12px; } .playing #kont b { font-size: min(10vh, 42px); } .playing #kont small { font-size: 15px; }

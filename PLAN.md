@@ -8,11 +8,8 @@ Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbess
 ## 2. Steuerung und klare Kämpfe
 - Fertig: Scooter aus im Kampf (5.59). Weniger auf dem Bildschirm, Kamera hält den Gegner im Bild, Kamera drehen, allein laufen mit Schloss, Auge zum Umschauen (5.64).
 - Fertig (5.66): Joystick am Daumen, Zielknopf und Wechseln in der Folge, weniger Durcheinander, Knöpfe leuchten im richtigen Moment, Team-Angriff mit großem Hinweis, Spezial geht zur Hälfte durch den normalen Block, hohes Fliegen, Karte mit Freunden in ihrer Farbe und roten Punkten, Meldungen nacheinander, Pistole in Zeitlupe mit Erklärung.
-- Konter ohne Höchstzahl: Er dauert eine feste, ganz kurze Zeit. Wer in der Zeit schneller tippt (Schlag oder Kick), trifft öfter.
-- Ki-Bomben beim Blocken nicht nur stoppen, sondern auffangen und in eine andere Richtung ablenken.
-- Namen, Level und andere Schrift bleiben, aber kleiner. Wichtig sind: die eigene Figur gut sehen, die Umgebung gut sehen, angenehm steuern, keine Störungen im Kampf.
-- Mehr gemeinsame Angriffe und Kombinationen, mehr Anreize, zusammen zu kämpfen.
-- Fliegen schneller, auf jeden Fall schneller als Laufen.
+- Fertig (5.67): Konter mit fester Zeit statt Höchstzahl, Ki-Bomben werden abgelenkt, Doppel-Ki, Zuspiel, Teamangriff auch in Welt und Straßenkampf, Fliegen schneller als Laufen, kleinere Schrift.
+- Jetzt testet der Besitzer. Danach kommt erst das nächste Thema.
 
 ## 3. Ein Hauptkämpfer für alles
 Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.

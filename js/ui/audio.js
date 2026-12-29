@@ -101,6 +101,7 @@ export class Sound {
       case 'jump2': this.noise(.2, .16, 'bandpass', 700, 1900); this.tone(.1, .12, 'sine', 380, 720); break;
       case 'fire': if (e.kind === 'arrow') { this.noise(.45, .12, 'highpass', 1800, 700); this.tone(.3, .08, 'triangle', 420, 140); } else this.loud(() => { this.tone(.4, .2, 'sawtooth', 820 * r, 110); this.noise(.3, .18, 'bandpass', 1700, 400); }); break;
       case 'fizzle': if (e.kind !== 'arrow') this.noise(.25, .16, 'lowpass', 900, 200); break;
+      case 'fusion': this.tone(.6, .3, 'sawtooth', 300, 900); this.tone(.5, .35, 'sine', 140, 60); break;
       case 'clash': this.loud(() => { this.noise(.8, .32, 'lowpass', 2800, 150); this.tone(.7, .28, 'sine', 320, 45); }); break;
       case 'fly': this.noise(.3, .5, 'bandpass', 300, 1500); this.tone(.12, .4, 'sine', 180, 460); break;
       case 'level': [523, 659, 784, 1047].forEach((f, i) => this.tone(.16, .3, 'triangle', f, f, i * .09)); break;
