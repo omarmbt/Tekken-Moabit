@@ -9,7 +9,7 @@ import { LEVELS } from '../js/sim/controllers.js';
 
 const P = k => ({ id: 'riko', el: 'fire', weapon: k }), duel = (o = {}) => { const s = createState({ p1: P('faust'), p2: P('faust'), match: true, seed: 5, ...o }); while (s.phase !== 'fight') step(s, 0, 0); return s; };
 const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
-const shoot = (s, i = 0) => { const ev = []; for (let t = 0; t < GAG.end + 5; t++) { step(s, ...s.f.map((_, k) => k === i && t === 0 ? IN.GUN : 0)); ev.push(...s.events); if (t && !s.gag) break; } return ev; };
+const shoot = (s, i = 0) => { const ev = []; for (let t = 0; t < GAG.end + GAG.draw + 5; t++) { step(s, ...s.f.map((_, k) => k === i && t === 0 ? IN.GUN : 0)); ev.push(...s.events); if (t && !s.gag) break; } return ev; };
 
 test('Pistole: Kampf hält an, der andere behält ganz wenig Leben und fällt um', () => {
   const s = duel(), clock = s.clock, ev = shoot(s); assert.deepEqual(ev.filter(e => /^gun/.test(e.type)).map(e => e.type), ['gun', 'gundraw', 'guncue', 'gunshot']);
@@ -47,13 +47,13 @@ test('Wegducken: klappt nur kurz vor dem Schuss, einmal pro Kampf, und nur der e
 });
 test('Wegducken online: beide Seiten sehen dasselbe', () => {
   const mk = () => createState({ p1: P(), p2: P(), match: true, seed: 3 }), S = [new Session(mk(), 0), new Session(mk(), 1)], net = []; S[1].guns.add(0);
-  for (let t = 0; t < 1200; t++) { for (const i of [0, 1]) { S[i].tick(() => i === 0 ? t > 200 && t < 206 ? IN.GUN : 0 : S[1].s.gag?.t >= GAG.cue + 14 && S[1].s.gag.t < GAG.cue + 18 ? IN.DODGE : 0); if (t % 2 === 0) net.push([t + 7, 1 - i, i, structuredClone(S[i].packet())]); } for (const [at, to, p, m] of net) if (at === t) S[to].onPacket(p, m); }
+  for (let t = 0; t < 2000; t++) { for (const i of [0, 1]) { S[i].tick(() => i === 0 ? t > 200 && t < 206 ? IN.GUN : 0 : S[1].s.gag?.t >= GAG.cue + 14 && S[1].s.gag.t < GAG.cue + 18 ? IN.DODGE : 0); if (t % 2 === 0) net.push([t + 7, 1 - i, i, structuredClone(S[i].packet())]); } for (const [at, to, p, m] of net) if (at === t) S[to].onPacket(p, m); }
   for (const x of S) { assert.equal(x.s.guns, 1); assert.equal(x.s.duck, 2); assert.equal(x.s.f[1].hp, x.s.f[1].maxHp); }
 });
 test('Online: ohne Nachweis kommt die Pistole nie an, mit Nachweis sehen beide dasselbe', () => {
   for (const ok of [false, true]) {
     const mk = () => createState({ p1: P(), p2: P(), match: true, seed: 3 }), S = [new Session(mk(), 0), new Session(mk(), 1)], net = []; if (ok) S[1].guns.add(0);
-    for (let t = 0; t < 1200; t++) { for (const i of [0, 1]) { S[i].tick(() => i === 0 && t > 200 && t < 206 ? IN.GUN : 0); if (t % 2 === 0) net.push([t + 5, 1 - i, i, structuredClone(S[i].packet())]); } for (const [at, to, p, m] of net) if (at === t) { const r = S[to].onPacket(p, m); if (!ok && t > 230 && to === 1) assert.equal(r, false); } }
+    for (let t = 0; t < 2000; t++) { for (const i of [0, 1]) { S[i].tick(() => i === 0 && t > 200 && t < 206 ? IN.GUN : 0); if (t % 2 === 0) net.push([t + 5, 1 - i, i, structuredClone(S[i].packet())]); } for (const [at, to, p, m] of net) if (at === t) { const r = S[to].onPacket(p, m); if (!ok && t > 230 && to === 1) assert.equal(r, false); } }
     if (ok) { assert.equal(S[0].s.guns, 1); assert.equal(S[1].s.guns, 1); assert.equal(S[1].s.f[1].hp, GAG.left); } else { assert.equal(S[1].s.guns, 0); assert.equal(S[1].s.f[1].hp, S[1].s.f[1].maxHp); }
   }
 });

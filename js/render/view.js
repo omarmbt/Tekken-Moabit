@@ -1,7 +1,7 @@
 // Verbindet Kampfzustand und 3D-Szene: Kamera, Figuren, Effekte, automatische Qualitätsanpassung.
 import * as THREE from 'three';
 import { FIGHTERS } from '../data/fighters.js';
-import { ELEMENTS } from '../data/elements.js';
+import { ELEMENTS, FREUND } from '../data/elements.js';
 import { MOVES, SHOTS, warnOf } from '../data/moves.js';
 import { moody, merge, toon, box, cyl, blob, torus, canvasTexture } from './build.js';
 import { ROLLT } from './fighter.js';
@@ -28,6 +28,7 @@ import { aufRoute, punkt } from '../sim/route.js';
 import { TORE, STADT, BAHN } from '../data/welt.js';
 import { sicht, wandNah } from '../sim/karte.js';
 import { torOffen, torDran, torZeit, inStadt, zielOrt, wachNah, laeuferVon, gefahr, GEFAHR } from '../sim/welt.js';
+const LEISE = .45; // so stark sieht man Effekte der anderen, 1 = voll
 import { levelOf, teamOf, side as sideOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -191,6 +192,9 @@ export class View {
   }
   // Zu viert: Spezialangriffe der anderen sieht man in der Arena, sie rütteln aber kaum an der eigenen Kamera
   event(e, s) {
+    const me = this.me ?? -1; this.fx.leise = s.f.length > 2 && me >= 0 && s.f[e.who] && ![e.who, e.to, e.mate].includes(me) && (s.r || sideOf(s, e.who) === sideOf(s, me)) ? LEISE : 1; this.event_(e, s); this.fx.leise = 1; // Effekte der Freunde blasser
+  }
+  event_(e, s) {
     this.crew?.event(e, s);
     const out = s.f.length > 2 && (['cine', 'slam', 'duel', 'team'].includes(e.type) || e.type === 'hit' && e.move === 'special') && ![e.who, e.to, e.mate].includes(eyeOf(s, this.me ?? 0)), far = !!s.r && !!s.f[e.who] && ![e.who, e.to].includes(eyeOf(s, this.me ?? 0)); if (!out && !far) return this.show_(e, s); this.fx.mute = far; // fremde Kämpfe im Rumble: kein Wackeln, keine Comic-Wörter
     const { zoom, flicker, shake, roll } = this, { x, y, z } = this.kick, f = s.f[e.who], el = ELEMENTS[f.el]; this.show_(e, s); if (far) { this.kick.set(x, y, z); this.roll = roll; this.fx.mute = false; } this.zoom = zoom; this.flicker = flicker; this.shake = Math.max(shake, this.shake * .3);
@@ -246,7 +250,8 @@ export class View {
     else if (e.type === 'armed') { this.fx.ring(e.x, e.z, '#ff9a4c', .2, 6, .4); this.fx.glow(e.x, 1, e.z, 2, '#ffb070', .25); }
     else if (e.type === 'wbreak') { this.teile.waffe(this.views[e.who]?.held || this.views[e.who]?.weapon, e.x, e.y, e.z, f.fx, f.fz); for (let k = 0; k < 9; k++) { const a = Math.random() * 6.3; this.fx.spawn('puff', { x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * 3, vz: Math.sin(a) * 3, vy: 1 + Math.random() * 3, g: 10, size: .06 + Math.random() * .06, life: .6, color: k % 2 ? '#aab0bd' : '#5a4030', depth: true, order: 4 }); } this.fx.glow(e.x, e.y, e.z, 1.6, '#ffffff', .15); }
     else if (e.type === 'disarm') this.fx.glow(e.x, 1, e.z, 1.8, '#ff9a4c', .25);
-    else if (e.type === 'block') this.fx.block(e);
+    else if (e.type === 'block') { this.fx.block(e); if (e.ab) { this.fx.ring(e.x, e.z, ELEMENTS[e.el]?.light || '#ffffff', .3, 6, .3); this.fx.glow(e.x, e.y, e.z, 1.5, ELEMENTS[e.el]?.light || '#ffffff', .18); } }
+    else if (e.type === 'fusion') { shotBurst(this.fx, e.el, ELEMENTS[e.el], e.x, e.y, e.z, 1.4); shotBurst(this.fx, e.el2, ELEMENTS[e.el2], e.x, e.y, e.z, 1.4); this.fx.ring(e.x, e.z, ELEMENTS[e.el2].light, .4, 8, .4); }
     else if (e.type === 'fire') shotBurst(this.fx, f.el, el, e.x, e.y, e.z, e.kind === 'blast' ? 1 : .55);
     else if (e.type === 'fizzle') { if (e.kind !== 'arrow') shotBurst(this.fx, e.el, el, e.x, e.y, e.z, .8); else this.fx.dust(e.x, e.z, 2); }
     else if (e.type === 'clash') { shotBurst(this.fx, e.el, el, e.x, e.y, e.z, 1.5); this.shake = Math.max(this.shake, .06); }
@@ -303,7 +308,7 @@ export class View {
     if (q) {
       const a = pos[q.who], d = pos[q.to], sx = Math.sin(this.yaw), sz = Math.cos(this.yaw), mx = (a.x + d.x) / 2, mz = (a.z + d.z) / 2, at = (x, z, f, s_, y, o) => o.set(x + q.fx * f + sx * s_, y, z + q.fz * f + sz * s_);
       if (t < GAG.draw - 4) { at(mx, mz, -.5 + t * .008, 4.3, 1.35, G.p); at(mx, mz, 0, 0, 1.02, G.t); } // Ausweichen von der Seite
-      else if (t < GAG.say2 - 12) { const u = (t - GAG.draw) / 160; at(a.x, a.z, 1.5 - u * .3, 2.7 - u * .4, 1.5, G.p); at(a.x, a.z, .05, 0, 1.42, G.t); } // nah am Schützen
+      else if (t < GAG.say2 - 12) { const u = Math.min(1, (t - GAG.draw) / (GAG.say2 - GAG.draw)); at(a.x, a.z, 1.5 - u * .3, 2.7 - u * .4, 1.5, G.p); at(a.x, a.z, .05, 0, 1.42, G.t); } // nah am Schützen
       else if (t < GAG.shot - 12) { at(a.x, a.z, -1.5, 1.3, 1.75, G.p); at(d.x, d.z, -.7, 0, 1.3, G.t); } // über seine Schulter
       else { at(mx, mz, -.2, 5.2, 1.4, G.p); at(mx, mz, 0, 0, 1, G.t); } // Schuss und Flug
       const X = G.t.x - G.p.x, Z = G.t.z - G.p.z, l = Math.hypot(X, Z) || 1; pos.forEach((p, i) => { if (i === q.who || i === q.to) return; const x = p.x - G.p.x, z = p.z - G.p.z, u = (x * X + z * Z) / l; if (u > -.6 && u < l + .3 && Math.abs(x * Z - z * X) / l < 1.3) this.views[i].show(false); }); // wer im Bild steht, wird kurz ausgeblendet
@@ -342,11 +347,11 @@ export class View {
     this.cine = on ? Math.min(1, this.cine + dt * 5) : Math.max(0, this.cine - dt * 2);
     this.dim.visible = this.cine > 0; this.lamp.intensity *= Math.exp(-dt * 6);
     this.auraT -= dt;
-    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { const busy = !this.menu && !!sceneOf(s, i); if (f.power > 0 && !busy) { const k = (f.form > 0 ? 1.35 : 1) * (1 + Math.min(25, FIGHTERS[f.id]?.level || 0) * .012); this.power(i, f, k); this.power(i, f, k); if (f.form > 0) this.power(i, f, k); } const lv = levelOf(f); if (lv && !busy && f.state !== 'ko') { this.aura(i, f, .7 + lv * .35); if (lv === 3) this.aura(i, f, 1.9); } }); }
+    if (this.auraT <= 0) { this.auraT = .06; s.f.forEach((f, i) => { const busy = !this.menu && !!sceneOf(s, i); if (f.power > 0 && !busy) { const k = (f.form > 0 ? 1.35 : 1) * (1 + Math.min(25, FIGHTERS[f.id]?.level || 0) * .012); this.power(i, f, k); this.power(i, f, k); if (f.form > 0) this.power(i, f, k); } const lv = levelOf(f); this.fx.leise = s.f.length > 2 && i !== this.me && !this.menu ? LEISE : 1; if (lv && !busy && f.state !== 'ko') { this.aura(i, f, .7 + lv * .35); if (lv === 3) this.aura(i, f, 1.9); } }); this.fx.leise = 1; }
     let gone = false; for (const w of L.keys()) if (!all.some(q => q.who === w)) { L.delete(w); gone = true; } if (gone) this.fx.hole.visible = this.fx.orb.visible = this.fx.boulder.visible = false;
     if (!all.length) { if (this.wasOn) { this.wasOn = false; this.views.forEach(v => v.show(true)); } return; }
     this.wasOn = true; this.fxT += dt; if (s.cine && s.stop > 0) this.fxT = 0; let n = 0; while (this.fxT > 0 && n < 3) { this.fxT -= 1 / 60; n++; }
-    for (const q of all) this.play(s, q, pos, alpha, n, q === mine, q === (mine || all[0]));
+    for (const q of all) { this.fx.leise = q !== mine && s.f.length > 2 && this.me >= 0 ? LEISE : 1; this.play(s, q, pos, alpha, n, q === mine, q === (mine || all[0])); } this.fx.leise = 1;
     if (!on) return;
     const q = mine, c = this.cam2, a = pos[q.who], d = pos[q.to ?? 1 - q.who], t = q.t + (s.stop || q.stop > 0 || q.wait > 0 ? 0 : alpha);
     const right = q.fx * Math.cos(this.yaw) - q.fz * Math.sin(this.yaw) >= 0 ? 1 : -1;
@@ -446,7 +451,7 @@ export class View {
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
   marks(s, pos) {
     const on = s.f.length > 2 && !s.free && !this.menu && !s.gag && !sceneOf(s, eyeOf(s, this.me ?? 0)); if (!on && !this.discs) return; this.discs ||= [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => { const m = new THREE.Mesh(k !== 4 ? new THREE.RingGeometry(.36, .44, 40) : new THREE.RingGeometry(.5, .56, 4, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .8, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 1; this.scene.add(m); return m; });
-    this.discs.forEach((m, k) => { const i = k < 4 ? k : k > 4 ? k - 1 : this.me >= 0 ? s.f[this.me]?.tg ?? -1 : -1, f = s.f[i]; m.visible = on && !!f && f.hp > 0 && !f.out && !(this.ruhig && i !== this.me && (s.q?.welt || i >= s.q?.n && s.q.phase !== 'jagd')) && !sceneOf(s, i) && (k !== 4 || s.f[this.me].hp > 0); if (!m.visible) return; m.position.set(pos[i].x, .035 - GROUND.at(pos[i].x, pos[i].z) * .85, pos[i].z); m.material.color.set(k !== 4 && i === this.me ? '#ffd21f' : !s.r && sideOf(s, i) ? '#3d9bff' : '#ff5a4a'); const G_ = f.big ? f.big * 1.25 : 1; if (k === 4) { m.rotation.z = this.time * 1.6; m.scale.setScalar((1 + Math.sin(this.time * 6) * .06) * G_); } else m.scale.setScalar(G_); });
+    this.discs.forEach((m, k) => { const i = k < 4 ? k : k > 4 ? k - 1 : this.me >= 0 ? s.f[this.me]?.tg ?? -1 : -1, f = s.f[i]; m.visible = on && !!f && f.hp > 0 && !f.out && !(this.ruhig && i !== this.me && (s.q?.welt || i >= s.q?.n && s.q.phase !== 'jagd')) && !sceneOf(s, i) && (k !== 4 || s.f[this.me].hp > 0); if (!m.visible) return; m.position.set(pos[i].x, .035 - GROUND.at(pos[i].x, pos[i].z) * .85, pos[i].z); m.material.color.set(k !== 4 && i === this.me ? '#ffd21f' : k !== 4 && s.q && i < s.q.n ? FREUND[i] : !s.r && sideOf(s, i) ? '#3d9bff' : '#ff5a4a'); const G_ = f.big ? f.big * 1.25 : 1; if (k === 4) { m.rotation.z = this.time * 1.6; m.scale.setScalar((1 + Math.sin(this.time * 6) * .06) * G_); } else m.scale.setScalar(G_); });
   }
   render(s, prev, alpha, dt, animDt = dt) {
     const K = this.menu ? null : konterOf(s, eyeOf(s, this.me ?? 0)), slowed = K?.p === 'wait'; if (slowed && s.f.length < 3) animDt *= .3; // Konter-Moment: Zeitlupe. Sind andere dabei, laufen die im Bild normal weiter
@@ -466,7 +471,7 @@ export class View {
     else if (this.ruhig && slow && !this.menu) { const f = s.f[Math.max(0, this.me ?? 0)]; if (f.state === 'run' || f.state === 'walk' || f.flying) this.yaw = wrap(this.yaw + Math.sin(Math.atan2(-f.fx, -f.fz) - this.yaw) * (1 - Math.exp(-dt * 1.5))); } // offene Welt: Die Kamera schwenkt langsam hinter die Figur und dreht sich von Hauswänden weg
     if (this.ruhig && slow && !this.menu) this.yaw = wrap(this.yaw + wrap(this.freiYaw(pos[Math.max(0, this.me ?? 0)], this.yaw) - this.yaw) * (1 - Math.exp(-dt * 4)));
     if (this.hand > 0 && !mine && !this.menu) this.yaw = yaw0; const S_ = this.schau ||= { x: 0, y: 0 }, B_ = !this.menu && s.q?.welt && this.blick, kS = 1 - Math.exp(-dt * 11); S_.x += ((B_ ? B_.x : 0) - S_.x) * kS; S_.y += ((B_ ? B_.y : 0) - S_.y) * kS; const basis = this.yaw; if (Math.abs(S_.x) > .002) this.yaw += S_.x; // Finger dreht die Kamera, das Auge schaut nur kurz zur Seite
-    const Q = this.menu ? null : s.gag, gt = Q ? Q.t + alpha : 0, gag = i => { const w = Q && (i === Q.who || i === Q.to) && gagPose(gt, i === Q.who, Q); return w ? { ...s.f[i], ...w, vx: 0, vy: 0, vz: 0 } : null; };
+    const Q = this.menu ? null : s.gag, gt = Q ? Q.t + (Q.t < GAG.draw && !Q.quick ? (alpha + Q.halb) / 2 : alpha) : 0, gag = i => { const w = Q && (i === Q.who || i === Q.to) && gagPose(gt, i === Q.who, Q); return w ? { ...s.f[i], ...w, vx: 0, vy: 0, vz: 0 } : null; };
     const E = this.stage(s, alpha); let ent = null; if (E?.who >= 0) ent = this.entrance(E, s, pos, animDt); if (!E) this.boom = -1;
     this.views.forEach((v, i) => (this.menu || !sceneOf(s, i)) && v.show(s.f[i].shell || s.f[i].out ? false : E ? i === E.who : !this.menu || this.menu.mode === 'title' || this.menu.mode === 'p' + (i + 1)));
     this.fx.rx = Math.cos(this.yaw); this.fx.rz = -Math.sin(this.yaw);
@@ -488,7 +493,7 @@ export class View {
     // Geschosse und Flug
     let an = 0; this.shotT = (this.shotT || 0) + animDt; const puff = this.shotT > .016; if (puff) this.shotT = 0;
     for (const p of s.shots) {
-      const q = s.stop > 0 ? 0 : alpha - 1, x = p.x + p.vx * q, y = p.y + p.vy * q, z = p.z + p.vz * q, el = ELEMENTS[p.el]; if (puff) shotFx(this.fx, p, x, y, z, el, this.time);
+      const q = s.stop > 0 ? 0 : alpha - 1, x = p.x + p.vx * q, y = p.y + p.vy * q, z = p.z + p.vz * q, el = ELEMENTS[p.el]; if (puff) { shotFx(this.fx, p, x, y, z, el, this.time); if (p.el2) for (const d of [-.22, .22]) shotFx(this.fx, { ...p, id: p.id + '+' + d, el: p.el2 }, x, y + d, z, ELEMENTS[p.el2], this.time + d); }
       if (p.kind === 'arrow' && an < this.arrows.length) { const g = this.arrows[an++]; g.visible = true; g.position.set(x, y, z); g.rotation.set(0, Math.atan2(-p.vz, p.vx), 0); g.children[0].rotation.set(this.time * 9, 0, Math.atan2(p.vy, Math.hypot(p.vx, p.vz)), 'ZXY'); }
     }
     for (; an < this.arrows.length; an++) this.arrows[an].visible = false;
@@ -510,7 +515,7 @@ export class View {
     if (K?.riese && !K.free) want *= K.p === 'wait' ? .88 : .7; // am Riesen hoch: nah heran
     if (this.low) want = want * 1.3; if (this.ruhig) want = 8.6; this.weitsicht = (this.weitsicht || 0) + ((this.ruhig ? 1 : 0) - (this.weitsicht || 0)) * (1 - Math.exp(-dt * 1.6)); if (welt && !this.ruhig) want = Math.max(want, Math.abs(dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) * .62 + 4.2); // stehen beide hintereinander, muss die Kamera hinter den vorderen // in Ruhe schaut die Kamera höher, damit man die Häuser sieht
     this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
-    this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = this.calm ? 0 : Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
+    const hoch = welt && !s.q.boss ? Math.max(0, A.y - 3) : 0; /* offene Welt: hoch oben bleibt die eigene Figur im Bild */ this.lift += ((hoch ? 1.86 + hoch : top * .62) - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = this.calm ? 0 : Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
     this.nah = (this.nah || 0) + ((K ? slowed ? 1 : .6 : 0) - (this.nah || 0)) * (1 - Math.exp(-dt * (K ? 9 : 4))); const d = this.dist * (1 - .07 * this.zoom - .13 * this.nah), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
     const look = h * (this.low ? .32 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * (riese ? .36 : .1); // Boss-Kampf: höher und weiter weg, damit man die Flächen am Boden sieht
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);

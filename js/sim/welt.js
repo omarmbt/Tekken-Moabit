@@ -9,7 +9,7 @@ import { WELTBOSSE, flaechen } from './boss.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
 import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
 
-export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, ohneRoller: 18 /* so nah darf kein wacher Gegner sein, sonst kein Aufsteigen */, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
+export const WELT = { gemeinsam: 1.25 /* mehr Erfahrung, wenn mehrere Freunde den Gegner getroffen haben */, sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, flug: 2.6 /* fliegen ist immer schneller als laufen: FLY.speed mal 1.5 mal flug */, ohneRoller: 18 /* so nah darf kein wacher Gegner sein, sonst kein Aufsteigen */, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
 kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 for (const b of BAHN) kasten(b.x, b.z - 1.9, 0, 1.7, 1.5, 1.2); // Treppen der U-Bahnhöfe, man steht davor (nach Süden)
 export { raus, inWand } from './karte.js';
@@ -92,7 +92,7 @@ export function zielOrt(s, i = 0) { // i = für welchen Spieler
 
 function lohn(s, i) { // Schatten auf Platz i besiegt: Erfahrung für alle, ein Funken Licht, manchmal Beute
   const q = s.q, f = s.f[i], T = SCHATTEN[f.id]; f.tot = true; q.kills++; q.neu += f.chief ? 10 : 1; q.licht += f.chief ? 10 : 1;
-  for (let k = 0; k < q.n; k++) erfahrung(s, k, T.xp * (1 + .15 * f.wl) * (s.f[k].wl > f.wl + 4 ? .4 : 1)); if (STUFEN[q.stufe].art === 'jagd' && q.tor < 0) { q.zahl++; if (q.zahl >= STUFEN[q.stufe].n) weiter(s); }
+  for (let k = 0; k < q.n; k++) erfahrung(s, k, T.xp * (1 + .15 * f.wl) * (s.f[k].wl > f.wl + 4 ? .4 : 1) * (f.paar ? WELT.gemeinsam : 1)); if (f.paar) { f.paar = false; s.events.push({ type: 'zusammen', who: i }); } if (STUFEN[q.stufe].art === 'jagd' && q.tor < 0) { q.zahl++; if (q.zahl >= STUFEN[q.stufe].n) weiter(s); }
   s.events.push({ type: 'funke', who: i, x: f.x, z: f.z, n: f.chief ? 10 : 1 }); s.rng = s.rng * 48271 % 2147483647; const z = s.rng / 2147483647; if (!f.chief && z < (q.n === 1 && q.tor >= 0 ? .8 : .5)) q.beute.push({ id: ++q.bid, art: z < .13 ? 'dose' : 'herz', x: f.x, z: f.z, t: 0 });
 }
 function erfahrung(s, k, n) { const q = s.q, f = s.f[k], old = f.wl; q.xp[k] = Math.min(XP_MAX, q.xp[k] + Math.round(n)); if (levelOf(q.xp[k]).lv === old) return; wachsen(f, q.xp[k], q.pkt[k]); if (f.hp > 0) f.hp = f.maxHp; s.events.push({ type: 'wlevel', who: k, n: f.wl }); }
@@ -141,7 +141,7 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   streifen(s, team); laufen(s, team); const ruhe = i => !wachNah(s, i, 11); tasten(s, team);
   team.forEach((f, i) => {
     const still = ruhe(i); roller(s, f, i, still); bahn(s, f, i, still);
-    f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 26 : 60)) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
+    f.sprint = still && f.state === 'run' && f.sf > 24 ? Math.min(f.roll ? WELT.roller : WELT.sprint, 1 + (f.sf - 24) / (f.roll ? 26 : 60)) : still && f.state === 'fly' && f.sf > 12 ? Math.min(WELT.flug, 1 + (f.sf - 12) / 30) : 1; // wer weiterläuft, wird schneller: Die Straßen sind so lang wie in echt
     if (f.hp <= 0 || !still) return;
     const heim = LICHTER.some(l => distance(f, l) < l.r); if (f.hp < f.maxHp && s.frame % 6 === 0) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * (heim ? .02 : .003)));
   });

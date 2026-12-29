@@ -1,5 +1,5 @@
 # Plan (Stand 29.12.2026)
-Immer nur ein Thema auf einmal, fertig bis es dem Besitzer gefällt, immer auf dem Weg mit den wenigsten Tokens. Was hier steht, ist gespeichert und noch nicht gebaut, außer es steht „fertig“ dabei. Die Reihenfolge ist ein Vorschlag, noch nicht bestätigt.
+Immer nur ein Thema auf einmal, fertig bis es dem Besitzer gefällt, immer auf dem Weg mit den wenigsten Tokens. Was hier steht, ist gespeichert und noch nicht gebaut, außer es steht „fertig“ dabei. Reihenfolge am 29.12.2026 vom Besitzer bestätigt: erst Kämpfe, Hauptkämpfer, Welt und Geschichte, dann der Rest.
 Leitgedanke: Epische Kämpfe, coole Animationen und krasse Angriffe wie bei Superhelden sind wichtiger als der Sieg. Der Sieg bleibt trotzdem wichtig, um voranzukommen. Vorbilder (Call of Duty Mobile, Solo Leveling, Shangri-La Frontier) nur als Anregung: eigene Namen, eigene Figuren, eigenes Aussehen, nie eine Kopie.
 
 ## 1. Kontrollgang
@@ -7,40 +7,84 @@ Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbess
 
 ## 2. Steuerung und klare Kämpfe
 - Fertig: Scooter aus im Kampf (5.59). Weniger auf dem Bildschirm, Kamera hält den Gegner im Bild, Kamera drehen, allein laufen mit Schloss, Auge zum Umschauen (5.64).
-- Joystick erscheint da, wo der linke Daumen hintippt (Grundeinstellung). Wer ihn selbst verschoben hat, behält seinen Platz.
-- Gegner anvisieren, deutlich anzeigen, wen man anvisiert, im Kampf flüssig wechseln: drei Schläge auf den einen, umdrehen, Kick auf den nächsten, dabei dem anderen ausweichen.
-- Kein Durcheinander, wenn mehrere auf einem Fleck kämpfen, vor allem mit Freunden: Animationen müssen erkennbar bleiben, nichts stört.
-- Schneller erkennen, was man drücken soll, vor allem beim Team-Angriff.
-- Spezialangriff schwerer zu blocken: nicht unblockbar, aber die Energie darf nicht so oft umsonst weg sein.
-- Offene Welt: viel höher fliegen. Ein Treffer in der Luft wirft einen nicht gleich auf den Boden, man bleibt oben.
-- Karte (Idee: Call of Duty Mobile, oben rechts): Freunde in ihrer Farbe und leicht zu finden, Gegner als rote Punkte, deutlicher wer wo ist.
-- Notfallknopf (Gag): ging viel zu schnell, der Partner hat nicht verstanden, was passiert. Langsamer und ganz eindeutig.
+- Fertig (5.66): Joystick am Daumen, Zielknopf und Wechseln in der Folge, weniger Durcheinander, Knöpfe leuchten im richtigen Moment, Team-Angriff mit großem Hinweis, Spezial geht zur Hälfte durch den normalen Block, hohes Fliegen, Karte mit Freunden in ihrer Farbe und roten Punkten, Meldungen nacheinander, Pistole in Zeitlupe mit Erklärung.
+- Fertig (5.67): Konter mit fester Zeit statt Höchstzahl, Ki-Bomben werden abgelenkt, Doppel-Ki, Zuspiel, Teamangriff auch in Welt und Straßenkampf, Fliegen schneller als Laufen, kleinere Schrift.
+- Jetzt testet der Besitzer. Danach kommt erst das nächste Thema.
 
 ## 3. Ein Hauptkämpfer für alles
 Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.
+Entschieden: Wer beide Kämpfer hat, bekommt beim nächsten Start einen Hinweis und wählt, welcher bleibt und welcher geht. Wer nur einen hat, wird nicht gefragt: Dann gilt der Kämpfer aus den normalen Kämpfen auch online, der Online-Spieler fällt weg. Beim Besitzer bleibt „Abu Vegeta“. Vorschlag: vom entfernten Kämpfer eine Sicherung aufheben.
 
-## 4. Zusammen spielen
-Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
-Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
-
-## 5. Musik
-Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
-
-## 6. Menüs und Sprache
-Übersichtlicher, weniger Reize, professioneller Aufbau, bessere Grafik, auch in den Einstellungen. Alle Erklärungen kurz, eindeutig, in leichter Sprache.
-
-## 7. Lebendigere Welt
+## 4. Lebendigere Welt
 Echter Rasen, echte Bordsteinkanten, realistischere Häuser, strukturierte Bäume, mehr Textur und Leben. U-Bahn: kurze Animation der Fahrt statt schwarzem Bildschirm.
+- Mehr Abwechslung: Bisher läuft man nur von Tor zu Tor und kämpft gegen Figuren, die anders aussehen. Es braucht verschiedene Dinge zu tun, die einen voranbringen, und mehr zu sehen, zu erleben und vor allem zu entdecken. Eine große Welt, die man sich erschließt (Gefühl wie Zelda Breath of the Wild, Assassin's Creed, GTA, nichts kopieren).
+- Laufen sieht aus wie bei einem Menschen und fühlt sich schneller an. Scooter etwas schneller. Beim schnellen Fliegen und Fahren kleine Windstreifen.
+- Autos echter und mit mehr Details, überhaupt alles echter und detailreicher. Licht und Schatten fallen sichtbar.
 
-## 8. Geschichte und Level-System
+## 5. Geschichte und Level-System
 Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt, nur online oder auch allein (zusammen überlegen, der Besitzer liefert immer wieder neue Ideen).
 1. Ganz normale Jungs hängen in Moabit ab, manche machen etwas Kampfsport. Vor ihnen geht das erste Tor auf, keiner weiß warum. Ein schwaches Monster kommt heraus. Mit Ach und Krach und unüblichen Mitteln (ein Stock über den Kopf) besiegen sie es. Es löst sich in Pixel oder Rauch auf, genau wie später alle Monster in den Dungeons.
 2. Die Regierung ruft sie. Ab da gehen sie regelmäßig in Dungeons und suchen den Auslöser der Tore.
 3. In einem Tor treffen sie auf übermächtige, rätselhafte Gegner und glauben zu sterben. Sie wachen da auf, wo sie abgehangen haben, und haben plötzlich ein Trainings-System in sich: Fähigkeiten, Level, stärker werden.
 - Leveln, Items und Waffen in der Stimmung von Solo Leveling und Shangri-La Frontier, mit eigenen Namen und eigenem Aussehen.
+Entschieden:
+- Es sind fünf Jungs. In der Geschichte sind immer so viele dabei, wie gerade eingeloggt sind, allein erlebt man sie allein.
+- Erste Szene deutlich kürzer als fünf Minuten. Erst ein Testlauf, dann nach und nach verbessern.
+- Monster lösen sich in dunklen Rauch mit leuchtenden Splittern auf, überall gleich.
+- Untergrundkämpfe: bringen Geld, manchmal besondere Items oder Waffen. Man erfährt davon erst in der Geschichte: Man braucht Geld für etwas Bestimmtes, hat keins und trifft auf der Suche die Person, die einen hinbringt.
+- Regeln guten Erzählens beachten: ein klares Ziel, ein Hindernis, ein Preis, Steigerung, Wendung, Fragen offen lassen.
+
+Der Freund im Koma (Entscheidung des Besitzers, treibt die ganze Geschichte an):
+- Einer der Freunde wird in einem Tor schwer verletzt und liegt im Koma. Die Ärzte sagen, er wird sicher sterben. Nur ein ganz bestimmtes Gegenmittel kann ihn retten, und dieses Mittel kennen die Ärzte nicht.
+- Es gibt Gerüchte: Irgendwo in den Dungeons soll ein Allheilmittel liegen. Darum gehen die Jungs hinein und suchen. Sie hoffen, ihren Freund damit zu retten, und haben Angst, dass er stirbt.
+- Keiner weiß etwas Genaues, die Leute erzählen sich Halbwahrheiten: Es bringt das ewige Leben. Es rettet dich nur, wenn du schon einmal gestorben bist. Es heilt eine tödliche Krankheit. Und so weiter.
+- Es ist nicht das Hauptthema von jedem, und nicht alle wissen davon. Aber die Bossgegner kennen es: Manche glauben daran und wollen es selbst haben, manche nennen es einen Mythos.
+- Der Freund im Koma ist eine eigene, sechste Figur, keiner der fünf spielbaren Jungs.
+- Noch zu überlegen: Wie ist das Gerücht entstanden, wer hat es erzählt?
+
+Begleiter (Entscheidung des Besitzers):
+- Während der Geschichte trifft man immer wieder auf Figuren, die der Computer spielt und die stärker sind als man selbst. Manche begleiten einen ein Stück und helfen manchmal in Kämpfen.
+- Man lernt sich kennen durch Gefallen, die man füreinander tut, durch Missionen oder einfach, weil man aufeinandertrifft.
+- Manche werden Freunde und sterben unterwegs in Kämpfen.
+- Alles muss logisch sein und eine verständliche Handlungskette haben: Jedes Ereignis hat einen Grund und eine Folge.
+
+Stand der Geschichte: Das Ende ist bewusst offen. Der Besitzer gibt über die nächsten Wochen noch viele Ideen dazu und ändert vielleicht auch Dinge. Deshalb nichts als endgültig behandeln. Er beantwortet noch eine lange Liste mit Fragen zur Geschichte, die Antworten kommen hier dazu.
+
+Die Jungs (Antworten des Besitzers vom 29.12.2026):
+- Jeder Spieler erstellt seinen eigenen Charakter und bestimmt selbst Name, Alter, Aussehen und Art. Sie müssen nicht an die echten Freunde angelehnt sein und haben keine vorgegebenen Persönlichkeiten.
+- Sie sind zusammen in Moabit aufgewachsen. Es gibt keinen Anführer.
+- Alle haben schon etwas Kampfsport gemacht. Manche gehen zur Schule, manche arbeiten.
+
+Das Trainings-System (Antworten des Besitzers, Solo Leveling nur als Anregung):
+- Der Name fehlt noch. Es spricht mit uns: weibliche Stimme, etwas wie ein Sprachassistent, aber besser, freundlich wie eine Sekretärin.
+- Nur die Jungs haben es. Es war auf einmal da, nach dem Erlebnis mit dem starken Gegner, der sie ausgeschaltet hat. Alle anderen haben ihre Fähigkeiten auf andere Art bekommen.
+- Tagesaufgaben: Niemand wird gezwungen, jeden Tag zu spielen, keine Strafen. Je mehr Tage hintereinander man sie schafft, desto schneller levelt man oder desto besser sind die Belohnungen. Nach zu langen Pausen gibt es wieder die normalen.
+- Werte: Kraft, Tempo, Ausdauer und Mana. Mana ist die Quelle für Spezialangriffe und Ki-Bomben (wie viel man hat, wie stark sie sind).
+- Die Punkte verteilt man selbst. Es gibt verschiedene Kräfte zum Freischalten, jeder entscheidet, wonach er jagt und in welche Richtung er seinen Charakter entwickelt.
+- Man sieht dem Körper das Training an, er wird sichtbar muskulöser.
+- Noch offen: Hat das Benutzen einen Preis (an Solo Leveling orientieren)? Darf jemand davon erfahren? Gibt es eine Kraft, die unbedingt dabei sein soll? Höchstes Level? Klassen (der Besitzer findet sie an sich cool, will aber erst wissen, was sie bringen)?
+- Auch die Fragen 10 bis 45 der Fragenliste zum Inhalt der Geschichte sind noch offen, sie waren ihm für den Moment zu schwer. Lieber Fragen zum Spielablauf stellen und dazu, wie sich das Spiel besser anfühlt.
+
+Offene Vorschläge, noch NICHT entschieden:
+- Ein Überlebender aus dem allerersten Tor hat das Gerücht in die Welt gesetzt und ist seitdem verschwunden.
+- Jeder Boss erzählt eine andere Halbwahrheit. Der Spieler sammelt sie in einem Notizbuch, bis die Wahrheit herauskommt.
+- Das Geld aus den Untergrundkämpfen bezahlt die Pflege des Freundes im Krankenhaus und Hinweise auf das Mittel.
+- Höchstes Level 100, dazu Ränge von E bis S.
+- Keine zusätzlichen Klassen: Die vier Kampfstile mal fünf Elemente erfüllen das schon. Dafür ab Level 40 eine fortgeschrittene Klasse zur Auswahl.
+
+## 6. Zusammen spielen
+Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
+Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
+
+## 7. Musik
+Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
+Entschieden: Anime-Rock. Am meisten nervt die Wiederholung, also keine hörbare Schleife. Offene Welt: spannend. Kampf: ernster und böser.
+
+## 8. Menüs und Sprache
+Übersichtlicher, weniger Reize, professioneller Aufbau, bessere Grafik, auch in den Einstellungen. Alle Erklärungen kurz, eindeutig, in leichter Sprache.
 
 ## 9. Figuren einzeln durchgehen
-Liste aller Figuren, jede zusammen verbessern, auch neue Namen. Haare viel strukturierter und echter, moderne Frisuren, Bärte. Stimmen: In Szenen wird wirklich gesprochen, nicht nur Sprechblasen. Vorher Vorschläge für Stimmen und Sätze je Figur machen (hebt „keine Computerstimme“ nicht auf, das vorher klären).
+Liste aller Figuren, jede zusammen verbessern, auch neue Namen. Haare viel strukturierter und echter, moderne Frisuren, Bärte. Stimmen: In Szenen wird wirklich gesprochen, nicht nur Sprechblasen. Entschieden: keine Aufnahmen von den Freunden, sondern KI-Stimmen, die wie Synchronsprecher klingen (eigene Stimmen, keine echten Sprecher nachmachen). Vorher Vorschläge für Stimmen und Sätze je Figur machen.
 Fertig: Körper und Gelenke wie beim Menschen (5.61 bis 5.63).
 
 ## 10. Dungeons

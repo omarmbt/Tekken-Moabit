@@ -1,16 +1,16 @@
 // Tastatur und Touch. Beides ergibt dieselben Eingabe-Bits. yaw = Blickrichtung der Kamera, damit "hoch" immer ins Bild hinein führt.
 import { IN, dirBits } from '../sim/fight.js';
 
-const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, KeyU: IN.KI, Space: IN.JUMP, KeyC: IN.DODGE, ShiftLeft: IN.DODGE, KeyQ: IN.RUSH, KeyE: IN.FAR, KeyX: IN.QUAKE, KeyT: IN.RISE, KeyG: IN.SINK, KeyF: IN.ROLL, KeyR: 0, Comma: 0, Period: 0 };
+const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, KeyU: IN.KI, Space: IN.JUMP, KeyC: IN.DODGE, ShiftLeft: IN.DODGE, KeyQ: IN.RUSH, KeyE: IN.FAR, KeyX: IN.QUAKE, KeyT: IN.RISE, KeyG: IN.SINK, KeyF: IN.ROLL, KeyR: 0, Comma: 0, Period: 0, KeyV: IN.ZIEL };
 const MOVE = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
-const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, dodge: IN.DODGE, ki: IN.KI };
+const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, dodge: IN.DODGE, ki: IN.KI, ziel: IN.ZIEL };
 
 // Ein Daumen genügt: Spezial antippen = großer Angriff (zählt beim Loslassen oder nach HOLD Schritten), drücken und ziehen = Nebenfähigkeit.
 // Im Flug stellt der Daumen auf Sprung die Höhe: halten steigt, runterziehen sinkt, loslassen bleibt auf dieser Höhe. flying setzt main.js.
 // Ausweichen springt sofort. Wer dabei auf dem Knopf zur Seite wischt (flick), springt dorthin, auch ohne Joystick.
 // Offene Welt (frei): Wischen auf freier Fläche dreht die Kamera (dreh, neig), das Auge schaut nur kurz um sich (blick), das Schloss über dem Joystick lässt die Figur allein weiterlaufen (auto = Laufrichtung).
 const HOLD = 14, PULL = .34, RAND = 14 /* ganz oben gehört dem Handy */, KAMPF = IN.PUNCH | IN.KICK | IN.BLOCK | IN.SPECIAL | IN.DODGE | IN.KI | IN.RUSH | IN.FAR | IN.QUAKE;
-import { buzz } from './settings.js';
+import { buzz, opt } from './settings.js';
 export class Input {
   constructor(layer) {
     this.keys = new Set(); this.pointers = new Map(); this.latch = 0; this.enabled = false; this.flying = false; this.yaw = 0; this.layer = layer; this.frei = this.ruhig = false; this.auto = null; this.dreh = this.neig = 0; this.blick = { x: 0, y: 0 }; this.auge = layer.querySelector('#auge'); this.schloss = layer.querySelector('#schloss');
@@ -29,7 +29,7 @@ export class Input {
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) layer.addEventListener(t, e => this.up(e));
     for (const t of ['touchstart', 'touchmove', 'contextmenu']) layer.addEventListener(t, e => e.preventDefault(), { passive: false });
   }
-  clear() { this.keys.clear(); this.pointers.clear(); this.latch = 0; this.auto = null; this.blick.x = this.blick.y = 0; this.draw(); }
+  clear() { this.keys.clear(); this.pointers.clear(); this.latch = 0; this.auto = null; this.blick.x = this.blick.y = 0; this.heim(); this.draw(); }
   gun() { if (this.enabled) this.latch |= IN.GUN; } // Notfallknopf, siehe notfall.js
   roller() { if (this.enabled) this.latch |= IN.ROLL; } // Scooter-Knopf in der offenen Welt, siehe schattentore.js
   // Ein kurzer Tipper zwischen zwei Schritten geht nicht verloren.
@@ -56,12 +56,15 @@ export class Input {
     if (e.pointerType === 'touch') document.body.classList.remove('keyboard');
     try { this.layer.setPointerCapture(e.pointerId); } catch { /* egal */ }
     const r0 = this.stick.getBoundingClientRect(), links = r0.left + r0.width / 2 > innerWidth / 2, half = links ? e.clientX > innerWidth * .55 : e.clientX < innerWidth * .45, p = { side: e.button === 2 && this.frei || e.target.closest?.('#auge') ? 'auge' : this.frei && e.clientY > RAND && !(this.nah(e).bd < 1.45) && (!half || e.clientY < innerHeight * .42) ? 'cam' : half && !(this.nah(e).bd < 1) ? 'stick' : 'btn', bits: 0 }; // Linkshänder haben den Joystick rechts. Ein Knopf, der auf dieser Seite liegt, geht vor
-    if (p.side === 'stick') { const r = this.stick.getBoundingClientRect(); p.cx = r.left + r.width / 2; p.cy = r.top + r.height / 2; p.r = r.width / 2; }
+    if (p.side === 'stick') { this.heim(); const r = this.stick.getBoundingClientRect(); p.cx = r.left + r.width / 2; p.cy = r.top + r.height / 2; p.r = r.width / 2; if (!opt.lay.p.stick) this.hol(p, e); }
     p.x0 = p.x = e.clientX; p.y0 = p.y = e.clientY; if (p.side === 'stick') this.auto = null; this.pointers.set(e.pointerId, p); this.track(p, e, true);
   }
+  // Der Joystick kommt dorthin, wo der Daumen liegt. Wer ihn in „Knöpfe verschieben“ selbst platziert hat, behält seinen festen Platz
+  hol(p, e) { const g = (v, a, b) => Math.max(a, Math.min(b, v)), R = p.r + 4, x = g(e.clientX, R, innerWidth - R), y = g(e.clientY, R, innerHeight - R); this.stick.style.translate = `${(x - p.cx).toFixed(0)}px ${(y - p.cy).toFixed(0)}px`; p.frei = true; p.cx = x; p.cy = y; }
+  heim() { if (!opt.lay.p.stick) this.stick.style.translate = ''; }
   nah(e) { let best = null, bd = 1e9; for (const b of this.buttons) { const r = b.el.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) / (r.width / 2); if (d < bd) { bd = d; best = b; } } return { best: best?.el.classList.contains('weg') ? null : best, bd: best?.el.classList.contains('weg') ? 9 : bd }; } // ausgeblendete Knöpfe tun nichts, auch nicht der Nachbar
   move(e) { const p = this.pointers.get(e.pointerId); if (p) this.track(p, e, false); }
-  up(e) { const p = this.pointers.get(e.pointerId); if (!p) return; if (p.pull && !p.pull.done && e.type === 'pointerup') this.latch |= IN.SPECIAL; if (p.side === 'auge') this.blick.x = this.blick.y = 0; this.pointers.delete(e.pointerId); this.draw(); }
+  up(e) { const p = this.pointers.get(e.pointerId); if (!p) return; if (p.pull && !p.pull.done && e.type === 'pointerup') this.latch |= IN.SPECIAL; if (p.side === 'auge') this.blick.x = this.blick.y = 0; this.pointers.delete(e.pointerId); if (p.frei && ![...this.pointers.values()].some(q => q.frei)) this.heim(); this.draw(); }
   track(p, e, first) {
     const old = p.bits; p.bits = 0;
     if (p.side === 'cam') { this.dreh -= (e.clientX - p.x) * .0078; this.neig += (e.clientY - p.y) * .0045; p.x = e.clientX; p.y = e.clientY; return; }

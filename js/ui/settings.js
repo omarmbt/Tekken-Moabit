@@ -6,7 +6,7 @@ export const OPT = {
   show: ['Einlauf vor dem Kampf', true, '🎬', 'bild'], tips: ['Tipps', true, '💡', 'bild'], crew: ['Ansager und Schiedsrichter', true, '🎤', 'bild'], shake: ['Kamerawackeln', true, '🎥', 'bild'], blood: ['Blut', true, '🩸', 'bild'], gun: ['Notfallknopf', true, '🤫', 'bild'], // gun sieht nur der Besitzer, siehe ui/notfall.js
 };
 export const SIZES = [['.88', 'Klein'], ['1', 'Normal'], ['1.12', 'Groß']];
-export const TASTEN = ['stick', 'punch', 'kick', 'block', 'dodge', 'jump', 'special', 'ki'];
+export const TASTEN = ['stick', 'punch', 'kick', 'block', 'dodge', 'jump', 'special', 'ki', 'ziel'];
 // Eigene Anordnung der Knöpfe: links = für Linkshänder gespiegelt, p = je Knopf [nach rechts, nach unten, Größe], gemessen in Knopfbreiten ab dem gewohnten Platz
 export function cleanLay(o) {
   const r = { links: o?.links === true, p: {} }, z = (v, a, b) => Math.max(a, Math.min(b, Math.round(v * 100) / 100));
