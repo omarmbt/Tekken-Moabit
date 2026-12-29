@@ -2,7 +2,7 @@
 // gleitet er am Gegner vorbei und schlägt eine lange Folge. Wie lang sie wird, hängt nur davon ab, wie schnell er weiter tippt.
 // Die Zeitlupe gibt es nur für die zwei Beteiligten (Zustände kontA und kontD, Liste s.konter). Alle anderen kämpfen in normalem Tempo weiter, auch online.
 import { MOVES, armed } from '../data/moves.js';
-import { set, distance, clamp, fieldOf, mult, koScore, disarm, HURT_ENERGY, MAX_ENERGY, LOCK } from './fight.js';
+import { set, clamp, fieldOf, mult, koScore, disarm, HURT_ENERGY, MAX_ENERGY, LOCK } from './fight.js';
 import { raus, inStadt } from './welt.js';
 import { kletterStep } from './klettern.js';
 

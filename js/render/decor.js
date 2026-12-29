@@ -1,6 +1,6 @@
 // Ausstattung der Arenen: Oberfläche des Bodens (Fugen, Pfützen, Glanz), Lichtkegel, Kleinkram und Schwebeteilchen. Alle Schriftzüge sind erfunden.
 import * as THREE from 'three';
-import { merge, box, cyl, blob, torus, canvasTexture } from './build.js';
+import { box, cyl, blob, torus, canvasTexture } from './build.js';
 import { feld } from './orte.js';
 
 let seed = 77; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a);

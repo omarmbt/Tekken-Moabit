@@ -2,7 +2,7 @@
 // Antippen = Anprobe an der Figur links, erst der große Knopf kauft oder zieht an.
 import { EXTRAS } from '../data/extras.js';
 import { FIGHTERS, SLOTS } from '../data/fighters.js';
-import { OPTIONS, DEFAULT_LOOK, cleanLook, fitsSex } from '../data/looks.js';
+import { DEFAULT_LOOK, cleanLook, fitsSex } from '../data/looks.js';
 import { ELEMENTS } from '../data/elements.js';
 import { wallet, owns, buy, store, openGift } from '../data/profile.js';
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };

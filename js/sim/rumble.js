@@ -2,7 +2,7 @@
 // Plätze 0 bis n-1 sind Menschen, dahinter Computer. Sind mehr dabei als in den Ring passen, rückt für jeden ausgeschiedenen Computer der nächste nach.
 // s.r: n = Menschen, ring = Plätze, total = Teilnehmer je Runde, left = warten noch draußen, zone = Radius des Rings, t = Schritte in der Runde,
 //      board = Punkteliste (je Person eine Zeile), who[platz] = Zeile in board, next = Reihenfolge der Computer
-import { createState, newFighter, set, side, FIELD, LOCK } from './fight.js';
+import { createState, newFighter, set, LOCK } from './fight.js';
 import { ELEMENTS } from '../data/elements.js';
 
 export const RING = { total: [4, 6, 8, 12, 20], ring: [4, 6, 8], level: ['weak', 'medium', 'strong', 'boss', 'mix'], rounds: [1, 3, 5], tempo: [0, 1, 2], hp: [50, 100, 150] };

@@ -1,7 +1,7 @@
 // Der Käferwald: der Kleine Tiergarten aus der Sicht eines Käfers. Hinter dem Tor sind alle winzig, Gras ist hoch wie Häuser, eine Parkbank füllt den Himmel. Nur Optik, gebaut wie die Schauplätze in bossarena.js.
 import * as THREE from 'three';
 import { blob, box, cyl, torus } from './build.js';
-import { fuse, sheet, tube, rock, mix, noise, rnd, rr, pick, reseed } from './form.js';
+import { sheet, tube, rock, mix, noise, rnd, rr, pick, reseed } from './form.js';
 
 const TAU = Math.PI * 2, LEUCHT = ['#7dffcf', '#9ad0ff', '#ffd27a'];
 const flecke = (c, W, H, n, cols, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = pick(cols); c.beginPath(); c.ellipse(rnd() * W, rnd() * H, rr(a, b), rr(a, b) * .55, rnd() * 3, 0, 7); c.fill(); } };

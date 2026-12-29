@@ -1,5 +1,5 @@
 // Menü: Titel, Kämpfer wählen, Editor, Gegner einstellen, Profil, Move-Liste. Die Auswahl bleibt auf dem Gerät gespeichert.
-import { FIGHTERS, FIXED, SLOTS, TYPES } from '../data/fighters.js';
+import { FIGHTERS, FIXED, SLOTS } from '../data/fighters.js';
 import { WEAPONS, OPTIONS } from '../data/looks.js';
 import { ELEMENTS, elOf, BEATS, weakTo, effect } from '../data/elements.js';
 import { RULES, cleanRules, cleanGym, ACTS, TEMPO, BOSS_ACTS, BOSS_MOVES } from '../sim/fight.js';
@@ -95,7 +95,7 @@ export class Menu {
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
     document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
-    $('start').onclick = () => this.s.kampf.wer > 1 ? this.freunde() : this.on.start(); $('free').onclick = () => this.show('gym'); this.setupGym(); this.cards(); this.mark();
+    $('start').onclick = () => this.s.kampf.wer > 1 ? this.freunde() : this.on.start(); $('free').onclick = () => this.show('gym'); this.setupGym(); this.cards(false); this.mark();
   }
   // Nach der Kämpferwahl: allein zum Gegner, mit Freunden zur Arena. Riesen und Rumble haben ihren eigenen Bildschirm
   weiter() { const { art, wer } = this.s.kampf; if (wer > 1) { if (art === 'riese') this.freunde(); else this.show('place'); } else this.show({ duell: 'npc', rumble: 'rumble', riese: 'boss' }[art]); }
@@ -111,9 +111,10 @@ export class Menu {
     $('sureyes').onclick = () => { $('sure').hidden = true; if (!removeSlot(slot)) return; this.pics[slot] = null; this.cards(); this.mark(); this.changed(); this.on.toast(`${f.name} ist gelöscht`); }; $('sure').hidden = false; $('sureno').focus();
   }
   // Karten: feste Kämpfer, eigene Plätze, freie Plätze (nur bei dir selbst)
-  cards() {
+  // malen = false: beim Start nur prüfen. Die Bilder kommen erst ab Schritt 1, sonst lädt jeder sofort Ritos große Datei
+  cards(malen = true) {
     for (const p of ['p1', 'p2']) {
-      if (!FIGHTERS[this.s[p].id]) this.s[p].id = DEFAULT[p].id;
+      if (!FIGHTERS[this.s[p].id]) this.s[p].id = DEFAULT[p].id; if (!malen) continue;
       $(p + 'fig').replaceChildren(...[...FIXED, ...SLOTS].filter(id => FIGHTERS[id] || p === 'p1').map(id => {
         const f = FIGHTERS[id], b = document.createElement('button'); b.type = 'button';
         if (!f) { b.className = 'free'; b.textContent = '+'; b.setAttribute('aria-label', 'Neuen Kämpfer erstellen'); const s = document.createElement('span'); s.textContent = 'NEU'; b.append(s); b.onclick = () => this.edit(id); return b; }
@@ -171,7 +172,7 @@ export class Menu {
   // Hauptmenü: unter jedem Punkt steht, wo man gerade steht
   home() {
     const L = wallet.learned, t = LESSONS.filter(q => L.includes(q.id)).length, d = DRILLS.filter(q => L.includes(q.id)).length; $('tutinfo').textContent = t === 0 ? `Hier anfangen: ${LESSONS.length} kurze Übungen` : t < LESSONS.length ? `${t} von ${LESSONS.length} geschafft` : 'Geschafft'; $('traininfo').textContent = d ? `${d} von ${DRILLS.length} Angriffen gemeistert` : 'Folgen und Richtungsangriffe üben';
-    $('weitertext').textContent = this.s.last ? 'Weiterspielen' : 'Los geht es'; $('weiterinfo').textContent = this.lastText(); const f = FIGHTERS[this.s.p1.id]; $('ichinfo').textContent = f.name + (f.level ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ''); $('kampfinfo').textContent = 'Allein gegen den Computer';
+    $('weitertext').textContent = this.s.last ? 'Weiterspielen' : 'Los geht es'; $('weiterinfo').textContent = this.lastText(); const f = FIGHTERS[this.s.p1.id]; $('ichinfo').textContent = f.name + (f.level ? `, Level ${f.level}` + (points(f) ? `, ${points(f)} Punkte frei` : '') : ''); $('kampfinfo').textContent = 'Allein oder mit Freunden';
     $('arcinfo').textContent = wallet.arcade >= ARCADE.length ? 'Durchgespielt' : wallet.arcade ? `${wallet.arcade} von ${ARCADE.length} besiegt` : 'Acht Gegner bis zum Endboss'; document.querySelector('#m-kampf .t1').classList.toggle('first', t === 0);
   }
   drills(box, list, go, keys) { $(box).replaceChildren(...list.map((q, i) => { const b = document.createElement('button'), n = document.createElement('b'), k = document.createElement('div'); b.type = 'button'; n.textContent = (keys ? '' : i + 1 + '. ') + q.name; if (wallet.learned.includes(q.id)) b.className = 'ok'; b.append(n); if (keys) { k.append(...keyChips(q.keys)); b.append(k); } b.onclick = () => go(i); return b; })); }
@@ -197,7 +198,7 @@ export class Menu {
     this.pending = null; apply(slots); if (slots.konto) this.on.konto(slots.konto); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
   }
   show(screen) {
-    if (screen === 'title' || screen === 'kampf') this.ctx = 'npc'; if (screen === 'art') this.mark(); if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc' || this.s.kampf.wer > 1 || this.s.kampf.art !== 'duell'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
+    if (screen === 'title' || screen === 'kampf') this.ctx = 'npc'; if (screen === 'art') { this.mark(); this.cards(); } if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc' || this.s.kampf.wer > 1 || this.s.kampf.art !== 'duell'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
     if (screen === 'kraft') this.on.baum(); if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title' || screen === 'kampf') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'gwahl') this.drawPick(); if (screen === 'training') this.fein = false; if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); if (screen === 'kraft') $('m-kraft').scrollTop = 0; this.on.show(screen);
   }

@@ -28,7 +28,7 @@ import { aufRoute, punkt } from '../sim/route.js';
 import { TORE, STADT, BAHN } from '../data/welt.js';
 import { sicht, wandNah } from '../sim/karte.js';
 import { torOffen, torDran, torZeit, inStadt, zielOrt, wachNah, laeuferVon, gefahr, GEFAHR } from '../sim/welt.js';
-import { levelOf, teamOf, side as sideOf, mateOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
+import { levelOf, teamOf, side as sideOf, sceneOf, duelOf, eyeOf, DROPS, SHOW, GAG } from '../sim/fight.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -503,7 +503,7 @@ export class View {
     this.dist += (want - this.dist) * k; this.cx += (A.x * wa + B.x * (1 - wa) - this.cx) * ck; this.cz += (A.z * wa + B.z * (1 - wa) - this.cz) * ck;
     this.lift += (top * .62 - Math.max(0, Math.abs(A.y - B.y) - 1) * .3 - this.lift) * (1 - Math.exp(-dt * 10)); this.zoom = this.calm ? 0 : Math.max(0, this.zoom - dt * 2.2); this.shake *= Math.exp(-dt * 9); if (!this.shakeOn) { this.shake = this.roll = 0; this.kick.set(0, 0, 0); } this.kick.multiplyScalar(Math.exp(-dt * 10)); this.roll *= Math.exp(-dt * 9); this.koT = Math.max(0, this.koT - dt);
     this.nah = (this.nah || 0) + ((K ? slowed ? 1 : .6 : 0) - (this.nah || 0)) * (1 - Math.exp(-dt * (K ? 9 : 4))); const d = this.dist * (1 - .07 * this.zoom - .13 * this.nah), h = 2 * tan * d, t = this.time * 60, sx = Math.sin(t * 1.9) * this.shake, sy = Math.sin(t * 2.7) * this.shake;
-    const look = h * (this.low ? .45 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * (riese ? .36 : .1); // Boss-Kampf: höher und weiter weg, damit man die Flächen am Boden sieht
+    const look = h * (this.low ? .32 : .275) + this.lift, P = this.cam.position, T = this.target ||= new THREE.Vector3(), up = .9 + d * (riese ? .36 : .1); // Boss-Kampf: höher und weiter weg, damit man die Flächen am Boden sieht
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
     P.set(this.cx + sn * d + cs * sx, look + up + sy, this.cz + cs * d - sn * sx); T.set(this.cx + cs * sx * .5, look + sy, this.cz - sn * sx * .5); if (this.weitsicht > .01) { P.y -= .55 * this.weitsicht; T.y += .75 * this.weitsicht; }
     if (this.replay && !mine) { const y = this.yaw + Math.sin(this.replay * 1.4) * .55, rd = d * .8; P.set(this.cx + Math.sin(y) * rd, look + .45, this.cz + Math.cos(y) * rd); }

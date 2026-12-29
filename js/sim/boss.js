@@ -7,7 +7,7 @@ import { cleanLook } from '../data/looks.js';
 import { effect, effectMult } from '../data/elements.js';
 import { MOVES } from '../data/moves.js';
 import { FORM } from '../data/rollen.js';
-import { createState, distance, newFighter, set, bodyOf, fieldOf, levelOf, clamp, random, perfect, G, FLIP, LOCK, LEVEL_DMG, MAX_ENERGY, zaeh, laden, elementar } from './fight.js';
+import { createState, distance, newFighter, set, bodyOf, fieldOf, clamp, random, perfect, G, FLIP, LOCK, LEVEL_DMG, MAX_ENERGY, zaeh, laden, elementar } from './fight.js';
 import { aufhelfen } from './mission.js';
 import { kletterStart, zusammen } from './klettern.js';
 

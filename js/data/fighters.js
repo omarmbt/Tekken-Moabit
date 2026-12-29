@@ -1,6 +1,6 @@
 // Riko, Amal und Rito (der Boxer, eigenes Netz statt Baukasten) sind feste Kämpfer, dazu kommen drei eigene Plätze (profile.js). Bobo und Nala sind Vorlagen im Editor.
 // Aussehen siehe looks.js. Nur Spitznamen, keine vollen Namen (öffentliches Repo).
-import { cleanLook, DEFAULT_LOOK } from './looks.js';
+import { cleanLook } from './looks.js';
 import { growth } from './rito.js';
 export const HP = 1000;
 export const TEMPLATES = {

@@ -1,7 +1,6 @@
 // Bildschirme für Online: Raum öffnen, beitreten, Teilnehmer, Turnierbaum, Sprüche.
 import { Room, BOTS, cleanCode } from '../net/room.js';
 import { roundName, nextMatch } from '../net/bracket.js';
-import { ARENAS } from '../render/arena.js';
 import { ELEMENTS } from '../data/elements.js';
 import { ARMS, FACE, placeCards } from './menu.js';
 import { powerOf } from '../data/power.js';
