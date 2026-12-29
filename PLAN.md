@@ -39,7 +39,16 @@ Der Freund im Koma (Entscheidung des Besitzers, treibt die ganze Geschichte an):
 - Es gibt Gerüchte: Irgendwo in den Dungeons soll ein Allheilmittel liegen. Darum gehen die Jungs hinein und suchen. Sie hoffen, ihren Freund damit zu retten, und haben Angst, dass er stirbt.
 - Keiner weiß etwas Genaues, die Leute erzählen sich Halbwahrheiten: Es bringt das ewige Leben. Es rettet dich nur, wenn du schon einmal gestorben bist. Es heilt eine tödliche Krankheit. Und so weiter.
 - Es ist nicht das Hauptthema von jedem, und nicht alle wissen davon. Aber die Bossgegner kennen es: Manche glauben daran und wollen es selbst haben, manche nennen es einen Mythos.
+- Der Freund im Koma ist eine eigene, sechste Figur, keiner der fünf spielbaren Jungs.
 - Noch zu überlegen: Wie ist das Gerücht entstanden, wer hat es erzählt?
+
+Begleiter (Entscheidung des Besitzers):
+- Während der Geschichte trifft man immer wieder auf Figuren, die der Computer spielt und die stärker sind als man selbst. Manche begleiten einen ein Stück und helfen manchmal in Kämpfen.
+- Man lernt sich kennen durch Gefallen, die man füreinander tut, durch Missionen oder einfach, weil man aufeinandertrifft.
+- Manche werden Freunde und sterben unterwegs in Kämpfen.
+- Alles muss logisch sein und eine verständliche Handlungskette haben: Jedes Ereignis hat einen Grund und eine Folge.
+
+Stand der Geschichte: Das Ende ist bewusst offen. Der Besitzer gibt über die nächsten Wochen noch viele Ideen dazu und ändert vielleicht auch Dinge. Deshalb nichts als endgültig behandeln. Er beantwortet noch eine lange Liste mit Fragen zur Geschichte, die Antworten kommen hier dazu.
 
 Offene Vorschläge, noch NICHT entschieden:
 - Ein Überlebender aus dem allerersten Tor hat das Gerücht in die Welt gesetzt und ist seitdem verschwunden.
