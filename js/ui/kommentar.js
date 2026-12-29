@@ -1,7 +1,7 @@
 // Sprüche des Ansagers als kleine Sprechblase. Selten, kurz, nie über den Kämpfern, den Knöpfen oder anderen Meldungen.
 import { LINES } from '../data/sprueche.js';
 import { ELEMENTS, mixName } from '../data/elements.js';
-import { ART_NAMES } from '../data/moves.js';
+import { ART_NAMES, FIN_NAMES } from '../data/moves.js';
 import { FIGHTERS } from '../data/fighters.js';
 import { teamOf } from '../sim/fight.js';
 const $ = id => document.getElementById(id), GAP = 5.5, SHOW = 2.3, B = document.body.classList;
@@ -15,6 +15,8 @@ export class Kommentar {
     const f = s.f[e.who], T = s.f[e.to ?? 1 - e.who], name = q => q && FIGHTERS[q.id]?.name || '', N = { a: name(f), b: name(T) };
     if (e.type === 'show') { this.reset(); this.say('welcome', 9, {}, 1.1); } else if (e.type === 'entry') { this.left = 0; this.say('entry', 9, { a: N.a }, .3); }
     else if (e.type === 'round') { this.next = null; this.left = 0; this.told = []; }
+    else if (e.type === 'fin') this.say('fin', 9, { ...N, s: FIN_NAMES[e.w] }, 1.2);
+    else if (e.type === 'cine' && e.fin) { this.next = null; } // der Satz kommt nach dem letzten Schlag
     else if (e.type === 'cine') { this.say((e.level === 3 || e.art) && Math.random() < .5 ? 'level3' : e.id, 4 + e.level, { ...N, s: e.art ? ART_NAMES[e.art] : ELEMENTS[e.id].moves[e.level - 1] }, .1); } // die Blase wartet, bis die Szene vorbei ist
     else if (e.type === 'team') this.say('team', 8, { ...N, s: mixName(e.id, e.id2) }, .1);
     else if (e.type === 'hit') { if (e.ko) { if (s.f.length < 3 || s.f.every((q, i) => teamOf(i) !== teamOf(e.to ?? 1 - e.who) || q.hp <= 0)) this.say('ko', 8, N, 1.5); } else if (e.combo === 5 || e.combo === 7) this.say('combo', 4, { ...N, n: e.combo }); else if (T && T.hp > 0 && T.hp < T.maxHp * .2 && !this.told[e.to ?? 1 - e.who]) { this.told[e.to ?? 1 - e.who] = true; this.say('low', 4, N); } }

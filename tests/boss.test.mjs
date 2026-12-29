@@ -102,7 +102,8 @@ test('Aufhelfen: zu zweit doppelt so schnell, Helfer bekommen Energie, Stufen we
   const a = zeit(1), b = zeit(2); assert.ok(a < 400 && b < a * .65, `${a} ${b}`);
   assert.deepEqual([0, 1, 2, 3, '1', null, undefined, {}].map(cleanStufe), [0, 1, 2, 0, 0, 0, 0, 0]); const L = STUFE.map((_, stufe) => createBoss({ team: freunde(2), boss: 'glut', seed: 1, stufe }).f[2].maxHp); assert.ok(L[0] < L[1] && L[1] < L[2]);
 });
-import { BEUTE, TEILE, PLUS, cleanBeute, beuteVon, erbeuten } from '../js/data/beute.js';
+import { BEUTE, TEILE, PLUS, cleanBeute, beuteVon, plusVon, erbeuten } from '../js/data/beute.js';
+import { FUNDE } from '../js/data/fund.js';
 import { cleanLook } from '../js/data/looks.js';
 import { createState } from '../js/sim/fight.js';
 import { createWelt } from '../js/sim/welt.js';
@@ -111,8 +112,8 @@ test('Beute: jeder Sieg bringt sicher ein Teil, stärker nur gegen Riesen und in
   assert.deepEqual(cleanBeute({ beton: 99, glut: 'x', nacht: -3 }), { beton: 4, glut: 0, nacht: 0 });
   const L = cleanLook({ weapon: 'schwert', beute: 'glut' }); assert.equal(L.beute, 'glut'); assert.equal(cleanLook({ weapon: 'stab', beute: 'glut' }).beute, undefined); assert.equal(cleanLook({ weapon: 'faust', beute: 'toString' }).beute, undefined); assert.equal(beuteVon(L, 'faust'), '');
   const p = { id: 'riko', el: 'fire', weapon: 'schwert', beute: 'glut' }, b = createBoss({ team: [p, { ...p, beute: '' }], boss: 'beton', seed: 1 }); assert.equal(b.f[0].weapon, 'schwert'); assert.equal(b.f[1].weapon, 'faust'); assert.ok(b.f[0].beute && !b.f[1].beute && !b.f[2].beute);
-  assert.ok(!createState({ p1: p, p2: p }).f[0].beute, 'gegen Freunde keine Wirkung'); assert.ok(!createBoss({ team: [p], boss: 'beton', train: { arms: 2, act: 'still' } }).f[0].beute);
-  assert.equal(createWelt({ team: [{ ...p, xp: 0 }] }).f[0].beute, 'glut');
-  const hau = beute => { const s = live(1), h = s.f[1].hp; s.f[0].beute = beute; bossHurt(s, 0, 1, MOVES.schwert_jab, { who: 0, to: 1, x: 0, y: 1, z: 0 }, 1); return h - s.f[1].hp; }; assert.ok(Math.abs(hau('glut') / hau('') - PLUS) < .02);
-  const s = live(1); s.f[0].weapon = 'schwert'; s.f[0].beute = 'glut'; s.arm = { kind: 'hammer', uses: 5, x: s.f[0].x, z: s.f[0].z, t: 30 }; step(s); step(s); assert.equal(s.f[0].weapon, 'schwert', 'hebt nichts anderes auf');
+  assert.equal(b.f[0].plus, PLUS); assert.equal(b.f[1].plus, 1); assert.equal(createState({ p1: p, p2: p }).f[0].plus, 1, 'gegen Freunde keine Wirkung'); assert.equal(createBoss({ team: [p], boss: 'beton', train: { arms: 2, act: 'still' } }).f[0].plus, 1);
+  { const w = createWelt({ team: [{ ...p, xp: 0 }] }).f[0]; assert.equal(w.beute, 'glut'); assert.equal(w.plus, PLUS); }
+  const hau = plus => { const s = live(1), f = s.f[0], g = s.f[1]; Object.assign(f, { weapon: 'schwert', plus, x: g.x - g.big * .5 - 1, z: g.z, fx: 1, fz: 0 }); const h = g.hp; step(s, 16); for (let t = 0; t < 30; t++) step(s, 0); return h - g.hp; }; assert.ok(hau(1) > 0); assert.ok(Math.abs(hau(PLUS) / hau(1) - PLUS) < .04, `${hau(PLUS)} ${hau(1)}`);
+  assert.deepEqual([plusVon(''), plusVon('glut'), plusVon('dorn')], [1, PLUS, FUNDE.dorn.plus]);
 });

@@ -12,122 +12,123 @@
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Tekken-Moabit">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffd21f'/><path d='M9 24V8l7 8 7-8v16' fill='none' stroke='%2317121f' stroke-width='5'/></svg>">
-<link rel="stylesheet" href="style.css?v=5.71">
+<link rel="stylesheet" href="style.css?v=5.72">
 <!-- importmap: wird von tools/version.mjs erzeugt -->
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/three.module.js",
-  "./js/data/auftritt.js": "./js/data/auftritt.js?v=5.71",
-  "./js/data/baum.js": "./js/data/baum.js?v=5.71",
-  "./js/data/berlin.js": "./js/data/berlin.js?v=5.71",
-  "./js/data/beute.js": "./js/data/beute.js?v=5.71",
-  "./js/data/elements.js": "./js/data/elements.js?v=5.71",
-  "./js/data/extras.js": "./js/data/extras.js?v=5.71",
-  "./js/data/fahne.js": "./js/data/fahne.js?v=5.71",
-  "./js/data/fighters.js": "./js/data/fighters.js?v=5.71",
-  "./js/data/karriere.js": "./js/data/karriere.js?v=5.71",
-  "./js/data/karten/birkenstrasse.js": "./js/data/karten/birkenstrasse.js?v=5.71",
-  "./js/data/karten/birkenstrasse_bild.js": "./js/data/karten/birkenstrasse_bild.js?v=5.71",
-  "./js/data/karten/turmstrasse.js": "./js/data/karten/turmstrasse.js?v=5.71",
-  "./js/data/karten/turmstrasse_bild.js": "./js/data/karten/turmstrasse_bild.js?v=5.71",
-  "./js/data/level.js": "./js/data/level.js?v=5.71",
-  "./js/data/lieder.js": "./js/data/lieder.js?v=5.71",
-  "./js/data/looks.js": "./js/data/looks.js?v=5.71",
-  "./js/data/moves.js": "./js/data/moves.js?v=5.71",
-  "./js/data/power.js": "./js/data/power.js?v=5.71",
-  "./js/data/profile.js": "./js/data/profile.js?v=5.71",
-  "./js/data/rito.js": "./js/data/rito.js?v=5.71",
-  "./js/data/rollen.js": "./js/data/rollen.js?v=5.71",
-  "./js/data/sprueche.js": "./js/data/sprueche.js?v=5.71",
-  "./js/data/teile.js": "./js/data/teile.js?v=5.71",
-  "./js/data/tips.js": "./js/data/tips.js?v=5.71",
-  "./js/data/weisheit.js": "./js/data/weisheit.js?v=5.71",
-  "./js/data/welt.js": "./js/data/welt.js?v=5.71",
-  "./js/main.js": "./js/main.js?v=5.71",
-  "./js/net/bracket.js": "./js/net/bracket.js?v=5.71",
-  "./js/net/gymbots.js": "./js/net/gymbots.js?v=5.71",
-  "./js/net/konto.js": "./js/net/konto.js?v=5.71",
-  "./js/net/link.js": "./js/net/link.js?v=5.71",
-  "./js/net/nostr.js": "./js/net/nostr.js?v=5.71",
-  "./js/net/pistole.js": "./js/net/pistole.js?v=5.71",
-  "./js/net/rollback.js": "./js/net/rollback.js?v=5.71",
-  "./js/net/room.js": "./js/net/room.js?v=5.71",
-  "./js/net/rueckkehr.js": "./js/net/rueckkehr.js?v=5.71",
-  "./js/render/arena.js": "./js/render/arena.js?v=5.71",
-  "./js/render/bag.js": "./js/render/bag.js?v=5.71",
-  "./js/render/beutewaffe.js": "./js/render/beutewaffe.js?v=5.71",
-  "./js/render/bossarena.js": "./js/render/bossarena.js?v=5.71",
-  "./js/render/boxer.js": "./js/render/boxer.js?v=5.71",
-  "./js/render/build.js": "./js/render/build.js?v=5.71",
-  "./js/render/crater.js": "./js/render/crater.js?v=5.71",
-  "./js/render/crew.js": "./js/render/crew.js?v=5.71",
-  "./js/render/crowd.js": "./js/render/crowd.js?v=5.71",
-  "./js/render/datei.js": "./js/render/datei.js?v=5.71",
-  "./js/render/decor.js": "./js/render/decor.js?v=5.71",
-  "./js/render/energy.js": "./js/render/energy.js?v=5.71",
-  "./js/render/fahne.js": "./js/render/fahne.js?v=5.71",
-  "./js/render/fighter.js": "./js/render/fighter.js?v=5.71",
-  "./js/render/flaechen.js": "./js/render/flaechen.js?v=5.71",
-  "./js/render/form.js": "./js/render/form.js?v=5.71",
-  "./js/render/fx.js": "./js/render/fx.js?v=5.71",
-  "./js/render/impact.js": "./js/render/impact.js?v=5.71",
-  "./js/render/kaefer.js": "./js/render/kaefer.js?v=5.71",
-  "./js/render/kaeferwald.js": "./js/render/kaeferwald.js?v=5.71",
-  "./js/render/koerper.js": "./js/render/koerper.js?v=5.71",
-  "./js/render/loewe.js": "./js/render/loewe.js?v=5.71",
-  "./js/render/model.js": "./js/render/model.js?v=5.71",
-  "./js/render/motion.js": "./js/render/motion.js?v=5.71",
-  "./js/render/natur.js": "./js/render/natur.js?v=5.71",
-  "./js/render/orte.js": "./js/render/orte.js?v=5.71",
-  "./js/render/poses.js": "./js/render/poses.js?v=5.71",
-  "./js/render/ragdoll.js": "./js/render/ragdoll.js?v=5.71",
-  "./js/render/scenes.js": "./js/render/scenes.js?v=5.71",
-  "./js/render/spiegel.js": "./js/render/spiegel.js?v=5.71",
-  "./js/render/stadt.js": "./js/render/stadt.js?v=5.71",
-  "./js/render/stimmung.js": "./js/render/stimmung.js?v=5.71",
-  "./js/render/strecke.js": "./js/render/strecke.js?v=5.71",
-  "./js/render/teilchen.js": "./js/render/teilchen.js?v=5.71",
-  "./js/render/truemmer.js": "./js/render/truemmer.js?v=5.71",
-  "./js/render/view.js": "./js/render/view.js?v=5.71",
-  "./js/render/wappen.js": "./js/render/wappen.js?v=5.71",
-  "./js/sim/boss.js": "./js/sim/boss.js?v=5.71",
-  "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.71",
-  "./js/sim/fight.js": "./js/sim/fight.js?v=5.71",
-  "./js/sim/karte.js": "./js/sim/karte.js?v=5.71",
-  "./js/sim/klettern.js": "./js/sim/klettern.js?v=5.71",
-  "./js/sim/konter.js": "./js/sim/konter.js?v=5.71",
-  "./js/sim/konterspiel.js": "./js/sim/konterspiel.js?v=5.71",
-  "./js/sim/mission.js": "./js/sim/mission.js?v=5.71",
-  "./js/sim/route.js": "./js/sim/route.js?v=5.71",
-  "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.71",
-  "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.71",
-  "./js/sim/welt.js": "./js/sim/welt.js?v=5.71",
-  "./js/ui/audio.js": "./js/ui/audio.js?v=5.71",
-  "./js/ui/baum.js": "./js/ui/baum.js?v=5.71",
-  "./js/ui/coach.js": "./js/ui/coach.js?v=5.71",
-  "./js/ui/editor.js": "./js/ui/editor.js?v=5.71",
-  "./js/ui/freunde.js": "./js/ui/freunde.js?v=5.71",
-  "./js/ui/hud.js": "./js/ui/hud.js?v=5.71",
-  "./js/ui/input.js": "./js/ui/input.js?v=5.71",
-  "./js/ui/knoepfe.js": "./js/ui/knoepfe.js?v=5.71",
-  "./js/ui/kommentar.js": "./js/ui/kommentar.js?v=5.71",
-  "./js/ui/lobby.js": "./js/ui/lobby.js?v=5.71",
-  "./js/ui/menu.js": "./js/ui/menu.js?v=5.71",
-  "./js/ui/minispiele.js": "./js/ui/minispiele.js?v=5.71",
-  "./js/ui/music.js": "./js/ui/music.js?v=5.71",
-  "./js/ui/naturton.js": "./js/ui/naturton.js?v=5.71",
-  "./js/ui/notfall.js": "./js/ui/notfall.js?v=5.71",
-  "./js/ui/qr.js": "./js/ui/qr.js?v=5.71",
-  "./js/ui/replay.js": "./js/ui/replay.js?v=5.71",
-  "./js/ui/schattentore.js": "./js/ui/schattentore.js?v=5.71",
-  "./js/ui/settings.js": "./js/ui/settings.js?v=5.71",
-  "./js/ui/shop.js": "./js/ui/shop.js?v=5.71",
-  "./js/ui/spruehen.js": "./js/ui/spruehen.js?v=5.71",
-  "./js/ui/staerke.js": "./js/ui/staerke.js?v=5.71",
-  "./js/ui/streckenkarte.js": "./js/ui/streckenkarte.js?v=5.71",
-  "./js/ui/tips.js": "./js/ui/tips.js?v=5.71",
-  "./js/ui/wahl.js": "./js/ui/wahl.js?v=5.71"
+  "./js/data/auftritt.js": "./js/data/auftritt.js?v=5.72",
+  "./js/data/baum.js": "./js/data/baum.js?v=5.72",
+  "./js/data/berlin.js": "./js/data/berlin.js?v=5.72",
+  "./js/data/beute.js": "./js/data/beute.js?v=5.72",
+  "./js/data/elements.js": "./js/data/elements.js?v=5.72",
+  "./js/data/extras.js": "./js/data/extras.js?v=5.72",
+  "./js/data/fahne.js": "./js/data/fahne.js?v=5.72",
+  "./js/data/fighters.js": "./js/data/fighters.js?v=5.72",
+  "./js/data/fund.js": "./js/data/fund.js?v=5.72",
+  "./js/data/karriere.js": "./js/data/karriere.js?v=5.72",
+  "./js/data/karten/birkenstrasse.js": "./js/data/karten/birkenstrasse.js?v=5.72",
+  "./js/data/karten/birkenstrasse_bild.js": "./js/data/karten/birkenstrasse_bild.js?v=5.72",
+  "./js/data/karten/turmstrasse.js": "./js/data/karten/turmstrasse.js?v=5.72",
+  "./js/data/karten/turmstrasse_bild.js": "./js/data/karten/turmstrasse_bild.js?v=5.72",
+  "./js/data/level.js": "./js/data/level.js?v=5.72",
+  "./js/data/lieder.js": "./js/data/lieder.js?v=5.72",
+  "./js/data/looks.js": "./js/data/looks.js?v=5.72",
+  "./js/data/moves.js": "./js/data/moves.js?v=5.72",
+  "./js/data/power.js": "./js/data/power.js?v=5.72",
+  "./js/data/profile.js": "./js/data/profile.js?v=5.72",
+  "./js/data/rito.js": "./js/data/rito.js?v=5.72",
+  "./js/data/rollen.js": "./js/data/rollen.js?v=5.72",
+  "./js/data/sprueche.js": "./js/data/sprueche.js?v=5.72",
+  "./js/data/teile.js": "./js/data/teile.js?v=5.72",
+  "./js/data/tips.js": "./js/data/tips.js?v=5.72",
+  "./js/data/weisheit.js": "./js/data/weisheit.js?v=5.72",
+  "./js/data/welt.js": "./js/data/welt.js?v=5.72",
+  "./js/main.js": "./js/main.js?v=5.72",
+  "./js/net/bracket.js": "./js/net/bracket.js?v=5.72",
+  "./js/net/gymbots.js": "./js/net/gymbots.js?v=5.72",
+  "./js/net/konto.js": "./js/net/konto.js?v=5.72",
+  "./js/net/link.js": "./js/net/link.js?v=5.72",
+  "./js/net/nostr.js": "./js/net/nostr.js?v=5.72",
+  "./js/net/pistole.js": "./js/net/pistole.js?v=5.72",
+  "./js/net/rollback.js": "./js/net/rollback.js?v=5.72",
+  "./js/net/room.js": "./js/net/room.js?v=5.72",
+  "./js/net/rueckkehr.js": "./js/net/rueckkehr.js?v=5.72",
+  "./js/render/arena.js": "./js/render/arena.js?v=5.72",
+  "./js/render/bag.js": "./js/render/bag.js?v=5.72",
+  "./js/render/beutewaffe.js": "./js/render/beutewaffe.js?v=5.72",
+  "./js/render/bossarena.js": "./js/render/bossarena.js?v=5.72",
+  "./js/render/boxer.js": "./js/render/boxer.js?v=5.72",
+  "./js/render/build.js": "./js/render/build.js?v=5.72",
+  "./js/render/crater.js": "./js/render/crater.js?v=5.72",
+  "./js/render/crew.js": "./js/render/crew.js?v=5.72",
+  "./js/render/crowd.js": "./js/render/crowd.js?v=5.72",
+  "./js/render/datei.js": "./js/render/datei.js?v=5.72",
+  "./js/render/decor.js": "./js/render/decor.js?v=5.72",
+  "./js/render/energy.js": "./js/render/energy.js?v=5.72",
+  "./js/render/fahne.js": "./js/render/fahne.js?v=5.72",
+  "./js/render/fighter.js": "./js/render/fighter.js?v=5.72",
+  "./js/render/flaechen.js": "./js/render/flaechen.js?v=5.72",
+  "./js/render/form.js": "./js/render/form.js?v=5.72",
+  "./js/render/fx.js": "./js/render/fx.js?v=5.72",
+  "./js/render/impact.js": "./js/render/impact.js?v=5.72",
+  "./js/render/kaefer.js": "./js/render/kaefer.js?v=5.72",
+  "./js/render/kaeferwald.js": "./js/render/kaeferwald.js?v=5.72",
+  "./js/render/koerper.js": "./js/render/koerper.js?v=5.72",
+  "./js/render/loewe.js": "./js/render/loewe.js?v=5.72",
+  "./js/render/model.js": "./js/render/model.js?v=5.72",
+  "./js/render/motion.js": "./js/render/motion.js?v=5.72",
+  "./js/render/natur.js": "./js/render/natur.js?v=5.72",
+  "./js/render/orte.js": "./js/render/orte.js?v=5.72",
+  "./js/render/poses.js": "./js/render/poses.js?v=5.72",
+  "./js/render/ragdoll.js": "./js/render/ragdoll.js?v=5.72",
+  "./js/render/scenes.js": "./js/render/scenes.js?v=5.72",
+  "./js/render/spiegel.js": "./js/render/spiegel.js?v=5.72",
+  "./js/render/stadt.js": "./js/render/stadt.js?v=5.72",
+  "./js/render/stimmung.js": "./js/render/stimmung.js?v=5.72",
+  "./js/render/strecke.js": "./js/render/strecke.js?v=5.72",
+  "./js/render/teilchen.js": "./js/render/teilchen.js?v=5.72",
+  "./js/render/truemmer.js": "./js/render/truemmer.js?v=5.72",
+  "./js/render/view.js": "./js/render/view.js?v=5.72",
+  "./js/render/wappen.js": "./js/render/wappen.js?v=5.72",
+  "./js/sim/boss.js": "./js/sim/boss.js?v=5.72",
+  "./js/sim/controllers.js": "./js/sim/controllers.js?v=5.72",
+  "./js/sim/fight.js": "./js/sim/fight.js?v=5.72",
+  "./js/sim/karte.js": "./js/sim/karte.js?v=5.72",
+  "./js/sim/klettern.js": "./js/sim/klettern.js?v=5.72",
+  "./js/sim/konter.js": "./js/sim/konter.js?v=5.72",
+  "./js/sim/konterspiel.js": "./js/sim/konterspiel.js?v=5.72",
+  "./js/sim/mission.js": "./js/sim/mission.js?v=5.72",
+  "./js/sim/route.js": "./js/sim/route.js?v=5.72",
+  "./js/sim/rumble.js": "./js/sim/rumble.js?v=5.72",
+  "./js/sim/sandsack.js": "./js/sim/sandsack.js?v=5.72",
+  "./js/sim/welt.js": "./js/sim/welt.js?v=5.72",
+  "./js/ui/audio.js": "./js/ui/audio.js?v=5.72",
+  "./js/ui/baum.js": "./js/ui/baum.js?v=5.72",
+  "./js/ui/coach.js": "./js/ui/coach.js?v=5.72",
+  "./js/ui/editor.js": "./js/ui/editor.js?v=5.72",
+  "./js/ui/freunde.js": "./js/ui/freunde.js?v=5.72",
+  "./js/ui/hud.js": "./js/ui/hud.js?v=5.72",
+  "./js/ui/input.js": "./js/ui/input.js?v=5.72",
+  "./js/ui/knoepfe.js": "./js/ui/knoepfe.js?v=5.72",
+  "./js/ui/kommentar.js": "./js/ui/kommentar.js?v=5.72",
+  "./js/ui/lobby.js": "./js/ui/lobby.js?v=5.72",
+  "./js/ui/menu.js": "./js/ui/menu.js?v=5.72",
+  "./js/ui/minispiele.js": "./js/ui/minispiele.js?v=5.72",
+  "./js/ui/music.js": "./js/ui/music.js?v=5.72",
+  "./js/ui/naturton.js": "./js/ui/naturton.js?v=5.72",
+  "./js/ui/notfall.js": "./js/ui/notfall.js?v=5.72",
+  "./js/ui/qr.js": "./js/ui/qr.js?v=5.72",
+  "./js/ui/replay.js": "./js/ui/replay.js?v=5.72",
+  "./js/ui/schattentore.js": "./js/ui/schattentore.js?v=5.72",
+  "./js/ui/settings.js": "./js/ui/settings.js?v=5.72",
+  "./js/ui/shop.js": "./js/ui/shop.js?v=5.72",
+  "./js/ui/spruehen.js": "./js/ui/spruehen.js?v=5.72",
+  "./js/ui/staerke.js": "./js/ui/staerke.js?v=5.72",
+  "./js/ui/streckenkarte.js": "./js/ui/streckenkarte.js?v=5.72",
+  "./js/ui/tips.js": "./js/ui/tips.js?v=5.72",
+  "./js/ui/wahl.js": "./js/ui/wahl.js?v=5.72"
  }
 }
 </script>
@@ -140,8 +141,8 @@
   <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div><s class="form"><i id="fo0"></i></s></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div><div class="mini" id="mini0"><span id="mn0"></span><u><i id="mh0"></i></u><b id="ml0"></b></div></div>
   <div class="mid"><button id="reset" type="button">Reset</button><b id="clock">60</b><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
   <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div><s class="form"><i id="fo1"></i></s></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div><div class="mini" id="mini1"><span id="mn1"></span><u><i id="mh1"></i></u><b id="ml1"></b></div></div>
-  <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
-  <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
+  <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="kname"></small></span></div>
+  <div id="last"><span id="move">–</span></div>
   <div id="eff"></div>
   <div id="flybar"><span id="flylabel">Flug</span><u><i id="flyfill"></i></u></div>
   <div id="duel" hidden><b>TIPPEN!</b><u><i id="duelbar"></i></u></div>
@@ -156,6 +157,7 @@
   <canvas id="wmap" width="280" height="184" aria-hidden="true"></canvas>
   <button type="button" id="wtor"><b></b><span></span></button>
   <button type="button" id="wroll" data-i="🛴" hidden></button>
+  <button type="button" id="wsiegel" data-i="🔆" hidden></button>
   <button type="button" id="talk" hidden><b id="twho"></b><span id="tsay"></span></button>
 <div id="blives"></div><div id="boss"><b id="bname"></b><div class="blife"><i id="bgh" class="ghost"></i><i id="bhp"></i><u></u><u></u></div><div class="bgrd"><span id="bgt">Standkraft</span><u><i id="bgd"></i></u></div></div>
 <div id="mates"></div>
@@ -185,6 +187,7 @@
     <div class="btn jump" data-btn="jump" data-i="⬆️">Sprung<i class="pull u"></i><i class="pull d"></i></div>
     <div class="btn dodge" data-btn="dodge" data-i="🤸">Ausweichen</div>
     <div class="btn ziel weg" data-btn="ziel" aria-label="Nächstes Ziel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2.4"/></svg></div>
+    <div class="btn wechsel weg" id="btnWechsel" data-btn="wechsel" aria-label="Waffe wechseln"><span id="wneu"></span><small id="wuses"></small></div>
     <div class="btn punch" data-btn="punch" data-i="👊">Schlag</div>
     <div class="btn ki" id="btnKi" data-btn="ki"><span>Ki<small id="kin">0</small></span></div>
     <div class="btn kick" data-btn="kick" data-i="🦵">Kick</div>
@@ -195,9 +198,9 @@
   <div id="zoom" hidden><button type="button" data-zoom="ganz">Ganz</button><button type="button" data-zoom="gesicht">Gesicht</button><button type="button" data-zoom="koerper">Körper</button><button type="button" data-zoom="beine">Beine</button></div>
   <button id="update" type="button"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.6"/></svg><span id="updatetext">Aktualisieren</span></button>
   <section class="screen skizze" id="m-start">
-    <h1><img src="assets/titel.webp?v=5.71" width="1050" height="602" alt="Tekken-Moabit"></h1>
+    <h1><img src="assets/titel.webp?v=5.72" width="1050" height="602" alt="Tekken-Moabit"></h1>
     <button class="big" type="button" id="begin">Tippe auf Start</button>
-    <p class="ver">Version <span id="ver">5.71</span></p>
+    <p class="ver">Version <span id="ver">5.72</span></p>
   </section>
 
   <section class="screen" id="m-title" hidden>
@@ -524,6 +527,10 @@
     <p class="hint">Elemente: Wasser schlägt Feuer und Erde. Feuer schlägt Dunkelheit und Erde. Erde schlägt Blitz und Dunkelheit. Blitz schlägt Wasser und Feuer. Dunkelheit schlägt Wasser und Blitz. Das zählt für Spezialangriffe, Ki-Bomben und Schläge mit Aura.</p>
     <dl>
       <dt>Folgen und Richtungsangriffe</dt><dd>Alle zum Ansehen und Üben unter Kämpfen, Training</dd>
+      <dt>Einfach oder Profi</dt><dd>Unter Einstellungen, Knöpfe. Einfach: wenige Knöpfe, „Abwehr“ blockt oder weicht von selbst richtig aus. Profi: alle Knöpfe. Der Schaden ist gleich</dd>
+      <dt>Finisher</dt><dd>Den musst du dir verdienen: mit einem Konter-Moment oder einer langen Kombo. Ist der Gegner fast besiegt, leuchtet der Spezial-Knopf. Antippen, und deine Waffe macht den Schluss. Blockt er, ist der Finisher weg</dd>
+      <dt>Waffe wechseln (PC: B)</dt><dd>Du trägst zwei Waffen. Der Wechsel geht auch mitten in der Kombo. Die zweite wählst du bei deinem Kämpfer</dd>
+      <dt>Gefundene Waffen (Welt)</dt><dd>Stärker als normale, zerbrechen aber irgendwann. Vorher kommt eine Warnung. Mit einem Siegel gehört sie dir für immer (PC: N). Deine eigenen Waffen zerbrechen nie</dd>
       <dt>Waffe auf dem Boden</dt><dd>Drüberlaufen hebt sie auf. Mehr Schaden, zerbricht nach einigen Treffern, ein Griff schlägt sie aus der Hand</dd>
       <dt>Sprung + Schlag oder Kick</dt><dd>Luftangriff</dd>
       <dt>Spezial</dt><dd>3 Stufen, laden sich durch Treffer auf. Sparen lohnt sich: 180, 330 oder 520 Schaden</dd>
@@ -536,7 +543,7 @@
       <dt>Sprung gedrückt halten</dt><dd>Fliegen, frei in alle Richtungen mit dem Joystick. Sprung halten steigt, Daumen runterziehen sinkt, loslassen hält die Höhe. Kurz antippen landet</dd>
       <dt>Ki</dt><dd>Ki-Bombe deines Elements, kostet etwas Mana</dd>
       <dt>Leuchtende Dose</dt><dd>8 Sekunden Element-Aura: schneller, stärker, höher, mehr Mana</dd>
-<dt>Dose + Waffe</dt><dd>Große Waffenschläge entladen dein Element: mehr Schaden und Reichweite. Jeder kostet gut 1 Sekunde Aura, auch wenn er danebengeht</dd>
+      <dt>Dose + Waffe</dt><dd>Große Waffenschläge entladen dein Element: mehr Schaden und Reichweite. Jeder kostet gut 1 Sekunde Aura, auch wenn er danebengeht</dd>
       <dt>Block halten</dt><dd>Bricht nach etwa 5 Treffern, dann taumelst du. Wer nur blockt, wird müde. Loslassen lädt ihn wieder auf</dd>
       <dt>Block genau im letzten Moment</dt><dd>Perfekter Block: Die Zeit bleibt fast stehen. Tipp Schlag, so schnell du kannst. Je schneller, desto länger die Kombo</dd>
       <dt>Block + Schlag, ganz nah</dt><dd>Griff, geht durch jeden Block. Wirst du gepackt: sofort Schlag drücken</dd>
@@ -549,13 +556,13 @@
       <dt>Starker Schlag daneben</dt><dd>Dann stehst du kurz offen</dd>
       <dt>Rot oder weiß?</dt><dd>Leuchtet beim Ausholen Hand oder Fuß rot, weich aus: Block hilft kaum. Blitzt es weiß, reicht Block</dd>
     </dl>
-    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Q</kbd> Sturm <kbd>E</kbd> Fern <kbd>X</kbd> Welle <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung, halten fliegt und steigt <kbd>G</kbd> tiefer <kbd>C</kbd> Ausweichen <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
+    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Q</kbd> Sturm <kbd>E</kbd> Fern <kbd>X</kbd> Welle <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung, halten fliegt und steigt <kbd>G</kbd> tiefer <kbd>C</kbd> Ausweichen <kbd>B</kbd> Waffe wechseln <kbd>V</kbd> Ziel <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
     <button class="big" id="movesback" type="button">Zurück</button>
   </section>
 </main>
 
 <div id="rotate"><div class="phone"></div><p>Bitte Handy drehen</p></div>
 <div id="error" hidden><p>Das Spiel konnte nicht starten. Lade die Seite neu oder öffne den Link in Chrome oder Safari.</p></div>
-<script type="module" src="js/main.js?v=5.71"></script>
+<script type="module" src="js/main.js?v=5.72"></script>
 </body>
 </html>

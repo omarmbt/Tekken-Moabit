@@ -28,9 +28,9 @@ function shapeHead(p, L, out) {
 const RAD = Math.PI / 180, eul = a => new THREE.Euler(...(a || [0, 0, 0]).map(v => v * RAD));
 function matrices(rig, joints) { const M = {}; for (const n of rig.names) { const [par, pos] = joints[n], m = new THREE.Matrix4().makeRotationFromEuler(eul(rig.bind[n])).setPosition(...pos); M[n] = par ? new THREE.Matrix4().multiplyMatrices(M[par], m) : m; } return M; }
 
-export async function loadModel(L, weapon = L.weapon) {
+export async function loadModel(L, weapon = L.weapon, ohne = false) {
   if (L.figur === 'boxer') return { L, weapon, boxer: await loadBoxer() };
-  const paths = partsOf(L, weapon), [rig, wrig, ...parts] = await Promise.all([get(L.sex + '/gelenke.json', 'json'), get('w/gelenke.json', 'json'), ...paths.map(p => get(p, 'arrayBuffer'))]);
+  const paths = partsOf(L, weapon, ohne), [rig, wrig, ...parts] = await Promise.all([get(L.sex + '/gelenke.json', 'json'), get('w/gelenke.json', 'json'), ...paths.map(p => get(p, 'arrayBuffer'))]);
   return { L, weapon, rig, wrig, parts, paths };
 }
 // Einzelne Waffe, die man im Kampf aufhebt. bind = Lage des Waffengelenks in der Grundhaltung (fehlt = lose auf dem Boden)
@@ -61,7 +61,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
     const g = boxer.geometry, A = g.attributes, I = boxer.index ||= [[0, 0], [.011, .011], [.036, .036, 1]].map(q => cluster(A.position.array, A.normal.array, A.aHead.array, A.aMat.array, g.index.array, ...q.slice(0, 2), q[2], A.uv.array)); // Stufen nur einmal rechnen
     const c = k => { const q = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(A)) q.setAttribute(n, a); q.setIndex(new THREE.BufferAttribute(I[k], 1)); return q; }; let { joints, inverses } = boxer;
     if (weapon === 'bogen') { const at = [0, -.088, .018]; joints = { ...joints, wp: ['handL', at] }; inverses = [...inverses]; inverses[boxer.names.indexOf('wp')] = boxer.left.clone().multiply(new THREE.Matrix4().makeTranslation(...at)).invert(); }
-    return { ...boxer, joints, inverses, geometry: c(0), far: c(1), low: c(2), hairGeo: boxer.hairGeo.clone() };
+    return { ...boxer, joints, inverses, wpR: boxer.joints.wp, geometry: c(0), far: c(1), low: c(2), hairGeo: boxer.hairGeo.clone() };
   }
   const fit = L.fit || 0 /* Training */, mu = L.muscle - .5 + fit * .12, br = L.broad - .4, fat = L.fat - .15, fem = L.sex === 'f', J = structuredClone(rig.joints), sh = br * .062 + Math.max(0, mu) * .022 + fat * .012;
   J.sl[1][2] -= sh; J.sr[1][2] += sh; if (weapon === 'bogen') J.wp = ['handL', [0, -.088, .018]];
@@ -109,7 +109,7 @@ export function assemble({ L, weapon, rig, wrig, parts, paths, boxer }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aHead', new THREE.BufferAttribute(headA, 4)); g.setAttribute('aMat', new THREE.BufferAttribute(mat, 3));
   g.setAttribute('skinIndex', new THREE.Uint8BufferAttribute(idx, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wei, 4)); g.setIndex(new THREE.BufferAttribute(tri, 1));
   const coarse = (cell, fine, flat) => { const q = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new THREE.BufferAttribute(cluster(pos, nor, headA, mat, tri, cell, fine, flat), 1)); return q; };
-  return { geometry: g, wpBind: B1.wp, far: coarse(.0135, .0055), low: coarse(.036, .036, 1), joints: J, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
+  return { geometry: g, wpBind: B1.wp, far: coarse(.0135, .0055), low: coarse(.036, .036, 1), joints: J, wpR: rig.joints.wp, inverses: names.map(n => B1[n].clone().invert()), names, tall: (fem ? .9 : .94) + L.tall * .15 };
 }
 
 // Gröbere Dreiecke über denselben Punkten: nahe Punkte mit gleicher Richtung fallen zusammen. Spart auf Entfernung und beim Schatten sehr viel Arbeit.

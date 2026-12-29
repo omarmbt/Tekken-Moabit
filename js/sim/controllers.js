@@ -19,9 +19,12 @@ export const LEVELS = {
   strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11 },
   boss:   { name: 'Sehr stark', rest: [6, 20],   block: .82, dodge: .18, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .4, grab: .3, mash: .135 },
 };
+// Neue Tricks für stärkere Gegner in der Welt (f.trick, 0 bis 3): 1 packt, wer nur blockt, und weicht aus, 2 schießt Ki und nutzt Lücken, 3 blockt auch perfekt
+const TRICKS = [{}, { grab: .1, dodge: .06 }, { grab: .12, dodge: .1, ki: .15, smart: .15 }, { grab: .15, dodge: .13, ki: .2, smart: .25, parry: .05, combo: .15 }];
+const mitTricks = (L, n) => { const T = TRICKS[n] || {}, q = { ...L }; for (const k in T) q[k] = Math.max(L[k], Math.min(k === 'combo' ? .9 : LEVELS.strong[k], L[k] + T[k])); return q; };
 // Gemeinsam gegen den Computer: Gegner greifen nie alle zugleich an, Helfer richten Gefallene wieder auf.
 export function missionController(seed, helper = 'medium') {
-  const L = {}, by = k => L[k] ||= npcController(k, seed), to = (f, o) => { const x = o.x - f.x, z = o.z - f.z, d = Math.sqrt(x * x + z * z) || 1; return dirBits(x / d, z / d); };
+  const L = {}, by = (k, n = 0) => L[k + n] ||= npcController(k, seed, n), to = (f, o) => { const x = o.x - f.x, z = o.z - f.z, d = Math.sqrt(x * x + z * z) || 1; return dirBits(x / d, z / d); };
   // Offene Welt: schlafende Schatten bleiben stehen, Helfer ohne Gegner laufen dem Ersten hinterher. -1 = normal kämpfen
   const welt = (s, i) => { const q = s.q, f = s.f[i]; if (i >= q.n) { const o = !f.wach && laeuferVon(s, i); if (!o) return f.wach ? -1 : 0; const p = laeuferOrt(q, o); return distance(f, p) > .5 ? to(f, p) : 0; } if (!s.f[f.tg].out && s.f[f.tg].hp > 0 && distance(f, s.f[f.tg]) < 9) return -1; if (q.tor >= 0) { const g = s.f.find((g, k) => k >= q.n && !g.out && g.hp > 0); if (g) return to(f, g); } /* andere Welt: hin zum nächsten Lager */ const o = s.f.find((g, k) => k < q.n && k !== i && g.hp > 0); return o && distance(f, o) > 2.4 ? to(f, o) : 0; };
   // Straßenkampf unterwegs: Der Dieb läuft die Route entlang, Helfer folgen dem Ersten, der Erste geht voran
@@ -44,7 +47,7 @@ export function missionController(seed, helper = 'medium') {
       const S = f.ai || s.q.level?.[f.chief ? 1 : 0] || 'medium', o = s.f[f.tg], d = distance(f, o); if (o.hp <= 0) return 0;
       const ahead = s.f.filter((g, k) => k >= q.n && k !== i && g.hp > 0 && g.tg === f.tg && (distance(g, o) < d - .05)).length;
       if (ahead >= ((q.stage || f.wl > 5) && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.7 ? dirBits(-x, -z) : d > 3.8 ? dirBits(x, z) : dirBits(-z * a, x * a); }
-      return by(S).read(s, i);
+      return by(S, f.trick).read(s, i);
     },
   };
 }
@@ -93,8 +96,8 @@ const BIT = { jump: IN.JUMP, punch: IN.PUNCH, kick: IN.KICK, special: IN.SPECIAL
 // Wehrt sich nur: Solange ihn jemand angreift (f.mad, siehe fight.js), kämpft er zurück, sonst macht er, was base sagt.
 export const calmController = (base, fight) => ({ read: (s, i) => (s.f[i].mad > 0 ? fight : base).read(s, i) });
 
-export function npcController(level, seed = 7) {
-  const L = LEVELS[level];
+export function npcController(level, seed = 7, trick = 0) {
+  const L = trick ? mitTricks(LEVELS[level], trick) : LEVELS[level];
   if (!L.rest) return { read: () => 0 };
   let r = seed * 7919 % 2147483646 + 1;
   const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
@@ -114,7 +117,7 @@ export function npcController(level, seed = 7) {
       if (grab > 0) { grab--; if (dist > 1.2) grab = 0; else return grab ? IN.BLOCK | IN.SOFT : press0(IN.BLOCK | IN.SOFT | IN.PUNCH); }
       // Starke Gegner sparen manchmal auf eine höhere Stufe
       if (f.state === 'attack' && f.move === 'special' && f.sf === 1) aim = 1 + Math.floor(rnd() * (1 + 2 * L.smart));
-      const ready = levelOf(f) >= aim || (levelOf(f) > 0 && f.hp < 250);
+      const ready = f.fin === 2 && L.smart > .3 || levelOf(f) >= aim || (levelOf(f) > 0 && f.hp < 250);
       const ux = (o.x - f.x) / (dist || 1), uz = (o.z - f.z) / (dist || 1);
       const go = (fwd, lat) => dirBits(ux * fwd - uz * lat, uz * fwd + ux * lat);
       if (tapped) { tapped = false; return 0; } // Taste kurz loslassen, damit der nächste Druck zählt
@@ -185,7 +188,7 @@ export function npcController(level, seed = 7) {
       if (s.item && !had) want = rnd() < L.item; had = !!s.item;
       if (s.item && want && (dist > 1.5 || o.state !== 'attack')) { const dx = s.item.x - f.x, dz = s.item.z - f.z, k = Math.sqrt(dx * dx + dz * dz) || 1; if (k < distance(o, s.item) + 1.2) return dirBits(dx / k, dz / k); }
       if (s.arm && f.uses < 0 && s.arm.t > 10 && L.item > .15 && (dist > 1.4 || o.state !== 'attack')) { const dx = s.arm.x - f.x, dz = s.arm.z - f.z, k = Math.sqrt(dx * dx + dz * dz) || 1; if (k < distance(o, s.arm) + .8 + L.smart) return dirBits(dx / k, dz / k); }
-      if (rest > 0) rest -= f.power > 0 ? 2 : 1;
+      if (rest > 0) rest -= (f.power > 0 ? 2 : 1) + (f.hast || 0);
       if (--sideT < 0) { sideT = 40 + rnd() * 80; side = rnd() < .5 ? 1 : -1; if (rnd() < .4) side = 0; }
       // Nebenfähigkeiten: Sturm über mittlere Strecke, Fernangriff von weit weg, Druckwelle wenn es eng wird. Wer kurz vor einer Stufe steht, spart lieber.
       if (rest <= 0 && f.energy >= SIDE_COST && f.energy % 100 < 100 - 25 * L.smart && o.state !== 'flip') {

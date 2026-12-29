@@ -2,7 +2,7 @@
 // Plätze 0 bis n-1 sind die Freunde, der letzte Platz ist der Riese (f.big = wievielmal so groß). s.q: n, boss = Schlüssel aus BOSSE, phase = start | fight | won | lost, zones = Flächen am Boden
 // Jede Fläche leuchtet rot, bevor es kracht. kreis: raus. ring: hinein, dicht am Riesen ist es sicher. bahn: zur Seite. welle: läuft über den Boden, drüberspringen. Ausweichen (Salto) hilft immer.
 // Der Riese zuckt nicht, lässt sich nicht greifen, werfen oder schieben. Jeder Treffer senkt aber seine Standkraft (guard): bei 0 taumelt er und steckt mehr ein.
-import { beuteVon, PLUS } from '../data/beute.js';
+import { beuteVon, plusVon } from '../data/beute.js';
 import { cleanLook } from '../data/looks.js';
 import { effect, effectMult } from '../data/elements.js';
 import { MOVES } from '../data/moves.js';
@@ -42,10 +42,10 @@ const HP = 12000, MEHR = .5, TELL = { b_smash: 46, b_sweep: 50, b_stomp: 40, b_l
 // train: freies Training { act: fight (kämpft richtig) | still (steht nur da) | drill (macht immer nur move), move, hurt, fill, aura, arms, all = Spezial und Aura für alle Freunde }. Endet nie: Wer umfällt, steht wieder auf.
 export function createBoss({ team, boss = 'beton', solo = false, seed = 1, train = null, stufe = 0 }) {
   stufe = train ? 0 : cleanStufe(stufe); const S = STUFE[stufe];
-  if (!Object.hasOwn(BOSSE, boss)) boss = 'beton'; const B = BOSSE[boss], n = Math.max(1, Math.min(4, team.length)), mit = p => !train && beuteVon(p), dress = p => train?.arms === 2 || mit(p) ? p : { ...p, weapon: 'faust' };
+  if (!Object.hasOwn(BOSSE, boss)) boss = 'beton'; const B = BOSSE[boss], n = Math.max(1, Math.min(4, team.length)), mit = p => !train && beuteVon(p), dress = p => train?.arms === 2 || mit(p) ? train ? p : { ...p, zweit: '' } : { ...p, weapon: 'faust', zweit: '' };
   const s = createState({ p1: dress(team[0]), p2: { id: 'riko', el: 'fire' }, refill: false, items: true, limit: false, rules: { arms: train ? train.arms : 1 }, seed }); s.field = PLATZ;
   s.f = team.slice(0, n).map((p, k) => newFighter(dress(p), 0, 2, [-7 - (k > 1 ? 1.4 : 0), n < 2 ? 0 : (k % 2 ? 1 : -1) * 1.6])); s.f.push(newFighter({ id: 'boss_' + boss, el: B.el, weapon: 'faust', bulk: HP / 1000 * B.hp * S.hp * (1 + MEHR * (n - 1)) }, 1, 2, [4.5, 0]));
-  s.f.forEach((f, i) => { f.beute = i < n && mit(team[i]) || ''; f.help = 0; f.tg = i < n ? n : 0; }); Object.assign(s.f[n], { big: B.big, chief: true, raged: true, wut: S.wut, cool: 40, last: '', treu: 0 });
+  s.f.forEach((f, i) => { f.plus = plusVon(i < n && mit(team[i])); f.help = 0; f.tg = i < n ? n : 0; }); Object.assign(s.f[n], { big: B.big, chief: true, raged: true, wut: S.wut, cool: 40, last: '', treu: 0 });
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 }));
   s.q = { n, boss, stufe, halb: S.wut > 0, auf: 0, stage: 0, phase: 'start', t: 0, solo: !!solo, lives: n === 1 ? 2 : solo || n < 4 ? 1 : 0, time: 0, zones: [], zid: 0 }; if (train) { Object.assign(s.q, { train: { act: train.act, move: train.move, n: train.all ? n : 1 }, solo: false, lives: 1 }); Object.assign(s, { soft: !train.hurt, fill: train.fill, aura: !!train.aura }); } return s;
 }
@@ -128,9 +128,11 @@ function treffe(s, i, j, dmg, ux, uz) {
 
 // ---- Der Riese steckt ein ----
 // at = Ereignis mit Trefferpunkt, force = Vielfaches des Schadens (Aura, Wut, Werte), m = Schlag oder Geschoss
+export const MUEDE = { ab: 60 * 60 * 8, ende: 60 * 60 * 10 }; // nach acht Minuten wird der Riese müde und steckt mehr ein, nach zehn noch viel mehr
 export function bossHurt(s, i, j, m, at, force, el = null) {
   const a = s.f[i], d = s.f[j], c = s.combo[i], lv = m.cine ? Math.max(1, a.level) : 0, open = d.state === 'broken'; if (c.t > BOSS.hold) c.hits = c.dmg = 0;
-  const dmg = Math.round((lv ? LEVEL_DMG[lv] : m.dmg) * force * (a.beute ? PLUS : 1) * (el ? effectMult(el, d.el) : 1) * Math.max(.7, 1 - .03 * c.hits) * (open ? BOSS.crit : 1)); c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0; laden(a, FORM.hit); if (el) elementar(s, i, j);
+  { const T = s.q.time - (s.q.seit || 0); if (T > MUEDE.ab && !s.q.train) force *= T > MUEDE.ende ? 3 : 1.5; } // kein Riesenkampf dauert ewig
+  const dmg = Math.round((lv ? LEVEL_DMG[lv] : m.dmg) * force * (el ? effectMult(el, d.el) : 1) * Math.max(.7, 1 - .03 * c.hits) * (open ? BOSS.crit : 1)); c.hits++; c.dmg += dmg; c.last = dmg; c.t = 0; laden(a, FORM.hit); if (el) elementar(s, i, j);
   d.hp = Math.max(0, d.hp - dmg); d.by = i; s.st[i].dmg += dmg; s.st[j].took += dmg; s.st[i].hits++; s.st[i].best = Math.max(s.st[i].best, c.hits); if (lv) { s.st[i].special++; if (m.art) a.power = 0; } if (m.kind === 'ki') s.st[i].ki++; a.safe = Math.min(a.safe, LOCK.own);
   if (!lv && !m.cost && !m.speed) a.energy = Math.min(MAX_ENERGY, a.energy + (6 + 2 * Math.min(c.hits, 5)) * (a.power > 0 ? 1.4 : 1) * a.mEnergy); s.stop = Math.max(s.stop, lv ? 8 : m.stop >= 10 ? 4 : 2);
   const ko = d.hp <= 0; s.events.push({ type: 'hit', ...at, dmg, combo: c.hits, ko, eff: el ? effect(el, d.el) : 0, crit: open }); if (lv) s.events.push({ type: 'slam', who: i, to: j, mate: -1, x: at.x, z: at.z, id: a.el, level: lv, art: m.art || null });

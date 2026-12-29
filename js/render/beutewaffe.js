@@ -1,7 +1,7 @@
-// Die drei Riesenwaffen (data/beute.js) als eigene Formen. Sie hängen am Waffengelenk, x zeigt vom Griff zur Spitze (Meter). Ersetzen die normale Waffe, siehe partsOf.
+// Die drei Riesenwaffen (data/beute.js) und die gefundenen Waffen (data/fund.js) als eigene Formen. Sie hängen am Waffengelenk, x zeigt vom Griff zur Spitze (Meter). Ersetzen die normale Waffe, siehe partsOf.
 import * as THREE from 'three';
 import { toon, merge, box, cyl, torus } from './build.js';
-import { BEUTE } from '../data/beute.js';
+import { waffeVon } from '../data/beute.js';
 
 const klinge = (P, d) => { const s = new THREE.Shape(); P.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .008, bevelSize: .01, bevelSegments: 1 }); g.translate(0, 0, -d / 2); return g.index ? g : g; };
 // [feste Teile, leuchtende Teile]
@@ -15,9 +15,22 @@ const FORM = {
   nacht: () => [[[cyl(.02, .02, 1.62), '#2b2438', [-.06, 0, 0], [0, 0, 90]], ...[-.4, 0, .4].map(x => [cyl(.027, .027, .06), '#7f78a0', [x, 0, 0], [0, 0, 90]]), [klinge([[-.84, .02], [-.98, .15], [-1.12, .17], [-1.03, .03], [-1.1, -.09], [-.95, -.05], [-.84, -.02]], .018), '#b9b4d6'],
     [cyl(.1, .1, .025, 6), '#4a4260', [.75, 0, 0], [0, 0, 90]], [cyl(.05, .1, .07, 6), '#4a4260', [1.0, 0, 0], [0, 0, -90]], ...[0, 1, 2, 3, 4, 5].map(k => [box(.2, .013, .013), '#7f78a0', [.86, Math.cos(k * 1.047) * .087, Math.sin(k * 1.047) * .087]]), [torus(.045, .01), '#7f78a0', [1.07, 0, 0]]],
   [[cyl(.055, .055, .17, 10), 0, [.86, 0, 0], [0, 0, 90]], [torus(.032, .008), 0, [.4, 0, 0], [0, 90, 0]], [torus(.032, .008), 0, [-.4, 0, 0], [0, 90, 0]]]],
+  // gefundene Waffen: alt und geflickt, die starken aus Schatten, Tor und Gewitter
+  rost: () => [[[cyl(.02, .022, .24), '#4a3426', [0, 0, 0], [0, 0, 90]], [box(.04, .19, .045), '#6e5a4a', [.13, 0, 0]], [klinge([[.14, -.04], [.42, -.042], [.46, -.02], [.52, -.043], [.8, -.038], [.84, -.018], [.88, -.036], [1.02, .02], [.9, .042], [.14, .042]], .016), '#8d6a55']],
+  [[klinge([[.2, .032], [.55, .034], [.9, .034], [.98, .026], [.6, .02], [.2, .018]], .024), 0]]],
+  ramme: () => [[[cyl(.024, .026, 1.05), '#7a5a3a', [.12, 0, 0], [0, 0, 90]], [cyl(.032, .032, .2), '#3a3f4a', [-.06, 0, 0], [0, 0, 90]], [cyl(.13, .15, .3, 10), '#7d8792', [.68, 0, 0]], [cyl(.16, .16, .05, 10), '#525b66', [.68, .16, 0]], [cyl(.16, .16, .05, 10), '#525b66', [.68, -.16, 0]]],
+  [[torus(.142, .012), 0, [.68, .06, 0], [90, 0, 0]], [torus(.147, .012), 0, [.68, -.07, 0], [90, 0, 0]]]],
+  mast: () => [[[cyl(.02, .02, 1.7), '#9aa3ad', [-.04, 0, 0], [0, 0, 90]], [box(.3, .3, .018), '#2f7d4f', [.74, 0, 0], [0, 0, 45]], [box(.12, .05, .03), '#59626d', [.74, 0, 0]], [cyl(.05, .035, .1, 7), '#8c877d', [-.9, 0, 0], [0, 0, 90]]],
+  [[box(.2, .03, .026), 0, [.74, .05, 0]], [box(.2, .03, .026), 0, [.74, -.05, 0]]]],
+  dorn: () => [[[cyl(.02, .024, .25), '#1b1526', [0, 0, 0], [0, 0, 90]], [klinge([[.1, -.03], [.02, -.16], [.16, -.07], [.2, 0], [.16, .07], [.02, .16], [.1, .03]], .04), '#3b2a57'], [klinge([[.16, -.045], [.5, -.07], [.56, -.03], [.9, -.05], [1.24, .02], [.9, .04], [.56, .05], [.5, .02], [.16, .045]], .02), '#241a38']],
+  [[klinge([[.2, -.004], [.56, .016], [.9, .002], [1.2, .02], [.9, .014], [.56, .03], [.2, .01]], .032), 0]]],
+  bruch: () => [[[cyl(.026, .028, 1.0), '#2c2a33', [.12, 0, 0], [0, 0, 90]], [cyl(.036, .036, .06), '#7a7f8a', [-.36, 0, 0], [0, 0, 90]], [box(.24, .44, .22), '#3b3a44', [.7, 0, 0]], [box(.28, .07, .26), '#7a7f8a', [.7, .2, 0]], [box(.28, .07, .26), '#7a7f8a', [.7, -.2, 0]], [cyl(.0, .06, .16, 6), '#7a7f8a', [.7, .32, 0]]],
+  [[box(.03, .3, .235), 0, [.65, 0, 0], [0, 0, 14]], [box(.03, .3, .235), 0, [.76, 0, 0], [0, 0, -12]], [box(.25, .02, .1), 0, [.7, .02, 0]]]],
+  funke: () => [[[cyl(.02, .02, 1.6), '#243042', [-.06, 0, 0], [0, 0, 90]], ...[-.45, 0, .45].map(x => [cyl(.028, .028, .05), '#b08a4a', [x, 0, 0], [0, 0, 90]]), ...[1, -1].map(k => [klinge([[.72, .02 * k], [.84, .13 * k], [1.08, .1 * k], [.98, .07 * k], [.88, .08 * k], [.78, .015 * k]].slice()[k > 0 ? 'slice' : 'reverse'](), .022), '#b08a4a']), [cyl(.034, .02, .08), '#b08a4a', [-.88, 0, 0], [0, 0, 90]]],
+  [[new THREE.IcosahedronGeometry(.055, 1).toNonIndexed(), 0, [.93, 0, 0]], [torus(.032, .008), 0, [.24, 0, 0], [0, 90, 0]], [torus(.032, .008), 0, [-.24, 0, 0], [0, 90, 0]]]],
 };
 const formen = {}; // je Waffe einmal gebaut, alle Figuren teilen sie
 export function beuteWaffe(id) {
-  const c = BEUTE[id].farbe, hell = '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), .12).getHexString(), [fest, licht] = formen[id] ||= (([a, b]) => [merge(a), merge(b.map(([g, , ...r]) => [g, hell, ...r]))])(FORM[id]());
+  const c = waffeVon(id).farbe, hell = '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), .12).getHexString(), [fest, licht] = formen[id] ||= (([a, b]) => [merge(a), merge(b.map(([g, , ...r]) => [g, hell, ...r]))])(FORM[id]());
   const g = new THREE.Group(), a = new THREE.Mesh(fest, toon({ roughness: .5, metalness: .35 })), b = new THREE.Mesh(licht, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); a.castShadow = true; for (const m of [a, b]) { m.frustumCulled = false; g.add(m); } g.licht = b.material; return g;
 }

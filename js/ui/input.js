@@ -1,9 +1,9 @@
 // Tastatur und Touch. Beides ergibt dieselben Eingabe-Bits. yaw = Blickrichtung der Kamera, damit "hoch" immer ins Bild hinein führt.
 import { IN, dirBits } from '../sim/fight.js';
 
-const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, KeyU: IN.KI, Space: IN.JUMP, KeyC: IN.DODGE, ShiftLeft: IN.DODGE, KeyQ: IN.RUSH, KeyE: IN.FAR, KeyX: IN.QUAKE, KeyT: IN.RISE, KeyG: IN.SINK, KeyF: IN.ROLL, KeyR: 0, Comma: 0, Period: 0, KeyV: IN.ZIEL };
+const KEYS = { KeyJ: IN.PUNCH, KeyK: IN.KICK, KeyL: IN.BLOCK, KeyI: IN.SPECIAL, KeyU: IN.KI, Space: IN.JUMP, KeyC: IN.DODGE, ShiftLeft: IN.DODGE, KeyQ: IN.RUSH, KeyE: IN.FAR, KeyX: IN.QUAKE, KeyT: IN.RISE, KeyG: IN.SINK, KeyF: IN.ROLL, KeyR: 0, Comma: 0, Period: 0, KeyV: IN.ZIEL, KeyB: IN.WECHSEL, KeyN: IN.SIEGEL };
 const MOVE = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
-const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, dodge: IN.DODGE, ki: IN.KI, ziel: IN.ZIEL };
+const BTN = { punch: IN.PUNCH, kick: IN.KICK, block: IN.BLOCK, special: IN.SPECIAL, jump: IN.JUMP, dodge: IN.DODGE, ki: IN.KI, ziel: IN.ZIEL, wechsel: IN.WECHSEL };
 
 // Ein Daumen genügt: Spezial antippen = großer Angriff (zählt beim Loslassen oder nach HOLD Schritten), drücken und ziehen = Nebenfähigkeit.
 // Im Flug stellt der Daumen auf Sprung die Höhe: halten steigt, runterziehen sinkt, loslassen bleibt auf dieser Höhe. flying setzt main.js.
@@ -32,6 +32,9 @@ export class Input {
   clear() { this.keys.clear(); this.pointers.clear(); this.latch = 0; this.auto = null; this.blick.x = this.blick.y = 0; this.heim(); this.draw(); }
   gun() { if (this.enabled) this.latch |= IN.GUN; } // Notfallknopf, siehe notfall.js
   roller() { if (this.enabled) this.latch |= IN.ROLL; } // Scooter-Knopf in der offenen Welt, siehe schattentore.js
+  siegel() { if (this.enabled) this.latch |= IN.SIEGEL; } // Siegel-Knopf, siehe schattentore.js
+  // Einfache Steuerung: ein Knopf für die Abwehr. Rote Warnung oder gehaltener Joystick = ausweichen (in diese Richtung), sonst Block. warnung setzt main.js aus der Anzeige (jetzt in hud.js)
+  abwehr() { return this.warnung === 'dodge' || this.warnung !== 'block' && [...this.pointers.values()].some(p => p.side === 'stick' && (p.dx || p.dy)) ? IN.DODGE : IN.BLOCK; }
   // Ein kurzer Tipper zwischen zwei Schritten geht nicht verloren.
   read() {
     for (const p of this.pointers.values()) {
@@ -82,7 +85,7 @@ export class Input {
       p.y = e.clientY; const q = p.lift, dy = e.clientY - q.y; if (Math.abs(dy) > q.r * 3) q.y = e.clientY - Math.sign(dy) * q.r * 3; p.bits = IN.JUMP | (dy < -q.r ? IN.RISE : dy > q.r ? IN.SINK : 0); // Nullpunkt wandert mit, damit man sofort umkehren kann
     } else {
       const { best, bd } = this.nah(e);
-      if (best && bd < 1.45) p.bits = best.bit;
+      if (best && bd < 1.45) p.bits = best.bit; if (this.einfach && p.bits === IN.BLOCK) p.bits = p.ab ||= this.abwehr(); else p.ab = 0;
       if (first && p.bits) buzz(8); const w = best?.el.offsetWidth || 60; p.y = e.clientY;
       if (first && p.bits === IN.SPECIAL) { p.pull = { x: e.clientX, y: e.clientY, r: Math.max(16, w * PULL), n: 0, done: false, to: '' }; p.bits = 0; } if (first && p.bits === IN.DODGE) p.flick = { x: e.clientX, y: e.clientY, r: Math.max(8, w * .14), n: 12, on: false, dx: 0, dy: 0 }; p.lift = p.bits === IN.JUMP ? p.lift || { y: null, r: Math.max(9, w * .18) } : null;
     }
@@ -94,6 +97,6 @@ export class Input {
     this.knob.style.transform = k ? `translate(${k.kx}px,${k.ky}px)` : '';
     this.stick.classList.toggle('on', !!k);
     this.layer.dataset.pull = pull ? pull.to || 'x' : ''; this.layer.dataset.lift = bits & IN.RISE ? 'u' : bits & IN.SINK ? 'd' : '';
-    for (const b of this.buttons) b.el.classList.toggle('on', !!(bits & b.bit));
+    for (const b of this.buttons) b.el.classList.toggle('on', !!(bits & b.bit || this.einfach && b.bit === IN.BLOCK && bits & IN.DODGE));
   }
 }

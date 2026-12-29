@@ -1,7 +1,8 @@
 // Anzeige über dem Spiel. Ändert die Seite nur, wenn sich ein Wert geändert hat.
 import { ELEMENTS, FREUND, mixName } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
-import { MOVES, SIDE_COST, SHOTS, ART_NAMES, artOf, warnOf } from '../data/moves.js';
+import { MOVES, SIDE_COST, SHOTS, ART_NAMES, FIN_NAMES, comboVon, artOf, warnOf } from '../data/moves.js';
+import { waffeVon } from '../data/beute.js';
 import { buzz } from './settings.js';
 import { FORM, typName } from '../data/rollen.js';
 import { STREETS, GANG, KREIS, DIEB, streetOf, zeitDa, paketeDa, foesLeft } from '../sim/mission.js';
@@ -10,10 +11,10 @@ import { bossOf } from '../sim/boss.js';
 import { KONTER, konterOf, schlussOf } from '../sim/konter.js';
 import { KLETTER } from '../sim/klettern.js';
 import { remaining, zoneWait, outside, RUMBLE } from '../sim/rumble.js';
-import { DUEL, TEAM, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM, kiCost } from '../sim/fight.js';
-const $ = id => document.getElementById(id);
+import { DUEL, TEAM, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, WECHSEL, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM, kiCost } from '../sim/fight.js';
+const $ = id => document.getElementById(id), WAFFE = { faust: '👊', box: '🥊', schwert: '🗡️', hammer: '🔨', stab: '🦯', bogen: '🏹' };
 // Name eines Spezialangriffs: Stufe des Elements oder Waffen-Spezial
-export const cineName = e => e.art ? `${ELEMENTS[e.id].name}-${ART_NAMES[e.art]}` : ELEMENTS[e.id].moves[e.level - 1];
+export const cineName = e => e.fin ? FIN_NAMES[e.fin] : e.art ? `${ELEMENTS[e.id].name}-${ART_NAMES[e.art]}` : ELEMENTS[e.id].moves[e.level - 1];
 
 // Eine Reihe für alle Meldungen in der Bildmitte: nie zwei zugleich. Kampfmeldungen gehen vor, Hinweise (toast) warten, Gespräche und Tipps treten so lange zurück (Klasse sagt).
 export const bahn = {
@@ -35,7 +36,7 @@ export class Hud {
   // Pfeil, Mitmachen und Warnung: Was soll ich jetzt drücken?
   jetzt(s, busy) {
     const a = s.f[this.me]; let w = ''; if (!this.watch && !busy && a.hp > 0 && !document.body.classList.contains('coached')) s.f.forEach((f, i) => { const m = f.state === 'attack' && MOVES[f.move]; if (!m || f.tg !== this.me || side(s, i) === side(s, this.me) || f.sf >= m.start || Math.hypot(f.x - a.x, f.z - a.z) > (m.reach || 1) + 1.4) return; const k = warnOf(m); if (k && w !== 'dodge') w = k; });
-    if (this.last.jetzt !== w) { this.last.jetzt = w; document.querySelector('.btn.dodge').classList.toggle('jetzt', w === 'dodge'); $('btnBlock').classList.toggle('jetzt', w === 'block'); }
+    if (this.last.jetzt !== w) { this.last.jetzt = w; document.querySelector('.btn.dodge').classList.toggle('jetzt', w === 'dodge'); $('btnBlock').classList.toggle('jetzt', w === 'block'); $('btnBlock').classList.toggle('rot', w === 'dodge'); } // rot nur in der einfachen Steuerung zu sehen, dort weicht derselbe Knopf aus
   }
   banner(text, color = '') { const b = $('banner'); b.textContent = text; b.style.color = color; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
   note(text, good, side) { bahn.note(text, good, side); }
@@ -52,14 +53,20 @@ export class Hud {
     if (e.type === 'round') this.banner(e.last ? 'Letzte Runde' : 'Runde ' + e.n); if (e.type === 'go') { this.banner('Kampf!', '#ff6a4a'); $('ko').classList.remove('show'); this.koT = 0; } if (e.type === 'time') this.banner(e.who < 0 ? 'Unentschieden' : 'Zeit um!');
     if (e.type === 'rage' && !(s.r && e.who !== me && s.f[me].tg !== e.who)) this.banner(e.who === me ? e.heal ? `Wut! +${e.heal} Leben` : 'Wut! Jetzt bist du stärker' : side(s, e.who) === side(s, me) && !s.free ? 'Partner in Wut!' : 'Gegner in Wut!', '#ff6a4a'); if (e.type === 'tech' && !(s.r && ![e.who, s.f[e.who].tg].includes(me))) this.banner('Griff gelöst'); if (e.type === 'free' && e.who === me && !this.watch) this.note('Befreit!', true); if (e.type === 'evade' && e.who === me && !this.watch && !e.konter) this.note(e.perfect ? 'Perfekt! Jetzt kontern' : 'Ausgewichen!', true); if (e.type === 'konter' && e.to === me && !this.watch) this.note('Er weicht aus und kontert!'); if (e.type === 'duel' && !(s.r && ![e.who, e.to].includes(me))) this.banner('Strahlenduell!', '#ffffff');
     if (e.type === 'cine' && e.who === me) this.special = cineName(e); if (e.type === 'poor' && e.who === me && !this.watch) this.note(`Zu wenig Mana, du brauchst ${SIDE_COST}`);
+    // Finisher und Waffen: kurz sagen, was los ist und was man tun kann
+    if (e.type === 'verdient' && e.who === me && !this.watch) this.note('Finisher verdient! Er wartet, bis dein Gegner fast besiegt ist', true, true);
+    if (e.type === 'reif' && !this.watch) { if (e.who === me) this.note(document.body.classList.contains('keyboard') ? 'Finisher bereit: Taste I!' : 'Finisher bereit: Spezial!', true); else if (s.f[e.who].tg === me && side(s, e.who) !== side(s, me)) this.note('Achtung, er hat einen Finisher! Weich aus'); }
+    if (e.type === 'wbreak' && e.who === me && !this.watch) this.note(`${waffeVon(e.beute)?.name || 'Deine Waffe'} ist zerbrochen!`);
+    if (e.type === 'wwarn' && e.who === me && !this.watch) this.note(`${waffeVon(e.beute)?.name || 'Deine Waffe'} geht gleich kaputt! Noch ${WECHSEL.warn} Treffer`);
     if (e.type === 'hit' && e.strafe && e.who === me && !this.watch) this.note('Bestraft! Extra Schaden', true);
     if (e.type === 'hit' && e.schluss && e.who === me && !this.watch) this.note(e.riese ? 'Gipfelschlag!' : schlussOf(s.f[me].weapon).name + '!', true);
     if (e.type === 'hit' && e.who === me) {
-      $('move').textContent = e.move === 'special' ? this.special : (e.surge ? ELEMENTS[this.el].name + ' + ' : '') + (MOVES[e.move] || SHOTS[e.move]).name; $('dmg').textContent = e.dmg; $('last').classList.add('show');
+      $('move').textContent = e.move === 'special' ? this.special : (e.surge ? ELEMENTS[this.el].name + ' + ' : '') + (MOVES[e.move] || SHOTS[e.move]).name; $('last').classList.add('show');
+      if (e.combo === 1) this.folge = []; const M = MOVES[e.move]; this.folge.push(M?.base || e.move); const K = comboVon(this.folge.slice(-3)); this.kname = K && !e.kind ? K.name + '!' : ''; if (this.kname) $('kname').classList.remove('da'), void $('kname').offsetWidth, $('kname').classList.add('da');
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); c.dataset.heat = e.combo >= 6 ? 2 : e.combo >= 3 ? 1 : 0;
     }
-    if (e.type === 'hit' && e.to === me && !this.watch && e.dmg >= 120 && !e.ko) this.note(`${e.dmg} Schaden: ${e.move === 'special' ? 'Spezialangriff' : (MOVES[e.move] || SHOTS[e.move])?.name || 'Treffer'}${s.f[e.who].power > 0 ? ' mit Aura' : ''}${s.f[e.who].rage > 0 ? ' in Wut' : ''}`); // große Treffer erklären sich: warum ist so viel Leben weg?
-    if (e.type === 'block' && e.durch && !this.watch) { if (e.to === me) this.note('Halb geblockt! Perfekt geblockt stoppt ihn ganz', false, true); else if (e.who === me) this.note(`${e.durch} Schaden durch den Block`, true, true); }
+    if (e.type === 'hit' && e.to === me && !this.watch && e.dmg >= 120 && !e.ko) this.note(`Schwer getroffen: ${e.move === 'special' ? 'Spezialangriff' : (MOVES[e.move] || SHOTS[e.move])?.name || 'Treffer'}${s.f[e.who].power > 0 ? ' mit Aura' : ''}${s.f[e.who].rage > 0 ? ' in Wut' : ''}`); // große Treffer erklären sich: warum ist so viel Leben weg?
+    if (e.type === 'block' && e.durch && !this.watch) { if (e.to === me) this.note('Halb geblockt! Perfekt geblockt stoppt ihn ganz', false, true); else if (e.who === me) this.note('Halb durch den Block!', true, true); }
     if (e.type === 'block' && e.ab && e.to === me && !this.watch) this.note('Abgelenkt!', true, true); if (e.type === 'paar' && !this.watch && [e.who, e.mate].includes(me) && performance.now() - (this.paarT || -9e3) > 5000) { this.paarT = performance.now(); this.note(e.luft ? 'Zuspiel! Mehr Schaden' : 'Zusammen! Mehr Schaden', true, true); } if (e.type === 'fusion') this.note(`Doppel-Ki: ${mixName(e.el, e.el2)}!`, true, side(s, e.who) !== side(s, me)); if (e.type === 'zusammen') this.note('Zusammen besiegt: mehr Erfahrung', true, true);
     if (e.type === 'ziel' && e.who === me && !this.watch) buzz(8);
     if (e.type === 'offer' && e.who === me && !this.watch) buzz(40);
@@ -118,7 +125,7 @@ export class Hud {
     this.ghost = s.f.map(f => f.hp); this.last = {}; this.n = s.f.length; this.assist = 0; this.el = s.f[this.me].el; const B = document.body.classList; B.toggle('match', s.match); B.toggle('mission', !!s.q || !!s.r); B.toggle('rumble', !!s.r); B.toggle('riese', !!s.q?.boss); B.toggle('strecke', !!s.q?.route); $('mates').replaceChildren(...(s.q && s.q.n > 1 ? s.f.slice(0, s.q.n).map((f, i) => { const d = document.createElement('div'), n = document.createElement('span'), u = document.createElement('u'), b = document.createElement('i'); d.hidden = i === this.me && !this.watch; n.style.color = i === this.me ? '' : FREUND[i]; n.textContent = (FIGHTERS[f.id] || FIGHTERS.riko).name; u.append(b); d.append(n, u); return d; }) : [])); B.toggle('team', this.n > 2 && !s.free); B.remove('joinin'); $('banner').classList.remove('show'); $('duel').hidden = true; this.special = ELEMENTS[this.el].moves[0]; $('mark').hidden = true;
     this.slot = this.slots(s); this.label(s);
     for (const b of ['btnSpecial', 'btnKi']) { $(b).style.setProperty('--el', ELEMENTS[this.el].color); $(b).firstElementChild.dataset.i = ELEMENTS[this.el].icon; }
-    $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
+    $('move').textContent = '–'; this.folge = []; this.kname = ''; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
   // Straßenkampf: was gerade zu tun ist
   etappe(s) {
     const q = s.q, S = streetOf(s), f = s.f[this.me], left = foesLeft(s), wo = `${q.stage + 1} von ${STREETS.length}`; if (q.phase === 'jagd') { const d = s.f[q.n]; return d.out ? 'Hinterher!' : `Hinterher! Noch ${Math.max(1, Math.round(Math.hypot(d.x - f.x, d.z - f.z)))} m`; }
@@ -159,15 +166,18 @@ export class Hud {
       const low = g < .35; if (this.last['gl' + i] !== low) { this.last['gl' + i] = low; $('gd' + i).closest('.guard').classList.toggle('low', low); if (n === this.me) $('btnBlock').classList.toggle('low', low); }
     });
     const c = s.combo[this.me], show = c.hits > 0 && c.t < 75;
-    if (show) { this.set('hits', 'text', String(c.hits)); this.assist = Math.max(0, this.assist - dt); this.set('hitw', 'text', this.assist > 0 ? 'Team-Kombo!' : c.hits === 1 ? 'Treffer' : 'Treffer!'); this.set('cdmg', 'text', c.dmg + ' Schaden'); }
+    if (show) { this.set('hits', 'text', String(c.hits)); this.assist = Math.max(0, this.assist - dt); this.set('hitw', 'text', this.assist > 0 ? 'Team-Kombo!' : c.hits === 1 ? 'Treffer' : 'Treffer!'); this.set('kname', 'text', this.kname); }
     if (this.last.show !== show) { this.last.show = show; $('combo').classList.toggle('show', show); }
     const me = s.f[this.me], flying = me.fly < FLY.max - 5, run = !flying && me.stam < STAM.max - 8, bar = flying ? 'Flug' : run ? me.tired ? 'Puste weg' : 'Ausdauer' : ''; if (this.last.fl !== bar) { this.last.fl = bar; $('flybar').classList.toggle('show', !!bar); $('flybar').classList.toggle('low', me.tired); if (bar) $('flylabel').textContent = bar; } this.set('flyfill', 'transform', `scaleX(${(flying ? me.fly / FLY.max : me.stam / STAM.max).toFixed(2)})`);
+    // Finisher am Spezial-Knopf: 1 = verdient (goldener Rand), 2 = bereit (leuchtet). Dazu die zweite Waffe
+    if (this.last.fin !== me.fin) { this.last.fin = me.fin; this.last.lv = -1; const B = $('btnSpecial').classList; B.toggle('verdient', me.fin === 1); B.toggle('fin', me.fin === 2); }
+    const w2 = me.w2, wx = w2 ? `${w2.weapon}|${w2.beute}|${me.uses}` : ''; if (this.last.wx !== wx) { this.last.wx = wx; if (w2) { $('wneu').textContent = WAFFE[w2.weapon]; const wenig = me.uses > 0 && me.uses <= WECHSEL.warn; $('wuses').textContent = me.uses > 0 ? me.uses : ''; $('btnWechsel').classList.toggle('low', wenig); $('btnWechsel').style.borderColor = waffeVon(w2.beute)?.farbe || ''; } }
     const ammo = Math.floor(me.energy / kiCost(me)); if (this.last.am !== ammo) { this.last.am = ammo; $('kin').textContent = ammo; $('btnKi').classList.toggle('empty', !ammo); }
     const lv = levelOf(me), fill = (lv === 3 ? 360 : me.energy % LEVEL_ENERGY / LEVEL_ENERGY * 360).toFixed(0) + 'deg';
     if (this.last.fill !== fill) { this.last.fill = fill; $('btnSpecial').style.setProperty('--fill', fill); }
     const art = !!artOf(me), side = me.energy >= SIDE_COST, up = !!me.flying; if (this.last.art !== art) { this.last.art = art; $('btnSpecial').classList.toggle('art', art); this.last.lv = -1; } if (this.last.side !== side) { this.last.side = side; $('btnSpecial').classList.toggle('side', side); } if (this.last.up !== up) { this.last.up = up; document.body.classList.toggle('flying', up); }
     this.konter(s, eye); const cine = !!sceneOf(s, eye); this.jetzt(s, cine || !!D || document.body.classList.contains('kontern')); if (this.last.cine !== cine) { this.last.cine = cine; document.body.classList.toggle('cine', cine); }
-    if (this.last.lv !== lv) { this.last.lv = lv; $('btnSpecial').dataset.level = lv; $('speclv').textContent = art ? 'Waffe!' : lv ? 'Stufe ' + lv : ''; }
+    if (this.last.lv !== lv) { this.last.lv = lv; $('btnSpecial').dataset.level = lv; $('speclv').textContent = me.fin === 2 ? 'Finisher!' : art ? 'Waffe!' : lv ? 'Stufe ' + lv : ''; }
     S.forEach((n, i) => { const l = levelOf(s.f[n]); if (this.last['l' + i] !== l) { this.last['l' + i] = l; $('en' + i).parentNode.dataset.level = l; $('lv' + i).textContent = l || ''; } });
     if (this.koT > 0 && (this.koT -= dt) <= 0) $('ko').classList.remove('show');
   }

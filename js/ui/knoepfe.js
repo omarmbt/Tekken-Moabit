@@ -1,14 +1,14 @@
 // Knöpfe auf dem Handy: welche gerade zu sehen sind, wo sie liegen und wie groß sie sind.
-// Nur nötige Knöpfe (opt.few): Anfänger starten mit Schlag, Kick, Block und Ausweichen, Sprung und Ki kommen nach ein paar Kämpfen dazu (AB). Spezial und Ki sind nur da, wenn genug Energie da ist.
+// Einfach (opt.einfach) = höchstens vier: Schlag, Kick, Abwehr (blockt oder weicht aus, entschieden in input.js) und dazu Spezial, sobald er geht, sonst Sprung. Profi = alle Knöpfe. Der Schaden ist in beiden gleich.
 import { opt, setOpt, cleanLay } from './settings.js';
 import { wallet } from '../data/profile.js';
-import { SHOTS, SIDE_COST, artOf } from '../data/moves.js';
-const $ = id => document.getElementById(id), NAME = { stick: 'Joystick', punch: 'Schlag', kick: 'Kick', block: 'Block', dodge: 'Ausweichen', jump: 'Sprung', special: 'Spezial', ki: 'Ki', ziel: 'Ziel' };
-export const AB = { jump: 2, ki: 4 }; // so viele Kämpfe braucht es, bis der Knopf erscheint
-// Welche Knöpfe fehlen gerade? all = im Tutorial und Training immer alle, frei = Spielarten, die Sprung und Ki von Anfang an brauchen, ruhig = offene Welt ohne Gegner in der Nähe
-export function fehlen(f, fights, { all = false, frei = false, ruhig = false, few = opt.few } = {}) {
-  if (ruhig) return ['block', 'kick', 'dodge', 'ki', 'special']; const w = []; if (!few || all) return w; const neu = k => !frei && fights < AB[k];
-  if (neu('jump')) w.push('jump'); if (neu('ki') || f.energy < SHOTS.ki.cost) w.push('ki'); if (f.energy < SIDE_COST && !artOf(f)) w.push('special'); return w;
+import { SIDE_COST, artOf } from '../data/moves.js';
+const $ = id => document.getElementById(id), NAME = { stick: 'Joystick', punch: 'Schlag', kick: 'Kick', block: 'Block', dodge: 'Ausweichen', jump: 'Sprung', special: 'Spezial', ki: 'Ki', ziel: 'Ziel', wechsel: 'Waffe wechseln' };
+export const MEHR = 8; // nach so vielen Kämpfen kommt einmal der Hinweis auf Profi
+// Welche Knöpfe fehlen gerade? all = im Tutorial und Training immer alle, ruhig = offene Welt ohne Gegner in der Nähe
+export function fehlen(f, { all = false, ruhig = false, einfach = opt.einfach } = {}) {
+  const w = f.w2 ? [] : ['wechsel']; if (ruhig) return [...w, 'block', 'kick', 'dodge', 'ki', 'special']; if (!einfach || all) return w;
+  const kann = f.fin === 2 || f.energy >= SIDE_COST || !!artOf(f); return [...w, 'dodge', 'ki', kann && !f.flying ? 'jump' : 'special']; // im Flug braucht man den Sprung zum Steigen und Sinken
 }
 export class Knoepfe {
   // toast(t), show(screen)
@@ -19,8 +19,8 @@ export class Knoepfe {
     $('kbreset').onclick = () => this.save(cleanLay({ links: opt.lay.links })); $('kbok').onclick = () => o.show('options'); addEventListener('resize', () => this.apply()); this.apply();
   }
   // ---- Welche Knöpfe sind zu sehen? ----
-  update(f, o) { const w = [...fehlen(f, wallet.fights, o), ...(o.viele ? [] : ['ziel'])].join(' '); if (w === this.weg) return; this.weg = w; for (const k in this.el) this.el[k].classList.toggle('weg', w.split(' ').includes(k)); }
-  neu(o) { if (!opt.few || o.all || o.frei || document.body.classList.contains('keyboard')) return; for (const k in AB) if (wallet.fights === AB[k]) this.o.toast(`Neuer Knopf: ${NAME[k]}!`); } // beim Start eines Kampfs
+  update(f, o) { const w = [...fehlen(f, o), ...(o.viele ? [] : ['ziel'])].join(' '); const E = opt.einfach && !o.all; if (E !== this.E) { this.E = E; document.body.classList.toggle('einfach', E); this.el.block.textContent = E ? 'Abwehr' : 'Block'; } if (w === this.weg) return; this.weg = w; for (const k in this.el) this.el[k].classList.toggle('weg', w.split(' ').includes(k)); }
+  neu(o) { if (opt.einfach && !o.all && wallet.fights === MEHR && !document.body.classList.contains('keyboard')) this.o.toast('Bereit für mehr? In den Einstellungen gibt es alle Knöpfe'); } // beim Start eines Kampfs
   // ---- Platz und Größe ----
   apply() {
     const L = opt.lay, B = document.body.classList, u = this.el.dodge.offsetWidth || 60; B.toggle('links', L.links);
