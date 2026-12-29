@@ -30,7 +30,12 @@ export const BOSSE = {
 };
 for (const B of Object.values(BOSSE)) B.look = { ...cleanLook(B.look), big: B.big };
 export const RIESEN = Object.fromEntries(Object.entries(BOSSE).map(([k, B]) => ['boss_' + k, { name: B.name, el: B.el, look: B.look }])); // als Figuren für die Anzeige
-export const bossOf = s => BOSSE[s.q.boss];
+// Riesen, die es nur in der offenen Welt gibt (hinter einem Tor, gerufen von sim/welt.js). Sie stehen nicht zur Auswahl im Boss-Kampf.
+export const WELTBOSSE = {
+  koenig: { name: 'KÖNIG BRUMM', titel: 'Der König unter der Parkbank', el: 'dark', big: 2.05, dmg: 1.45, speed: .042, takt: 84, look: { sex: 'm' },
+    liste: [['b_smash', 0, 4.4, 5, 0], ['b_charge', 4, 99, 5, 0], ['b_leap', 4.5, 99, 4, 0], ['b_sweep', 0, 3.6, 3, 0], ['b_stomp', 0, 99, 2, 0], ['b_rain', 0, 99, 2, 1], ['b_halb', 0, 99, 3, 1]] },
+};
+export const bossOf = s => BOSSE[s.q.boss] || WELTBOSSE[s.q.boss], stufeOf = s => STUFE[s.q.welt ? 0 : s.q.stufe]; // in der offenen Welt ist q.stufe die Stelle der Geschichte
 // Leben je nach Zahl der Freunde, dazu Ausholzeit (tell) und Schaden je Angriff
 const HP = 12000, MEHR = .5, TELL = { b_smash: 46, b_sweep: 50, b_stomp: 40, b_leap: 34, b_charge: 58, b_rain: 30, b_ring: 78, b_roar: 26, b_halb: 56 }, DMG = { smash: 120, sweep: 100, welle: 62, leap: 135, charge: 110, rain: 78, ring: 118, halb: 105, glut: 9 };
 
@@ -64,7 +69,7 @@ export function bossControl(s, i) {
     L.sort((a, b) => distance(f, s.f[a]) - distance(f, s.f[b])); f.tg = L[random(s) < .6 ? 0 : Math.floor(random(s) * L.length)]; f.treu = 200;
   }
   if (q.train?.act === 'still') { if (f.state !== 'idle') set(f, 'idle'); return; }
-  const o = s.f[f.tg], d = distance(f, o), nur = q.train?.act === 'drill' ? q.train.move : '', wut = Math.max(STUFE[q.stufe].wut, BOSS.wut.filter(p => f.hp <= f.maxHp * p).length); drehen(f, o, .07 + .02 * f.wut);
+  const o = s.f[f.tg], d = distance(f, o), nur = q.train?.act === 'drill' ? q.train.move : '', wut = Math.max(stufeOf(s).wut, BOSS.wut.filter(p => f.hp <= f.maxHp * p).length); drehen(f, o, .07 + .02 * f.wut);
   if (wut > f.wut) { f.wut = wut; f.rage = 1e6; if (!q.halb) { q.halb = true; f.last = 'b_halb'; s.events.push({ type: 'halbzeit', who: i, id: q.boss }); } s.events.push({ type: 'rage', who: i, heal: 0 }); return beginne(s, i, 'b_roar', d); }
   if (--f.cool <= 0 && nur) { if (d <= (NAH[nur] || 99)) return beginne(s, i, nur, d); } else if (f.cool <= 0) {
     const L = B.liste.filter(([id, a, b, , w]) => d >= a && d <= b && f.wut >= w && id !== f.last); let r = random(s) * L.reduce((n, l) => n + l[3], 0), k = 0; while (k < L.length - 1 && (r -= L[k][3]) > 0) k++; if (L[k]) return beginne(s, i, L[k][0], d);
@@ -72,7 +77,7 @@ export function bossControl(s, i) {
   const near = bodyOf(f) + 1, want = d > near + (f.state === 'walk' ? 0 : .5) ? 'walk' : 'idle'; if (f.state !== want) set(f, want); if (want === 'walk') { const v = B.speed * (1 + .16 * f.wut) * Math.min(1, f.sf / 14); f.vx = f.fx * v; f.vz = f.fz * v; }
 }
 function beginne(s, i, id, d) {
-  const f = s.f[i], o = s.f[f.tg], q = s.q, B = bossOf(s), m = MOVES[id], T = Math.round(TELL[id] * (1 - .13 * f.wut) * STUFE[q.stufe].tell), at = T + m.start, fire = B.el === 'fire' ? 230 : 0, k = { at, own: true, who: i };
+  const f = s.f[i], o = s.f[f.tg], q = s.q, B = bossOf(s), m = MOVES[id], T = Math.round(TELL[id] * (1 - .13 * f.wut) * stufeOf(s).tell), at = T + m.start, fire = B.el === 'fire' ? 230 : 0, k = { at, own: true, who: i };
   f.move = id; f.last = id; f.connected = id !== 'b_charge'; f.mask = 0; f.lag = 0; f.tell = T; set(f, 'attack'); f.sf = -T; s.events.push({ type: 'tell', who: i, warn: 'dodge' }, { type: 'bzug', who: i, move: id });
   if (id === 'b_smash') { const u = Math.max(bodyOf(f) + 1, Math.min(3.8, d)); flaeche(s, { ...k, art: 'kreis', x: f.x + f.fx * u, z: f.z + f.fz * u, r: 2, dmg: DMG.smash, k: 2, burn: fire, folge: f.wut > 0 }); }
   else if (id === 'b_sweep') { flaeche(s, { ...k, art: 'kreis', x: f.x, z: f.z, r: 3.7, dmg: DMG.sweep, k: 1 }); if (f.wut) flaeche(s, { ...k, at: at + 40, art: 'ring', x: f.x, z: f.z, r0: 3.4, r: 7, dmg: DMG.sweep, k: 0 }); }
@@ -101,7 +106,7 @@ function schlag(s, i) {
     const v = .27; f.vx = f.fx * v; f.vz = f.fz * v; for (let j = 0; j < s.q.n; j++) if (!(f.mask >> j & 1) && distance(f, s.f[j]) < bodyOf(f) + .85 /* mehr als der Abstand, auf dem die Körper sich halten, sonst schiebt er nur */ && s.f[j].y < 2) { f.mask |= 1 << j; const dx = s.f[j].x - f.x, dz = s.f[j].z - f.z, q = dx * -f.fz + dz * f.fx >= 0 ? 1 : -1; if (treffe(s, i, j, DMG.charge, f.fx * .6 - f.fz * q * .8, f.fz * .6 + f.fx * q * .8)) f.connected = true; }
     const F = fieldOf(s); if (Math.abs(f.x + f.vx) > F.x - .5 || Math.abs(f.z + f.vz) > F.z - .5) { f.vx = f.vz = 0; f.sf = end; f.lag = 26; wanken(s, i, f.tg, BOSS.wand); s.events.push({ type: 'bwand', who: i, x: f.x + f.fx, z: f.z + f.fz }); if (f.state !== 'attack') return; }
   }
-  if (f.sf >= end + m.rec * (1 - .12 * f.wut) + f.lag) { f.move = null; f.lag = 0; f.cool = Math.round(bossOf(s).takt * STUFE[s.q.stufe].takt * (1 - .2 * f.wut) * wahl(s, .7, 1.2)); set(f, 'idle'); }
+  if (f.sf >= end + m.rec * (1 - .12 * f.wut) + f.lag) { f.move = null; f.lag = 0; f.cool = Math.round(bossOf(s).takt * stufeOf(s).takt * (1 - .2 * f.wut) * wahl(s, .7, 1.2)); set(f, 'idle'); }
 }
 // Standkraft abziehen. Bei 0 taumelt er, angefangene Angriffe fallen aus
 export function wanken(s, i, by, n) {
@@ -112,7 +117,7 @@ export function wanken(s, i, by, n) {
 function treffe(s, i, j, dmg, ux, uz) {
   const a = s.f[i], d = s.f[j], at = { who: i, to: j, x: d.x, y: Math.max(.9, d.y + .9), z: d.z, move: 'b_smash', power: 14, limb: 'handR' }; if (d.hp <= 0 || d.safe > 0 || ['down', 'getup', 'ko', 'airhit', 'kontA'].includes(d.state)) return false;
   if (d.state === 'flip' && d.sf < FLIP.free) { if (!d.evade) { const sharp = d.sf <= FLIP.sharp; d.evade = true; if (sharp) d.energy = Math.min(MAX_ENERGY, d.energy + 20); const konter = sharp && kletterStart(s, j, i, 'evade'); s.events.push({ type: 'evade', who: j, to: i, perfect: sharp, konter, x: d.x, y: 1, z: d.z }); } return false; }
-  dmg = Math.round(dmg * bossOf(s).dmg * STUFE[s.q.stufe].dmg * (1 + .08 * a.wut) * zaeh(d));
+  dmg = Math.round(dmg * bossOf(s).dmg * stufeOf(s).dmg * (1 + .08 * a.wut) * zaeh(d));
   if (perfect(d)) { d.energy = Math.min(MAX_ENERGY, d.energy + 25); d.guard = Math.min(100, d.guard + 25); d.safe = 12; d.fresh = false; s.st[j].parry++; laden(d, FORM.sharp); s.stop = 8; wanken(s, i, j, 16); const konter = kletterStart(s, j, i, 'parry'); s.events.push({ type: 'parry', ...at, who: j, to: i, konter }); return false; }
   if ((d.state === 'block' || d.state === 'bstun') && d.y <= 0) { // Block hält das Schlimmste ab, kostet aber fast die halbe Deckung
     d.guard = Math.max(0, d.guard - 45); d.guardT = 0; const out = d.guard <= 0; d.hp = Math.max(1, d.hp - Math.round(dmg * .3)); s.st[j].took += Math.round(dmg * .3); d.stun = 22; d.vx = ux * .1; d.vz = uz * .1; d.buf = null; if (out) d.safe = 40; set(d, out ? 'broken' : 'bstun'); s.events.push({ type: out ? 'break' : 'block', ...at }); return true;
@@ -135,7 +140,7 @@ export function bossHurt(s, i, j, m, at, force, el = null) {
 // ---- Flächen, Aufhelfen, Sieg: einmal je Schritt nach dem Kampf ----
 const go = (q, phase) => { q.phase = phase; q.t = 0; };
 const FLUG = .5; // so hoch muss man sein, damit eine Welle drunter durchläuft
-function flaechen(s) {
+export function flaechen(s) {
   const q = s.q; for (const z of [...q.zones]) {
     if (!q.zones.includes(z)) continue; z.t++; const f = s.f[z.who];
     if (z.art === 'bahn') { if (z.t >= z.bis || f.move !== 'b_charge') z.aus = true; continue; }

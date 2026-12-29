@@ -4,7 +4,8 @@ import { FIGHTERS } from '../data/fighters.js';
 import { ELEMENTS } from '../data/elements.js';
 import { MOVES, SHOTS, warnOf } from '../data/moves.js';
 import { moody, merge, toon, box, cyl, blob, torus, canvasTexture } from './build.js';
-import { FighterView, ROLLT } from './fighter.js';
+import { ROLLT } from './fighter.js';
+import { figur } from './kaefer.js';
 import { BLOOD, loadWeapon } from './model.js';
 import { BagView } from './bag.js';
 import { buildArena, buildLights } from './arena.js';
@@ -98,12 +99,12 @@ export class View {
       }
       const b = this.ids[i] !== id && bank ? (this.bank || []).findIndex(q => q[0] === id) : -1; if (b >= 0) { const v = this.bank.splice(b, 1)[0][1]; if (old) { old.show(false); this.bank.push([this.ids[i], old]); } this.ids[i] = id; this.looks[i] = JSON.stringify(look); this.views[i] = v; return; } // ein Freund kommt dazu: steht schon fertig bereit
       if (this.ids[i] !== id) { // neue Figur: die alte bleibt sichtbar, bis alle Teile geladen sind
-        this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0);
+        this.ids[i] = id; this.looks[i] = JSON.stringify(look); const v = this.views[i] = figur(this.scene, look, ELEMENTS[f.el], f.w0);
         this.loading = Promise.all([this.loading, v.ready.then(() => { old?.dispose(); this.prime(); })]);
       } else { const l = JSON.stringify(look); if (l !== this.looks[i]) { this.looks[i] = l; old.reshape(look).catch(() => {}); } }
     });
   }
-  rest_(look, f) { const v = new FighterView(this.scene, look, ELEMENTS[f.el], f.w0); this.loading = Promise.all([this.loading, v.ready.then(() => this.prime())]); return v; }
+  rest_(look, f) { const v = figur(this.scene, look, ELEMENTS[f.el], f.w0); this.loading = Promise.all([this.loading, v.ready.then(() => this.prime())]); return v; }
   // Vor dem Losgehen: von jeder Sorte einen Schatten bereitstellen. L = [{ id, el, w0 }]
   async stock(L, waffen) { for (const f of L) { const look = FIGHTERS[f.id].look, id = [f.id, f.el, f.w0, look.sex, look.figur].join(), B = this.bank ||= []; if (B.some(b => b[0] === id) || this.ids.includes(id)) continue; const v = this.rest_(look, f); v.show(false); B.push([id, v]); await v.ready.catch(() => {}); if (waffen) v.prepare(DROPS).catch(() => {}); } }
   // Straßenkampf vorbereiten: Laternen an, Absperrungen und Pakete bauen, bevor es losgeht
@@ -116,7 +117,7 @@ export class View {
     const W = s.f.map(key), all = new Set([...W, ...s.r.board.map(b => key({ id: b.id, el: b.el, w0: b.weapon }))]), move = W.map((id, i) => i).filter(i => this.ids[i] !== W[i] && this.views[i] && all.has(this.ids[i]));
     for (const i of move) { sit(this.ids[i], this.views[i]); this.views[i] = null; this.ids[i] = ''; } for (const [id, v] of B) if (!all.has(id)) { v.dispose(); B.delete(id); }
     W.forEach((id, i) => { const v = B.get(id); if (this.ids[i] === id || !v) return; B.delete(id); this.views[i]?.dispose(); this.views[i] = v; this.ids[i] = id; this.looks[i] = JSON.stringify(v.look); v.first = true; v.wear = 0; v.show(true); });
-    for (const b of s.r.board) if (!b.man) { const f = { id: b.id, el: b.el, w0: b.weapon }, id = key(f); if (this.ids.includes(id) || B.has(id) || s.f.some(q => key(q) === id)) continue; const v = new FighterView(this.scene, FIGHTERS[b.id].look, ELEMENTS[b.el], b.weapon); v.show(false); B.set(id, v); this.loading = Promise.all([this.loading, v.ready.then(() => this.prime())]); }
+    for (const b of s.r.board) if (!b.man) { const f = { id: b.id, el: b.el, w0: b.weapon }, id = key(f); if (this.ids.includes(id) || B.has(id) || s.f.some(q => key(q) === id)) continue; const v = figur(this.scene, FIGHTERS[b.id].look, ELEMENTS[b.el], b.weapon); v.show(false); B.set(id, v); this.loading = Promise.all([this.loading, v.ready.then(() => this.prime())]); }
     if (s.arms === 1) for (const v of B.values()) v.prepare(DROPS).catch(() => {});
   }
   zone_(s) { const on = !!s.r && !this.menu && s.phase !== 'intro' && s.r.zone < RUMBLE.wide, U = this.zone.userData; this.zone.visible = on; if (!on) { U.uR.value = 12; return; } U.uR.value += (s.r.zone - U.uR.value) * .2; U.uT.value = this.time; }
@@ -152,7 +153,7 @@ export class View {
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(19, 1, .1, 20), r = this.r; sc.environment = this.env;
     // Gleiche Zahl und Art von Lichtern wie in der Arena, dazu Nebel in weiter Ferne: so passen die schon gebauten Grafikprogramme, sonst baut jedes Bild eigene (dauert Sekunden)
     sc.fog = new THREE.Fog('#000000', 900, 1000); sc.add(new THREE.HemisphereLight('#ffffff', '#8a7aa8', 1.2), new THREE.PointLight('#ffffff', 0)); const l = new THREE.DirectionalLight('#fff0d8', 2.6); l.position.set(2, 3, 3); const k = new THREE.DirectionalLight('#ff9ac0', 2); k.position.set(-3, 2, -2); sc.add(l, k); l.castShadow = r.shadowMap.enabled; l.shadow.intensity = 0;
-    const v = new FighterView(sc, look, ELEMENTS.fire, look.weapon); await v.ready; v.update({ state: 'hero', sf: 0, fx: .4, fz: .9165, vx: 0, vy: 0, vz: 0, energy: 0, power: 0, weapon: look.weapon }, { x: 0, y: 0, z: 0 }, 0, 0, 1, 0, 0, 'fire'); v.trailMesh.visible = false;
+    const v = figur(sc, look, ELEMENTS.fire, look.weapon); await v.ready; v.update({ state: 'hero', sf: 0, fx: .4, fz: .9165, vx: 0, vy: 0, vz: 0, energy: 0, power: 0, weapon: look.weapon }, { x: 0, y: 0, z: 0 }, 0, 0, 1, 0, 0, 'fire'); v.trailMesh.visible = false;
     const c = document.createElement('canvas'); c.width = c.height = size; const h = v.nodes.hd.getWorldPosition(new THREE.Vector3()); cam.position.set(h.x + .1, h.y + .14, h.z + 1.95); cam.lookAt(h.x, h.y + .06, h.z);
     r.setPixelRatio(1); r.setSize(size, size, false); r.setClearColor(look.main, 1); const m = r.shadowMap, au = m.autoUpdate, nu = m.needsUpdate; m.autoUpdate = m.needsUpdate = false; r.render(sc, cam); c.getContext('2d').drawImage(r.domElement, 0, 0, size, size); m.autoUpdate = au; m.needsUpdate = nu; r.setClearColor(0, 1); this.resize(); v.dispose();
     return c.toDataURL('image/jpeg', .9);
@@ -370,7 +371,7 @@ export class View {
   // Mitspieler im Gym: L = [{ id, look, el, f }], f = zuletzt gemeldeter Zustand. Bewegung wird dazwischen weich ergänzt.
   guests(L, dt) {
     const G = this.mates ||= new Map(); for (const [id, g] of G) if (!L.some(q => q.id === id && q.key === g.key)) { g.v.dispose(); G.delete(id); }
-    for (const q of L) { let g = G.get(q.id); if (!g) { G.set(q.id, g = { key: q.key, v: new FighterView(this.scene, q.look, ELEMENTS[q.el], 'faust'), x: q.f.x, y: q.f.y, z: q.f.z }); g.v.ready.catch(() => {}); } const k = 1 - Math.exp(-dt * 14), far = Math.hypot(q.f.x - g.x, q.f.z - g.z) > 2.5; for (const n of ['x', 'y', 'z']) g[n] = far ? q.f[n] : g[n] + (q.f[n] - g[n]) * k; g.v.update(q.f, { x: g.x, y: g.y - GROUND.at(g.x, g.z), z: g.z }, 0, this.time + q.id * 1.7, dt, 0, this.yaw, q.el, q.f.state === 'cineA' ? Math.max(1, Math.min(3, q.f.stun)) : 2); if (q.f.state === 'cineA') this.shine(g, q.el); }
+    for (const q of L) { let g = G.get(q.id); if (!g) { G.set(q.id, g = { key: q.key, v: figur(this.scene, q.look, ELEMENTS[q.el], 'faust'), x: q.f.x, y: q.f.y, z: q.f.z }); g.v.ready.catch(() => {}); } const k = 1 - Math.exp(-dt * 14), far = Math.hypot(q.f.x - g.x, q.f.z - g.z) > 2.5; for (const n of ['x', 'y', 'z']) g[n] = far ? q.f[n] : g[n] + (q.f[n] - g[n]) * k; g.v.update(q.f, { x: g.x, y: g.y - GROUND.at(g.x, g.z), z: g.z }, 0, this.time + q.id * 1.7, dt, 0, this.yaw, q.el, q.f.state === 'cineA' ? Math.max(1, Math.min(3, q.f.stun)) : 2); if (q.f.state === 'cineA') this.shine(g, q.el); }
   }
   // Spezialangriff eines Mitspielers: bei ihm läuft die ganze Szene, die anderen sehen ihn leuchten
   shine(p, id) { const el = ELEMENTS[id]; this.fx.glow(p.x, p.y + 1.1, p.z, 1.6, el.color, .08, 4); if (Math.random() < .4) shotBurst(this.fx, id, el, p.x + Math.random() - .5, p.y + .5 + Math.random(), p.z + Math.random() - .5, .35); }
@@ -429,6 +430,7 @@ export class View {
     const q = s.q?.welt && !this.menu ? s.q : null, L = this.loot; if (!q && !L) return;
     if (!L) { const h = new THREE.Shape(); h.moveTo(0, -.2); h.bezierCurveTo(-.34, .02, -.2, .3, 0, .12); h.bezierCurveTo(.2, .3, .34, .02, 0, -.2); const g = new THREE.ExtrudeGeometry(h, { depth: .07, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }); g.center(); g.deleteAttribute('uv'); const herz = merge([[g, '#ff3b5a']]), toonM = toon({ emissive: '#5a0a18' }), can = this.can.children[0]; this.loot = Array.from({ length: 8 }, () => { const o = new THREE.Group(); o.add(new THREE.Mesh(herz, toonM), new THREE.Mesh(can.geometry, can.material)); o.visible = false; this.scene.add(o); return o; }); }
     this.loot.forEach((o, k) => { const b = q?.beute[k]; o.visible = !!b && b.t < 1e8; if (!o.visible) return; o.children[0].visible = b.art === 'herz'; o.children[1].visible = b.art === 'dose'; const u = Math.min(1, b.t / 25); o.position.set(b.x, .55 + Math.sin(this.time * 3 + k) * .06 + Math.sin(u * Math.PI) * .7, b.z); o.rotation.y = this.time * 2.4 + k; if (Math.random() < dt * 5) this.fx.glow(b.x, .55, b.z, 1.1, b.art === 'herz' ? '#ff5a7a' : '#ffd76a', .3, 2); });
+    if (q && TORE[q.tor]?.gruppen && !q.boss && !s.item && !this.menu && !s.f.some((f, i) => i >= q.n && !f.out && f.hp > 0 && f.wach)) { const g = s.f.find((f, i) => i >= q.n && !f.out && f.hp > 0); if (g) { this.pointer(g); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } } } // Käferwald: zum nächsten Lager
     if (!q || q.tor >= 0 || !this.arena.stand) return; { const i = s.f.length - 1, f = s.f[i]; if (!f.out && f.hp > 0 && laeuferVon(s, i) && Math.random() < dt * 9) { const h = Math.random(), a = Math.random() * 6.3; this.fx.glow(f.x + Math.cos(a) * .4, .4 + h * 4.5, f.z + Math.sin(a) * .4, 1.5 - h * .7, GEFAHR[gefahr(s, Math.max(0, this.me ?? 0), i)][1], .8, 2.5); } } /* Leuchten in der Farbe der Gefahr, damit man ihn von weitem sieht */ const dran = torDran(q); this.arena.kieze(q.offen); this.arena.stand(TORE.map((T, k) => !torOffen(q, k) ? q.offen >> T.kiez & 1 ? 3 : 0 : k === dran ? 1 : 2), dran); this.arena.oeffnen(q.auf, q.auf >= 0 ? q.steht / torZeit(s) : 0); const z = zielOrt(s, Math.max(0, this.me ?? 0)); if (z && this.ruhig && !s.item && !sceneOf(s, eyeOf(s, this.me ?? 0))) { this.pointer(this.wegpunkt || z); if (this.mark.on) { this.mark.ziel = true; this.mark.y = Math.min(this.mark.y, .2); } }
   }
   // Farbige Ringe am Boden: Rot und Blau für die Teams, Gelb für mich, ein größerer Ring um mein Ziel
@@ -440,7 +442,7 @@ export class View {
     const K = this.menu ? null : konterOf(s, eyeOf(s, this.me ?? 0)), slowed = K?.p === 'wait'; if (slowed && s.f.length < 3) animDt *= .3; // Konter-Moment: Zeitlupe. Sind andere dabei, laufen die im Bild normal weiter
     this.time += animDt; this.cast(s);
     if (!s.gym && (!s.q?.welt || this.menu) && this.mates?.size) this.guests([], dt); const mine = this.menu ? null : sceneOf(s, eyeOf(s, this.me ?? 0)), halt = i => sceneOf(s, i)?.stop || duelOf(s, i)?.stop || konterOf(s, i)?.stop || s.f[i].hold || 0, still = i => { const q = sceneOf(s, i); return halt(i) > 0 || !!q && (q.wait > 0 || ![q.who, q.to ?? 1 - q.who, q.mate].includes(i)); }; // diese Figuren stehen gerade
-    const pos = s.f.map((f, i) => ({ x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha })); this.ruhig = !this.menu && inStadt(s) && (s.q.route ? !['fight', 'lost'].includes(s.q.phase) : !wachNah(s, Math.max(0, this.me ?? 0), 9)); this.craters.update(animDt, !!this.menu, this.fx); this.teile.update(animDt); this.teile.zeig(!this.menu); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
+    const pos = s.f.map((f, i) => Math.abs(f.z - prev[i].z) > 60 ? { x: f.x, y: f.y, z: f.z } /* gerade aufgetaucht: nicht quer über die Karte gleiten, sonst springt die Kamera */ : { x: prev[i].x + (f.x - prev[i].x) * alpha, y: prev[i].y + (f.y - prev[i].y) * alpha, z: prev[i].z + (f.z - prev[i].z) * alpha }); this.ruhig = !this.menu && inStadt(s) && (s.q.route ? !['fight', 'lost'].includes(s.q.phase) : !wachNah(s, Math.max(0, this.me ?? 0), 9)); this.craters.update(animDt, !!this.menu, this.fx); this.teile.update(animDt); this.teile.zeig(!this.menu); for (const p of pos) if (p.y < .8) p.y -= GROUND.at(p.x, p.z) * (1 - Math.max(0, p.y) / .8); /* im Krater stehen die Füße unten */ const F2 = this.focus(s, pos), A = F2[0], tgt = s.f[s.f[Math.max(0, this.me ?? 0)]?.tg], rest = s.free && !!tgt && (tgt.bag || tgt.shell); let B = F2[1]; // rest: kein echter Gegner, die Kamera bleibt ruhiger
     // Die Kamera dreht sich sanft mit, sodass man den Kampf immer von der Seite sieht
     if (rest && !this.menu && !mine) { const d = Math.hypot(B.x - A.x, B.z - A.z); if (d > 2.6) B = { x: A.x + (B.x - A.x) * 2.6 / d, y: A.y, z: A.z + (B.z - A.z) * 2.6 / d }; } // weit weg: nur der eigenen Figur folgen
     const dx = B.x - A.x, dz = B.z - A.z, sep = Math.hypot(dx, dz), slow = mine ? 0 : 1;

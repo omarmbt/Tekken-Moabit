@@ -165,7 +165,7 @@ async function start() {
   };
   const crewIds = n => [foeOf(cfg.gym), ...PARTNERS].filter((id, i, L) => FIGHTERS[id] && L.indexOf(id) === i && (i === 0 || id !== cfg.p1.id)).slice(0, n);
   // Kreativmodus: Gegner ist jeder, den es im Spiel gibt, auch die Riesen. Riesen kämpfen in ihrer eigenen Arena.
-  const FOES = () => [...FIXED, 'p1', 'p2', 'p3', 'bobo', 'nala', 'endboss', ...Object.keys(GANG), ...Object.keys(SCHATTEN), ...Object.keys(RIESEN)].filter((k, i, L) => FIGHTERS[k] && L.indexOf(k) === i);
+  const FOES = () => [...FIXED, 'p1', 'p2', 'p3', 'bobo', 'nala', 'endboss', ...Object.keys(GANG), ...Object.keys(SCHATTEN).filter(k => !SCHATTEN[k].look.big), ...Object.keys(RIESEN)].filter((k, i, L) => FIGHTERS[k] && L.indexOf(k) === i);
   const bossId = g => g.foe.startsWith('boss_') && BOSSE[g.foe.slice(5)] ? g.foe.slice(5) : null, foeOf = g => FOES().includes(g.foe) && !bossId(g) ? g.foe : FIGHTERS[cfg.p2.id] ? cfg.p2.id : 'amal';
   const slower = () => gym?.solo && !gym.game ? cfg.gym.tempo : 1; // Zeitlupe nur allein, online nie
   const ALONE = { crew: 0, act: 'fight', fill: 0, hurt: false, limit: true, arms: 0, aura: false }; // Sandsack-Rekord: für alle gleich, ohne Werte und Waffen
@@ -308,7 +308,7 @@ async function start() {
   }
   // Offene Welt: Name und Level in der Farbe der Gefahr. Schlafende sieht man erst aus der Nähe, die starken Läufer von weitem.
   function feindTag(f, i) {
-    const me = Math.max(0, view.me), a = s.f[me], d = Math.hypot(f.x - a.x, f.z - a.z), o = laeuferVon(s, i); if (!view.views[i] || f.hp <= 0 || d > (o ? WELT.fern : f.wach ? 22 : 15) || sceneOf(s, me)) return []; const g = gefahr(s, me, i);
+    const me = Math.max(0, view.me), a = s.f[me], d = Math.hypot(f.x - a.x, f.z - a.z), o = laeuferVon(s, i); if (!view.views[i] || f.hp <= 0 || f.big || d > (o ? WELT.fern : f.wach ? 22 : 15) || sceneOf(s, me)) return []; const g = gefahr(s, me, i);
     return [{ ...view.views[i].root.position, y: f.y - .1, top: 146, cls: 'g' + g + (o ? ' stark' : ''), text: `${a.tg === i && f.wach ? '▼ ' : ''}${FIGHTERS[f.id].name} · ${f.wl}${o ? ` · ${GEFAHR[g][0]}${d > 20 ? ` · ${Math.round(d / 5) * 5} m` : ''}` : ''}` }];
   }
   const teamDraw = () => tags(s.f.flatMap((f, i) => s.q?.welt && i >= s.q.n && !f.out ? feindTag(f, i) : i === view.me || f.out || f.big || s.q?.welt && (i >= s.q.n && !f.wach || Math.hypot(f.x - s.f[Math.max(0, view.me)].x, f.z - s.f[Math.max(0, view.me)].z) > 22) || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, hp: s.r ? f.hp / f.maxHp : undefined, text: s.r && f.cpu && s.f[Math.max(0, view.me)].tg !== i ? '' : (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + (FIGHTERS[f.id] || FIGHTERS.riko).name + (s.q?.welt ? ' · ' + f.wl : '') + (f.hp <= 0 ? (f.help > 0 ? ` steht auf: ${Math.min(99, Math.round(f.help / 80 * 100))} %` : ' braucht Hilfe!') : ''), cls: s.r ? 'r' + (i === (s.f[view.me]?.tg ?? -1) ? '' : ' far') : sideOf(s, i) ? 'b' : 'r' }]).concat(s.q?.welt && s.q.tor < 0 && welt.tags || []));

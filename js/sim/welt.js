@@ -5,6 +5,7 @@
 import { beuteVon } from '../data/beute.js';
 import { createState, distance, newFighter, set, LOCK, POWER } from './fight.js';
 import { MISSION, SLOTS, SCALE } from './mission.js';
+import { WELTBOSSE, flaechen } from './boss.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
 import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
 
@@ -26,7 +27,7 @@ export function createWelt({ team, welt = {}, ort = null, seed = 1, stand = null
   const n = Math.max(1, Math.min(4, team.length)), m = SLOTS[n - 1] + 1 /* der letzte Platz gehört den starken Läufern */, s = createState({ p1: team[0], p2: { id: 'riko', el: 'fire' }, refill: false, items: false, limit: false, rules: { arms: 2 }, seed });
   s.f = team.slice(0, n).map(({ id, el, weapon }) => newFighter({ id, el, weapon }, 0, 2, [0, 0])); for (let k = 0; k < m; k++) s.f.push(newFighter({ id: 'huscher', el: 'bolt', weapon: 'faust' }, 1, 2, [0, 0]));
   s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); const stufe = Math.min(STUFEN.length - 1, welt.stufe | 0);
-  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0, auf: -1 /* Tor, das gerade aufgeht */, wer: -1 /* wer es öffnet */, knopf: false };
+  s.q = { welt: true, n, stage: 0, left: 0, lives: 0, kills: 0, time: 0, phase: 'start', t: 0, tor: -1, ziel: -1, stufe, zahl: 0, licht: welt.licht | 0, neu: 0, xp: team.slice(0, n).map(p => p.xp | 0), pkt: team.slice(0, n).map(p => ({ kraft: 0, leben: 0, tempo: 0, energie: 0, ...p.pkt })), rudel: {}, offen: offenBei(stufe), platz: Array(m).fill(null), reihe: [], boss: '', zones: [], tot: {} /* besiegte Läufer: Schritte bis sie wiederkommen */, beute: [], bid: 0, steht: 0, auf: -1 /* Tor, das gerade aufgeht */, wer: -1 /* wer es öffnet */, knopf: false };
   for (let i = 0; i < n; i++) { s.f[i].help = 0; s.f[i].beute = beuteVon(team[i]); s.f[i].hp = 1000; wachsen(s.f[i], s.q.xp[i], s.q.pkt[i]); s.f[i].raged = false; s.f[i].umstieg = false; } stadt(s, ort || (stufe ? LAGER : ANFANG)); if (stand) weiterMit(s, stand); s.events = []; return s;
 }
 // ---- Dazukommen: Wer in eine laufende Welt will, für den fangen alle im selben Augenblick mit demselben Stand neu an ----
@@ -54,13 +55,14 @@ function weiterMit(s, o) {
 // Wer von einem Rudel noch da ist (Bits). Gespeichert sind nur angeschlagene, damit der Zustand klein bleibt.
 export const rudelDa = (q, k) => q.offen >> RUDEL[k].kiez & 1 ? q.rudel[k]?.n ?? (1 << RUDEL[k].wer.length) - 1 : 0;
 const go = (q, phase) => { q.phase = phase; q.t = 0; };
-function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.konter = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
-function weg(s, i) { const f = s.f[i]; f.out = true; f.hp = 0; f.x = 0; f.z = 500; f.y = f.vx = f.vy = f.vz = 0; f.energy = f.power = f.rage = 0; f.move = null; f.wach = false; f.chief = false; s.q.platz[i - s.q.n] = null; set(f, 'ko'); }
+function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.konter = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; Object.assign(s.q, { boss: '', zones: [], halb: false, zid: 0, auf: -1 }); s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
+function weg(s, i) { const f = s.f[i]; f.out = true; f.hp = 0; f.x = 0; f.z = 500; f.y = f.vx = f.vy = f.vz = 0; f.energy = f.power = f.rage = 0; f.move = null; f.wach = false; f.chief = false; f.big = 0; s.q.platz[i - s.q.n] = null; set(f, 'ko'); }
 function stadt(s, p) { // in der Stadt ankommen, rund um p
   const q = s.q; q.tor = -1; q.lives = 0; s.field = { ...STADT }; leer(s); s.f.slice(0, q.n).forEach((f, i) => { f.x = p.x + [0, 1.3, -1.3, 2.6][i]; f.z = p.z + [1.6, 1.8, 1.8, 2.2][i]; f.fx = 0; f.fz = 1; f.tg = q.n; f.safe = LOCK.safe; raus(s, f); f.roll = f.bahn = f.fahrt = 0; });
 }
 function hinein(s, t) { // durch ein Tor
-  const q = s.q; q.tor = t; q.lives = q.n === 1 ? 1 : 0; s.field = null; leer(s); q.reihe = [...TORE[t].folge]; if (q.n > 1) q.reihe.push(...TORE[t].folge.slice(0, q.n - 1)); q.reihe.push(TORE[t].chef); s.events.push({ type: 'torauf', n: t });
+  const q = s.q, W = TORE[t]; q.tor = t; q.lives = q.n === 1 ? 1 : 0; s.field = W.feld ? { ...W.feld } : null; leer(s); if (W.gruppen) { q.lager = 0; q.lives += 1; q.reihe = [...W.gruppen.flatMap((G, g) => [...G.wer, ...G.wer.slice(0, q.n - 1)].map((id, k) => [id, g, k])), [W.chef, W.gruppen.length, 0]]; s.events.push({ type: 'torauf', n: t }); s.f.slice(0, q.n).forEach((f, i) => { f.x = -16 - (i > 1 ? 1.2 : 0); f.z = q.n < 2 ? 0 : (i % 2 ? 1 : -1) * 1.2; f.fx = 1; f.fz = 0; f.tg = q.n; if (f.hp <= 0) f.hp = Math.round(f.maxHp * .5); f.raged = false; }); return; }
+  q.reihe = [...TORE[t].folge]; if (q.n > 1) q.reihe.push(...TORE[t].folge.slice(0, q.n - 1)); q.reihe.push(TORE[t].chef); s.events.push({ type: 'torauf', n: t });
   s.f.slice(0, q.n).forEach((f, i) => { f.x = -5 - (i > 1 ? 1.1 : 0); f.z = q.n < 2 ? 0 : (i % 2 ? 1 : -1) * 1.2; f.fx = 1; f.fz = 0; f.tg = q.n; if (f.hp <= 0) f.hp = Math.round(f.maxHp * .5); f.raged = false; });
 }
 // Einen Schatten auf Platz i stellen
@@ -73,9 +75,10 @@ export const wachNah = (s, i, r) => s.f.some((f, k) => k >= s.q.n && !f.out && f
 const frei = s => s.f.findIndex((f, i) => i >= s.q.n && i < s.f.length - 1 && f.out);
 // Nächste Stufe der Geschichte. Schon Erreichtes (Licht) zählt sofort.
 function weiter(s) { const q = s.q; if (q.stufe >= STUFEN.length - 1) return; q.stufe++; q.zahl = 0; q.offen = offenBei(q.stufe); s.events.push({ type: 'stufe', n: q.stufe }); }
-export const torOffen = (q, t) => { const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t); return q.stufe >= k; };
+export const torOffen = (q, t) => { if (TORE[t].ab) return q.stufe >= TORE[t].ab; const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t); return q.stufe >= k; };
 // Warum ist ein Tor noch zu? Kurz und so, dass man weiß, was zu tun ist
 export function torGrund(q, t) {
+  if (TORE[t].ab) return `Erst das ${TORE[TORE[t].vor].name} schließen`;
   const k = STUFEN.findIndex(S => S.art === 'tor' && S.tor === t), S = STUFEN[q.stufe], vor = STUFEN.slice(q.stufe, k).find(o => o.art === 'tor');
   return vor ? `Erst das ${TORE[vor.tor].name} schließen` : S.art === 'licht' ? `Sammelt noch ${Math.max(1, S.n - q.licht)} Licht` : S.art === 'jagd' ? `Erst noch ${Math.max(1, S.n - q.zahl)} Schatten vertreiben` : 'Erst zurück zu Nuri';
 }
@@ -177,11 +180,26 @@ function bahn(s, f, i, still) {
 }
 const draussen = t => ({ x: TORE[t].x, z: TORE[t].z + 3 });
 function imTor(s) {
-  const q = s.q, T = TORE[q.tor]; for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && s.f[i].state === 'ko' && s.f[i].sf >= MISSION.out) weg(s, i);
-  const da = s.f.filter((f, i) => i >= q.n && !f.out).length; if (q.reihe.length && s.frame % 20 === 0) { const chef = q.reihe.length === 1, i = frei(s); if (i >= 0 && da < (q.n === 1 ? s.f[0].wl > T.lv + 1 ? 2 : 1 : s.f.length - q.n - 1) && !(chef && da)) { const k = i - q.n; stell(s, i, q.reihe.shift(), chef ? T.lv + 1 : T.lv, 8.4, [0, -2.4, 2.4][k % 3], chef); } }
-  if (q.reihe.length || da) return;
-  const neu = torDran(q) === q.tor; for (let k = 0; k < q.n; k++) { erfahrung(s, k, (40 + 20 * T.lv) * (neu ? 1 : .5)); if (s.f[k].hp <= 0) { s.f[k].hp = 1; set(s.f[k], 'getup'); } s.f[k].hp = Math.max(s.f[k].hp, Math.round(s.f[k].maxHp * .6)); } q.licht += 15; q.neu += 15;
+  const q = s.q, T = TORE[q.tor]; for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && s.f[i].state === 'ko' && s.f[i].sf >= MISSION.out) { if (s.f[i].big) Object.assign(q, { boss: '', zones: [], auf: -1 }); weg(s, i); }
+  if (T.gruppen) lager(s, T); else
+  { const da = s.f.filter((f, i) => i >= q.n && !f.out).length; if (q.reihe.length && s.frame % 20 === 0) { const chef = q.reihe.length === 1, i = frei(s); if (i >= 0 && da < (q.n === 1 ? s.f[0].wl > T.lv + 1 ? 2 : 1 : s.f.length - q.n - 1) && !(chef && da)) { const k = i - q.n; stell(s, i, q.reihe.shift(), chef ? T.lv + 1 : T.lv, 8.4, [0, -2.4, 2.4][k % 3], chef); } } }
+  if (q.reihe.length || s.f.some((f, i) => i >= q.n && !f.out)) return;
+  const neu = torDran(q) === q.tor; for (let k = 0; k < q.n; k++) { erfahrung(s, k, (40 + 20 * T.lv) * (neu ? 1 : T.gruppen ? .8 : .5)); if (s.f[k].hp <= 0) { s.f[k].hp = 1; set(s.f[k], 'getup'); } s.f[k].hp = Math.max(s.f[k].hp, Math.round(s.f[k].maxHp * .6)); } q.licht += 15; q.neu += 15;
   s.events.push({ type: 'torzu', n: q.tor, neu }); if (neu) weiter(s); q.heim = draussen(q.tor); q.ziel = -1; q.phase = 'sieg'; q.t = 0;
+}
+// Andere Welten: Die Gegner schlafen in Lagern, bis jemand nah kommt oder einer getroffen wird. Das nächste Lager füllt sich erst, wenn das alte leer ist, ganz am Ende wartet der Riese.
+function lager(s, T) {
+  const q = s.q, team = s.f.slice(0, q.n), L = s.f.slice(q.n), nah = p => team.reduce((m, f) => f.hp > 0 ? Math.min(m, distance(f, p)) : m, 1e9);
+  if (q.boss) { if (s.f[q.n].hp > 0) flaechen(s); return; }
+  if (q.reihe.length && s.frame % 12 === 0) {
+    const [id, g, k] = q.reihe[0], leerer = L.every(f => f.out), i = frei(s); if (g !== q.lager && leerer) q.lager = g;
+    if (g === q.lager && i >= 0) {
+      const G = T.gruppen[g]; if (!G) { const B = WELTBOSSE[T.riese]; q.reihe.shift(); stell(s, i, id, T.lv + 1, T.thron.x, T.thron.z, true); s.events.pop(); Object.assign(s.f[i], { big: B.big, raged: true, wut: 0, cool: 130, last: '', treu: 0, fx: -1, fz: 0 }); Object.assign(q, { boss: T.riese, zones: [], halb: false, auf: 0 }); s.events.push({ type: 'bossda', who: i, id: T.riese }); return; }
+      const wach = L.some(f => !f.out && f.wach); q.reihe.shift(); stell(s, i, id, T.lv, G.x + [0, 1.7, -1.5, .4, 2.6][k % 5] + (wach ? 2.5 : 0), G.z + [0, 1.3, 1.5, -1.8, -1][k % 5], false); s.f[i].wach = wach; s.f[i].fx = -1; s.f[i].fz = 0;
+    }
+  }
+  const da = L.filter(f => !f.out && f.hp > 0); if (da.some(f => !f.wach && (nah(f) < 6.5 || f.hp < f.maxHp))) { for (const f of da) f.wach = true; s.events.push({ type: 'wach', who: s.f.indexOf(da[0]) }); }
+  if (!da.some(f => f.wach) && s.frame % 6 === 0) for (const f of team) if (f.hp > 0 && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp * .004)); // Verschnaufen zwischen zwei Lagern
 }
 function hilfe(s, team) { // Aufhelfen wie im Straßenkampf. Liegen alle, geht es zurück ins Licht, Erfahrung bleibt.
   const q = s.q; if (q.phase === 'sieg') { if (q.t >= 130) go(q, 'fade'); return; } let up = 0; team.forEach((f, i) => {

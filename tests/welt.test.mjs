@@ -137,3 +137,19 @@ test('Kiez-Fahne: es zählt, wer ein Tor zuletzt geschlossen hat, Gruppen hänge
   for (const n of ['A', 'SPIELER', 'ÖZ', '']) { const f = fahneAus(n); assert.notEqual(f.a, f.b); assert.deepEqual(cleanFahne(f), f); } const f = cleanFahne({ m: 99, a: -3, b: 'x', z: 1e9, at: NaN, text: 'böse' }); assert.deepEqual(f, { m: MUSTER.length - 1, a: 0, b: 0, z: ZEICHEN.length - 1, at: 0 }); assert.equal(cleanFahne('x'), null); assert.ok(FARBEN.length);
   const w = cleanWelt({ nr: { wurzel: 77, quatsch: 5 }, fahne: { m: 2, a: 3, b: 4, z: 5, at: 9 } }); assert.deepEqual(w.nr, { wurzel: 77 }); assert.deepEqual(cleanWelt(JSON.parse(JSON.stringify(w))), w);
 });
+
+// ---- Käferwald: andere Welt hinter einem Nebentor ----
+const KT = TORE.findIndex(t => t.id === 'kaefer'), hinter = (n, xp, seed = 1) => { const s = createWelt({ team: Array.from({ length: n }, () => held(xp)), welt: { stufe: 4 }, seed }); s.q.ziel = KT; s.q.phase = 'fade'; s.q.t = 0; return s; };
+test('Käfertor: geht nach dem Wurzeltor auf und hält die Geschichte nicht auf', () => {
+  const q = { stufe: 2 }; assert.ok(!torOffen(q, KT)); assert.ok(torOffen({ stufe: 3 }, KT)); assert.ok(STUFEN.every(S => S.tor !== KT));
+});
+test('Käferwald: Käfer schlafen, bis jemand kommt, am Ende wartet der König, danach ist alles aufgeräumt', () => {
+  const s = hinter(1, 900); let n = 0; while (s.q.lager !== 0 || s.f.filter(f => !f.out).length < 3) { step(s, 0, 0, 0, 0); if (++n > 600) assert.fail('kein Lager'); }
+  for (let k = 0; k < 240; k++) step(s, 0, 0, 0, 0); assert.ok(s.f.slice(1).every(f => f.out || !f.wach), 'schlafen'); s.f[0].x = -9; s.f[0].z = -5; for (let k = 0; k < 20; k++) step(s, 0, 0, 0, 0); assert.ok(s.f.slice(1).some(f => f.wach), 'aufgewacht');
+  const C = s.f.map((_, i) => missionController(5 + i, 'strong')); let boss = 0, zu = 0; for (let k = 0; k < 60 * 400 && !zu; k++) { step(s, ...s.f.map((_, i) => C[i].read(s, i))); if (s.q.boss) { boss++; assert.ok(s.f[1].big > 1); } zu = s.events.some(e => e.type === 'torzu' && e.n === KT) ? 1 : 0; }
+  assert.ok(boss > 600 && zu, 'König besiegt'); assert.equal(s.q.boss, ''); assert.equal(s.q.stufe, 4); for (let k = 0; k < 300; k++) step(s, 0, 0, 0, 0); assert.ok(inStadt(s)); assert.ok(s.f.every(f => !f.big)); assert.equal(s.q.auf, -1);
+});
+test('Käferwald: gleicher Start, gleiche Tasten, gleiches Ergebnis (zu dritt, nach JSON)', () => {
+  let a = hinter(3, 900, 7); const spiel = (s, n) => { const C = s.f.map((_, i) => missionController(3 + i)); for (let k = 0; k < n; k++) step(s, ...s.f.map((_, i) => C[i].read(s, i))); return JSON.stringify(s); };
+  assert.equal(spiel(a, 1500), spiel(hinter(3, 900, 7), 1500)); const b = JSON.parse(JSON.stringify(a)); for (let k = 0; k < 400; k++) { step(a, 64, 64, 0, 0, 0, 0, 0, 0); step(b, 64, 64, 0, 0, 0, 0, 0, 0); } assert.equal(JSON.stringify(a), JSON.stringify(b));
+});

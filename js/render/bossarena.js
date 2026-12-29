@@ -4,8 +4,10 @@ import { toon, merge, box, cyl, blob, torus, canvasTexture } from './build.js';
 import { FLOOR } from './crater.js';
 import { Crowd } from './crowd.js';
 import { glowTex, sign } from './arena.js';
+import { fuse } from './form.js';
+import { KAEFERWALD } from './kaeferwald.js';
 
-export const GROSS = ['grube', 'schmiede', 'depot'], PLATZ = { x: 20.4, z: 15.4 }; // Bodenplatte, die Kämpfer bleiben gut einen Meter davor stehen
+export const GROSS = ['grube', 'schmiede', 'depot', 'kaeferwald'], PLATZ = { x: 20.4, z: 15.4 }; // Bodenplatte, die Kämpfer bleiben gut einen Meter davor stehen
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, rr = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)], cone = (r, h, n = 14) => new THREE.ConeGeometry(r, h, n);
 const speckle = (c, W, H, n, cols, a = 1, b = 3) => { for (let i = 0; i < n; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(rnd() * W, rnd() * H, rr(a, b), rr(a, b)); } };
 const flecken = (c, W, H, n, col, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = col; c.beginPath(); c.ellipse(rnd() * W, rnd() * H, rr(a, b), rr(a, b) * .5, rnd() * 3, 0, 7); c.fill(); } };
@@ -73,7 +75,8 @@ const ORT = {
 };
 
 // So sieht jeder Schauplatz in der zweiten Hälfte aus: Farbe der Risse, der Sonne und des Himmels
-const WENDE = { grube: { riss: '#ff9a2a', sonne: '#ffb27a', himmel: '#ff8a6a' }, schmiede: { riss: '#ff9d1e', sonne: '#ff9a5a', himmel: '#ff7050' }, depot: { riss: '#a050ff', sonne: '#c8a0ff', himmel: '#c070ff' } };
+ORT.kaeferwald = KAEFERWALD; // offene Welt, hinter dem Käfertor
+const WENDE = { kaeferwald: { riss: '#b05aff', sonne: '#d8a0ff', himmel: '#b080ff' }, grube: { riss: '#ff9a2a', sonne: '#ffb27a', himmel: '#ff8a6a' }, schmiede: { riss: '#ff9d1e', sonne: '#ff9a5a', himmel: '#ff7050' }, depot: { riss: '#a050ff', sonne: '#c8a0ff', himmel: '#c070ff' } };
 export function buildBossArena(world, id, lights) {
   const T = ORT[id]; seed = 7 + id.length * 31; const root = new THREE.Group(); world.add(root); const { sun, rim } = lights, P = [], L = [], gt = glowTex(), S = [], extra = [];
   const sky = new THREE.Mesh(new THREE.SphereGeometry(75, 32, 16, 0, Math.PI * 2, 0, Math.PI * .6), new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false, map: canvasTexture(1024, 512, (c, W, H) => {
@@ -86,7 +89,7 @@ export function buildBossArena(world, id, lights) {
   const feld = canvasTexture(2048, 1536, (c, W, H) => T.boden(c, W, H, v => (v / PLATZ.x + 1) * W / 2, v => (v / PLATZ.z + 1) * H / 2)); feld.anisotropy = 8; const glut = T.lit && canvasTexture(1024, 768, (c, W, H) => T.lit(c, W, H)), platte = boden(feld, PLATZ.x, PLATZ.z, 0, glut, .8);
   boden(canvasTexture(512, 512, (c, W, H) => { c.fillStyle = T.aussen[0]; c.fillRect(0, 0, W, H); speckle(c, W, H, 9000, T.aussen[1]); flecken(c, W, H, 14, 'rgba(10,6,14,.12)', 20, 90); }, { repeat: [18, 16] }), 74, 66, -.07, null, .6);
   T.bau({ root, add: (...a) => P.push(a), lit: (...a) => L.push(a), glow(x, y, z, k, col) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: gt, color: col, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .8, fog: false })); m.position.set(x, y, z); m.scale.setScalar(k); root.add(m); S.push(m); } });
-  root.add(new THREE.Mesh(merge(P), toon())); const licht = new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); root.add(licht);
+  root.add(new THREE.Mesh((T.form ? fuse : merge)(P), toon())); const licht = new THREE.Mesh(merge(L), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); root.add(licht);
   const N = 90, mp = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) mp[i] = rnd() * 24; const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3)); const mote = new THREE.Points(mg, new THREE.PointsMaterial({ map: gt, size: T.mote[1], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: T.mote[0], fog: false })); mote.frustumCulled = false; root.add(mote); extra.push(mote);
   // Zweite Hälfte des Kampfs: Der Boden reißt glühend auf, Himmel und Licht wechseln die Farbe. env.wende setzt view.js, hier wird weich übergeblendet. Keine neuen Lichter, nur andere Farben
   const W_ = WENDE[id], spalt = new THREE.Mesh(new THREE.PlaneGeometry(PLATZ.x * 2, PLATZ.z * 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTexture(1024, 768, (c, W, H) => { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); for (const [w, a] of [[26, .1], [11, .3], [3.5, 1]]) { seed = 991; c.strokeStyle = `rgba(255,255,255,${a})`; c.lineJoin = 'round'; for (let i = 0; i < 13; i++) { const v = i / 13 * 6.283 + rnd() * .3; let x = W / 2 + Math.cos(v) * 60, y = H / 2 + Math.sin(v) * 45; c.lineWidth = w; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 11; k++) c.lineTo(x += Math.cos(v) * 44 + rr(-26, 26), y += Math.sin(v) * 34 + rr(-24, 24)); c.stroke(); } } }), color: W_.riss, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));

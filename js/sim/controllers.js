@@ -23,7 +23,7 @@ export const LEVELS = {
 export function missionController(seed, helper = 'medium') {
   const L = {}, by = k => L[k] ||= npcController(k, seed), to = (f, o) => { const x = o.x - f.x, z = o.z - f.z, d = Math.sqrt(x * x + z * z) || 1; return dirBits(x / d, z / d); };
   // Offene Welt: schlafende Schatten bleiben stehen, Helfer ohne Gegner laufen dem Ersten hinterher. -1 = normal kämpfen
-  const welt = (s, i) => { const q = s.q, f = s.f[i]; if (i >= q.n) { const o = !f.wach && laeuferVon(s, i); if (!o) return f.wach ? -1 : 0; const p = laeuferOrt(q, o); return distance(f, p) > .5 ? to(f, p) : 0; } if (!s.f[f.tg].out && s.f[f.tg].hp > 0 && distance(f, s.f[f.tg]) < 9) return -1; const o = s.f.find((g, k) => k < q.n && k !== i && g.hp > 0); return o && distance(f, o) > 2.4 ? to(f, o) : 0; };
+  const welt = (s, i) => { const q = s.q, f = s.f[i]; if (i >= q.n) { const o = !f.wach && laeuferVon(s, i); if (!o) return f.wach ? -1 : 0; const p = laeuferOrt(q, o); return distance(f, p) > .5 ? to(f, p) : 0; } if (!s.f[f.tg].out && s.f[f.tg].hp > 0 && distance(f, s.f[f.tg]) < 9) return -1; if (q.tor >= 0) { const g = s.f.find((g, k) => k >= q.n && !g.out && g.hp > 0); if (g) return to(f, g); } /* andere Welt: hin zum nächsten Lager */ const o = s.f.find((g, k) => k < q.n && k !== i && g.hp > 0); return o && distance(f, o) > 2.4 ? to(f, o) : 0; };
   // Straßenkampf unterwegs: Der Dieb läuft die Route entlang, Helfer folgen dem Ersten, der Erste geht voran
   const route = (s, i) => {
     const q = s.q, f = s.f[i], vor = () => to(f, punkt(aufRoute(f.x, f.z).d + 5)); if (i >= q.n) return q.phase === 'jagd' ? vor() : 0;
@@ -36,7 +36,7 @@ export function missionController(seed, helper = 'medium') {
   };
   return {
     read(s, i) {
-      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'weg', 'jagd'].includes(q.phase)) return 0; if (q.boss) return (L.boss ||= bossController(seed, helper)).read(s, i); if (q.welt) { const r = welt(s, i); if (r >= 0) return r; } if (q.phase !== 'fight') return quiet ? route(s, i) : 0;
+      const q = s.q, f = s.f[i], quiet = ['idle', 'walk', 'run'].includes(f.state); if (f.out || f.hp <= 0 || !['fight', 'weg', 'jagd'].includes(q.phase)) return 0; if (q.boss && (!q.welt || i < q.n)) return (L.boss ||= bossController(seed, helper)).read(s, i); if (q.welt) { const r = welt(s, i); if (r >= 0) return r; } if (q.phase !== 'fight') return quiet ? route(s, i) : 0;
       if (i < q.n) {
         const hurt = s.f.find((o, k) => k < q.n && k !== i && o.hp <= 0 && o.state === 'ko'), gap = s.f.reduce((m, o, k) => k >= q.n && o.hp > 0 ? Math.min(m, distance(f, o)) : m, 99);
         if (hurt && quiet && gap > 1.7) return distance(f, hurt) > .9 ? to(f, hurt) : 0; if (q.route && quiet && gap > 1.6) { const r = aufgabe(s, i); if (r >= 0) return r; } return by(helper).read(s, i);

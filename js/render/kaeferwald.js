@@ -1,0 +1,43 @@
+// Der Käferwald: der Kleine Tiergarten aus der Sicht eines Käfers. Hinter dem Tor sind alle winzig, Gras ist hoch wie Häuser, eine Parkbank füllt den Himmel. Nur Optik, gebaut wie die Schauplätze in bossarena.js.
+import * as THREE from 'three';
+import { blob, box, cyl, torus } from './build.js';
+import { fuse, sheet, tube, rock, mix, noise, rnd, rr, pick, reseed } from './form.js';
+
+const TAU = Math.PI * 2, LEUCHT = ['#7dffcf', '#9ad0ff', '#ffd27a'];
+const flecke = (c, W, H, n, cols, a, b) => { for (let i = 0; i < n; i++) { c.fillStyle = pick(cols); c.beginPath(); c.ellipse(rnd() * W, rnd() * H, rr(a, b), rr(a, b) * .55, rnd() * 3, 0, 7); c.fill(); } };
+// Ein Blatt am Boden, so groß wie ein Zimmer
+const blatt = (c, x, y, l, a, col) => { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(12,16,8,.4)'; c.beginPath(); c.ellipse(5, 8, l, l * .42, 0, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(-l, 0); c.bezierCurveTo(-l * .4, -l * .62, l * .5, -l * .5, l, 0); c.bezierCurveTo(l * .5, l * .5, -l * .4, l * .62, -l, 0); c.fill(); c.strokeStyle = 'rgba(30,18,8,.5)'; c.lineWidth = 4; c.beginPath(); c.moveTo(-l * 1.2, 0); c.lineTo(l * .95, 0); for (let k = -3; k < 4; k++) { c.moveTo(k * l * .24, 0); c.lineTo(k * l * .24 + l * .2, -l * .3); c.moveTo(k * l * .24, 0); c.lineTo(k * l * .24 + l * .2, l * .3); } c.stroke(); c.restore(); };
+
+export const KAEFERWALD = {
+  form: true, sky: [[0, '#06120f'], [.34, '#0d2a22'], [.56, '#1f4f3a'], [.72, '#4d7a44'], [.86, '#a8a04a'], [1, '#e8c060']], sterne: 0, mote: ['#d8ff8a', .15],
+  boden(c, W, H, X, Z) {
+    reseed(501); c.fillStyle = '#5a4630'; c.fillRect(0, 0, W, H); flecke(c, W, H, 190, ['rgba(62,92,40,.6)', 'rgba(88,112,48,.5)', 'rgba(48,34,22,.55)', 'rgba(128,100,62,.45)'], 30, 150);
+    c.strokeStyle = 'rgba(150,120,78,.5)'; c.lineWidth = Z(4.6) - Z(0); c.lineCap = 'round'; c.beginPath(); c.moveTo(-60, Z(1)); c.bezierCurveTo(X(-9), Z(-7), X(-2), Z(8), X(9), Z(0)); c.lineTo(W + 60, Z(0)); c.stroke(); // Käferpfad
+    for (const [x, z, l, a, col] of [[-15, -10, 3.4, .5, '#8a5a24'], [-3, -11.5, 2.8, 2.3, '#b0742a'], [7, 11, 3.6, -.4, '#7a3f1e'], [-11, 9.5, 3, 1.1, '#6a7a30'], [17, -9.5, 3.2, 2.8, '#9a6a28'], [1.5, -3, 2.1, .9, '#84501f']]) blatt(c, X(x), Z(z), X(l) - X(0), a, col);
+    for (let i = 0; i < 90; i++) { const x = rnd() * W, y = rnd() * H, a = rnd() * TAU, l = rr(50, 130); c.strokeStyle = 'rgba(16,10,6,.35)'; c.lineWidth = 8; c.beginPath(); c.moveTo(x + 3, y + 5); c.lineTo(x + Math.cos(a) * l + 3, y + Math.sin(a) * l + 5); c.stroke(); c.strokeStyle = pick(['#8a6a3a', '#6e5228', '#9a7c48', '#5f6a30']); c.lineWidth = 6; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); } // Nadeln
+    for (let i = 0; i < 26000; i++) { c.fillStyle = ['rgba(255,235,180,.12)', 'rgba(20,14,8,.22)', 'rgba(120,140,70,.2)'][i % 3]; c.fillRect(rnd() * W, rnd() * H, rr(1, 3.4), rr(1, 3.4)); }
+    for (let i = 0; i < 260; i++) { const x = rnd() * W, y = rnd() * H, r = rr(3, 11); c.fillStyle = 'rgba(14,10,6,.4)'; c.beginPath(); c.arc(x + 2, y + 3, r, 0, 7); c.fill(); c.fillStyle = pick(['#a08c6c', '#7c6a52', '#c0a884', '#6a5c48']); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  },
+  aussen: ['#43412a', ['rgba(150,170,90,.16)', 'rgba(14,16,8,.25)']],
+  bau(o) {
+    reseed(733); const { add, lit } = o, gras = h => (x, y, z, a) => mix(mix('#1c3a20', '#8abf4a', Math.max(0, y / h) ** 1.2).getStyle(), '#0c1c12', Math.max(0, -a) * .3 + Math.max(0, noise(x, y * .3, z)) * .25), ring = (R0, R1, n, f) => { for (let k = 0; k < n; k++) { const a = (k + rr(.15, .85)) / n * TAU, R = rr(R0, R1); f(Math.cos(a) * R * 1.15, Math.sin(a) * R, a, k); } };
+    const halm = (x, z, h, w, a, bieg) => add(sheet(2, 9, (u, v) => { const b = bieg * v * v, q = w * (1 - v) ** .6 * (u - .5) * 2; return [x + Math.cos(a) * b - Math.sin(a) * q, h * v * (1 - .12 * v) - .2, z + Math.sin(a) * b + Math.cos(a) * q]; }, { twice: true }), gras(h));
+    ring(35, 58, 150, (x, z, a) => halm(x, z, rr(13, 27), rr(.7, 1.4), a + Math.PI + rr(-1.2, 1.2), rr(2, 9))); ring(23.5, 28, 46, (x, z, a) => halm(x, z, rr(1.4, 3.4), rr(.16, .3), a + rr(-1, 1), rr(.4, 1.4)));
+    // Pilze: am Rand klein, weiter hinten so hoch wie Häuser. Unter dem Hut leuchten die Lamellen
+    const pilz = (x, z, h, r, col) => { add(tube([[x, -.3, z], [x + r * .1, h * .5, z], [x, h, z]], u => r * (.26 - u * .1), 8, 10), (a, y) => mix('#e8dcc0', '#8a7a5c', .2 + .5 * (1 - y / h))); add(new THREE.LatheGeometry([[.001, r * .62], [r * .4, r * .56], [r * .8, r * .3], [r, 0], [r * .94, -r * .05], [r * .3, r * .06], [.001, r * .06]].reverse().map(p => new THREE.Vector2(...p)), 26), (a, y, b) => { const q = Math.sin(Math.atan2(a - x, b - z) * 5 + Math.hypot(a - x, b - z) * 7 / r) * Math.sin((y - h) * 11 / r); return y < h + r * .1 && Math.hypot(a - x, b - z) < r * .9 ? mix('#ffe6b0', col, .2) : q > .55 ? mix('#fff4dc', col, .1) : mix(col, '#1a0a0c', Math.max(0, .35 - (y - h) / r)); }, [x, h, z]); lit(torus(r * .52, r * .035, 22), LEUCHT[Math.abs(Math.round(x)) % 3], [x, h + r * .02, z], [90, 0, 0]); };
+    for (const [x, z, h, r, c] of [[-34, -33, 13, 8, '#b8342a'], [-22, -40, 9, 5, '#c8602a'], [30, -36, 15, 9, '#7a3f9a'], [43, -14, 10, 6, '#b8342a'], [-46, 6, 12, 7, '#2f7a8a'], [-31, 36, 11, 7, '#c8602a'], [22, 40, 14, 8, '#b8342a'], [44, 25, 9, 5, '#7a3f9a']]) { pilz(x, z, h, r, c); o.glow(x, h * .8, z, r * 1.7, pick(LEUCHT)); }
+    for (const [x, z, h, r, c] of [[-23.5, -17.5, 1.7, 1.2, '#c8602a'], [-25.4, -15.4, 1.1, .8, '#c8602a'], [24, 17.6, 2, 1.4, '#7a3f9a'], [25.8, 15.4, 1.2, .8, '#7a3f9a'], [-3.5, -19.6, 1.5, 1.1, '#2f7a8a'], [11, 19.4, 1.3, 1, '#b8342a']]) pilz(x, z, h, r, c);
+    // Was Menschen im Park verloren haben: Kronkorken, Streichholz, Münze, Eisstiel, Schlüssel
+    const korken = (x, z, r, rot, col) => { add(new THREE.LatheGeometry([[.001, r * .3], [r * .82, r * .3], [r * .94, r * .22], [r * 1.0, 0]].reverse().map(p => new THREE.Vector2(...p)), 42), (a, y, b) => mix(col, '#e8e2d4', Math.hypot(a, b) < r * .5 && Math.hypot(a, b) > r * .4 ? .9 : 0), [x, r * .52, z], rot); for (let k = 0; k < 21; k++) { const a = k / 21 * TAU, g = blob(r * .15, r * .3, r * .15, .8, 6); g.translate(Math.cos(a) * r * .97, r * .1, Math.sin(a) * r * .97); add(g, '#c9ccd4', [x, r * .52, z], rot); } };
+    korken(-16, -21, 3.1, [58, 20, 0], '#c4262e'); korken(19, -22, 2.6, [8, 0, 3], '#e0a41c');
+    add(box(15, .55, .55), (x, y, z) => mix('#e0c08a', '#a8824e', .5 + .5 * noise(x, y * 3, z * 3)), [5, .7, -21.5], [0, 11, 3]); add(blob(1.7, 1.15, 1.15, .95, 12), '#b8301e', [-2.6, .62, -20.1], [0, 11, 0]); // Streichholz
+    add(cyl(3.3, 3.3, .42, 44), (x, y, z) => mix('#c9b25a', '#8a7028', Math.hypot(x + 27, z - 1) > 2.7 ? 0 : .35), [-27, 2.9, 1], [0, 0, 74]); add(torus(3.0, .16, 44), '#f0dc8a', [-26.75, 2.95, 1], [0, 74, 0]); // Münze, hochkant
+    add(box(17, .5, 2.3), (x, y, z) => mix('#dcc096', '#b0905e', .5 + .5 * Math.sin(z * 9 + noise(x * .3, 0, z) * 3)), [-8, .5, 22], [0, -8, 2]); add(blob(1.8, .5, 2.3, .95, 14), '#d8507a', [-16.6, .66, 20.8]); // Eisstiel mit Rest
+    for (const [x, z, k] of [[27, -5, 1], [27.6, 7, .8], [-24, 12, 1.1], [9, -24, .9], [-12, -24.5, 1.2]]) add(rock(4 * k, 2.6 * k, 3.4 * k, { detail: 2, rough: .2 }), (x, y, z, a, b) => mix('#8a8474', '#4f6a34', Math.max(0, b) * .5 + noise(x, y, z) * .3), [x, .8, z]);
+    // Tautropfen mit Licht darin
+    for (let k = 0; k < 26; k++) { const a = rnd() * TAU, R = rr(20.5, 27), x = Math.cos(a) * R * 1.12, z = Math.sin(a) * R * .9, r = rr(.25, .7); if (Math.abs(x) < 20.6 && Math.abs(z) < 15.6) continue; lit(blob(r, r * .9, r, 1, 12), pick(['#bfeee0', '#d8f6ff', '#a8e0c8']), [x, r * .4, z]); }
+    // Klee und Farnwedel dahinter
+    ring(29, 36, 22, (x, z) => { const h = rr(3, 7), r = rr(1.3, 2.4); add(tube([[x, -.2, z], [x + .4, h * .6, z + .3], [x, h, z]], .13, 6, 5), '#4a7a34'); for (let k = 0; k < 3; k++) { const a = k * TAU / 3 + x; add(blob(r * 1.25, .16, r, .9, 12), (p, q, s) => mix('#3f8a3a', '#a8d87a', Math.hypot(p - x, s - z) < r * .75 && Math.hypot(p - x, s - z) > r * .5 ? .7 : 0), [x + Math.cos(a) * r * .7, h, z + Math.sin(a) * r * .7], [Math.sin(a) * 14, -a * 57.3, -Math.cos(a) * 14 + 8]); } });
+    // Die Parkbank über allem: zwei Füße und die Latten der Sitzfläche hoch im Dunst
+    for (const x of [-40, 40]) { add(box(4, 46, 3), '#22302c', [x, 22, -47]); add(box(4, 46, 3), '#22302c', [x, 22, -68]); } for (let k = 0; k < 4; k++) add(box(104, 2.2, 5.4), '#3a2a1c', [0, 45, -46 - k * 7]); for (let k = 0; k < 2; k++) add(box(104, 5.6, 1.8), '#3a2a1c', [0, 55 + k * 8, -72]);
+  } };

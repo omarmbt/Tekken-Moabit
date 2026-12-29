@@ -34,6 +34,14 @@ export const SCHATTEN = {
   reif: { name: 'REIF', el: 'water', waffe: 'stab', hp: 1.45, dmg: 1, level: 'strong', xp: 330, look: nacht('#7fa6c4', '#e8fbff', { sex: 'f', tall: .8, muscle: .6, broad: .45, style: 'dutt', hair: '#dff2ff', outfit: 'jagd', main: '#2b4a6a', second: '#bfe6ff', art: 'karate' }) },
   echo: { name: 'ECHO', el: 'dark', waffe: 'schwert', hp: 1.6, dmg: 1.05, level: 'strong', xp: 380, look: nacht('#6a5a3a', '#ffe9a0', { tall: .9, muscle: .75, broad: .7, style: 'lang', hair: '#d8c48a', beard: 'kurz', outfit: 'kampfanzug', main: '#5a4418', second: '#ffd76a', art: 'capoeira' }) },
 };
+// Riesenkäfer aus dem Käferwald: für die Regeln normale Kämpfer, gezeichnet in render/kaefer.js. Der König ist ein Riese (WELTBOSSE in sim/boss.js).
+const kaefer = (art, big) => ({ ...nacht('#3a3a30', '#ffe04a', { tall: .5, art: 'boxen' }), figur: 'kaefer', kaefer: art, ...(big ? { big } : {}) });
+Object.assign(SCHATTEN, {
+  bohrer: { name: 'BOHRER', el: 'earth', waffe: 'faust', hp: .2, dmg: .42, level: 'weak', xp: 14, look: kaefer('bohrer') },
+  knacker: { name: 'KNACKER', el: 'fire', waffe: 'faust', hp: .34, dmg: .58, level: 'medium', xp: 22, look: kaefer('knacker') },
+  brummer: { name: 'BRUMMER', el: 'bolt', waffe: 'faust', hp: .5, dmg: .66, level: 'medium', xp: 30, look: kaefer('brummer') },
+  koenig: { name: 'KÖNIG BRUMM', el: 'dark', waffe: 'faust', hp: 7, dmg: 1, level: 'strong', xp: 160, look: kaefer('koenig', 2.05) },
+});
 // Nuri vom Späti erzählt die Geschichte
 export const NURI = { name: 'NURI', el: 'water', look: cleanLook({ sex: 'f', tall: .35, muscle: .3, broad: .3, fat: .35, skin: '#c98d63', hair: '#3a2418', style: 'dutt', outfit: 'jagd', main: '#12857a', second: '#e6dfd2', smile: 1 }) };
 
@@ -45,6 +53,13 @@ export const TORE = [
   { id: 'nacht', name: 'Nachttor', ort: 'Park hinter der Markthalle', x: -60, z: -318, arena: 'loewen', farbe: '#c07aff', lv: 12, folge: ['brocken', 'klinge', 'glut', 'brocken', 'klinge', 'glut'], chef: 'tuersteher' },
   { id: 'eis', name: 'Frosttor', ort: 'Unionpark', x: -131, z: -655, arena: 'dach', farbe: '#bff4ff', lv: 15, folge: ['klinge', 'huscher', 'glut', 'klinge', 'brocken', 'klinge'], chef: 'reif' },
   { id: 'echo', name: 'Echotor', ort: 'Stadtgarten', x: -219, z: -913, arena: 'dojo', farbe: '#ffd76a', lv: 18, folge: ['glut', 'brocken', 'klinge', 'glut', 'brocken', 'klinge', 'brocken'], chef: 'echo' },
+  // Andere Welten: Nebentore mit großem Feld. ab = Stufe der Geschichte, ab der sie offen sind (die Hauptgeschichte braucht sie nicht), feld = Größe, gruppen = Lager, in denen Gegner schlafen, bis jemand nah kommt, riese = Endboss aus WELTBOSSE
+  { id: 'kaefer', name: 'Käfertor', ort: 'Kleiner Tiergarten, an der Parkbank', x: 166, z: -12, arena: 'kaeferwald', farbe: '#d8ff5a', lv: 5, ab: 3, vor: 0, folge: [], chef: 'koenig', riese: 'koenig', feld: { x: 19, z: 14 },
+    gruppen: [{ x: -6, z: -6, wer: ['bohrer', 'bohrer'] }, { x: 1, z: 7, wer: ['knacker', 'bohrer'] }, { x: 10, z: -5, wer: ['brummer', 'knacker'] }], thron: { x: 12, z: 0 },
+    lockt: 'Übrigens: Im Kleinen Tiergarten, an der Parkbank, summt ein Tor. Dahinter soll eine ganz andere Welt sein.',
+    sagt: [['', 'Hinter dem Tor ist das Gras so hoch wie Häuser. Ihr seid klein wie Käfer.'], ['NURI', 'Moment. Das ist der Kleine Tiergarten! Da liegt sogar mein Kronkorken.'], ['NURI', 'Die Käfer waren immer friedlich. Einer muss sie wild gemacht haben.']],
+    vorher: [['KÖNIG BRUMM', 'Krone. Meins. Bank. Meins. Ihr … zertreten!']],
+    nachher: [['KÖNIG BRUMM', 'Brumm … Kopf wieder klar. Ein Schatten hat mir die Krone aufgesetzt.'], ['KÖNIG BRUMM', 'Er kam nicht aus dem Park. Er kam aus der Tiefe. Ihr seid jetzt Freunde vom Wald.']] },
 ].map(t => ({ ...t, kiez: kiezBei(t.x, t.z) }));
 
 // Wo Schatten herumstreifen: alle rund 50 m auf den echten Straßen. Je weiter vom Lager weg, desto stärker (lv). Nach einer Weile kommen sie wieder.
@@ -71,7 +86,7 @@ export const STUFEN = [
   { art: 'jagd', n: 4, ziel: 'Vertreibe Schatten', sagt: [['NURI', 'Endlich ein Mensch! Ich bin Nuri. Mein Späti ist das letzte Licht im Kiez.'], ['NURI', 'Diese Schatten haben Angst vor Licht. Schlägst du sie, bleibt ein Funken Licht übrig.'], ['NURI', 'Fang klein an. Lauf in die Straßen rundherum und vertreib vier von ihnen.']] },
   { art: 'tor', tor: 0, ziel: 'Schließ das Wurzeltor im Ottopark', sagt: [['NURI', 'Nicht schlecht! Merkst du es? Jeder Kampf macht dich stärker.'], ['NURI', 'Solange die Tore offen sind, kommen immer neue. Eins steht im Ottopark, im Westen.'], ['NURI', 'Lauf in den leuchtenden Kreis davor, dann geht es auf. Komm vorher auf Level 3, sonst wird es hart.']] },
   { art: 'geh', ziel: 'Geh zurück zu Nuri', sagt: [['WURZEL', 'Du … machst … nur … eine Tür zu. Er hat noch viele.']] },
-  { art: 'tor', tor: 1, ziel: 'Schließ das Aschetor im Kleinen Tiergarten', sagt: [['NURI', '„Er“? Dann schickt sie jemand. Meine Oma hat davon erzählt: vom Türsteher.'], ['NURI', 'Er entscheidet, wer durch die Nacht kommt. Wir brauchen mehr Licht, um ihn zu finden.'], ['NURI', 'Hinter der alten Brauerei, im Osten vom Kleinen Tiergarten, brennt die Luft. Schließ das Tor dort.']] },
+  { art: 'tor', tor: 1, ziel: 'Schließ das Aschetor im Kleinen Tiergarten', sagt: [['NURI', '„Er“? Dann schickt sie jemand. Meine Oma hat davon erzählt: vom Türsteher.'], ['NURI', 'Er entscheidet, wer durch die Nacht kommt. Wir brauchen mehr Licht, um ihn zu finden.'], ['NURI', 'Hinter der alten Brauerei, im Osten vom Kleinen Tiergarten, brennt die Luft. Schließ das Tor dort.'], ['NURI', 'Auf dem Weg, an der Parkbank, summt noch ein Tor. Das ist anders: Dahinter liegt eine eigene Welt.']] },
   { art: 'tor', tor: 2, ziel: 'Schließ das Sturmtor am Bundesratufer', sagt: [['NURI', 'Zwei zu! Drüben in der Turmstraße geht schon wieder eine Laterne an.'], ['NURI', 'Aber an der Spree zieht ein Sturm auf. Das ist kein Wetter.']] },
   { art: 'licht', n: 110, ziel: 'Sammelt zusammen Licht', sagt: [['NURI', 'Hinter der Arminiusmarkthalle ist ein viertes Tor aufgegangen, das größte. Es lässt niemanden hinein.'], ['NURI', 'Wir brauchen das Licht von allen. Was deine Freunde sammeln, zählt mit, auch wenn sie gerade nicht da sind.']] },
   { art: 'tor', tor: 3, ziel: 'Schließ das Nachttor hinter der Markthalle', sagt: [['NURI', 'Es ist hell genug! Das Nachttor ist offen.'], ['TÜRSTEHER', 'Heute nicht. Steht nicht auf der Liste.'], ['NURI', 'Geh da rein und sag ihm, wem Moabit gehört.']] },

@@ -114,7 +114,7 @@ export const LIGHT = { platz: ['#ffdcb0', 3.6, '#8a96d0', '#38344a', 1.0, '#ff7a
 
 FOG.stadt = ['#1d1c3c', 24, 270]; LIGHT.stadt = ['#cdd6ff', 3.2, '#7484cc', '#2c2844', 1.05, '#b06aff', 3.4]; // offene Welt, gebaut in stadt.js
 // Schauplätze im Boss-Kampf, gebaut in bossarena.js, nicht auswählbar
-FOG.grube = ['#6a4a4c', 26, 88]; LIGHT.grube = ['#ffd9a8', 3.5, '#a49ac8', '#4c3a34', 1.05, '#ff8a4a', 3.2]; FOG.schmiede = ['#2c1216', 24, 84]; LIGHT.schmiede = ['#ffd0a0', 3.2, '#a8707c', '#5a2c1c', 1.05, '#ff6a2a', 4]; FOG.depot = ['#171430', 24, 84]; LIGHT.depot = ['#d4d6ff', 3.3, '#7480cc', '#2c2844', 1.05, '#b06aff', 3.6];
+FOG.grube = ['#6a4a4c', 26, 88]; LIGHT.grube = ['#ffd9a8', 3.5, '#a49ac8', '#4c3a34', 1.05, '#ff8a4a', 3.2]; FOG.schmiede = ['#2c1216', 24, 84]; LIGHT.schmiede = ['#ffd0a0', 3.2, '#a8707c', '#5a2c1c', 1.05, '#ff6a2a', 4]; FOG.kaeferwald = ['#3c5a38', 24, 92]; LIGHT.kaeferwald = ['#ffe8b0', 3.5, '#8fc0a0', '#4a4426', 1.1, '#9affc0', 2.6]; FOG.depot = ['#171430', 24, 84]; LIGHT.depot = ['#d4d6ff', 3.3, '#7480cc', '#2c2844', 1.05, '#b06aff', 3.6];
 FOG.gym = ['#17130f', 12, 34]; LIGHT.gym = ['#ffe6c0', 3.4, '#b09c8a', '#46362c', 1.0, '#ffa050', 2.6];
 Object.assign(SKY, feld('sky')); Object.assign(FOG, feld('fog')); Object.assign(LIGHT, feld('light'));
 export function buildLights(scene) {
