@@ -9,7 +9,7 @@ import { WELTBOSSE, flaechen } from './boss.js';
 import { kasten, raus as schieb, kiezBei, inWand } from './karte.js';
 import { STADT, SPAETI, LAGER, LICHTER, BAHN, ANFANG, offenBei, RUDEL, LAEUFER, runde, TORE, STUFEN, SCHATTEN, GRUND, KOENNEN, levelOf, XP_MAX } from '../data/welt.js';
 
-export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
+export const WELT = { sehen: 46, weg: 62, wach: 7.5, wieder: 60 * 70, sprint: 2.3, roller: 3.7, ohneRoller: 18 /* so nah darf kein wacher Gegner sein, sonst kein Aufsteigen */, tor: 2.2, torNah: 6, warten: 50, holen: 200, dabei: 16, heim: 90, start: 70, bahn: 45, fahrt: 150, fern: 115, blick: 9, los: 30, revier: 75, gang: .034 }; // tor = Kreis vor dem Tor, torNah = ab hier geht der Knopf „Hineingehen“, holen = so lange dauert es, wenn Freunde weiter weg sind als dabei, fern = ab hier sieht man die starken Läufer, blick = ab hier sehen sie dich, los = ab hier haben sie dich verloren, revier = so weit jagen sie, gang = Meter je Schritt
 kasten(SPAETI.x, SPAETI.z, 0, 2.6, .9, 3); // Nuris Späti
 for (const b of BAHN) kasten(b.x, b.z - 1.9, 0, 1.7, 1.5, 1.2); // Treppen der U-Bahnhöfe, man steht davor (nach Süden)
 export { raus, inWand } from './karte.js';
@@ -55,7 +55,7 @@ function weiterMit(s, o) {
 // Wer von einem Rudel noch da ist (Bits). Gespeichert sind nur angeschlagene, damit der Zustand klein bleibt.
 export const rudelDa = (q, k) => q.offen >> RUDEL[k].kiez & 1 ? q.rudel[k]?.n ?? (1 << RUDEL[k].wer.length) - 1 : 0;
 const go = (q, phase) => { q.phase = phase; q.t = 0; };
-function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.konter = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; Object.assign(s.q, { boss: '', zones: [], halb: false, zid: 0, auf: -1 }); s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
+function leer(s) { s.shots = []; s.cines = []; s.duels = []; s.konter = []; s.item = s.arm = null; s.stop = 0; s.q.beute = []; Object.assign(s.q, { boss: '', zones: [], halb: false, zid: 0, auf: -1 }); s.f.forEach((f, i) => { f.vx = f.vy = f.vz = f.y = 0; f.move = null; f.buf = null; f.flying = false; f.help = 0; f.rage = 0; f.roll = 0; f.umstieg = false; /* kein Scooter hinter Toren */ if (i >= s.q.n) weg(s, i); else { set(f, 'idle'); f.taken = f.lock = 0; f.guard = 100; } }); }
 function weg(s, i) { const f = s.f[i]; f.out = true; f.hp = 0; f.x = 0; f.z = 500; f.y = f.vx = f.vy = f.vz = 0; f.energy = f.power = f.rage = 0; f.move = null; f.wach = false; f.chief = false; f.big = 0; s.q.platz[i - s.q.n] = null; set(f, 'ko'); }
 function stadt(s, p) { // in der Stadt ankommen, rund um p
   const q = s.q; q.tor = -1; q.lives = 0; s.field = { ...STADT }; leer(s); s.f.slice(0, q.n).forEach((f, i) => { f.x = p.x + [0, 1.3, -1.3, 2.6][i]; f.z = p.z + [1.6, 1.8, 1.8, 2.2][i]; f.fx = 0; f.fz = 1; f.tg = q.n; f.safe = LOCK.safe; raus(s, f); f.roll = f.bahn = f.fahrt = 0; });
@@ -137,7 +137,7 @@ export function weltStep(s) { // einmal je Schritt, nach dem Kampf
   if (q.phase === 'start') { if (q.t >= (q.tor < 0 ? 20 : WELT.start)) { go(q, 'fight'); if (q.tor >= 0) s.events.push({ type: 'go' }); } return; }
   for (let i = q.n; i < s.f.length; i++) if (!s.f[i].out && s.f[i].hp <= 0 && !s.f[i].tot) lohn(s, i);
   aufheben(s, team); hilfe(s, team); if (q.phase !== 'fight') return;
-  if (q.tor >= 0) { imTor(s); return; }
+  if (q.tor >= 0) { for (const f of team) f.umstieg = false; imTor(s); return; }
   streifen(s, team); laufen(s, team); const ruhe = i => !wachNah(s, i, 11); tasten(s, team);
   team.forEach((f, i) => {
     const still = ruhe(i); roller(s, f, i, still); bahn(s, f, i, still);
@@ -164,7 +164,7 @@ function oeffnen(s, team) {
   if (++q.steht >= torZeit(s)) { const t = q.auf; halt(s); q.ziel = t; go(q, 'fade'); }
 }
 // E-Scooter: Taste ROLL steigt auf und ab. Sobald Schatten aufwachen oder man kämpft, springt man von selbst ab.
-export const darfRollen = (s, i) => inStadt(s) && s.q.stufe >= 1 && s.f[i].hp > 0 && !wachNah(s, i, 11);
+export const darfRollen = (s, i) => inStadt(s) && s.q.stufe >= 1 && s.f[i].hp > 0 && !wachNah(s, i, WELT.ohneRoller);
 function roller(s, f, i, still) {
   const an = f.umstieg; f.umstieg = false; if (f.roll && (!still || f.y > .05 || !['idle', 'walk', 'run', 'land'].includes(f.state))) { f.roll = 0; s.events.push({ type: 'roller', who: i, an: false }); return; }
   if (!an || f.fahrt || !f.roll && (!darfRollen(s, i) || f.y > .05 || !['idle', 'walk', 'run', 'land'].includes(f.state))) return; f.roll = f.roll ? 0 : 1; s.events.push({ type: 'roller', who: i, an: !!f.roll });
