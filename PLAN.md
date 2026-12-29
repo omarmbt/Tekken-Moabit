@@ -50,10 +50,27 @@ Begleiter (Entscheidung des Besitzers):
 
 Stand der Geschichte: Das Ende ist bewusst offen. Der Besitzer gibt über die nächsten Wochen noch viele Ideen dazu und ändert vielleicht auch Dinge. Deshalb nichts als endgültig behandeln. Er beantwortet noch eine lange Liste mit Fragen zur Geschichte, die Antworten kommen hier dazu.
 
+Die Jungs (Antworten des Besitzers vom 29.12.2026):
+- Jeder Spieler erstellt seinen eigenen Charakter und bestimmt selbst Name, Alter, Aussehen und Art. Sie müssen nicht an die echten Freunde angelehnt sein und haben keine vorgegebenen Persönlichkeiten.
+- Sie sind zusammen in Moabit aufgewachsen. Es gibt keinen Anführer.
+- Alle haben schon etwas Kampfsport gemacht. Manche gehen zur Schule, manche arbeiten.
+
+Das Trainings-System (Antworten des Besitzers, Solo Leveling nur als Anregung):
+- Der Name fehlt noch. Es spricht mit uns: weibliche Stimme, etwas wie ein Sprachassistent, aber besser, freundlich wie eine Sekretärin.
+- Nur die Jungs haben es. Es war auf einmal da, nach dem Erlebnis mit dem starken Gegner, der sie ausgeschaltet hat. Alle anderen haben ihre Fähigkeiten auf andere Art bekommen.
+- Tagesaufgaben: Niemand wird gezwungen, jeden Tag zu spielen, keine Strafen. Je mehr Tage hintereinander man sie schafft, desto schneller levelt man oder desto besser sind die Belohnungen. Nach zu langen Pausen gibt es wieder die normalen.
+- Werte: Kraft, Tempo, Ausdauer und Mana. Mana ist die Quelle für Spezialangriffe und Ki-Bomben (wie viel man hat, wie stark sie sind).
+- Die Punkte verteilt man selbst. Es gibt verschiedene Kräfte zum Freischalten, jeder entscheidet, wonach er jagt und in welche Richtung er seinen Charakter entwickelt.
+- Man sieht dem Körper das Training an, er wird sichtbar muskulöser.
+- Noch offen: Hat das Benutzen einen Preis (an Solo Leveling orientieren)? Darf jemand davon erfahren? Gibt es eine Kraft, die unbedingt dabei sein soll? Höchstes Level? Klassen (der Besitzer findet sie an sich cool, will aber erst wissen, was sie bringen)?
+- Auch die Fragen 10 bis 45 der Fragenliste zum Inhalt der Geschichte sind noch offen, sie waren ihm für den Moment zu schwer. Lieber Fragen zum Spielablauf stellen und dazu, wie sich das Spiel besser anfühlt.
+
 Offene Vorschläge, noch NICHT entschieden:
 - Ein Überlebender aus dem allerersten Tor hat das Gerücht in die Welt gesetzt und ist seitdem verschwunden.
 - Jeder Boss erzählt eine andere Halbwahrheit. Der Spieler sammelt sie in einem Notizbuch, bis die Wahrheit herauskommt.
 - Das Geld aus den Untergrundkämpfen bezahlt die Pflege des Freundes im Krankenhaus und Hinweise auf das Mittel.
+- Höchstes Level 100, dazu Ränge von E bis S.
+- Keine zusätzlichen Klassen: Die vier Kampfstile mal fünf Elemente erfüllen das schon. Dafür ab Level 40 eine fortgeschrittene Klasse zur Auswahl.
 
 ## 6. Zusammen spielen
 Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
