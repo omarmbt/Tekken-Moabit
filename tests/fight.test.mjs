@@ -601,7 +601,7 @@ test('Nach geglücktem Ausweichen ist man früher wieder frei', () => {
   const s = fresh(.9); run(s, 9 + FLIP.free + 6, [[9, IN.DODGE]], [[2, IN.KICK | IN.UP | DEEP]]); assert.equal(s.f[0].evade, true); assert.ok(s.f[0].state !== 'flip'); const t = fresh(.9); run(t, 9 + FLIP.free + 6, [[9, IN.DODGE]]); assert.equal(t.f[0].state, 'flip');
 });
 test('In Folgen wird nicht zusätzlich ausgeholt', () => { const s = fresh(.9), ev = run(s, 80, [[2, IN.PUNCH], [12, IN.KICK], [26, IN.PUNCH]]); assert.deepEqual(hits(ev), ['jab', 'knee', 'upper']); assert.ok(!ev.some(e => e.type === 'tell')); });
-test('Tutorial: jede Übung hat eine eigene Kennung, höchstens 8 Zeichen, und Text', () => { assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length); for (const l of LESSONS) { assert.ok(/^[a-z0-9]{2,8}$/.test(l.id) && l.text.length > 20 && l.text.length < 125, l.id + ' ' + l.text.length); } });
+test('Tutorial: jede Übung hat eine eigene Kennung, höchstens 8 Zeichen, und Text', () => { assert.equal(new Set(LESSONS.map(l => l.id)).size, LESSONS.length); for (const l of LESSONS) { assert.ok((l.pc || l.text).length < 125, l.id); assert.ok(/^[a-z0-9]{2,8}$/.test(l.id) && l.text.length > 20 && l.text.length < 125, l.id + ' ' + l.text.length); } });
 test('Regel 1: Block stoppt Schläge, Griff knackt Block, schneller Schlag stoppt Griff', () => {
   const grab = [[0, IN.BLOCK, 4], [2, IN.PUNCH]]; let ev = run(fresh(.9), 60, [[2, IN.PUNCH]], [[0, IN.BLOCK, 60]]); assert.deepEqual(hits(ev), []);
   ev = run(fresh(.9), 90, grab, [[0, IN.BLOCK, 90]]); assert.deepEqual(hits(ev), ['throw']);

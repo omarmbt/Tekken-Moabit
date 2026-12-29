@@ -78,7 +78,7 @@ function hinein(s, t) { // durch ein Tor
 const GEWICHT = { leicht: { hp: .85, hast: .6, tempo: 1.12, wucht: 0 }, schwer: { hp: 1, hast: -.35, tempo: .95, wucht: 1 }, normal: { hp: 1, hast: 0, tempo: 1, wucht: 0 } };
 // Einen Schatten auf Platz i stellen
 function stell(s, i, id, lv, x, z, chef) {
-  lv = hoch(s, lv); const q = s.q, T = SCHATTEN[id], G = GEWICHT[T.art] || GEWICHT.normal, viele = chef ? 1 + (q.n - 1) * .75 : SCALE[q.n - 1] * (q.n > 1 ? 1.25 : 1), g = newFighter({ id, el: T.el, weapon: T.waffe, bulk: T.hp * G.hp * (1 + .07 * stufe(lv + 1)) * viele }, 1, 2, [x, z]);
+  lv = hoch(s, lv); const q = s.q, T = SCHATTEN[id], G = GEWICHT[T.art] || GEWICHT.normal, viele = chef ? 1 + (q.n - 1) * .75 : SCALE[q.n - 1] * (q.n > 1 ? 1.25 : 1), g = newFighter({ id, el: T.el, weapon: T.waffe, zweit: T.zweit, bulk: T.hp * G.hp * (1 + .07 * stufe(lv + 1)) * viele }, 1, 2, [x, z]);
   Object.assign(s.f[i], g, { mDmg: T.dmg * (1 + .05 * stufe(lv + 1)), raged: !chef, out: false, chief: !!chef, tg: 0, help: 0, wl: lv, ai: T.level, trick: Math.min(3, Math.floor(lv / 5)), hast: G.hast, wucht: G.wucht, mSpeed: G.tempo, wach: q.tor >= 0, tot: false, safe: LOCK.rise }); if (q.tor < 0) raus(s, s.f[i]); s.events.push({ type: 'arrive', who: i, boss: !!chef });
 }
 // Ist ein wacher Schatten in der Nähe von Platz i? Davon hängen Kamera, Sprint und Heilung ab
@@ -118,7 +118,7 @@ function waffenfall(s, f, z) {
 const passtFund = (f, w) => { const h = f.slot ? f : f.w2; if (h?.beute && h.uses < 0 && FUNDE[h.beute]?.plus >= FUNDE[w].plus) return false; const t = tragVon(f); return !t || FUNDE[w].plus > FUNDE[t[0]].plus || FUNDE[w].plus === FUNDE[t[0]].plus && t[1] < FUNDE[w].uses * .5; };
 // Siegel benutzen (Taste SIEGEL): macht die gefundene Waffe in der Hand für immer zur eigenen
 export const siegelbar = f => f.siegel > 0 && f.hp > 0 && f.slot === 1 && f.uses > 0 && !!f.beute;
-function besiegeln(s, team) { team.forEach((f, i) => { if (!(f.neu & IN.SIEGEL) || !siegelbar(f)) return; f.siegel--; f.uses = -1; s.events.push({ type: 'gebunden', who: i, beute: f.beute }); }); }
+export function besiegeln(s, team) { team.forEach((f, i) => { if (!(f.neu & IN.SIEGEL) || !siegelbar(f)) return; f.siegel--; f.uses = -1; s.events.push({ type: 'gebunden', who: i, beute: f.beute }); }); }
 function erfahrung(s, k, n) { const q = s.q, f = s.f[k], old = f.wl; q.xp[k] = Math.min(XP_MAX, q.xp[k] + Math.round(n)); if (levelOf(q.xp[k]).lv === old) return; alleWachsen(s); if (f.hp > 0) f.hp = f.maxHp; s.events.push({ type: 'wlevel', who: k, n: f.wl }); }
 
 function streifen(s, team) { // Rudel tauchen auf, wenn jemand in die Nähe kommt, und verschwinden wieder, wenn alle weg sind

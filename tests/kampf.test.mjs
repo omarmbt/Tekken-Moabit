@@ -7,6 +7,7 @@ import { createWelt, standVon, cleanStand, tragVon, siegelbar } from '../js/sim/
 import { createBoss, bossHurt, MUEDE } from '../js/sim/boss.js';
 import { cleanLook, zweitVon, ZWEIT } from '../js/data/looks.js';
 import { INPUT_MASK } from '../js/net/rollback.js';
+import { npcController } from '../js/sim/controllers.js';
 import { Input } from '../js/ui/input.js';
 const paar = (o = {}, r = {}) => { const s = createState({ p1: { id: 'riko', el: 'fire', weapon: 'schwert', zweit: 'hammer', ...o }, p2: { id: 'amal', el: 'water', weapon: 'faust' }, match: true, rules: { arms: 2, ...r }, items: false, seed: 4 }); s.phase = 'fight'; Object.assign(s.f[0], { x: -.6, z: 0, fx: 1, fz: 0 }); Object.assign(s.f[1], { x: .6, z: 0, fx: -1, fz: 0 }); return s; };
 const lauf = (s, n, bits = 0, E = []) => { for (let i = 0; i < n; i++) { step(s, i ? 0 : bits, 0); E.push(...s.events); } return E; };
@@ -47,4 +48,8 @@ test('Zeitgrenzen: ohne Zeitlimit endet eine Runde nach fünf Minuten, ein Riese
 });
 test('Einfache Steuerung: ein Knopf blockt oder weicht aus', () => {
   const was = (o, stick) => Input.prototype.abwehr.call({ warnung: '', pointers: new Map(stick ? [[1, { side: 'stick', dx: 1, dy: 0 }]] : []), ...o }); assert.equal(was({}), IN.BLOCK); assert.equal(was({}, true), IN.DODGE); assert.equal(was({ warnung: 'dodge' }), IN.DODGE); assert.equal(was({ warnung: 'block' }, true), IN.BLOCK);
+});
+test('Computergegner: starke wechseln die Waffe, schwache nie', () => {
+  const zahl = (level, trick = 0) => { let n = 0; for (let k = 1; k <= 6; k++) { const s = createState({ p1: { id: 'riko', el: 'fire', weapon: 'schwert', zweit: 'hammer' }, p2: { id: 'amal', el: 'water', weapon: 'bogen', zweit: 'stab' }, match: true, rules: { arms: 2 }, seed: k }), a = npcController(level, k, trick), b = npcController(level, k + 50, trick); for (let i = 0; i < 9000 && s.phase !== 'done'; i++) { step(s, a.read(s, 0), b.read(s, 1)); n += s.events.filter(e => e.type === 'wechsel').length; } } return n / 6; };
+  assert.equal(zahl('weak'), 0); assert.equal(zahl('medium'), 0); assert.ok(zahl('medium', 3) >= 1); for (const l of ['strong', 'boss']) { const n = zahl(l); assert.ok(n >= 2 && n < 40, l + ' ' + n); }
 });

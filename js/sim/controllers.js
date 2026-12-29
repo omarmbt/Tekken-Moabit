@@ -11,16 +11,17 @@ export const humanController = input => ({ read: () => input.read() });
 
 // rest: Pause zwischen Angriffen | block/dodge: Chance, Angriffe zu blocken oder auszuweichen
 // chase: so lange (Schritte) zögert er, bis er einem Fliegenden nachfliegt
+// wechsel: Lust, mitten in der Kombo oder passend zum Abstand die Waffe zu wechseln (nur wer zwei trägt)
 // combo: Chance, eine Kombo weiterzuführen | special: Chance auf den Spezialangriff bei voller Energie | late: Reaktionszeit
 export const LEVELS = {
   still:  { name: 'Steht still' },
-  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, chase: 80, smart: 0, parry: 0, grab: .05, mash: .05 },
-  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  chase: 40, smart: .35, parry: .04, grab: .12, mash: .085 },
-  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11 },
-  boss:   { name: 'Sehr stark', rest: [6, 20],   block: .82, dodge: .18, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .4, grab: .3, mash: .135 },
+  weak:   { name: 'Schwach',    rest: [90, 160], block: .1,  dodge: 0,   item: .2, ki: .12, combo: .15, special: .3, late: 14, chase: 80, smart: 0, parry: 0, grab: .05, mash: .05, wechsel: 0 },
+  medium: { name: 'Mittel',     rest: [50, 100], block: .35, dodge: .06, item: .6, ki: .35, combo: .55, special: .6, late: 9,  chase: 40, smart: .35, parry: .04, grab: .12, mash: .085, wechsel: 0 },
+  strong: { name: 'Stark',      rest: [24, 60],  block: .6,  dodge: .14, item: .9, ki: .6, combo: .85, special: .9, late: 5,  chase: 18, smart: .7, parry: .12, grab: .22, mash: .11, wechsel: .6 },
+  boss:   { name: 'Sehr stark', rest: [6, 20],   block: .82, dodge: .18, item: 1, ki: .8, combo: 1,   special: 1,  late: 2,  chase: 6, smart: 1, parry: .4, grab: .3, mash: .135, wechsel: 1 },
 };
-// Neue Tricks für stärkere Gegner in der Welt (f.trick, 0 bis 3): 1 packt, wer nur blockt, und weicht aus, 2 schießt Ki und nutzt Lücken, 3 blockt auch perfekt
-const TRICKS = [{}, { grab: .1, dodge: .06 }, { grab: .12, dodge: .1, ki: .15, smart: .15 }, { grab: .15, dodge: .13, ki: .2, smart: .25, parry: .05, combo: .15 }];
+// Neue Tricks für stärkere Gegner in der Welt (f.trick, 0 bis 3): 1 packt, wer nur blockt, und weicht aus, 2 schießt Ki und nutzt Lücken, 3 blockt auch perfekt und wechselt die Waffe
+const TRICKS = [{}, { grab: .1, dodge: .06 }, { grab: .12, dodge: .1, ki: .15, smart: .15 }, { grab: .15, dodge: .13, ki: .2, smart: .25, parry: .05, combo: .15, wechsel: .5 }];
 const mitTricks = (L, n) => { const T = TRICKS[n] || {}, q = { ...L }; for (const k in T) q[k] = Math.max(L[k], Math.min(k === 'combo' ? .9 : LEVELS.strong[k], L[k] + T[k])); return q; };
 // Gemeinsam gegen den Computer: Gegner greifen nie alle zugleich an, Helfer richten Gefallene wieder auf.
 export function missionController(seed, helper = 'medium') {
@@ -101,7 +102,7 @@ export function npcController(level, seed = 7, trick = 0) {
   if (!L.rest) return { read: () => 0 };
   let r = seed * 7919 % 2147483646 + 1;
   const rnd = () => (r = r * 48271 % 2147483647) / 2147483647, between = ([a, b]) => a + rnd() * (b - a);
-  let rest = 60, string = null, at = 0, tapped = false, guard = 0, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0, sharp = false, heldAt = -1, grab = 0, mashed = false, climb = 0, above = 0;
+  let rest = 60, string = null, at = 0, tapped = false, guard = 0, seen = -1, dodge = 0, side = 1, sideT = 0, air = 0, want = false, had = false, aim = 1, volley = 0, volleyT = 60, shotSeen = 0, sharp = false, heldAt = -1, grab = 0, mashed = false, climb = 0, above = 0, tausch = -1;
   const press0 = b => { tapped = true; return b; };
   return {
     read(s, i) {
@@ -159,6 +160,8 @@ export function npcController(level, seed = 7, trick = 0) {
       // Laufende Kombo
       if (f.state === 'attack') {
         const m = MOVES[f.move];
+        // Waffe wechseln, einmal je Treffer überlegt: Der nächste Schlag der Folge kommt dann mit der anderen
+        if (L.wechsel && f.connected && f.w2 && f.w2.weapon !== 'faust' && !f.wt && !m.cine && tausch !== s.frame - f.sf && f.sf > m.start) { tausch = s.frame - f.sf; if (rnd() < L.wechsel * .16) return press(IN.WECHSEL); }
         if (f.connected && (ready || artOf(f)) && !m.cine && !m.cost && rnd() < L.special * .3) return press(IN.SPECIAL);
         if (string && at < string.length && (f.connected || m.hop) && f.sf >= m.start + 2) { if (rnd() < L.combo) return press(BIT[string[at++]]); string = null; }
         return 0;
@@ -196,6 +199,8 @@ export function npcController(level, seed = 7, trick = 0) {
         if (dist > 1.7 && dist < 3 && q < L.ki * .02) { rest = between(L.rest); return press(IN.RUSH); } if (dist > 3.4 && q < L.ki * .015) { rest = between(L.rest) * .5; return press(IN.FAR); }
         if (dist < 1.9 && q < L.ki * (near > 1 ? .12 : .02)) { rest = between(L.rest); return press(IN.QUAKE); }
       }
+      // Der Bogen ist gut auf Abstand und schlecht im Nahkampf
+      if (L.wechsel && f.w2 && !f.wt && f.w2.weapon !== 'faust' && (f.weapon === 'bogen' ? dist < 1.7 && rnd() < .03 * L.wechsel : f.w2.weapon === 'bogen' && dist > 3.4 && rnd() < .03 * L.wechsel)) return press(IN.WECHSEL);
       if (rest <= 0) {
         if (artOf(f) && dist < 1.9 && rnd() < L.special * .3) { rest = between(L.rest); return press(IN.SPECIAL); }
         if (ready && dist < 1.9 && rnd() < L.special * .15) { rest = between(L.rest); return press(IN.SPECIAL); }
