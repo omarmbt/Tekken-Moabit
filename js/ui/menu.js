@@ -29,6 +29,15 @@ export function placeCards(box, pick) {
   const L = Object.entries(ARENAS).map(([k, t]) => { const b = document.createElement('button'), i = document.createElement('img'), n = document.createElement('span'); b.type = 'button'; b.dataset.k = k; i.src = `assets/arenen/${k}.webp`; i.alt = ''; i.draggable = false; n.textContent = t; b.append(i, n); b.onclick = () => pick(k); return b; }); box.replaceChildren(...L);
   return (id, on = true) => L.forEach(b => { b.setAttribute('aria-pressed', b.dataset.k === id); b.disabled = !on; });
 }
+// Schritt 1 vor jedem Kampf: Art, wie viele Menschen und Regeln. n = mögliche Anzahl, mode = Spielart im Raum
+export const KAMPF = {
+  duell: { name: '1 gegen 1', icon: '🥊', n: [1, 2, 3, 4, 8], mode: 'duell', info: 'Zwei Kämpfer, einer gewinnt.' },
+  team: { name: '2 gegen 2', icon: '🤝', n: [2, 3, 4], mode: 'team', info: 'Zwei Teams kämpfen gleichzeitig, auch mit gemeinsamem Spezialangriff.' },
+  rumble: { name: 'Jeder gegen jeden', icon: '👑', n: [1, 2, 3, 4, 8], mode: 'rumble', info: 'Kiez-Rumble: Alle sind im selben Ring, der Letzte gewinnt.' },
+  riese: { name: 'Gegen einen Riesen', icon: '👹', n: [1, 2, 3, 4], mode: 'boss', info: 'Ihr kämpft zusammen gegen einen riesigen Boss.' },
+};
+const WER = { 1: ['Nur ich', '👤'], 2: ['2', '👥'], 3: ['3', '👥'], 4: ['4', '👥'], 8: ['Bis zu 8', '👥'] };
+export const cleanKampf = o => { const art = Object.hasOwn(KAMPF, String(o?.art)) ? o.art : 'duell', L = KAMPF[art].n; return { art, wer: L.includes(o?.wer) ? o.wer : L[0] }; };
 const PLAYABLE = id => [...FIXED, ...SLOTS].includes(id) && FIGHTERS[id];
 
 // Zuletzt gespielt, für „Weiterspielen“: m = Spielart, id = Riese
@@ -36,7 +45,7 @@ const MODI = ['npc', 'arcade', 'tutorial', 'training', 'gym', 'sack', 'konter', 
 export function loadSettings() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('auswahl')) || {}; } catch { /* privat */ }
   const who = (a, d) => ({ id: PLAYABLE(a?.id) ? a.id : d.id, el: elOf(a?.el, d.el) });
-  return { p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), stufe: [0, 1, 2].includes(o.stufe) ? o.stufe : 0, last: cleanLast(o.last), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
+  return { kampf: cleanKampf(o.kampf), p1: { ...who(o.p1, DEFAULT.p1), stil: Object.hasOwn(STILE, String(o.p1?.stil)) ? o.p1.stil : '' }, schwur: cleanSchwur(o.schwur), p2: who(o.p2, DEFAULT.p2), level: LEVELS[o.level] && o.level !== 'still' ? o.level : DEFAULT.level, mode: 'match', sparring: LEVELS[o.sparring] && o.sparring !== 'still' ? o.sparring : 'medium', gym: cleanGym(o.gym), stufe: [0, 1, 2].includes(o.stufe) ? o.stufe : 0, last: cleanLast(o.last), rumble: { ...cleanRumble(o.rumble), arena: ARENAS[o.rumble?.arena] ? o.rumble.arena : 'zufall' }, arena: ARENAS[o.arena] ? o.arena : 'platz', items: o.items !== false, rules: cleanRules(o.rules) };
 }
 const save = o => { try { localStorage.setItem('auswahl', JSON.stringify(o)); } catch { /* privat */ } };
 const HINT = {
@@ -57,14 +66,20 @@ export class Menu {
       this.marks.push(() => { $(p + 'move').textContent = ELEMENTS[this.s[p].el].moves.map((m, i) => `${i + 1} ${m}`).join(' · '); });
     }
     chips($('level'), Object.entries(LEVELS).filter(([k]) => k !== 'still').map(([k, l]) => [k, l.name, '', FACE[k]]), () => this.s.level, v => { this.s.level = v; });
-    const place = placeCards($('arenas'), v => { this.s.arena = v; this.mark(); this.changed(); }); this.marks.push(() => place(this.s.arena)); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
+    const place = placeCards($('arenas'), v => { this.s.arena = v; this.mark(); this.changed(); }); this.marks.push(() => { place(this.s.arena); $('ortbild').src = `assets/arenen/${this.s.arena}.webp`; $('ortname').textContent = ARENAS[this.s.arena]; });
+    const setK = o => { this.s.kampf = cleanKampf({ ...this.s.kampf, ...o }); }; chips($('kart'), Object.entries(KAMPF).map(([k, q]) => [k, q.name, '', q.icon]), () => this.s.kampf.art, v => setK({ art: v })); chips($('kwer'), Object.entries(WER).map(([k, [t, i]]) => [+k, t, '', i]), () => this.s.kampf.wer, v => setK({ wer: v }));
+    this.marks.push(() => {
+      const { art, wer } = this.s.kampf, K = KAMPF[art], allein = wer === 1, regeln = art === 'duell' || art === 'team'; $('kartinfo').textContent = K.info; [...$('kwer').children].forEach((b, i) => { b.hidden = !K.n.includes(+Object.keys(WER)[i]); });
+      $('kwerinfo').textContent = allein ? art === 'riese' ? 'Ein Computer hilft dir.' : 'Du spielst gegen den Computer.' : (art === 'duell' && wer > 2 ? 'Ab drei Spielern wird es ein Turnier. ' : art === 'team' && wer < 4 ? 'Freie Plätze spielt der Computer. ' : '') + 'Du bekommst einen Raum für deine Freunde.';
+      $('kregeln').hidden = $('mode').hidden = !regeln; $('pstep').textContent = allein ? 4 : 3; $('start').textContent = allein ? 'Kampf starten' : 'Raum öffnen'; $('start').dataset.i = allein ? '▶️' : '🏠'; document.querySelector('#m-place [data-back]').dataset.back = allein ? 'npc' : 'fighter';
+    }); chips($('arms'), ARMS.map(([k, t, , i]) => [k, t, '', i]), () => this.s.rules.arms, v => { this.s.rules = { ...this.s.rules, arms: v }; });
     this.marks.push(() => {
       $('armhint').textContent = ARMS[this.s.rules.arms][2]; $('rshort').textContent = rulesText(this.s.rules) + (this.s.schwur ? `, Schwur: ${SCHWUR[this.s.schwur].name}` : ''); this.markPresets(this.s.rules);
       $('levelhint').textContent = HINT[this.s.level]; const id = this.s.p1.id, f = FIGHTERS[id], own = SLOTS.includes(id); $('own').hidden = !own; const foe = FIGHTERS[this.s.p2.id]; $('p1kk').replaceChildren(...panel(f)); $('p2kk').replaceChildren(...versus(f, foe), Object.assign(document.createElement('span'), { textContent: compare(powerOf(f), powerOf(foe)) + '. ' + edges(f, foe) }));
       $('items').textContent = 'Items: ' + (this.s.items ? 'an' : 'aus'); $('p1beat').textContent = `Stark gegen ${list(BEATS[this.s.p1.el])}, schwach gegen ${list(weakTo(this.s.p1.el))}.`; const e = effect(this.s.p1.el, this.s.p2.el); $('p2beat').textContent = e > 0 ? `Dein Element ist hier stark.` : e < 0 ? `Vorsicht: Dein Element ist hier schwach.` : ''; $('qinfo').textContent = `${f.name} gegen ${FIGHTERS[this.s.p2.id].name}, ${LEVELS[this.s.level].name}`;
     });
     chips($('rschwurs'), Object.entries(SCHWUR).map(([k, q]) => [k, q.name]), () => this.s.schwur, v => { this.s.schwur = v; $('rhint').textContent = SCHWUR[v].info; });
-    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'place');
+    $('items').onclick = () => { this.s.items = !this.s.items; this.mark(); this.changed(); }; $('mode').onclick = () => this.rules(null, 'art');
     const setR = o => { const r = cleanRules({ ...this.rule(), ...o }); if (this.ruleSet) this.ruleSet(r); else { this.s.rules = r; this.mark(); this.changed(); } this.drawRules(r); };
     for (const [n, p] of Object.entries(PRESETS)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.i = PRESET_ICON[n]; b.dataset.preset = n; b.onclick = () => { this.ruleGet = this.ruleSet = null; setR(p); }; $('rpreset').append(b); }
     for (const [k, name] of [['need', v => v === 1 ? '1 Sieg' : v + ' Siege'], ['time', v => v ? v + ' s' : 'Ohne Uhr'], ['hp', v => v + ' %']]) for (const v of RULES[k]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = name(v); b.dataset.v = v; b.onclick = () => setR({ [k]: v }); $('r' + k).append(b); }
@@ -74,14 +89,17 @@ export class Menu {
     for (const [k, [name, , icon, group]] of Object.entries(OPT)) { const b = document.createElement('button'); b.type = 'button'; b.dataset.i = icon; const draw = () => { b.textContent = `${name}: ${opt[k] ? 'an' : 'aus'}`; b.setAttribute('aria-pressed', opt[k]); }; b.onclick = () => { setOpt(k, !opt[k]); draw(); this.on.option(k); }; draw(); if (k === 'gun') b.id = 'optgun'; $('opts-' + group).append(b); }
     const sz = $('sizes'); for (const [v, t] of SIZES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', opt.size === v); b.onclick = () => { setOpt('size', v); sz.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); this.on.option('size'); }; sz.append(b); }
     this.editor = new Editor({ change: part => { this.dirty = true; this.on.look(part); }, tab: k => this.on.zoom({ gesicht: 'gesicht', haare: 'gesicht', kopf: 'gesicht', oben: 'koerper', muster: 'koerper', wappen: 'koerper', hose: 'beine', schuhe: 'beine' }[k] || 'ganz'), done: slot => { this.pics[slot] = null; this.dirty = false; this.changed(); this.cards(); this.mark(); this.show('fighter'); } });
-    $('edit').onclick = () => this.edit(this.s.p1.id); $('fdel').onclick = () => this.askDelete(this.s.p1.id); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('sureno').onclick = () => { $('sure').hidden = true; }; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('sure').hidden = true; } }; $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.show(this.ctx === 'npc' ? 'npc' : this.ctx);
+    $('edit').onclick = () => this.edit(this.s.p1.id); $('fdel').onclick = () => this.askDelete(this.s.p1.id); $('p1kk').onclick = $('kmore').onclick = () => this.show('kraft'); $('kedit').onclick = () => this.edit(this.s.p1.id); $('sureno').onclick = () => { $('sure').hidden = true; }; $('sure').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('sure').hidden = true; } }; $('fnext').onclick = () => this.ctx === 'lobby' ? this.on.ready() : this.ctx === 'npc' ? this.weiter() : this.show(this.ctx);
     document.querySelectorAll('[data-fighter]').forEach(b => { b.onclick = () => { this.ctx = b.dataset.fighter; this.show('fighter'); }; });
     $('psave').onclick = async () => { const link = location.origin + location.pathname + '#profil=' + toCode(this.on.konto()); try { await navigator.clipboard.writeText(link); $('pinfo').textContent = 'Link kopiert. Schick ihn dir selbst, zum Beispiel per Nachricht.'; } catch { $('pcode').value = link; $('pcode').select(); $('pinfo').textContent = 'Kopieren ging nicht automatisch. Der Link steht jetzt im Feld.'; } };
     $('pload').onclick = () => this.restore($('pcode').value); $('pcode').onkeydown = e => e.stopPropagation();
     document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.show(b.dataset.go); });
     document.querySelectorAll('[data-back]').forEach(b => { b.onclick = () => this.show(this.screen === 'fighter' && this.ctx !== 'npc' ? this.ctx : b.dataset.back); });
-    $('start').onclick = () => this.on.start(); $('free').onclick = () => this.show('gym'); this.setupGym(); this.cards(); this.mark();
+    $('start').onclick = () => this.s.kampf.wer > 1 ? this.freunde() : this.on.start(); $('free').onclick = () => this.show('gym'); this.setupGym(); this.cards(); this.mark();
   }
+  // Nach der Kämpferwahl: allein zum Gegner, mit Freunden zur Arena. Riesen und Rumble haben ihren eigenen Bildschirm
+  weiter() { const { art, wer } = this.s.kampf; if (wer > 1) { if (art === 'riese') this.freunde(); else this.show('place'); } else this.show({ duell: 'npc', rumble: 'rumble', riese: 'boss' }[art]); }
+  freunde() { const { art, wer } = this.s.kampf; this.on.freunde({ mode: KAMPF[art].mode, arena: this.s.arena, items: this.s.items, rules: { ...this.s.rules } }, wer); }
   mark() { this.marks.forEach(m => m()); }
   keep() { save(this.s); }
   changed() { save(this.s); this.on.change(this.s); }
@@ -179,7 +197,7 @@ export class Menu {
     this.pending = null; apply(slots); if (slots.konto) this.on.konto(slots.konto); this.pics = {}; this.cards(); this.mark(); this.changed(); $('pcode').value = ''; $('pinfo').textContent = 'Geladen: ' + names;
   }
   show(screen) {
-    if (screen === 'title' || screen === 'kampf') this.ctx = 'npc'; if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
+    if (screen === 'title' || screen === 'kampf') this.ctx = 'npc'; if (screen === 'art') this.mark(); if (screen === 'fighter' || screen === 'npc') { this.cards(); this.mark(); $('fnext').textContent = this.ctx === 'npc' ? 'Weiter' : this.ctx === 'lobby' ? 'Bereit' : 'Fertig'; $('quick').hidden = this.ctx !== 'npc' || this.s.kampf.wer > 1 || this.s.kampf.art !== 'duell'; document.querySelector('#m-fighter .step').hidden = this.ctx !== 'npc'; }
     if (screen === 'kraft') this.on.baum(); if (screen === 'arcade') this.arcade(); if (screen === 'tasks') this.tasks(); if (screen === 'title' || screen === 'kampf') this.home(); if (screen === 'tutorial') this.tutorial(); if (screen === 'gym') this.drawGym(); if (screen === 'gwahl') this.drawPick(); if (screen === 'training') this.fein = false; if (screen === 'training') this.drills('drills', DRILLS, i => this.on.drill(i), true);
     this.screen = screen; document.querySelectorAll('.screen').forEach(e => { e.hidden = e.id !== 'm-' + screen; }); if (screen === 'kraft') $('m-kraft').scrollTop = 0; this.on.show(screen);
   }
