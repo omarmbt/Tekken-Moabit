@@ -23,6 +23,8 @@ export function messen(geometry, names, inverses, joints) {
 
 const m = new THREE.Matrix4(), inv = new THREE.Matrix4(), d = V(), n1 = V(), n2 = V(), c1 = V(), c2 = V(), o1 = V(), o2 = V(), s = V(), e = V(), w = V(), t = V(), q0 = Q(), q1 = Q(), q2 = Q(), q3 = Q(), one = V();
 const TEIL = [0, .3, .6, .85, 1];
+// Waffen als Stäbe entlang ihrer Längsachse: von wo bis wo (Meter ab der Hand), Dicke. Nah an der Hand wird nicht geprüft.
+const WAFFE = { schwert: [-.16, 1.1, .02], hammer: [-.43, .64, .02, .72, .12], stab: [-.95, .95, .024], bogen: [-.72, .72, .02] }, NAH = .16;
 // Nächste Punkte zweier Strecken, Ergebnis in c1 und c2, dazu die Stellen u und v (0 bis 1)
 const near = { u: 0, v: 0 };
 function strecken(a, b, p, q) {
@@ -53,7 +55,7 @@ export class Koerper {
       const [h, g, f] = LEGS[i], [h2, g2, f2] = LEGS[1 - i]; add('wade' + a + '/schenkel', M.shin + M.thigh - strecken(P[g], P[f], o.copy(P[h2]).lerp(P[g2], .3), P[g2]));
       if (this.rumpf(P[g], M.shin, o) > .03) add('knie' + a + '/rumpf', this.rumpf(P[g], M.shin, o));
     }
-    add('arme', 2 * M.fore - strecken(P.el, this.tip[0], P.er, this.tip[1])); add('waden', 2 * M.shin - strecken(P.kl, P.al, P.kr, P.ar)); add('schenkel', 2 * M.thigh - strecken(o1.copy(P.hl).lerp(P.kl, .5), P.kl, o2.copy(P.hr).lerp(P.kr, .5), P.kr)); return F;
+    if (WAFFE[view.weapon] && !view.beute) { m.multiplyMatrices(inv, view.nodes.wp.matrixWorld).decompose(s, q1, one); w.set(1, 0, 0).applyQuaternion(q1); add('waffe', this.steckt(view.weapon, s, w, e)); this.spitze = s.clone().addScaledVector(w, .7); } { const l = strecken(P.el, this.tip[0], P.er, this.tip[1]), D = Math.max(M.fore, M.hand); add('arme', (near.u > .75 ? D : M.fore) + (near.v > .75 ? D : M.fore) - l); } add('waden', 2 * M.shin - strecken(P.kl, P.al, P.kr, P.ar)); add('schenkel', 2 * M.thigh - strecken(o1.copy(P.hl).lerp(P.kl, .5), P.kl, o2.copy(P.hr).lerp(P.kr, .5), P.kr)); return F;
   }
   // Scharnier: quer = seitlich abgeknickt, falsch = überstreckt, stark = weiter gebeugt als möglich (Grad)
   winkel(S, E, sign) { o1.copy(DOWN).applyQuaternion(this.R[E]).applyQuaternion(q0.copy(this.R[S]).invert()); const beugt = Math.acos(clamp(-o1.y, -1, 1)) / RAD, vor = o1.x * sign; return { quer: Math.asin(clamp(Math.abs(o1.z), 0, 1)) / RAD, falsch: vor < 0 ? Math.asin(clamp(-vor, 0, 1)) / RAD : 0, stark: Math.max(0, beugt - 150) }; }
@@ -61,10 +63,10 @@ export class Koerper {
   // Haltung berichtigen. Erst Winkel und Rumpf, dann Arme gegeneinander und gegen die Beine
   // nur = Nummer eines Arms: nur diesen berichtigen (zweite Hand an der Waffe)
   loesen(view, nur = -1) {
-    if (!this.M) return; if (nur < 0) this.lesen(view); const { P, M } = this, allein = nur >= 0, rag = view.rag.busy || allein;
+    if (!this.M) return; if (nur < 0) this.lesen(view); const { P, M } = this, allein = nur >= 0, faust = Math.max(M.fore, M.hand) /* Boxhandschuhe sind dicker als der Arm */, rag = view.rag.busy || allein;
     if (!rag) for (let i = 0; i < 2; i++) this.knick(LEGS[i], -1);
     if (!allein) for (let i = 0; i < 2; i++) this.knick(ARMS[i], 1);
-    for (let n = 0; n < 7; n++) {
+    for (let n = 0; n < (allein ? 14 : 8); n++) {
       let tief = 0;
       if (!rag) { // Beine auseinander: jedes weicht halb aus
         const [a, b] = LEGS; for (const [g, h, r, lo] of [[1, 1, 2 * M.shin, 0], [0, 0, 2 * M.thigh, .5], [1, 0, M.shin + M.thigh, .3], [0, 1, M.shin + M.thigh, .3]]) {
@@ -76,7 +78,7 @@ export class Koerper {
         let x = 0, wo = 0; for (const u of TEIL) { t.copy(P[E]).lerp(T, u); const y = this.rumpf(t, u < .8 ? M.fore : M.hand * .8, o2) - SOFT; if (y > x) { x = y; wo = u; w.copy(o2); } } // die tiefste Stelle zuerst, tief drin lieber zur eigenen Seite hinaus
         if (x > 0) { tief = Math.max(tief, x); s.copy(P[L[0]]).sub(P[o[0]]).normalize(); w.addScaledVector(s, glatt(.03, .09, x) * .9).normalize(); this.stoss(L, 1, wo * 1.25, w.multiplyScalar(x), 1); this.laenge(L, view.len.up, view.len.fore, i); }
         for (const [a, b, r, wer] of [[LEGS[0][0], LEGS[0][1], M.thigh, 0], [LEGS[1][0], LEGS[1][1], M.thigh, 0], [LEGS[0][1], LEGS[0][2], M.shin, 0], [LEGS[1][1], LEGS[1][2], M.shin, 0], [o[0], o[1], M.up, 0], [o[1], '', M.fore, 1]]) {
-          if (wer && i && !allein) continue; const B = b ? P[b] : this.tip[1 - i]; s.copy(P[a]); if (a === o[0]) s.lerp(B, .35); const l = strecken(P[E], T, s, B), x = M.fore + r - SOFT - l; if (x <= 0) continue; tief = Math.max(tief, x); w.copy(c1).sub(c2); if (l < .01) w.set(1, 0, 0); w.normalize().multiplyScalar(wer && !allein ? x * .5 : x); const u = near.u, v = near.v; this.stoss(L, 1, u * 1.25, w, 1); this.laenge(L, view.len.up, view.len.fore, i); if (wer && !allein) { this.stoss(o, 1, v * 1.25, w, -1); this.laenge(o, view.len.up, view.len.fore, 1 - i); }
+          if (wer && i && !allein) continue; const B = b ? P[b] : this.tip[1 - i]; s.copy(P[a]); if (a === o[0]) s.lerp(B, .35); const l = strecken(P[E], T, s, B), x = (near.u > .75 ? faust : M.fore) + (wer && near.v > .75 ? faust : r) - SOFT - l; if (x <= 0) continue; tief = Math.max(tief, x); w.copy(c1).sub(c2); if (l < .01) w.set(1, 0, 0); w.normalize(); if (!wer && a !== o[0]) w.addScaledVector(n1.copy(P[L[0]]).sub(P[o[0]]).normalize(), glatt(.03, .09, x) * .9).normalize(); /* tief im Bein: zur eigenen Seite hinaus */ w.multiplyScalar(wer && !allein ? x * .5 : x); const u = near.u, v = near.v; this.stoss(L, 1, u * 1.25, w, 1); this.laenge(L, view.len.up, view.len.fore, i); if (wer && !allein) { this.stoss(o, 1, v * 1.25, w, -1); this.laenge(o, view.len.up, view.len.fore, 1 - i); }
         }
       }
       if (tief < .002) break;
@@ -86,7 +88,7 @@ export class Koerper {
   // Glied an der Stelle u (0 = oberes, 1 = unteres Gelenk) verschieben. g = 0 Oberteil, 1 Unterteil
   stoss(L, g, u, v, k) { const { P } = this; if (!g) { P[L[1]].addScaledVector(v, k / Math.max(.4, u)); return; } const a = Math.max(0, 1 - u), q = a * a + u * u; P[L[1]].addScaledVector(v, k * a / q); P[L[2]].addScaledVector(v, k * u / q); }
   // Knochen behalten ihre Länge
-  laenge(L, l1, l2, arm = -1) { const { P } = this, A = P[L[0]], B = P[L[1]], C = P[L[2]]; for (let n = 0; n < 2; n++) { n1.copy(C).sub(A); const l = n1.length(), max = l1 + l2 - .002, min = Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * .86); if (l > max || l < min) C.copy(A).addScaledVector(n1.divideScalar(l || 1), clamp(l, min, max)); B.sub(A).setLength(l1).add(A); n2.copy(C).sub(B); C.copy(B).addScaledVector(n2.normalize(), l2); } if (arm >= 0) this.tip[arm].copy(C).addScaledVector(n2.copy(C).sub(B).normalize(), this.M.reach); }
+  laenge(L, l1, l2, arm = -1) { const { P } = this, A = P[L[0]], B = P[L[1]], C = P[L[2]]; for (let n = 0; n < 2; n++) { n1.copy(C).sub(A); const l = n1.length(), max = l1 + l2 - .002, min = Math.sqrt(l1 * l1 + l2 * l2 - 2 * l1 * l2 * .86); if (l > max || l < min) C.copy(A).addScaledVector(n1.divideScalar(l || 1), clamp(l, min, max)); B.sub(A).setLength(l1).add(A); n2.copy(C).sub(B); C.copy(B).addScaledVector(n2.normalize(), l2); } if (arm >= 0) this.tip[arm].set(0, -this.M.reach, 0).applyQuaternion(this.R[L[2]]).add(C); }
   // Beugt das Gelenk in die falsche Richtung, wird es auf die andere Seite gespiegelt. Gestreckt ist beides gleich, deshalb springt nichts.
   knick(L, sign) { const { P, R } = this, [A, B, C] = L; n1.copy(P[C]).sub(P[A]); const l = n1.length(); if (l < .05) return; n1.divideScalar(l); o1.copy(P[B]).sub(P[A]); o1.addScaledVector(n1, -o1.dot(n1)); o2.set(-sign, 0, 0).applyQuaternion(R[A]); o2.addScaledVector(n1, -o2.dot(n1)); if (o2.lengthSq() < .04) return; o2.normalize(); const x = o1.dot(o2); if (x < 0) P[B].addScaledVector(o2, -2 * x); }
   // Punkte zurück in Drehungen: Oberteil dreht sich um die eigene Achse, bis das Gelenk wie ein Scharnier beugt. Hand und Fuß behalten ihre Richtung.
@@ -109,5 +111,19 @@ export class Koerper {
     let best = 9, wahl = 0; for (let n = -6; n <= 6; n++) { const [c] = probe(n * .32), kost = c + Math.abs(n) * .004 + Math.abs(n * .32 - W.a) * .012; if (kost < best) { best = kost; wahl = n * .32; } }
     W.a += (wahl - W.a) * k; const rest = probe(W.a)[1]; W.los += (glatt(.035, .09, rest) - W.los) * k; P[E].copy(e); P[H].copy(ziel); this.schreiben(view, true, i);
     if (W.los > .01) L.forEach((n, j) => N[n].quaternion.slerp(alt[j], W.los)); N[S].updateMatrixWorld(true); this.lesen(view); this.loesen(view, i); void l;
+  }
+  // Tiefste Stelle der Waffe im eigenen Körper. Richtung a, Hand h. Ergebnis: Tiefe, Stelle in this.wo, Weg hinaus in out
+  steckt(art, h, a, out) {
+    const { P, M } = this, [lo, hi, dick, kopf, rund] = WAFFE[art]; let best = 0;
+    const punkt = (x, r) => { t.copy(h).addScaledVector(a, x); let y = this.rumpf(t, r, o2) - SOFT; if (y > best) { best = y; this.wo = x; out.copy(o2); } for (const [g, k, f] of LEGS) for (const [p, q, R] of [[P[g], P[k], M.thigh], [P[k], P[f], M.shin]]) { o1.copy(q).sub(p); const u = clamp(c1.copy(t).sub(p).dot(o1) / o1.lengthSq(), 0, 1); c1.copy(t).sub(p).addScaledVector(o1, -u); const l = c1.length(); y = R * .85 + r - SOFT - l; if (y > best) { best = y; this.wo = x; out.copy(c1).divideScalar(l || 1); } } };
+    for (let x = lo; x <= hi + .01; x += .09) if (Math.abs(x) >= NAH) punkt(x, dick); if (kopf) punkt(kopf, rund); return best;
+  }
+  // Waffe in der Hand so weit drehen, dass sie am eigenen Körper vorbeigeht
+  waffe(view, dt) {
+    const art = view.weapon, N = view.nodes, W = this.weg ||= Q(); if (!this.M || !WAFFE[art] || view.beute) return; this.lesen(view); const links = art === 'bogen', par = links ? 'handL' : 'handR', h = this.hand ||= V(), a = this.achse ||= V(), aus = this.aus ||= V(), R = this.lage ||= Q(), Z = this.ziel ||= Q();
+    m.multiplyMatrices(inv, N.wp.matrixWorld).decompose(h, R, one); a.set(1, 0, 0).applyQuaternion(R); Z.identity(); s.copy(this.P[links ? 'sl' : 'sr']).sub(this.P[links ? 'sr' : 'sl']).normalize();
+    for (let n = 0; n < 8; n++) { const x = this.steckt(art, h, a, aus); if (x < .003) break; aus.addScaledVector(s, glatt(.05, .14, x) * .9); aus.addScaledVector(a, -aus.dot(a)); if (aus.lengthSq() < .02) aus.copy(s).addScaledVector(a, -s.dot(a)); aus.normalize(); o1.copy(a).multiplyScalar(Math.abs(this.wo)).addScaledVector(aus, (x + .004) * Math.sign(this.wo)).normalize(); Z.premultiply(q0.setFromUnitVectors(a, o1)); a.copy(o1); }
+    const grad = 2 * Math.acos(clamp(Math.abs(Z.w), 0, 1)); if (grad > 1.25) Z.slerp(q0.identity(), 1 - 1.25 / grad); // weiter dreht kein Handgelenk
+    W.slerp(Z, dt > .2 ? 1 : 1 - Math.exp(-dt * 70)); if (Math.abs(W.w) > .99999) return; N.wp.quaternion.copy(q0.copy(this.R[par]).invert()).multiply(q1.copy(W).multiply(R)); N.wp.updateMatrixWorld(true);
   }
 }
