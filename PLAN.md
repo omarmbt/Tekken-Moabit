@@ -1,5 +1,5 @@
 # Plan (Stand 29.12.2026)
-Immer nur ein Thema auf einmal, fertig bis es dem Besitzer gefällt, immer auf dem Weg mit den wenigsten Tokens. Was hier steht, ist gespeichert und noch nicht gebaut, außer es steht „fertig“ dabei. Die Reihenfolge ist ein Vorschlag, noch nicht bestätigt.
+Immer nur ein Thema auf einmal, fertig bis es dem Besitzer gefällt, immer auf dem Weg mit den wenigsten Tokens. Was hier steht, ist gespeichert und noch nicht gebaut, außer es steht „fertig“ dabei. Reihenfolge am 29.12.2026 vom Besitzer bestätigt: erst Kämpfe, Hauptkämpfer, Welt und Geschichte, dann der Rest.
 Leitgedanke: Epische Kämpfe, coole Animationen und krasse Angriffe wie bei Superhelden sind wichtiger als der Sieg. Der Sieg bleibt trotzdem wichtig, um voranzukommen. Vorbilder (Call of Duty Mobile, Solo Leveling, Shangri-La Frontier) nur als Anregung: eigene Namen, eigene Figuren, eigenes Aussehen, nie eine Kopie.
 
 ## 1. Kontrollgang
@@ -25,24 +25,13 @@ Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbess
 Nur noch eine Figur, die man levelt: dieselbe in der offenen Welt, in normalen Kämpfen und online. Jeder Fortschritt zählt für sie. Für einzelne Kämpfe kann man andere Figuren wählen. Alte Stände beim Zusammenlegen nicht verlieren.
 Entschieden: Wer beide Kämpfer hat, bekommt beim nächsten Start einen Hinweis und wählt, welcher bleibt und welcher geht. Wer nur einen hat, wird nicht gefragt: Dann gilt der Kämpfer aus den normalen Kämpfen auch online, der Online-Spieler fällt weg. Beim Besitzer bleibt „Abu Vegeta“. Vorschlag: vom entfernten Kämpfer eine Sicherung aufheben.
 
-## 4. Zusammen spielen
-Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
-Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
-
-## 5. Musik
-Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
-Entschieden: Anime-Rock. Am meisten nervt die Wiederholung, also keine hörbare Schleife. Offene Welt: spannend. Kampf: ernster und böser.
-
-## 6. Menüs und Sprache
-Übersichtlicher, weniger Reize, professioneller Aufbau, bessere Grafik, auch in den Einstellungen. Alle Erklärungen kurz, eindeutig, in leichter Sprache.
-
-## 7. Lebendigere Welt
+## 4. Lebendigere Welt
 Echter Rasen, echte Bordsteinkanten, realistischere Häuser, strukturierte Bäume, mehr Textur und Leben. U-Bahn: kurze Animation der Fahrt statt schwarzem Bildschirm.
 - Mehr Abwechslung: Bisher läuft man nur von Tor zu Tor und kämpft gegen Figuren, die anders aussehen. Es braucht verschiedene Dinge zu tun, die einen voranbringen, und mehr zu sehen, zu erleben und vor allem zu entdecken. Eine große Welt, die man sich erschließt (Gefühl wie Zelda Breath of the Wild, Assassin's Creed, GTA, nichts kopieren).
 - Laufen sieht aus wie bei einem Menschen und fühlt sich schneller an. Scooter etwas schneller. Beim schnellen Fliegen und Fahren kleine Windstreifen.
 - Autos echter und mit mehr Details, überhaupt alles echter und detailreicher. Licht und Schatten fallen sichtbar.
 
-## 8. Geschichte und Level-System
+## 5. Geschichte und Level-System
 Gemeinsam mit Freunden spielbar. Offen: eigener Modus oder Teil der offenen Welt, nur online oder auch allein (zusammen überlegen, der Besitzer liefert immer wieder neue Ideen).
 1. Ganz normale Jungs hängen in Moabit ab, manche machen etwas Kampfsport. Vor ihnen geht das erste Tor auf, keiner weiß warum. Ein schwaches Monster kommt heraus. Mit Ach und Krach und unüblichen Mitteln (ein Stock über den Kopf) besiegen sie es. Es löst sich in Pixel oder Rauch auf, genau wie später alle Monster in den Dungeons.
 2. Die Regierung ruft sie. Ab da gehen sie regelmäßig in Dungeons und suchen den Auslöser der Tore.
@@ -54,6 +43,29 @@ Entschieden:
 - Monster lösen sich in dunklen Rauch mit leuchtenden Splittern auf, überall gleich.
 - Untergrundkämpfe: bringen Geld, manchmal besondere Items oder Waffen. Man erfährt davon erst in der Geschichte: Man braucht Geld für etwas Bestimmtes, hat keins und trifft auf der Suche die Person, die einen hinbringt.
 - Regeln guten Erzählens beachten: ein klares Ziel, ein Hindernis, ein Preis, Steigerung, Wendung, Fragen offen lassen.
+
+Der Freund im Koma (Entscheidung des Besitzers, treibt die ganze Geschichte an):
+- Einer der Freunde liegt im Koma. Die Ärzte sagen, er wird sicher sterben. Nur ein ganz bestimmtes Gegenmittel kann ihn retten, und dieses Mittel kennen die Ärzte nicht.
+- Es gibt Gerüchte: Irgendwo in den Dungeons soll ein Allheilmittel liegen. Darum gehen die Jungs hinein und suchen. Sie hoffen, ihren Freund damit zu retten, und haben Angst, dass er stirbt.
+- Keiner weiß etwas Genaues, die Leute erzählen sich Halbwahrheiten: Es bringt das ewige Leben. Es rettet dich nur, wenn du schon einmal gestorben bist. Es heilt eine tödliche Krankheit. Und so weiter.
+- Es ist nicht das Hauptthema von jedem, und nicht alle wissen davon. Aber die Bossgegner kennen es: Manche glauben daran und wollen es selbst haben, manche nennen es einen Mythos.
+- Noch zu überlegen: Wie ist das Gerücht entstanden, wer hat es erzählt?
+
+Offene Vorschläge, noch NICHT entschieden:
+- Ein Überlebender aus dem allerersten Tor hat das Gerücht in die Welt gesetzt und ist seitdem verschwunden.
+- Jeder Boss erzählt eine andere Halbwahrheit. Der Spieler sammelt sie in einem Notizbuch, bis die Wahrheit herauskommt.
+- Das Geld aus den Untergrundkämpfen bezahlt die Pflege des Freundes im Krankenhaus und Hinweise auf das Mittel.
+
+## 6. Zusammen spielen
+Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
+Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
+
+## 7. Musik
+Richtung gut, aber nervig und anstrengend im Ohr. Angenehmer, keine kurze Dauerschleife, öfter wechseln, immer passend zur Situation (Menü, Laufen, Kampf, Riese, Sieg). Vorher Fragen dazu stellen.
+Entschieden: Anime-Rock. Am meisten nervt die Wiederholung, also keine hörbare Schleife. Offene Welt: spannend. Kampf: ernster und böser.
+
+## 8. Menüs und Sprache
+Übersichtlicher, weniger Reize, professioneller Aufbau, bessere Grafik, auch in den Einstellungen. Alle Erklärungen kurz, eindeutig, in leichter Sprache.
 
 ## 9. Figuren einzeln durchgehen
 Liste aller Figuren, jede zusammen verbessern, auch neue Namen. Haare viel strukturierter und echter, moderne Frisuren, Bärte. Stimmen: In Szenen wird wirklich gesprochen, nicht nur Sprechblasen. Entschieden: keine Aufnahmen von den Freunden, sondern KI-Stimmen, die wie Synchronsprecher klingen (eigene Stimmen, keine echten Sprecher nachmachen). Vorher Vorschläge für Stimmen und Sätze je Figur machen.
