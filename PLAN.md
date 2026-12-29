@@ -101,6 +101,7 @@ Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
 
 ## 6. Zusammen spielen
 Freunde sehen, dass man online ist. Einladen und Anfragen nur im Spiel, kein Link über WhatsApp nötig. Jederzeit in ein laufendes Spiel hinein und wieder hinaus. Beim Öffnen automatisch Querformat (soweit das Handy es zulässt).
+Fertig (5.74): Freunde sehen, wer online ist. Einladen, Beitreten und Mitspielen ohne Link, auch aus dem laufenden Spiel. In die offene Welt jederzeit hinein und hinaus, bei Kämpfen wartet man im Gym. Geht der Gastgeber, spielt man in der Welt allein weiter.
 Fertig: Kampf-Menü Schritt für Schritt, Gäste stehen sofort im Gym (5.60). Nie lange vor einem dunklen Bildschirm warten.
 
 Entschieden (29.12.2026, der Besitzer hat allen Vorschlägen zugestimmt):
