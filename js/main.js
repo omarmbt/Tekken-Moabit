@@ -10,16 +10,16 @@ import { createRumble, ranking } from './sim/rumble.js';
 import { View } from './render/view.js';
 import { Input } from './ui/input.js';
 import { Sound } from './ui/audio.js';
-import { Hud } from './ui/hud.js';
+import { Hud, bahn } from './ui/hud.js';
 import { Menu, loadSettings } from './ui/menu.js';
 import { FIGHTERS, FIXED, statsOf } from './data/fighters.js';
 import { load, store, kannVon, danke, gainXp, XP_FACTOR, wallet, progress, unlock, learn, need, points, hurtRito, STATS, STAT_MAX, LEVEL_MAX } from './data/profile.js';
-import { ELEMENTS } from './data/elements.js';
+import { ELEMENTS, FREUND } from './data/elements.js';
 import { OPTIONS, WEAPONS } from './data/looks.js';
 import { ARENAS } from './render/arena.js';
 import { naturTon } from './ui/naturton.js';
 import { Coach, LESSONS, DRILLS } from './ui/coach.js';
-import { IN, SHOW, BAGS, TEMPO, createGym, shell, shove, sceneOf, teamOf, side as sideOf } from './sim/fight.js';
+import { IN, SHOW, mehrere, BAGS, TEMPO, createGym, shell, shove, sceneOf, teamOf, side as sideOf } from './sim/fight.js';
 import { MOVES } from './data/moves.js';
 import { GYM_STATES, placeOf, moveOf } from './net/room.js';
 import { erbeuten } from './data/beute.js';
@@ -102,7 +102,7 @@ async function start() {
   }
   const hud = new Hud(createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'amal', el: 'water' } })), restart = () => inWelt ? weltStart() : rumble ? rumbleStart() : kspiel ? kspielStart() : riese ? bossStart() : street ? streetStart() : gym?.solo ? gymStart(true, !!gym.game) : newFight(); newFight();
 
-  const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2600); };
+  const toast = t => bahn.toast(t);
   function giveXp(k) { const f = FIGHTERS[cfg.p1.id], got = Math.round(xp * k); xp = 0; if (!f?.stats || !got) return null; const from = { level: f.level, xp: f.xp }, up = gainXp(f, got); store(); return { got, up, from, f }; }
   // Im freien Training gibt es weder Taler noch Erfahrung noch Punkte (mit dem Besitzer so abgesprochen), dafür darf man dort alles.
   // Belohnung am Ende eines ganzen Kampfs
@@ -299,7 +299,7 @@ async function start() {
   // Namen über den Köpfen: L = [{ x, y, z, text, cls }]
   function tags(L) {
     const T = $('tags'); while (T.children.length < L.length) T.append(document.createElement('b')); while (T.children.length > L.length) T.lastChild.remove();
-    L.forEach((g, i) => { const v = view.v.set(g.x, g.y + 2.05, g.z).project(view.cam), e = T.children[i]; if (e.textContent !== g.text) e.textContent = g.text; if (e.className !== g.cls) e.className = g.cls; const hp = g.hp === undefined ? '' : g.hp.toFixed(2); if (e.dataset.hp !== hp) { e.dataset.hp = hp; e.style.setProperty('--hp', hp || 0); } e.hidden = v.z > 1 || Math.abs(v.x) > 1.1; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${Math.max(g.top || 0, (1 - v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; });
+    L.forEach((g, i) => { const v = view.v.set(g.x, g.y + 2.05, g.z).project(view.cam), e = T.children[i]; if (e.textContent !== g.text) e.textContent = g.text; if (e.className !== g.cls) e.className = g.cls; if (e.dataset.col !== (g.col || '')) { e.dataset.col = g.col || ''; e.style.color = g.col || ''; } const hp = g.hp === undefined ? '' : g.hp.toFixed(2); if (e.dataset.hp !== hp) { e.dataset.hp = hp; e.style.setProperty('--hp', hp || 0); } e.hidden = v.z > 1 || Math.abs(v.x) > 1.1; e.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(0)}px, ${Math.max(g.top || 0, (1 - v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%, -100%)`; });
   }
   function gymDraw(dt) { // Mitspieler und ihre Namen
     if (gym.boss) { if (s.f.length > 2) teamDraw(); else tags([]); return; } if (gym.solo) { tags(s.f.flatMap((f, i) => !i || f.bag || f.hp <= 0 || sceneOf(s, 0) || sceneOf(s, i) ? [] : [{ ...view.views[i].root.position, y: f.y - .1, text: FIGHTERS[f.id].name + (f.mad > 0 && cfg.gym.act !== 'fight' ? ' wehrt sich!' : ''), cls: '', top: 124 }])); return; }
@@ -309,9 +309,9 @@ async function start() {
   // Offene Welt: Name und Level in der Farbe der Gefahr. Schlafende sieht man erst aus der Nähe, die starken Läufer von weitem.
   function feindTag(f, i) {
     const me = Math.max(0, view.me), a = s.f[me], d = Math.hypot(f.x - a.x, f.z - a.z), o = laeuferVon(s, i); if (!view.views[i] || f.hp <= 0 || f.big || !view.ruhig && a.tg !== i && !(o && !f.wach && d > 12) /* im Kampf nur das eigene Ziel */ || d > (o ? WELT.fern : f.wach ? 22 : 15) || sceneOf(s, me)) return []; const g = gefahr(s, me, i);
-    return [{ ...view.views[i].root.position, y: f.y - .1, top: 146, cls: 'g' + g + (o ? ' stark' : ''), text: `${a.tg === i && f.wach ? '▼ ' : ''}${FIGHTERS[f.id].name} · ${f.wl}${o ? ` · ${GEFAHR[g][0]}${d > 20 ? ` · ${Math.round(d / 5) * 5} m` : ''}` : ''}` }];
+    return [{ ...view.views[i].root.position, y: f.y - .1, top: 146, cls: 'g' + g + (o ? ' stark' : '') + (a.tg === i && f.wach ? ' ziel' + (a.fest ? ' fest' : '') : ''), text: `${FIGHTERS[f.id].name} · ${f.wl}${o ? ` · ${GEFAHR[g][0]}${d > 20 ? ` · ${Math.round(d / 5) * 5} m` : ''}` : ''}` }];
   }
-  const teamDraw = () => tags(s.f.flatMap((f, i) => s.q?.welt && i >= s.q.n && !f.out ? feindTag(f, i) : i === view.me || f.out || f.big || s.q?.welt && (i >= s.q.n && !f.wach || Math.hypot(f.x - s.f[Math.max(0, view.me)].x, f.z - s.f[Math.max(0, view.me)].z) > 22) || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, hp: s.r ? f.hp / f.maxHp : undefined, text: s.r && f.cpu && s.f[Math.max(0, view.me)].tg !== i ? '' : (view.me >= 0 && s.f[view.me].tg === i ? '▼ ' : '') + (FIGHTERS[f.id] || FIGHTERS.riko).name + (s.q?.welt ? ' · ' + f.wl : '') + (f.hp <= 0 ? (f.help > 0 ? ` steht auf: ${Math.min(99, Math.round(f.help / 80 * 100))} %` : ' braucht Hilfe!') : ''), cls: s.r ? 'r' + (i === (s.f[view.me]?.tg ?? -1) ? '' : ' far') : sideOf(s, i) ? 'b' : 'r' }]).concat(s.q?.welt && s.q.tor < 0 && welt.tags || []));
+  const teamDraw = () => tags(s.f.flatMap((f, i) => s.q?.welt && i >= s.q.n && !f.out ? feindTag(f, i) : i === view.me || f.out || f.big || s.q?.welt && (i >= s.q.n && !f.wach || Math.hypot(f.x - s.f[Math.max(0, view.me)].x, f.z - s.f[Math.max(0, view.me)].z) > 22) || f.hp <= 0 && !(s.q && i < s.q.n) ? [] : [{ ...view.views[i].root.position, y: f.y - .1 - (f.hp <= 0 ? .9 : 0), top: 124, hp: s.r ? f.hp / f.maxHp : undefined, text: s.r && f.cpu && s.f[Math.max(0, view.me)].tg !== i ? '' : (FIGHTERS[f.id] || FIGHTERS.riko).name + (s.q?.welt ? ' · ' + f.wl : '') + (f.hp <= 0 ? (f.help > 0 ? ` steht auf: ${Math.min(99, Math.round(f.help / 80 * 100))} %` : ' braucht Hilfe!') : ''), col: s.q && i < s.q.n ? FREUND[i] : '', cls: (s.r ? 'r' + (i === (s.f[view.me]?.tg ?? -1) ? '' : ' far') : sideOf(s, i) ? 'b' : 'r') + (view.me >= 0 && s.f[view.me].tg === i && sideOf(s, i) !== sideOf(s, view.me) ? ' ziel' + (s.f[view.me].fest ? ' fest' : '') : '') }]).concat(s.q?.welt && s.q.tor < 0 && welt.tags || []));
   function onlineTick() {
     const N = net, S = N.ses, room = lobby.room; if (!room) return; prev = pos(); const watch = !S.own.size; let ev = S.tick(p => p === N.local ? controllers[0].read(s, p) : N.npc[p].read(S.s, p)); if (watch) for (let k = Math.min(3, Math.floor((S.safe - S.cur) / 20)); ev && k-- > 0;) ev.push(...(S.tick() || []));
     s = S.s; if (ev && room.isHost && s.q?.welt && s.phase !== 'done' && einlass(N, S, room)) return; if (ev) { N.stuck = 0; present(ev); if (gym?.boss) { giantStep(ev, N.local); topCombo(s.combo[N.local]); } if (s.q?.welt) welt.step(); } else N.stuck++; N.n++;
@@ -421,7 +421,7 @@ async function start() {
   let queue = Promise.resolve();
   const setPlaying = on => { playing = on; if (on) menu.screen = ''; input.enabled = on; input.clear(); document.body.classList.toggle('playing', on); $('menu').hidden = on; if (on) { sound.soon = true; tasten.neu(noetig()); } };
   // Tutorial und Training zeigen immer alle Knöpfe. Riesen und offene Welt brauchen Sprung und Ki von Anfang an
-  const noetig = () => ({ all: !!coach || !!gym, frei: !!(s.q?.boss || s.q?.welt), ruhig: !!(s.q?.welt && view.ruhig && !s.f[Math.max(0, view.me ?? 0)]?.flying) }), tasten = new Knoepfe({ toast: t => toast(t), show: x => menu.show(x) });
+  const noetig = () => ({ all: !!coach || !!gym, frei: !!(s.q?.boss || s.q?.welt), ruhig: !!(s.q?.welt && view.ruhig && !s.f[Math.max(0, view.me ?? 0)]?.flying), viele: mehrere(s, Math.max(0, view.me ?? 0)) }), tasten = new Knoepfe({ toast: t => toast(t), show: x => menu.show(x) });
   // Rangliste und Freunde. Nur für Tests: eigener Weiterleiter über ?weiterleiter=localhost:9002
   const node = /^(localhost|127\.0\.0\.1):(\d+)$/.exec(new URLSearchParams(location.search).get('weiterleiter') || ''), konto = new Konto({ ...(node ? { urls: [`ws://${node[0]}`], app: 'tm-test' } : {}), on: { welt: o => { if (o) { const w = wallet.welt, neu = Object.values(w.pkt).some(Boolean) ? w.pkt : o.pkt; wallet.welt = cleanWelt({ xp: Math.max(w.xp, o.xp), licht: Math.max(w.licht, o.licht), stufe: Math.max(w.stufe, o.stufe), siege: Math.max(w.siege, o.siege), zu: zusammen(w, [o]).zu, nr: Object.fromEntries(TORE.map(t => [t.id, Math.max(w.nr[t.id] || 0, o.nr[t.id] || 0)])), fahne: (o.fahne?.at || 0) > (w.fahne?.at || 0) ? o.fahne : w.fahne || o.fahne, pkt: neu }); store(); } else if (wallet.welt.xp) welt?.eintragen(); }, change: () => { social?.draw(); minis?.draw(); welt?.redraw(); }, ring: c => social?.invited(c), busy: () => playing } }); let social = null, minis = null;
   let menu = null; menu = new Menu(cfg, {

@@ -7,14 +7,7 @@ Ganzes Spiel auf Fehler prüfen, effizienter machen, verbessern. Dazu 10 Verbess
 
 ## 2. Steuerung und klare Kämpfe
 - Fertig: Scooter aus im Kampf (5.59). Weniger auf dem Bildschirm, Kamera hält den Gegner im Bild, Kamera drehen, allein laufen mit Schloss, Auge zum Umschauen (5.64).
-- Joystick erscheint da, wo der linke Daumen hintippt (Grundeinstellung). Wer ihn selbst verschoben hat, behält seinen Platz.
-- Gegner anvisieren, deutlich anzeigen, wen man anvisiert, im Kampf flüssig wechseln: drei Schläge auf den einen, umdrehen, Kick auf den nächsten, dabei dem anderen ausweichen.
-- Kein Durcheinander, wenn mehrere auf einem Fleck kämpfen, vor allem mit Freunden: Animationen müssen erkennbar bleiben, nichts stört.
-- Schneller erkennen, was man drücken soll, vor allem beim Team-Angriff.
-- Spezialangriff schwerer zu blocken: nicht unblockbar, aber die Energie darf nicht so oft umsonst weg sein.
-- Offene Welt: viel höher fliegen. Ein Treffer in der Luft wirft einen nicht gleich auf den Boden, man bleibt oben.
-- Karte (Idee: Call of Duty Mobile, oben rechts): Freunde in ihrer Farbe und leicht zu finden, Gegner als rote Punkte, deutlicher wer wo ist.
-- Notfallknopf (Gag): ging viel zu schnell, der Partner hat nicht verstanden, was passiert. Langsamer und ganz eindeutig.
+- Fertig (5.66): Joystick am Daumen, Zielknopf und Wechseln in der Folge, weniger Durcheinander, Knöpfe leuchten im richtigen Moment, Team-Angriff mit großem Hinweis, Spezial geht zur Hälfte durch den normalen Block, hohes Fliegen, Karte mit Freunden in ihrer Farbe und roten Punkten, Meldungen nacheinander, Pistole in Zeitlupe mit Erklärung.
 - Konter ohne Höchstzahl: Er dauert eine feste, ganz kurze Zeit. Wer in der Zeit schneller tippt (Schlag oder Kick), trifft öfter.
 - Ki-Bomben beim Blocken nicht nur stoppen, sondern auffangen und in eine andere Richtung ablenken.
 - Namen, Level und andere Schrift bleiben, aber kleiner. Wichtig sind: die eigene Figur gut sehen, die Umgebung gut sehen, angenehm steuern, keine Störungen im Kampf.

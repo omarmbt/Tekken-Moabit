@@ -43,7 +43,7 @@ export function missionController(seed, helper = 'medium') {
       }
       const S = f.ai || s.q.level?.[f.chief ? 1 : 0] || 'medium', o = s.f[f.tg], d = distance(f, o); if (o.hp <= 0) return 0;
       const ahead = s.f.filter((g, k) => k >= q.n && k !== i && g.hp > 0 && g.tg === f.tg && (distance(g, o) < d - .05)).length;
-      if (ahead >= ((q.stage || f.wl > 5) && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.1 ? dirBits(-x, -z) : d > 3 ? dirBits(x, z) : dirBits(-z * a, x * a); }
+      if (ahead >= ((q.stage || f.wl > 5) && q.n < 2 ? 2 : 1) && quiet && !s.shots.length) { const a = s.frame % 240 < 120 ? 1 : -1, x = (o.x - f.x) / (d || 1), z = (o.z - f.z) / (d || 1); return d < 2.7 ? dirBits(-x, -z) : d > 3.8 ? dirBits(x, z) : dirBits(-z * a, x * a); }
       return by(S).read(s, i);
     },
   };

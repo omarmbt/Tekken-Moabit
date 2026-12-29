@@ -1,5 +1,7 @@
 // Elemente bestimmen Farbe und Szene des Spezialangriffs. moves = Namen der drei Stufen.
 // Grundschaden ist überall gleich. Dazu kommt, was gegen was wirkt: jedes Element ist stark gegen zwei und schwach gegen zwei.
+// Farbe jedes Freundes je Platz: Name, Ring am Boden und Punkt auf der Karte. Ich selbst bin gelb, Gegner sind rot
+export const FREUND = ['#ff8ae0', '#4fd1ff', '#a8ff5a', '#c9a2ff'];
 export const ELEMENTS = {
   fire:  { icon: '🔥', name: 'Feuer',      moves: ['Funkenschlag', 'Ringbahn-Faust', 'Meteor über Moabit'],  color: '#ff6a1f', light: '#ffd23f', word: 'BOOOM!' },
   water: { icon: '💧', name: 'Wasser',     moves: ['Wasserstoß', 'Spreeflut', 'Jahrhundertflut'],       color: '#1f8fff', light: '#a8ecff', word: 'PLATSCH!' },

@@ -1,6 +1,8 @@
 // Kurze Tipps für Training und Warteraum. k = Tasten wie in COMBOS (moves.js), dazu 'stick' für den Joystick. t = Text, höchstens 75 Zeichen, leichte Sprache.
 // Ändert sich die Bedienung, bitte hier mit ändern. Ein Test prüft Tasten und Länge.
 export const TIPS = [
+  { k: ['block'], t: 'Spezial geht halb durch den Block. Nur perfekt geblockt stoppt er.' },
+  { k: [], t: 'Mehrere Gegner? Der runde Zielknopf wechselt, wen du angreifst.' },
   { k: [], t: 'Treffen und Einstecken füllen die Leiste. Voll? Dann verwandelst du dich.' },
   { k: [], t: 'Feuer brennt nach, Erde schützt, Dunkelheit klaut Energie.' },
   { k: [], t: 'Unter „Fähigkeiten“ steht, was dir zur nächsten Technik fehlt.' },

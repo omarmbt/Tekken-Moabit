@@ -73,6 +73,7 @@ export class Effects {
   }
   // vr = Tempo nach rechts im Bild, vx/vz = Tempo in der Welt
   spawn(tex, o) {
+    if (this.leise < 1) o = { ...o, alpha: (o.alpha ?? 1) * this.leise };
     if (this.mute && o.pop) return; if (this.gpu.uv[tex]) { const v = o.vr || 0; this.gpu.add(tex, o, (o.vx || 0) + this.rx * v, (o.vz || 0) + this.rz * v); return; }
     const s = this.free[!!o.add].pop() || new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending })), m = s.material;
     m.map = this.tex[tex]; m.depthTest = !!o.depth; m.color.set(o.color || '#ffffff'); m.rotation = o.rot || 0; s.position.set(o.x, o.y, o.z); s.renderOrder = o.order ?? 5;

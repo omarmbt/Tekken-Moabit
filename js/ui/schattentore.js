@@ -1,7 +1,7 @@
 // Schattentore, die offene Welt: Bildschirm im Hauptmenü, Gespräche, kleine Karte, Speichern. Regeln in sim/welt.js, Daten in data/welt.js, Grafik in render/stadt.js.
 import { wallet, store } from '../data/profile.js';
 import { FIGHTERS } from '../data/fighters.js';
-import { ELEMENTS } from '../data/elements.js';
+import { ELEMENTS, FREUND } from '../data/elements.js';
 import { TITEL, KIEZE, LAGER, LICHTER, BAHN, kiezVon, offenBei, NURI, TORE, STUFEN, KOENNEN, PUNKT_MAX, SCHATTEN, SPAETI, cleanWelt, zusammen, freiePunkte, levelOf, rangOf } from '../data/welt.js';
 import { FARBEN, besitzer, fahneAus, weiterBei, nameBei } from '../data/fahne.js';
 import { malFahne } from '../render/fahne.js';
@@ -9,6 +9,7 @@ import { bezirkVon } from '../data/berlin.js';
 import { KARTEN, STRASSEN, kiezBei, nachbar, strasseBei, wegfeld, weg, voraus } from '../sim/karte.js';
 import { BILD } from '../render/stadt.js';
 import { torOffen, torDran, torBei, torBereit, torGrund, torZeit, zielOrt, inStadt, gefahr, GEFAHR, laeuferVon, WELT, wachsen, darfRollen, bahnhofBei } from '../sim/welt.js';
+import { fieldOf } from '../sim/fight.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; if (t === 'button') e.type = 'button'; return e; };
 const ICON = { kraft: '💪', leben: '❤️', tempo: '👟', energie: '🔋' }, LOHN = { neu: 40, alt: 10, level: 5, laeufer: 25 }; // Taler
 
@@ -88,7 +89,7 @@ export class Schattentore {
     const L = levelOf(q.xp[me]), rest = stadt ? 0 : q.reihe.length + s.f.filter((f, i) => i >= q.n && !f.out && f.hp > 0).length, a = stadt ? S.ziel : TORE[q.tor].name, frei = freiePunkte({ xp: q.xp[me], pkt: this.o.online() ? q.pkt[me] : wallet.welt.pkt });
     const b = stadt ? S.art === 'jagd' ? `${q.zahl} von ${S.n}` : S.art === 'licht' ? `${Math.min(S.n, q.licht)} von ${S.n} Licht` : S.art === 'ende' ? `${q.licht} Licht` : S.art === 'tor' ? `${TORE[S.tor].ort} · ab Level ${TORE[S.tor].lv}` : '' : q.phase === 'sieg' ? 'Tor geschlossen' : TORE[q.tor].gruppen ? q.boss ? SCHATTEN[TORE[q.tor].chef].name : `Lager ${Math.min(q.lager + 1, TORE[q.tor].gruppen.length)} von ${TORE[q.tor].gruppen.length}${q.n < 2 && q.lives ? ' · ' + '❤️'.repeat(q.lives + 1) : ''}` : rest === 1 ? 'nur noch der Wächter' : `noch ${rest} Schatten${q.n < 2 && q.lives ? ' · ❤️❤️' : ''}`;
     const zo = stadt && zielOrt(s, me), fern = zo ? Math.round((this.route?.meter ?? Math.hypot(zo.x - s.f[me].x, zo.z - s.f[me].z)) / 10) * 10 : 0, bw = [b, fern > 10 ? `${fern} m` : ''].filter(Boolean).join(' · '), text = [a, bw, L.lv, frei].join('|'); if (this.zuletzt !== text) { this.zuletzt = text; $('mname').textContent = a; $('minfo').textContent = bw; $('wlv').textContent = `Level ${L.lv}${frei > 0 ? ` · ${frei} ${frei === 1 ? 'Punkt' : 'Punkte'}` : ''}`; } const u = (L.rest / L.ziel).toFixed(3); if (this.bar !== u) { this.bar = u; $('wxp').style.transform = `scaleX(${u})`; }
-    const kampf = !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); return; }
+    const kampf = !this.o.view.ruhig; if (this.kampf !== kampf) { this.kampf = kampf; document.body.classList.toggle('wkampf', kampf); } if (this.war !== stadt) { this.war = stadt; document.body.classList.toggle('draussen', stadt); } if (!stadt) { this.o.view.guests([], dt); if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.radar(s, me); } return; }
     if (this.n - (this.mapN ?? -9) > 5 || this.n < this.mapN) { this.mapN = this.n; this.fuehren(s, me); this.karte(s, me); this.knopf(s, me); } this.leute(s, me, dt);
   }
   // Am Tor: ein großer Knopf sagt, ob es offen ist und wie man hineinkommt, oder warum es noch zu ist
@@ -125,6 +126,16 @@ export class Schattentore {
     g.fillStyle = '#26233a'; g.fillRect(0, 0, w, h); for (const D of da) if (D) for (const [k, , , ...L] of D.boden) { g.fillStyle = g.strokeStyle = F[k]; g.lineWidth = 1; g.beginPath(); L.forEach(zug); g.fill('evenodd'); g.stroke(); } g.fillStyle = '#2f5fa8'; for (const D of da) if (D) for (const p of D.wasser) { g.beginPath(); zug(p); g.fill(); } g.fillStyle = '#1c1930'; for (const { block } of KARTEN) for (const p of block) { g.beginPath(); zug(p); g.fill(); }
     return this.grund[n] = Object.assign(o, { M, R, z }); // an der Grenze gehören die Straßen mal dem einen, mal dem anderen Kiez
   }
+  // Hinter Toren gibt es keine Straßen, nur Punkte: ich in der Mitte, Freunde in ihrer Farbe, Gegner rot
+  radar(s, me) {
+    const c = this.map.getContext('2d'), W = this.map.width, H = this.map.height, f = s.f[me], F = fieldOf(s), k = Math.max(3.2, Math.min(W / (2 * F.x + 4), H / (2 * F.z + 4))), ganz = (2 * F.x + 4) * k <= W + 1, ox = ganz ? 0 : f.x, oz = ganz ? 0 : f.z, X = x => (x - ox) * k + W / 2, Z = z => (z - oz) * k + H / 2;
+    c.fillStyle = '#17121f'; c.fillRect(0, 0, W, H); c.fillStyle = '#3a3357'; c.fillRect(X(-F.x), Z(-F.z), 2 * F.x * k, 2 * F.z * k); this.zeichen(c, s, me, X, Z, W, H, 1.4);
+  }
+  zeichen(c, s, me, X, Z, W, H, g = 1) {
+    const q = s.q, f = s.f[me], dot = (o, r, col, fest) => { let x = X(o.x), y = Z(o.z); if (fest) { x = Math.max(9, Math.min(W - 9, x)); y = Math.max(9, Math.min(H - 9, y)); } c.beginPath(); c.arc(x, y, r * g, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17121f'; c.stroke(); };
+    s.f.forEach((o, i) => { if (i < q.n || o.out || o.hp <= 0) return; if (q.tor < 0 && laeuferVon(s, i)) dot(o, 8, GEFAHR[gefahr(s, me, i)][1], true); else { c.globalAlpha = o.wach || o.big ? 1 : .5; dot(o, o.big ? 9 : 5.5, '#ff3b2f'); c.globalAlpha = 1; } if (i === f.tg && (o.wach || o.big)) { c.beginPath(); c.arc(X(o.x), Z(o.z), 10 * g, 0, 7); c.lineWidth = 2.5; c.strokeStyle = '#ffffff'; c.stroke(); } });
+    s.f.slice(0, q.n).forEach((o, i) => { if (i !== me) dot(o, 7, FREUND[i], true); }); c.save(); c.translate(X(f.x), Z(f.z)); c.rotate(Math.atan2(f.fz, f.fx)); c.scale(g, g); c.beginPath(); c.moveTo(12, 0); c.lineTo(-8, 8); c.lineTo(-4, 0); c.lineTo(-8, -8); c.closePath(); c.fillStyle = '#ffd21f'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17121f'; c.stroke(); c.restore();
+  }
   karte(s, me) {
     const c = this.map.getContext('2d'), W = this.map.width, H = this.map.height, q = s.q, f = s.f[me], n = Math.max(0, kiezBei(f.x, f.z)), K0 = KARTEN[n], voll = !!this.gross, auf = i => q.offen >> i & 1, k = voll ? H / (K0.z1 - K0.z0 + 80) : 1.9, ox = voll ? K0.lage[0] : f.x, oz = voll ? K0.lage[1] : f.z, X = x => (x - ox) * k + W / 2, Z = z => (z - oz) * k + H / 2, puls = Math.sin(this.o.view.time * 5);
     c.fillStyle = '#26233a'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; const L = KARTEN.map((K, i) => [K, i]).filter(([K]) => X(K.x1 + 40) > 0 && X(K.x0 - 40) < W && Z(K.z1 + 40) > 0 && Z(K.z0 - 40) < H);
@@ -135,8 +146,8 @@ export class Schattentore {
     if (this.route) { const p = this.route.p; c.beginPath(); c.moveTo(X(f.x), Z(f.z)); for (let i = 2; i < p.length; i += 2) c.lineTo(X(p[i]), Z(p[i + 1])); c.lineWidth = 4; c.lineJoin = 'round'; c.setLineDash([9, 7]); c.strokeStyle = '#ffd21f'; c.stroke(); c.setLineDash([]); }
     const innen = (x, z) => [Math.max(9, Math.min(W - 9, X(x))), Math.max(9, Math.min(H - 9, Z(z)))], dot = (x, z, r, col, rand, fest) => { const [u, v] = fest ? innen(x, z) : [X(x), Z(z)]; c.beginPath(); c.arc(u, v, r, 0, 7); c.fillStyle = col; c.fill(); if (rand) { c.lineWidth = 2; c.strokeStyle = rand; c.stroke(); } };
     LICHTER.forEach((l, i) => { if (auf(i)) dot(l.x, l.z, 6, '#ffd21f', '#17121f', i === n); }); for (const b of BAHN) if (auf(b.kiez)) { const u = X(b.x), v = Z(b.z), g = voll ? 9 : 8; c.fillStyle = '#115bb0'; c.fillRect(u - g, v - g, 2 * g, 2 * g); c.fillStyle = '#ffffff'; c.font = `900 ${2 * g}px "Barlow Condensed", sans-serif`; c.fillText('U', u, v + 1); } TORE.forEach((t, i) => { if (!torOffen(q, i)) { if (auf(t.kiez)) dot(t.x, t.z, 5, '#8d8aa0', '#17121f'); } else { c.globalAlpha = torDran(q) === i ? 1 : .55; dot(t.x, t.z, 6, t.farbe, '#17121f', torDran(q) === i); c.globalAlpha = 1; } });
-    s.f.forEach((g, i) => { if (i >= q.n && !g.out && g.hp > 0) if (laeuferVon(s, i)) dot(g.x, g.z, 7, GEFAHR[gefahr(s, me, i)][1], '#17121f', true); else dot(g.x, g.z, g.wach ? 4.5 : 3.5, g.wach ? '#ff3b2f' : '#c07aff'); }); const z = zielOrt(s, me); if (z) { c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.beginPath(); c.arc(...innen(z.x, z.z), 9 + puls * 2, 0, 7); c.stroke(); }
-    s.f.slice(0, q.n).forEach((g, i) => { if (i !== me) dot(g.x, g.z, 5, '#7dffb0', '#17121f', true); }); c.save(); c.translate(X(f.x), Z(f.z)); c.rotate(Math.atan2(f.fz, f.fx)); c.beginPath(); c.moveTo(10, 0); c.lineTo(-7, 6.5); c.lineTo(-3.5, 0); c.lineTo(-7, -6.5); c.closePath(); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#17121f'; c.stroke(); c.restore();
+    const z = zielOrt(s, me); if (z) { c.lineWidth = 3; c.strokeStyle = '#ffffff'; c.beginPath(); c.arc(...innen(z.x, z.z), 9 + puls * 2, 0, 7); c.stroke(); }
+    this.zeichen(c, s, me, X, Z, W, H);
     const hier = strasseBei(f.x, f.z) || strasseBei(f.x, f.z, 60); if (hier) this.hier = hier; c.fillStyle = 'rgba(23,18,31,.82)'; c.fillRect(0, H - 34, W, 34); c.fillStyle = '#ffffff'; c.font = '700 26px "Barlow Condensed", sans-serif'; c.fillText(this.hier || 'Moabit', W / 2, H - 16, W - 12);
     // Am Rand des Kiezes: sagen, was dahinter liegt
     const r = f.x > K0.x1 - 1.5 ? 'o' : f.x < K0.x0 + 1.5 ? 'w' : f.z > K0.z1 - 1.5 ? 's' : f.z < K0.z0 + 1.5 ? 'n' : ''; if (r && r !== this.rand) { const m = nachbar(n, r), N = m >= 0 ? kiezVon(m) : KIEZE.find(o => o.an === n && o.richtung === r); if (N && !(m >= 0 && auf(m))) this.o.hud.note(`Hinter dem Nebel liegt: ${wo(N)}. ${m >= 0 ? 'Geht auf, sobald Kapitel 1 geschafft ist.' : 'Kommt später dazu.'}`, true, true); } this.rand = r;

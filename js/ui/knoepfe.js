@@ -3,7 +3,7 @@
 import { opt, setOpt, cleanLay } from './settings.js';
 import { wallet } from '../data/profile.js';
 import { SHOTS, SIDE_COST, artOf } from '../data/moves.js';
-const $ = id => document.getElementById(id), NAME = { stick: 'Joystick', punch: 'Schlag', kick: 'Kick', block: 'Block', dodge: 'Ausweichen', jump: 'Sprung', special: 'Spezial', ki: 'Ki' };
+const $ = id => document.getElementById(id), NAME = { stick: 'Joystick', punch: 'Schlag', kick: 'Kick', block: 'Block', dodge: 'Ausweichen', jump: 'Sprung', special: 'Spezial', ki: 'Ki', ziel: 'Ziel' };
 export const AB = { jump: 2, ki: 4 }; // so viele Kämpfe braucht es, bis der Knopf erscheint
 // Welche Knöpfe fehlen gerade? all = im Tutorial und Training immer alle, frei = Spielarten, die Sprung und Ki von Anfang an brauchen, ruhig = offene Welt ohne Gegner in der Nähe
 export function fehlen(f, fights, { all = false, frei = false, ruhig = false, few = opt.few } = {}) {
@@ -13,13 +13,13 @@ export function fehlen(f, fights, { all = false, frei = false, ruhig = false, fe
 export class Knoepfe {
   // toast(t), show(screen)
   constructor(o) {
-    this.o = o; this.box = $('controls'); this.el = Object.fromEntries([['stick', this.box.querySelector('.stick')], ...[...this.box.querySelectorAll('[data-btn]')].map(b => [b.dataset.btn, b])]); this.weg = ''; this.wahl = 'punch';
+    this.o = o; this.box = $('controls'); this.el = Object.fromEntries([['stick', this.box.querySelector('.stick')], ...[...this.box.querySelectorAll('[data-btn]')].map(b => [b.dataset.btn, b])]); this.weg = '-'; this.wahl = 'punch';
     for (const [t, f] of [['pointerdown', this.fass], ['pointermove', this.zieh], ['pointerup', this.los], ['pointercancel', this.los]]) this.box.addEventListener(t, e => { if (!this.an) return; e.stopImmediatePropagation(); f.call(this, e); }, true);
     $('kbkl').onclick = () => this.dicke(-.1); $('kbgr').onclick = () => this.dicke(.1); $('kblinks').onclick = () => { const L = cleanLay(opt.lay); L.links = !L.links; for (const q of Object.values(L.p)) q[0] = -q[0]; this.save(L); };
     $('kbreset').onclick = () => this.save(cleanLay({ links: opt.lay.links })); $('kbok').onclick = () => o.show('options'); addEventListener('resize', () => this.apply()); this.apply();
   }
   // ---- Welche Knöpfe sind zu sehen? ----
-  update(f, o) { const w = fehlen(f, wallet.fights, o).join(' '); if (w === this.weg) return; this.weg = w; for (const k in this.el) this.el[k].classList.toggle('weg', w.split(' ').includes(k)); }
+  update(f, o) { const w = [...fehlen(f, wallet.fights, o), ...(o.viele ? [] : ['ziel'])].join(' '); if (w === this.weg) return; this.weg = w; for (const k in this.el) this.el[k].classList.toggle('weg', w.split(' ').includes(k)); }
   neu(o) { if (!opt.few || o.all || o.frei || document.body.classList.contains('keyboard')) return; for (const k in AB) if (wallet.fights === AB[k]) this.o.toast(`Neuer Knopf: ${NAME[k]}!`); } // beim Start eines Kampfs
   // ---- Platz und Größe ----
   apply() {

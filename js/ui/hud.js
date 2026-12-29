@@ -1,7 +1,8 @@
 // Anzeige über dem Spiel. Ändert die Seite nur, wenn sich ein Wert geändert hat.
-import { ELEMENTS, mixName } from '../data/elements.js';
+import { ELEMENTS, FREUND, mixName } from '../data/elements.js';
 import { FIGHTERS } from '../data/fighters.js';
-import { MOVES, SIDE_COST, SHOTS, ART_NAMES, artOf } from '../data/moves.js';
+import { MOVES, SIDE_COST, SHOTS, ART_NAMES, artOf, warnOf } from '../data/moves.js';
+import { buzz } from './settings.js';
 import { FORM, typName } from '../data/rollen.js';
 import { STREETS, GANG, KREIS, DIEB, streetOf, zeitDa, paketeDa, foesLeft } from '../sim/mission.js';
 import { aufRoute } from '../sim/route.js';
@@ -9,18 +10,35 @@ import { bossOf } from '../sim/boss.js';
 import { KONTER, konterOf, gapOf, schlussOf } from '../sim/konter.js';
 import { KLETTER } from '../sim/klettern.js';
 import { remaining, zoneWait, outside, RUMBLE } from '../sim/rumble.js';
-import { DUEL, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM, kiCost } from '../sim/fight.js';
+import { DUEL, TEAM, MAX_ENERGY, MAX_GUARD, LEVEL_ENERGY, levelOf, side, mateOf, sceneOf, duelOf, eyeOf, FLY, STAM, kiCost } from '../sim/fight.js';
 const $ = id => document.getElementById(id);
 // Name eines Spezialangriffs: Stufe des Elements oder Waffen-Spezial
 export const cineName = e => e.art ? `${ELEMENTS[e.id].name}-${ART_NAMES[e.art]}` : ELEMENTS[e.id].moves[e.level - 1];
 
+// Eine Reihe für alle Meldungen in der Bildmitte: nie zwei zugleich. Kampfmeldungen gehen vor, Hinweise (toast) warten, Gespräche und Tipps treten so lange zurück (Klasse sagt).
+export const bahn = {
+  art: '', bis: 0, neben: false, text: '', Q: [], t: 0,
+  zeig(q) { const now = performance.now(), n = q.art === 'note', x = $('eff'), y = $('toast'); this.art = q.art; this.neben = !!q.side; this.text = q.text; this.q = q; this.bis = now + q.ms; x.className = n ? 'show' + (q.good ? ' good' : '') + (q.side ? ' side' : '') : ''; if (n) x.textContent = q.text; else y.textContent = q.text; y.classList.toggle('show', !n); document.body.classList.add('sagt'); clearTimeout(this.t); this.t = setTimeout(() => this.ende(), q.ms); },
+  ende() { this.art = ''; const now = performance.now(); let q; while (q = this.Q.shift()) if (now < q.alt) return this.zeig(q); $('eff').className = ''; $('toast').classList.remove('show'); document.body.classList.remove('sagt'); },
+  warte(q, halt) { if (q.text === this.text && this.art || this.Q.some(o => o.text === q.text)) return; q.alt = performance.now() + halt; this.Q.push(q); if (this.Q.length > 3) this.Q.shift(); },
+  note(text, good, side) {
+    const q = { art: 'note', text, good, side, ms: 1300 + Math.max(0, text.length - 22) * 32 }, rest = this.bis - performance.now(); if (this.art === 'note' && side && !this.neben && rest > 300) return this.warte(q, 2500);
+    if (this.art === 'toast' && rest > 700) { const o = this.q; o.alt = performance.now() + 15000; o.ms = Math.max(1500, rest); this.Q.unshift(o); } this.zeig(q);
+  },
+  toast(text) { const q = { art: 'toast', text, ms: 2600 }; if (this.art) this.warte(q, 15000); else this.zeig(q); },
+};
 export class Hud {
   constructor(s) {
     this.last = {}; this.koT = 0; this.me = 0; this.reset(s);
   }
   set(id, prop, v) { const k = id + prop; if (this.last[k] === v) return false; this.last[k] = v; if (prop === 'text') $(id).textContent = v; else $(id).style[prop] = v; return true; }
+  // Pfeil, Mitmachen und Warnung: Was soll ich jetzt drücken?
+  jetzt(s, busy) {
+    const a = s.f[this.me]; let w = ''; if (!this.watch && !busy && a.hp > 0 && !document.body.classList.contains('coached')) s.f.forEach((f, i) => { const m = f.state === 'attack' && MOVES[f.move]; if (!m || f.tg !== this.me || side(s, i) === side(s, this.me) || f.sf >= m.start || Math.hypot(f.x - a.x, f.z - a.z) > (m.reach || 1) + 1.4) return; const k = warnOf(m); if (k && w !== 'dodge') w = k; });
+    if (this.last.jetzt !== w) { this.last.jetzt = w; document.querySelector('.btn.dodge').classList.toggle('jetzt', w === 'dodge'); $('btnBlock').classList.toggle('jetzt', w === 'block'); }
+  }
   banner(text, color = '') { const b = $('banner'); b.textContent = text; b.style.color = color; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); }
-  note(text, good, side) { const x = $('eff'); x.textContent = text; x.className = 'show' + (good ? ' good' : '') + (side ? ' side' : ''); clearTimeout(this.effT); this.effT = setTimeout(() => { x.className = ''; }, 1300); }
+  note(text, good, side) { bahn.note(text, good, side); }
   event(e, s) {
     // Zu viert: Spezialangriffe der anderen nur als kleine Zeile, das große Banner gehört den Beteiligten
     const me = this.me, out = this.n > 2 && ['cine', 'team', 'duel'].includes(e.type) && ![e.who, e.to, e.mate].includes(this.watch ? -1 : eyeOf(s, me));
@@ -41,7 +59,9 @@ export class Hud {
       const c = $('combo'); c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); c.dataset.heat = e.combo >= 6 ? 2 : e.combo >= 3 ? 1 : 0;
     }
     if (e.type === 'hit' && e.to === me && !this.watch && e.dmg >= 120 && !e.ko) this.note(`${e.dmg} Schaden: ${e.move === 'special' ? 'Spezialangriff' : (MOVES[e.move] || SHOTS[e.move])?.name || 'Treffer'}${s.f[e.who].power > 0 ? ' mit Aura' : ''}${s.f[e.who].rage > 0 ? ' in Wut' : ''}`); // große Treffer erklären sich: warum ist so viel Leben weg?
-    if (e.type === 'offer' && e.who === me && !this.watch) this.note('Mitmachen! Drück Spezial', true, true);
+    if (e.type === 'block' && e.durch && !this.watch) { if (e.to === me) this.note('Halb geblockt! Perfekt geblockt stoppt ihn ganz', false, true); else if (e.who === me) this.note(`${e.durch} Schaden durch den Block`, true, true); }
+    if (e.type === 'ziel' && e.who === me && !this.watch) buzz(8);
+    if (e.type === 'offer' && e.who === me && !this.watch) buzz(40);
     if (e.type === 'team') { const n = mixName(e.id, e.id2); this.banner(n + '!', ELEMENTS[e.id2].light); this.note('Teamangriff!', true); if (e.who === me || e.mate === me) this.special = n; }
     if (e.type === 'assist' && (e.who === me || e.mate === me)) this.assist = 1.2;
     if (e.type === 'hit' && e.eff && (this.n < 3 || e.who === me || e.to === me)) this.note(e.eff > 0 ? 'Volle Wirkung!' : 'Kaum Wirkung …', e.eff > 0);
@@ -55,6 +75,7 @@ export class Hud {
   }
   // Konter-Moment: Aufforderung mit Balken. Der Balken zeigt, wie viel Zeit bis zum nächsten Tipper bleibt
   konter(s, eye) {
+    const c = this.watch ? null : s.cines.find(c => c.wait > 0 && c.ally === this.me); if (c) { if (this.last.kont !== -2) { this.last.kont = -2; $('kontt').textContent = 'Team-Angriff!'; $('konts').textContent = document.body.classList.contains('keyboard') ? 'Drück jetzt I' : 'Tippe jetzt auf Spezial'; $('kont').hidden = false; } this.set('kontb', 'transform', `scaleX(${Math.max(0, c.wait / TEAM.wait).toFixed(2)})`); return; }
     const q = this.watch ? null : konterOf(s, eye), on = !!q && q.who === eye && eye === this.me && q.p !== 'end', n = on ? q.p === 'wait' ? 0 : q.p === 'lauf' ? .5 : q.p === 'warte' ? .7 : Math.max(1, q.n) : -1, max = q?.riese ? KLETTER.max : KONTER.max; if (this.last.kont !== n) { this.last.kont = n; $('kont').hidden = !on; document.body.classList.toggle('kontern', on); if (on) { $('kontt').textContent = n === .5 ? 'Hoch da!' : n === .7 ? 'Gleich zusammen!' : n ? n >= max ? 'Volle Kombo!' : 'Weiter tippen!' : q.riese ? 'Klettern!' : 'Jetzt angreifen!'; $('konts').textContent = n === .5 ? 'Oben weiter tippen' : n === .7 ? 'Warte auf deine Freunde' : n ? `Treffer ${n} von ${max}` : q.riese ? 'Schlag antippen: am Riesen hoch!' : 'Schlag antippen, so schnell du kannst'; } }
     if (on) this.set('kontb', 'transform', `scaleX(${Math.max(0, q.p === 'wait' ? 1 - q.t / KONTER.wait : ['slip', 'lauf', 'warte'].includes(q.p) || q.t <= KONTER.blow ? 1 : 1 - (q.t - KONTER.blow) / gapOf(q.n)).toFixed(2)})`);
   }
@@ -93,7 +114,7 @@ export class Hud {
   slots(s) { if (s.f.length < 3) return [0, 1]; if (s.r) { const i = eyeOf(s, this.me); return [i, s.f[i].tg]; } const t = s.f[this.me].tg; return side(s, this.me) && !s.free ? [t, this.me] : [this.me, t]; }
   label(s) { this.slot.forEach((n, i) => { const f = s.f[n], el = ELEMENTS[f.el], m = s.f[mateOf(s, n)]; $('name' + i).textContent = f.bag ? 'Boxsack' : (FIGHTERS[f.id] || FIGHTERS.riko).name; $('el' + i).textContent = f.bag ? '' : typName(f.el, f.stil); $('el' + i).style.color = el.light; if (m) $('mn' + i).textContent = (FIGHTERS[m.id] || FIGHTERS.riko).name; }); }
   reset(s) {
-    this.ghost = s.f.map(f => f.hp); this.last = {}; this.n = s.f.length; this.assist = 0; this.el = s.f[this.me].el; const B = document.body.classList; B.toggle('match', s.match); B.toggle('mission', !!s.q || !!s.r); B.toggle('rumble', !!s.r); B.toggle('riese', !!s.q?.boss); B.toggle('strecke', !!s.q?.route); $('mates').replaceChildren(...(s.q && s.q.n > 1 ? s.f.slice(0, s.q.n).map((f, i) => { const d = document.createElement('div'), n = document.createElement('span'), u = document.createElement('u'), b = document.createElement('i'); d.hidden = i === this.me && !this.watch; n.textContent = (FIGHTERS[f.id] || FIGHTERS.riko).name; u.append(b); d.append(n, u); return d; }) : [])); B.toggle('team', this.n > 2 && !s.free); B.remove('joinin'); $('banner').classList.remove('show'); $('duel').hidden = true; this.special = ELEMENTS[this.el].moves[0]; $('mark').hidden = true;
+    this.ghost = s.f.map(f => f.hp); this.last = {}; this.n = s.f.length; this.assist = 0; this.el = s.f[this.me].el; const B = document.body.classList; B.toggle('match', s.match); B.toggle('mission', !!s.q || !!s.r); B.toggle('rumble', !!s.r); B.toggle('riese', !!s.q?.boss); B.toggle('strecke', !!s.q?.route); $('mates').replaceChildren(...(s.q && s.q.n > 1 ? s.f.slice(0, s.q.n).map((f, i) => { const d = document.createElement('div'), n = document.createElement('span'), u = document.createElement('u'), b = document.createElement('i'); d.hidden = i === this.me && !this.watch; n.style.color = i === this.me ? '' : FREUND[i]; n.textContent = (FIGHTERS[f.id] || FIGHTERS.riko).name; u.append(b); d.append(n, u); return d; }) : [])); B.toggle('team', this.n > 2 && !s.free); B.remove('joinin'); $('banner').classList.remove('show'); $('duel').hidden = true; this.special = ELEMENTS[this.el].moves[0]; $('mark').hidden = true;
     this.slot = this.slots(s); this.label(s);
     for (const b of ['btnSpecial', 'btnKi']) { $(b).style.setProperty('--el', ELEMENTS[this.el].color); $(b).firstElementChild.dataset.i = ELEMENTS[this.el].icon; }
     $('move').textContent = '–'; $('dmg').textContent = '0'; $('last').classList.remove('show'); $('ko').classList.remove('show'); this.koT = 0; }
@@ -144,7 +165,7 @@ export class Hud {
     const lv = levelOf(me), fill = (lv === 3 ? 360 : me.energy % LEVEL_ENERGY / LEVEL_ENERGY * 360).toFixed(0) + 'deg';
     if (this.last.fill !== fill) { this.last.fill = fill; $('btnSpecial').style.setProperty('--fill', fill); }
     const art = !!artOf(me), side = me.energy >= SIDE_COST, up = !!me.flying; if (this.last.art !== art) { this.last.art = art; $('btnSpecial').classList.toggle('art', art); this.last.lv = -1; } if (this.last.side !== side) { this.last.side = side; $('btnSpecial').classList.toggle('side', side); } if (this.last.up !== up) { this.last.up = up; document.body.classList.toggle('flying', up); }
-    this.konter(s, eye); const cine = !!sceneOf(s, eye); if (this.last.cine !== cine) { this.last.cine = cine; document.body.classList.toggle('cine', cine); }
+    this.konter(s, eye); const cine = !!sceneOf(s, eye); this.jetzt(s, cine || !!D || document.body.classList.contains('kontern')); if (this.last.cine !== cine) { this.last.cine = cine; document.body.classList.toggle('cine', cine); }
     if (this.last.lv !== lv) { this.last.lv = lv; $('btnSpecial').dataset.level = lv; $('speclv').textContent = art ? 'Waffe!' : lv ? 'Stufe ' + lv : ''; }
     S.forEach((n, i) => { const l = levelOf(s.f[n]); if (this.last['l' + i] !== l) { this.last['l' + i] = l; $('en' + i).parentNode.dataset.level = l; $('lv' + i).textContent = l || ''; } });
     if (this.koT > 0 && (this.koT -= dt) <= 0) $('ko').classList.remove('show');

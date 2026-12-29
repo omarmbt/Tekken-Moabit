@@ -41,7 +41,8 @@ test('Spezial-Szene läuft durch und macht Schaden', () => {
 });
 test('Spezial an der Wand, geblockt und als K.o.', () => {
   let s = fresh(1.4); s.f[0].energy = 100; s.f[0].x = FIELD.x - 1.2; s.f[1].x = FIELD.x; run(s, 300, [[2, IN.SPECIAL]]); assert.ok(Math.abs(s.f[1].x) <= FIELD.x);
-  s = fresh(1.4); s.f[0].energy = 100; run(s, 80, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 99]]); assert.equal(s.f[1].hp, 1000); assert.equal(s.cine, null);
+  s = fresh(1.4); s.f[0].energy = 100; run(s, 80, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 99]]); assert.ok(s.f[1].hp < 950 && s.f[1].hp > 850); assert.ok(s.f[0].energy >= 50 && s.f[0].energy < 60); assert.equal(s.cine, null); // halb geblockt, halbe Energie zurück
+  s = fresh(1.4); s.f[0].energy = 100; s.f[1].hp = 5; run(s, 80, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 99]]); assert.ok(s.f[1].hp >= 1 && s.f[1].hp < 50, 'besiegt nie');
   s = fresh(1.4); s.f[0].energy = 100; s.f[1].hp = 50; const ev = run(s, 400, [[2, IN.SPECIAL]]); assert.equal(ev.filter(e => e.type === 'hit' && e.ko).length, 1); assert.equal(s.f[1].hp, 1000);
 });
 test('Alle Angriffe treffen aus der Nähe', () => {
@@ -336,7 +337,7 @@ test('Team: gemeinsame Kombo zählt weiter, gibt beiden Energie und endet nach h
   const q = spots(live4({ rules: { arms: 0, need: 1, time: 0 } }), [-.5, 0], [0, 0], [.5, 0], [8, 6]); q.f[1].hp = q.f[1].maxHp = 1e6; let best = 0;
   play(q, 1500, t => [0, 2].map(i => { const f = q.f[i], o = q.f[1]; return (distance(f, o) > .9 ? dirBits(o.x - f.x, o.z - f.z) : 0) | (f.state !== 'attack' && (t + i * 3) % 4 < 2 || f.state === 'attack' && f.connected && t % 2 ? IN.PUNCH : 0); }).flatMap((k, i) => i ? [k] : [k, t > 30 ? IN.BLOCK : 0])); best = Math.max(...q.st.map(x => x.best)); assert.ok(best <= 10, 'Kombo ' + best);
 });
-const joint = (e0, e2, press = true) => { const s = spots(live4(), [-.7, 0], [.7, 0], [-2, 2.5], [8, 6]); s.f[0].energy = e0; s.f[2].energy = e2; s.f[1].hp = s.f[1].maxHp = 3000; const ev = play(s, 330, t => [t > 1 && t < 5 ? IN.SPECIAL : 0, 0, press && s.cines[0]?.wait < 20 && t % 9 < 3 ? IN.SPECIAL : 0]); return [s, ev, 3000 - s.f[1].hp]; };
+const joint = (e0, e2, press = true) => { const s = spots(live4(), [-.7, 0], [.7, 0], [-2, 2.5], [8, 6]); s.f[0].energy = e0; s.f[2].energy = e2; s.f[1].hp = s.f[1].maxHp = 3000; const ev = play(s, 400, t => [t > 1 && t < 5 ? IN.SPECIAL : 0, 0, press && s.cines[0]?.wait < 20 && t % 9 < 3 ? IN.SPECIAL : 0]); return [s, ev, 3000 - s.f[1].hp]; };
 test('Teamangriff: Partner steigt ein, beide zahlen Energie, zusammen mehr Schaden als einzeln', () => {
   const [s, ev, both] = joint(100, 100), T = ev.find(e => e.type === 'team'); assert.ok(T); assert.deepEqual([T.who, T.mate, T.to, T.id, T.id2], [0, 2, 1, 'fire', 'water']); assert.deepEqual([s.cine, s.cines], [null, []]); assert.ok(s.f[0].energy < 40 && s.f[2].energy < 40); assert.deepEqual([s.f[0].y, s.f[2].y, s.f[2].state], [0, 0, 'idle']);
   const [q, ev2, alone] = joint(100, 100, false); assert.ok(!ev2.some(e => e.type === 'team')); assert.ok(q.f[2].energy >= 100); assert.ok(alone >= 180 && alone <= 220, 'Nachbrennen: ' + alone); assert.ok(both > 2 * alone, `${both} ${alone}`); assert.ok(both <= 1000);
@@ -745,7 +746,7 @@ test('Waffen-Spezial: kostet keine Energie, danach geht wieder der normale Spezi
   s = golden('faust', .9); assert.ok(run(s, 60, [[2, IN.PUNCH], [14, IN.SPECIAL]]).some(e => e.type === 'cine' && e.art === 'faust' && !e.flow));
 });
 test('Waffen-Spezial: rot angekündigt, Ausweichen und Block retten, daneben ist die Aura weg', () => {
-  for (const w of Object.keys(ART_NAMES)) { assert.equal(warnOf(MOVES['art_' + w]), 'dodge'); for (const t of [16, 20]) { const s = golden(w), ev = run(s, 90, [[2, IN.SPECIAL]], [[t, IN.DODGE]]); assert.equal(s.f[1].hp, 1000, w + t); assert.ok(ev.some(e => e.type === 'evade'), w + t); assert.equal(s.f[0].power, 0); } const s = golden(w); run(s, 90, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 90]]); assert.equal(s.f[1].hp, 1000, w); }
+  for (const w of Object.keys(ART_NAMES)) { assert.equal(warnOf(MOVES['art_' + w]), 'dodge'); for (const t of [16, 20]) { const s = golden(w), ev = run(s, 90, [[2, IN.SPECIAL]], [[t, IN.DODGE]]); assert.equal(s.f[1].hp, 1000, w + t); assert.ok(ev.some(e => e.type === 'evade'), w + t); assert.equal(s.f[0].power, 0); } const s = golden(w); run(s, 90, [[2, IN.SPECIAL]], [[0, IN.BLOCK, 90]]); assert.ok(s.f[1].hp < 1000 && s.f[1].hp > 700, w); /* ein Teil geht durch */ }
 });
 test('Spezialangriff zu viert schiebt Gegner daneben ohne Schaden weg, Partner und Ferne nicht', () => {
   const shot = near => { const s = spots(live4(), [-.7, 0], [.7, 0], [.7, -1.6], near); s.f[0].energy = 100; const ev = play(s, 45, t => [t === 2 ? IN.SPECIAL : 0]); assert.ok(ev.some(e => e.type === 'cine')); return [s, ev.filter(e => e.type === 'nudge').map(e => e.who)]; };
@@ -791,7 +792,7 @@ test('Rito: Training zählt am Tag nur begrenzt voll, echte Kämpfe immer', () =
   const b = { hurt: 0, day: '', train: 0 }; assert.equal(feed(b, RITO.train, true, 'a'), RITO.train); assert.equal(feed(b, 1000, true, 'a'), 100); assert.equal(feed(b, 1000, false, 'a'), 1000); assert.equal(feed(b, 1000, true, 'b'), 1000);
 });
 test('Eingesteckter Schaden wird vollständig mitgezählt', () => {
-  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'rito', el: 'fire' }, items: true, seed: 3 }), n = [npcController('boss', 1), npcController('strong', 2)], sum = [0, 0]; for (let t = 0; t < 6000; t++) { step(s, n[0].read(s, 0), n[1].read(s, 1)); for (const e of s.events) if (e.type === 'hit') { sum[e.to] += e.dmg; } else if (e.type === 'brand') sum[e.who] += ROLLE.fire.dmg; }
+  const s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'rito', el: 'fire' }, items: true, seed: 3 }), n = [npcController('boss', 1), npcController('strong', 2)], sum = [0, 0]; for (let t = 0; t < 6000; t++) { step(s, n[0].read(s, 0), n[1].read(s, 1)); for (const e of s.events) if (e.type === 'hit') { sum[e.to] += e.dmg; } else if (e.type === 'block' && e.durch) sum[e.to] += e.durch; else if (e.type === 'brand') sum[e.who] += ROLLE.fire.dmg; }
   s.st.forEach((q, i) => assert.ok(q.took <= sum[i] && q.took > sum[i] - 60, `${q.took} ${sum[i]}`)); assert.ok(sum[1] > 1000);
 });
 for (const act of ['still', 'block', 'bag', 'calm']) test(`Training (${act}): Rito wehrt sich nur, solange man ihn angreift`, () => {

@@ -3,7 +3,7 @@
 import { step, IN } from '../sim/fight.js';
 
 export const DELAY = 2, MAX_AHEAD = 9; // eigene Eingabe um 2 Schritte verzögert, höchstens 9 Schritte raten
-const INPUT_MASK = 0x7fffff, HIT_BITS = 0x7fe; // alle Eingabe-Bits (IN in fight.js), Bits 1 bis 10 sind Knöpfe
+const INPUT_MASK = 0xffffff, HIT_BITS = 0x7fe; // alle Eingabe-Bits (IN in fight.js), Bits 1 bis 10 sind Knöpfe
 const clone = s => structuredClone(s);
 
 export class Session {
