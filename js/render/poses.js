@@ -1,6 +1,6 @@
 // Körperhaltungen und Bewegungsabläufe. Winkel in Grad je Gelenk als [x, y, z].
 // z hebt Arme und Beine nach vorn, Knie beugen mit negativem z, Oberkörper lehnt mit negativem z nach vorn.
-import { MOVES, SHOTS, FINALES, heavyOf } from '../data/moves.js';
+import { MOVES, SHOTS, FINALES, FINISHER, heavyOf } from '../data/moves.js';
 import { GAG, FLIP } from '../sim/fight.js';
 import { KONTER, kontMove } from '../sim/konter.js';
 import { KLETTER, kletterMove } from '../sim/klettern.js';
@@ -274,6 +274,8 @@ const STOMPED = { // Faust oder Waffe im Boden
   faust: make(from(GUARD, { ...GROUNDED, sr: [0, 0, 74], er: [0, 0, 4], sl: [40, 0, -30], el: [0, 0, 30] })), schwert: A('schwert', GROUNDED, { sr: [0, 0, 78], er: [0, 0, 6], wp: [0, 0, -70], sl: [30, 0, 20], el: [0, 0, 40] }), hammer: A('hammer', GROUNDED, { sr: [0, 0, 76], er: [0, 0, 8], wp: [0, 0, -66] }), stab: A('stab', GROUNDED, { sr: [0, 0, 74], er: [0, 0, 8], wp: [0, 0, -64] }), bogen: A('bogen', GROUNDED, { sl: [10, 0, 70], el: [0, 0, 10], wp: [0, 0, 10], sr: [-40, 0, -20], er: [0, 0, 40] }),
 }; STOMPED.box = STOMPED.faust;
 const wpOf = w => WP[w] || { jab: [P.jab0, P.jab1], cross: [P.cross0, P.cross1], hook: [P.hook0, P.hook1], upper: [P.upper0, P.upper1], apunch: [P.apunch0, P.apunch1] }, OVER = w => WP[w] && w !== 'bogen' ? WP[w].hook[0] : withArms(w, P.raise), stand = w => withArms(w, P.guard);
+// Enden der Kombos je Waffe (ENDEN in moves.js): high = weiter Stoß, spin = ganze Drehung, beil = von oben in den Boden
+for (const [w, dreh, hoch] of [['schwert', 'cross', 'hook'], ['hammer', 'cross', 'hook'], ['stab', 'cross', 'cross'], ['bogen', 'jab', 'upper']]) Object.assign(WP[w], { high: [WP[w].jab[0], LUNGE[w]], spin: [spinY(WP[w][dreh][0], 60), spinY(WP[w][dreh][1], 360)], beil: [w === 'bogen' ? DRAW[0] : WP[w][hoch][0], STOMPED[w]] });
 const AIMED = [0, 1].map(k => { const a = (k ? WP.bogen.hook[1] : DRAW[0]).slice(); for (const n of ['hl', 'kl', 'al', 'hr', 'kr', 'ar']) for (let i = 0; i < 3; i++) a[J[n] + i] = FLYING[J[n] + i]; a[J.pel + 2] -= 24; a[J.hd + 2] += 14; return a; }); // Bogen im Flug, schräg nach unten gezielt
 const VAULT = A('stab', { ...AIR, pel: [0, 20, 58], sp: [0, 0, -8], ch: [0, 0, -14], hd: [0, 0, -20] }, { sr: [-10, 0, 30], er: [0, 0, 20], wp: [0, 0, -30], hl: [6, 0, 66], kl: [0, 0, -6], hr: [-6, 0, 74], kr: [0, 0, -2], al: [0, 0, 20], ar: [0, 0, 20] });
 const FINISH = (w, roll, ry = 0) => { const q = wpOf(w).apunch, up = w === 'faust' ? P.ham0 : q[0], hit = w === 'faust' ? P.ham1 : q[1]; return [[88, tr(up, roll, ry)], [96, tr(up, roll, ry)], [110, tr(hit, roll - 360, ry), 'lin'], [115, tr(STOMPED[w], roll - 360, ry), 'out'], [134, tr(STOMPED[w], roll - 360, ry)], [152, tr(stand(w), roll - 360, ry)]]; };
@@ -288,9 +290,20 @@ const FIN_A = {
 // Der Getroffene zuckt genau bei den Treffern seiner Szene, danach wirbelt er zu Boden
 const FIN_D = w => { const h = FINALES[w].hits, up = FINALES[w].d.find(k => k[2] > .5)[0], K = [[0, P.hitHigh]]; h.forEach((t, n) => { const air = t > up - 12; K.push([t - 1, air ? P.float : n % 2 ? P.rDreh : P.hitHigh], [t + 2, air ? n % 2 ? P.zap : P.flyHit : n % 2 ? P.rBauch : P.rKopf, 'out']); }); return [...K, [101, P.float], [106, P.flyA, 'lin'], [111, P.lyingB, 'lin']]; };
 const FIN = Object.fromEntries(Object.keys(FIN_A).map(w => [w, { a: FIN_A[w], d: FIN_D(w) }]));
-const scenePose = L => L.fin ? FIN[L.fin] : L.level === 1 ? QUICK : L.level === 3 ? ULTRA : SCENES[L.el];
-const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id] || ATTACK[m.pose]).map(([id, m]) => {
-  const w = m.weapon && WP[m.weapon]?.[m.pose || m.base], p = m.dreh ? (w || wpOf(m.weapon).hook).map((a, i) => tr(a, 0, i ? 360 : 40)) : w || m.base === 'm3' && wpOf(m.weapon).upper; if (!p) return [id, ATTACK[m.base || id](m)];
+// ---- Finisher (Wege und Takt in FINISHER, moves.js): Treffer, langsam ausholen, ein letzter Schlag bei 96, Siegerpose ----
+const KILL_A = {
+  faust: [[0, P.spec1], [9, P.dashF, 'out'], [18, P.jab0], [22, P.jab1, 'out'], [30, P.cross0], [34, P.cross1, 'out'], [42, P.hook0], [46, P.hook1, 'out'], [58, P.crouch], [78, P.pull], [92, P.apunch0], [97, P.apunch1, 'out'], [112, P.apunch1], [122, P.crouch], [136, P.hero], [158, P.hero]],
+  box: [[0, P.spec1], [9, P.dashF, 'out'], [18, P.jab0], [22, P.jab1, 'out'], [32, P.hook1, 'out'], [42, P.cross1, 'out'], [58, P.upper0], [91, P.upper0], [97, P.upper1, 'out'], [120, P.upper1], [140, P.muskel1], [158, P.muskel1]],
+  schwert: (S => [[0, S.cross[1]], [18, S.jab[0], 'out'], [22, S.jab[1], 'hit'], [32, S.cross[0]], [36, S.cross[1], 'hit'], [54, stand('schwert')], [66, S.jab[0]], [88, S.jab[0]], [95, LUNGE.schwert, 'out'], [102, S.cross[1], 'out'], [128, S.cross[1]], [146, stand('schwert')], [158, stand('schwert')]])(WP.schwert),
+  hammer: (H => [[0, H.hook[1]], [20, H.jab[0], 'out'], [24, H.jab[1], 'hit'], [35, H.upper[0]], [40, H.upper[1], 'hit'], [54, H.cross[0]], [88, tr(H.cross[0], 0, 230), 'lin'], [97, tr(H.cross[1], 0, 360), 'hit'], [122, tr(H.cross[1], 0, 360)], [142, tr(stand('hammer'), 0, 360)], [158, tr(stand('hammer'), 0, 360)]])(WP.hammer),
+  stab: (T => [[0, T.cross[1]], [18, T.jab[0], 'out'], [22, T.jab[1], 'hit'], [30, T.cross[0]], [34, T.cross[1], 'hit'], [40, T.hook[0]], [46, T.hook[1], 'hit'], [62, tr(T.jab[0], 0, 360)], [91, tr(T.jab[0], 0, 360)], [97, tr(LUNGE.stab, 0, 360), 'hit'], [122, tr(LUNGE.stab, 0, 360)], [142, tr(stand('stab'), 0, 360)], [158, tr(stand('stab'), 0, 360)]])(WP.stab),
+  bogen: (B => [[0, B.jab[1]], [18, B.jab[0], 'out'], [22, B.jab[1], 'hit'], [30, B.cross[0]], [34, B.cross[1], 'hit'], [42, P.crouch], [50, withArms('bogen', P.air), 'out'], [60, withArms('bogen', P.crouch)], [68, DRAW[0], 'out'], [95, DRAW[0]], [97, B.hook[1], 'out'], [122, B.hook[1]], [142, stand('bogen')], [158, stand('bogen')]])(WP.bogen),
+};
+const KILL_D = w => { const K = [[0, P.hitHigh]]; FINISHER[w].hits.forEach((t, n) => K.push([t - 1, n ? P.hitLow : P.hitHigh], [t + 2, [P.rKopf, P.rBauch, P.rDreh][n], 'out'])); return [...K, [66, P.hitLow], [94, P.hitHigh], ...(w === 'schwert' ? [[99, P.rDreh, 'out'], [114, P.hitLow], [124, P.rBauch], [134, P.lyingB, 'lin']] : [[99, P.flyHit, 'out'], [118, P.flyB, 'lin'], [134, P.lyingB, 'lin']])]; };
+const KILLS = Object.fromEntries(Object.keys(KILL_A).map(w => [w, { a: KILL_A[w], d: KILL_D(w) }]));
+const scenePose = L => L.kill ? KILLS[L.kill] : L.fin ? FIN[L.fin] : L.level === 1 ? QUICK : L.level === 3 ? ULTRA : SCENES[L.el];
+const KEYS = Object.fromEntries(Object.entries(MOVES).filter(([id, m]) => ATTACK[m.base || id] || ATTACK[m.pose] || WP[m.weapon]?.[m.pose]).map(([id, m]) => {
+  const w = m.weapon && WP[m.weapon]?.[m.pose || m.base], p = m.dreh ? (w || wpOf(m.weapon).hook).map((a, i) => tr(a, 0, i ? 360 : 40)) : w || m.base === 'm3' && wpOf(m.weapon).upper; if (!p) return [id, (ATTACK[m.base || id] || ATTACK[m.pose])(m)];
   const base = m.base === 'upper' ? P.crouch : m.air ? P.air : PG, end = m.base === 'upper' ? PG : base, h = HOLD[m.weapon] || HOLD.faust || new Float32Array(SIZE), add = a => { const o = a.slice(); for (let i = 0; i < SIZE; i++) o[i] += h[i]; return o; };
   const e = add(end); if (p[1][RY] > 200) e[RY] = 360; return [id, strike(p[0], p[1], { base: add(base), end: e, hold: (m.pose || m.base) === 'hook' ? 7 : 3 })(m)];
 }));
@@ -327,7 +340,7 @@ const G_ = o => from(GUARD, o), ARTS = {
     cross: [G_({ pel: [0, -44, 0], sl: [4, 0, 84], el: [0, 0, 20], sr: [-34, 0, -34], er: [0, 0, 112] }), G_({ pel: [0, 0, 0], sp: [0, 10, -2], ch: [0, 24, -2], sr: [0, 0, 98], er: [0, 0, 1], sl: [34, 0, -30], el: [0, 0, 112], hl: [10, 0, 58], kl: [0, 0, -60], hr: [-12, 0, -46], kr: [0, 0, -6], ox: .12 })],
     hook: [G_({ pel: [0, -40, 0], ch: [0, -30, 0], sr: [-60, 0, 120], er: [0, 0, 110], sl: [6, 0, 96], el: [0, 0, 10] }), G_({ pel: [0, 24, -4], sp: [0, 14, -6], ch: [0, 30, -6], sr: [-20, 0, 92], er: [0, 0, 24], sl: [34, 0, -20], el: [0, 0, 110], hl: [10, 0, 62], kl: [0, 0, -64], hr: [-12, 0, -44], kr: [0, 0, -6], ox: .13 })] } },
 };
-const ART = Object.fromEntries(Object.entries(ARTS).map(([k, a]) => { const g = make({ ...a.guard }), d = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) d[i] = g[i] - PG[i]; const K = {}; for (const [id, [w, h, spin]] of Object.entries(a.moves)) { const W = w instanceof Float32Array ? w : make(w), H = make(h), end = spin ? spinY(PG, 360) : PG; for (const pre of ['', 'faust_', 'box_']) { const m = MOVES[pre + id]; if (m && (pre || !m.weapon)) K[pre + id] = strike(W, H, { end, hold: id === 'high' || id === 'hook' ? 5 : 3 })(m); } } return [k, { d, K }]; }));
+const ART = Object.fromEntries(Object.entries(ARTS).map(([k, a]) => { const g = make({ ...a.guard }), d = new Float32Array(SIZE); for (let i = 0; i < SIZE; i++) d[i] = g[i] - PG[i]; const K = {}; for (const [id, [w, h, spin]] of Object.entries(a.moves)) { const W = w instanceof Float32Array ? w : make(w), H = make(h), end = spin ? spinY(PG, 360) : PG; for (const pre of ['', 'faust_', 'box_']) for (const n of id === 'cross' ? ['cross', 'mitte'] : [id]) { const m = MOVES[pre + n]; if (m && (pre || !m.weapon)) K[pre + n] = strike(W, H, { end, hold: id === 'high' || id === 'hook' ? 5 : 3 })(m); } } return [k, { d, K }]; }));
 // Auftritt vor dem Kampf: jeder Stil zeigt seine eigene Folge
 const S_ = (list, gap = 13) => { let t = 10; const K = [[0, P.hero]]; for (const [p, d = gap, e = 'out'] of list) { K.push([t, p, e]); t += d; } return K; }, sg = (a, id) => ART[a].K['faust_' + id]?.[3]?.[1] || ART[a].K[id]?.[3]?.[1];
 const SIGN = {
@@ -414,7 +427,7 @@ function poseBase(f, t, time, walk, loc) {
   const s = Math.sin;
   switch (f.state) {
     case 'attack': { // Fehlschlag: er taumelt vornüber und fängt sich erst wieder
-      const m = MOVES[f.move], over = t - m.start - m.active - m.rec * .6, len = m.rec * .4 + (f.lag || 0) + (heavyOf(m) ? 14 : 0); track(m.cost || m.art ? sideOf(f)[m.art ? 'art' : f.move] : ART[loc.art]?.K[f.move] || KEYS[f.move], t); if (f.connected === false && over > 0 && (f.lag || heavyOf(m))) { const k = s(Math.PI * Math.min(1, over / len)) * .85; for (let i = 0; i < SIZE; i++) if (i !== RY) tmp[i] += (P.rRunter[i] - tmp[i]) * k; } return tmp;
+      const m = MOVES[f.move], over = t - m.start - m.active - m.rec * .6, len = m.rec * .4 + (f.lag || 0) + (heavyOf(m) ? 14 : 0); track(m.cost || m.art || m.fin ? sideOf(f)[m.art || m.fin ? 'art' : f.move] : ART[loc.art]?.K[f.move] || KEYS[f.move], t); if (f.connected === false && over > 0 && (f.lag || heavyOf(m))) { const k = s(Math.PI * Math.min(1, over / len)) * .85; for (let i = 0; i < SIZE; i++) if (i !== RY) tmp[i] += (P.rRunter[i] - tmp[i]) * k; } return tmp;
     }
     case 'crew': case 'stunt': return crewPose(f, t, time);
     case 'sign': track(AUFTRITT[loc.auf] || SIGN[loc.art] || SIGN.strasse, t); return tmp;

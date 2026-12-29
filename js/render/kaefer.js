@@ -88,4 +88,4 @@ export class KaeferView extends FighterView {
   }
 }
 // Die passende Ansicht zu einem Aussehen
-export const figur = (scene, look, el, weapon) => look.figur === 'kaefer' ? new KaeferView(scene, look, el) : new FighterView(scene, look, el, weapon);
+export const figur = (scene, look, el, weapon, zweit) => look.figur === 'kaefer' ? new KaeferView(scene, look, el) : new FighterView(scene, look, el, weapon, zweit);

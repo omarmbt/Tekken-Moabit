@@ -16,6 +16,7 @@ export const LINES = {
   rage: ['{a} ist richtig sauer!', 'Oh oh, {a} kocht vor Wut!', 'Jetzt wird es gefährlich!'],
   duel: ['Strahl gegen Strahl!', 'Wer hat mehr Kraft?', 'Tippen, tippen, tippen!'],
   team: ['Das ist Teamarbeit!', 'Zu zweit! Gnadenlos!', '{s}! Was für ein Duo!'],
+  fin: ['{s}! Das war der Finisher!', 'Und Schluss! {b} hat Feierabend.', 'So beendet {a} einen Kampf!'],
   wbreak: ['Die Waffe ist hin!', 'Billig gekauft, was?'],
   grab: ['Komm mal her, sagt {a}!', '{a} packt zu!'],
   low: ['Es wird eng für {b}!', '{b} steht nur noch halb!', 'Ein guter Treffer reicht jetzt!'],

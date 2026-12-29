@@ -1,6 +1,10 @@
 // Kurze Tipps für Training und Warteraum. k = Tasten wie in COMBOS (moves.js), dazu 'stick' für den Joystick. t = Text, höchstens 75 Zeichen, leichte Sprache.
 // Ändert sich die Bedienung, bitte hier mit ändern. Ein Test prüft Tasten und Länge.
 export const TIPS = [
+  { k: ['special'], t: 'Gegner fast besiegt und der Knopf leuchtet? Das ist dein Finisher.' },
+  { k: ['dodge', 'punch'], t: 'Einen Finisher verdienst du mit einem Konter oder einer langen Kombo.' },
+  { k: [], t: 'Du trägst zwei Waffen. Wechsle mitten in der Kombo, das überrascht.' },
+  { k: [], t: 'Gefundene Waffen gehen kaputt. Ein Siegel macht sie für immer zu deiner.' },
   { k: [], t: 'Schießt ihr zusammen Ki-Bomben? Treffen sie sich, wird eine große daraus.' },
   { k: ['block'], t: 'Spezial geht halb durch den Block. Nur perfekt geblockt stoppt er.' },
   { k: [], t: 'Mehrere Gegner? Der runde Zielknopf wechselt, wen du angreifst.' },
@@ -10,8 +14,9 @@ export const TIPS = [
   { k: ['punch', 'punch', 'punch'], t: 'Drück erst weiter, wenn der letzte Schlag trifft. So reißt die Folge nicht ab.' },
   { k: ['punch', 'punch', 'kick'], t: 'Zwei Schläge, dann der harte Kick zum Kopf.' },
   { k: ['kick', 'kick', 'jump', 'kick'], t: 'Tornado: Spring direkt nach dem zweiten Kick ab.' },
+  { k: ['kick', 'kick', 'kick'], t: 'Kicksturm: Die Drehung am Ende trifft breit.' },
   { k: ['punch', 'kick', 'punch'], t: 'Schleudert den Gegner hoch. Schlag in der Luft gleich weiter.' },
-  { k: ['kick', 'punch', 'kick'], t: 'Unten, Mitte, oben: schwer zu blocken.' },
+  { k: ['kick', 'punch', 'kick'], t: 'Die Zange: Der letzte Schlag kommt von ganz oben.' },
   { k: ['punch', 'punch', 'special'], t: 'Spezial am Ende einer Folge macht mehr Schaden.' },
   { k: ['runter+kick'], t: 'Der Feger zieht dem Gegner die Beine weg.' },
   { k: ['runter+punch'], t: 'Der Aufwärtshaken hebt den Gegner in die Luft.' },

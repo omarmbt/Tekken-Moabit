@@ -941,14 +941,14 @@ test('Gute Taten: jede bringt einen Satz, Belohnung höchstens einige Male am Ta
   const g = cleanGut(null), L = []; for (let k = 0; k < 8; k++) L.push(guteTat(g, '2026-12-28')); assert.equal(L.every(q => q.neu), true); assert.equal(L.filter(q => q.lohn).length, GUTES.proTag); assert.ok(guteTat(g, '2026-12-29').lohn); assert.equal(guteTat({ n: WEISHEITEN.length, day: '', heute: 0 }, '2026-12-29').neu, false); assert.equal(new Set(WEISHEITEN).size, WEISHEITEN.length);
 });
 // ---- 5.45: schlanker und einfacher ----
-import { fehlen, AB } from '../js/ui/knoepfe.js';
+import { fehlen } from '../js/ui/knoepfe.js';
 import { cleanLay } from '../js/ui/settings.js';
 import { qr } from '../js/ui/qr.js';
 import { fromCode as ausCode, toCode as inCode } from '../js/data/profile.js';
-test('Knöpfe: Anfänger sehen höchstens fünf, Spezial und Ki nur mit Energie, im Training immer alle', () => {
-  const f = { energy: 100, power: 0, weapon: 'faust' }, leer = { ...f, energy: 0 };
-  assert.deepEqual(fehlen(f, 0, { few: true }).sort(), ['jump', 'ki']); assert.deepEqual(fehlen(leer, AB.ki, { few: true }).sort(), ['ki', 'special']); assert.deepEqual(fehlen(f, AB.ki, { few: true }), []);
-  assert.deepEqual(fehlen(leer, 0, { few: true, all: true }), []); assert.deepEqual(fehlen(leer, 0, { few: false }), []); assert.deepEqual(fehlen(f, 0, { few: true, frei: true }), []);
+test('Knöpfe: Einfach zeigt höchstens vier, der Finisher geht immer, im Training und bei Profi sind alle da', () => {
+  const f = { energy: 100, power: 0, weapon: 'faust', fin: 0 }, leer = { ...f, energy: 0 }, alle = ['punch', 'kick', 'block', 'dodge', 'jump', 'special', 'ki', 'wechsel'], da = (g, o) => alle.filter(k => !fehlen(g, o).includes(k)).sort();
+  assert.deepEqual(da(f, { einfach: true }), ['block', 'kick', 'punch', 'special']); assert.deepEqual(da(leer, { einfach: true }), ['block', 'jump', 'kick', 'punch']); assert.deepEqual(da({ ...leer, fin: 2 }, { einfach: true }), ['block', 'kick', 'punch', 'special']); assert.deepEqual(da({ ...f, flying: true }, { einfach: true }), ['block', 'jump', 'kick', 'punch']);
+  for (const o of [{ einfach: true, all: true }, { einfach: false }]) { assert.equal(da(leer, o).length, 7); assert.equal(da({ ...leer, w2: {} }, o).length, 8); }
 });
 test('Knöpfe: eigene Anordnung wird geprüft', () => { assert.deepEqual(cleanLay({ links: 1, p: { punch: [1, 2, 9], kick: ['x', 0, 1], fremd: [0, 0, 1] } }), { links: false, p: { punch: [1, 2, 1.5] } }); assert.deepEqual(cleanLay(null), { links: false, p: {} }); });
 test('QR-Code: Größe passt, Ecken sitzen, zu langer Text wird abgelehnt', () => { const Q = qr('https://omarmbt.github.io/Tekken-Moabit/#raum=ABC123'); assert.equal(Q.length, 29); for (const [y, x] of [[0, 0], [0, 22], [22, 0]]) assert.equal(Q[y].slice(x, x + 7).join(''), '1111111'); assert.equal(qr('x'.repeat(107)), null); });

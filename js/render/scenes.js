@@ -1,6 +1,6 @@
 // Was man in der Spezial-Szene sieht, je Element. Der Ablauf selbst (Wege, Treffer) steht in js/data/moves.js.
 // tick läuft etwa 60-mal pro Sekunde. c: { fx, t, a, d, hand(name), time, rx, rz (Bildrichtung rechts), dir (Angriffsrichtung) }
-import { FINALES } from '../data/moves.js';
+import { FINALES, FINISHER } from '../data/moves.js';
 const R = Math.random, TAU = Math.PI * 2, rr = (a, b) => a + R() * (b - a);
 
 // Feuerzunge oder Wassertropfen, je nach Textur
@@ -139,7 +139,23 @@ const ART_FX = {
   },
   slam(c, x, z) { SCENE_FX[c.id].slam(c, x, z); for (let i = 0; i < (c.art === 'schwert' ? 4 : 2); i++) cut(c, P3(x, .8, z), 4.6, i * .8 + .4, .28); c.fx.ring(x, z, '#ffffff', .4, 12, .45); },
 };
-export const sceneFx = (id, level, art) => art ? ART_FX : level === 1 ? QUICK_FX : level === 3 ? ULTRA_FX : SCENE_FX[id];
+// ---- Finisher: kurze Szene, der letzte Schlag lädt sich langsam auf (t 50 bis 96), dann entlädt sich alles (Ereignis fin in view.js) ----
+const KILL_FX = {
+  tick(c) {
+    const { fx, t, a, d, dx, dz, once, id, el, fin } = c, E = fx.en, B = c.blade, body = P3(d.x, d.y + 1.05, d.z), lad = Math.max(0, Math.min(1, (t - 50) / 42)), faust = fin === 'faust' || fin === 'box';
+    if (once(9)) { fx.ring(a.x, a.z, el.light, .3, 7, .35); fx.dust(a.x, a.z, 5); }
+    for (const h of FINISHER[fin].hits) if (once(h)) { E.burst('kill' + uid++, id, body.x, body.y, body.z, .62, .24); burst(c, body.x, body.y, body.z, 4, 4, .2, .32); if (!faust) cut(c, body, 2.2, rr(-.6, .6)); c.shake(.06); }
+    if (t > 46 && t < 100 && B) { const p = B[1]; if (faust) E.ball('killh', id, p.x, p.y, p.z, .12 + .2 * lad, { tear: .95 }); else E.beam('killw', id, B[0], B[1], .07 + .12 * lad, .05 + .1 * lad, { tear: .9, alpha: .85 }); fx.glow(p.x, p.y, p.z, .7 + 1.5 * lad, el.color, .05, 3);
+      if (R() < .3 + lad * .5) { const q = R() * TAU, r = rr(.6, 1.2); emit(c, p.x + Math.cos(q) * r, p.y + rr(-.6, .6), p.z + Math.sin(q) * r, -Math.cos(q) * r * 3, 0, -Math.sin(q) * r * 3, .13, .3); } }
+    if (fin === 'schwert' && t > 88 && t < 104) { const m = P3(a.x, a.y + 1, a.z), o = { open: true, tear: .72, alpha: .8 }; E.beam('killspur', id, m, P3(a.x - dx * 3.4, 1, a.z - dz * 3.4), .3, .03, o); }
+    if (fin === 'schwert' && once(97)) for (const r of [.5, -.45, .05]) cut(c, body, 3, r, .24);
+    if (fin === 'hammer' && t > 60 && t < 97 && R() < .4) fx.dust(a.x + rr(-1, 1), a.z + rr(-1, 1), 1);
+    if (fin === 'bogen' && t >= 93 && t < 99 && B) { const p = P3((B[0].x + B[1].x) / 2, (B[0].y + B[1].y) / 2, (B[0].z + B[1].z) / 2); E.beam('killpfeil', id, p, body, .1, .3); }
+    if (t > 98 && t < 132) { E.beam('killflug', id, P3(d.x, d.y + .7, d.z), P3(d.x - dx * 1.2, d.y + .6, d.z - dz * 1.2), .24, .03, { open: true, tear: .72, alpha: .7 }); if (id === 'bolt' && t % 4 < 1) crackle(c, d, .5, .03); }
+  },
+  slam() {},
+};
+export const sceneFx = (id, level, art, fin) => fin ? KILL_FX : art ? ART_FX : level === 1 ? QUICK_FX : level === 3 ? ULTRA_FX : SCENE_FX[id];
 
 // ---- Geschosse, Fliegen und Schläge mit Aura ----
 export function shotFx(fx, p, x, y, z, el, time) {

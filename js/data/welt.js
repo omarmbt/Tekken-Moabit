@@ -21,15 +21,16 @@ export const kiezVon = karte => KIEZE.find(k => k.karte === karte);
 export const BAHN = [{ name: 'Turmstraße', x: 110, z: -39, kiez: 0 }, { name: 'Birkenstraße', x: 113, z: -732, kiez: 1 }];
 export const LICHTER = [LAGER, { x: 113, z: -726, r: 6 }]; // je Kiez ein sicherer Platz zum Heilen
 // ---- Die Schatten: Leben und Schaden im Vergleich zu einem Spieler auf Level 0, level = Können des Computers ----
+// art (Wunsch des Besitzers): leicht = wenig Leben, dafür schnell und ständig am Angreifen, kurzer Kampf. schwer = ein leichter Treffer hält ihn beim Schlagen nicht auf, er lässt sich Zeit: ausweichen, blocken, dann zuschlagen (GEWICHT in sim/welt.js)
 const nacht = (skin, eye, o) => cleanLook({ skin, eye, hair: '#15100f', smile: 0, aura: 'gift', main: '#1d1830', second: '#3a2a66', ...o });
 export const SCHATTEN = {
-  huscher: { name: 'HUSCHER', el: 'bolt', waffe: 'faust', hp: .17, dmg: .4, level: 'weak', xp: 10, look: nacht('#4a3f73', '#b98aff', { tall: .3, muscle: .3, broad: .25, fat: .05, style: 'glatze', hat: 'maske', outfit: 'funken', art: 'capoeira' }) },
+  huscher: { art: 'leicht', name: 'HUSCHER', el: 'bolt', waffe: 'faust', hp: .17, dmg: .4, level: 'weak', xp: 10, look: nacht('#4a3f73', '#b98aff', { tall: .3, muscle: .3, broad: .25, fat: .05, style: 'glatze', hat: 'maske', outfit: 'funken', art: 'capoeira' }) },
   klinge: { name: 'KLINGE', el: 'dark', waffe: 'schwert', hp: .28, dmg: .55, level: 'medium', xp: 18, look: nacht('#3d3a6e', '#7ad0ff', { tall: .6, muscle: .5, broad: .4, style: 'lang', outfit: 'kampfanzug', main: '#16213d', art: 'karate' }) },
   glut: { name: 'GLUT', el: 'fire', waffe: 'faust', hp: .3, dmg: .6, level: 'medium', xp: 18, look: nacht('#5c3350', '#ffb03a', { sex: 'f', tall: .5, muscle: .45, broad: .35, style: 'wild', hair: '#8e1d24', outfit: 'jagd', main: '#4a1626', second: '#b0461f', art: 'taekwondo' }) },
-  brocken: { name: 'BROCKEN', el: 'earth', waffe: 'hammer', hp: .55, dmg: .7, level: 'medium', xp: 30, look: nacht('#4b4a63', '#ff5a4a', { tall: 1, muscle: 1, broad: 1, fat: .7, style: 'glatze', beard: 'voll', outfit: 'berserker', main: '#2b2b34', art: 'judo' }) },
+  brocken: { art: 'schwer', name: 'BROCKEN', el: 'earth', waffe: 'hammer', hp: .55, dmg: .7, level: 'medium', xp: 30, look: nacht('#4b4a63', '#ff5a4a', { tall: 1, muscle: 1, broad: 1, fat: .7, style: 'glatze', beard: 'voll', outfit: 'berserker', main: '#2b2b34', art: 'judo' }) },
   // Wächter der Tore: einer je Tor
-  wurzel: { name: 'WURZEL', el: 'earth', waffe: 'stab', hp: .95, dmg: .75, level: 'medium', xp: 90, look: nacht('#3f5a48', '#c8ff5a', { tall: .95, muscle: .9, broad: .8, style: 'dutt', beard: 'voll', hair: '#2f4a2a', outfit: 'berserker', main: '#2f4a2a', second: '#6a4a26', art: 'judo' }) },
-  asche: { name: 'ASCHE', el: 'fire', waffe: 'hammer', hp: 1.15, dmg: .85, level: 'medium', xp: 130, look: nacht('#6a4038', '#ffd21f', { tall: 1, muscle: 1, broad: .9, style: 'fade', hair: '#e9e2d6', outfit: 'berserker', main: '#6b1c14', second: '#e07a1f', art: 'boxen' }) },
+  wurzel: { art: 'schwer', name: 'WURZEL', el: 'earth', waffe: 'stab', hp: .95, dmg: .75, level: 'medium', xp: 90, look: nacht('#3f5a48', '#c8ff5a', { tall: .95, muscle: .9, broad: .8, style: 'dutt', beard: 'voll', hair: '#2f4a2a', outfit: 'berserker', main: '#2f4a2a', second: '#6a4a26', art: 'judo' }) },
+  asche: { art: 'schwer', name: 'ASCHE', el: 'fire', waffe: 'hammer', hp: 1.15, dmg: .85, level: 'medium', xp: 130, look: nacht('#6a4038', '#ffd21f', { tall: 1, muscle: 1, broad: .9, style: 'fade', hair: '#e9e2d6', outfit: 'berserker', main: '#6b1c14', second: '#e07a1f', art: 'boxen' }) },
   krallensturm: { name: 'BÖE', el: 'bolt', waffe: 'schwert', hp: 1.25, dmg: .9, level: 'strong', xp: 170, look: nacht('#46608a', '#fff27a', { sex: 'f', tall: .9, muscle: .7, broad: .5, style: 'lang', hair: '#e9e2d6', outfit: 'jagd', main: '#26335c', second: '#8fd0ff', art: 'taekwondo' }) },
   tuersteher: { name: 'TÜRSTEHER', el: 'dark', waffe: 'faust', hp: 1.9, dmg: 1, level: 'strong', xp: 300, look: nacht('#3b2f5c', '#ff3b5a', { tall: 1, muscle: 1, broad: 1, fat: .3, style: 'glatze', beard: 'kurz', hat: 'brille', outfit: 'kampfanzug', main: '#14121c', second: '#14121c', art: 'boxen' }) },
   reif: { name: 'REIF', el: 'water', waffe: 'stab', hp: 1.45, dmg: 1, level: 'strong', xp: 330, look: nacht('#7fa6c4', '#e8fbff', { sex: 'f', tall: .8, muscle: .6, broad: .45, style: 'dutt', hair: '#dff2ff', outfit: 'jagd', main: '#2b4a6a', second: '#bfe6ff', art: 'karate' }) },
@@ -38,9 +39,9 @@ export const SCHATTEN = {
 // Riesenkäfer aus dem Käferwald: für die Regeln normale Kämpfer, gezeichnet in render/kaefer.js. Der König ist ein Riese (WELTBOSSE in sim/boss.js).
 const kaefer = (art, big) => ({ ...nacht('#3a3a30', '#ffe04a', { tall: .5, art: 'boxen' }), figur: 'kaefer', kaefer: art, ...(big ? { big } : {}) });
 Object.assign(SCHATTEN, {
-  bohrer: { name: 'BOHRER', el: 'earth', waffe: 'faust', hp: .2, dmg: .42, level: 'weak', xp: 14, look: kaefer('bohrer') },
+  bohrer: { art: 'leicht', name: 'BOHRER', el: 'earth', waffe: 'faust', hp: .2, dmg: .42, level: 'weak', xp: 14, look: kaefer('bohrer') },
   knacker: { name: 'KNACKER', el: 'fire', waffe: 'faust', hp: .34, dmg: .58, level: 'medium', xp: 22, look: kaefer('knacker') },
-  brummer: { name: 'BRUMMER', el: 'bolt', waffe: 'faust', hp: .5, dmg: .66, level: 'medium', xp: 30, look: kaefer('brummer') },
+  brummer: { art: 'schwer', name: 'BRUMMER', el: 'bolt', waffe: 'faust', hp: .5, dmg: .66, level: 'medium', xp: 30, look: kaefer('brummer') },
   koenig: { name: 'KÖNIG BRUMM', el: 'dark', waffe: 'faust', hp: 7, dmg: 1, level: 'strong', xp: 160, look: kaefer('koenig', 2.05) },
 });
 // Nuri vom Späti erzählt die Geschichte

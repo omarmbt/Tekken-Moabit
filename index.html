@@ -139,8 +139,8 @@
   <div class="side p1"><b><span id="name0"></span> <i id="el0"></i> <em id="pw0"></em></b><div class="bar"><i id="gh0" class="ghost"></i><i id="hp0" class="hp"></i></div><div class="lvl"><b id="lv0"></b><div class="energy"><i id="en0"></i><u></u><u></u></div><s class="form"><i id="fo0"></i></s></div><div class="guard"><span>Block</span><u><i id="gd0"></i></u></div><div class="mini" id="mini0"><span id="mn0"></span><u><i id="mh0"></i></u><b id="ml0"></b></div></div>
   <div class="mid"><button id="reset" type="button">Reset</button><b id="clock">60</b><span id="wins">0 : 0</span><button id="pause" type="button">Menü</button></div>
   <div class="side p2"><b><em id="pw1"></em> <i id="el1"></i> <span id="name1"></span></b><div class="bar"><i id="gh1" class="ghost"></i><i id="hp1" class="hp"></i></div><div class="lvl"><b id="lv1"></b><div class="energy"><i id="en1"></i><u></u><u></u></div><s class="form"><i id="fo1"></i></s></div><div class="guard"><span>Block</span><u><i id="gd1"></i></u></div><div class="mini" id="mini1"><span id="mn1"></span><u><i id="mh1"></i></u><b id="ml1"></b></div></div>
-  <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="cdmg"></small></span></div>
-  <div id="last"><span id="move">–</span> <b id="dmg">0</b></div>
+  <div id="combo"><b id="hits">0</b><span><em id="hitw">Treffer</em><small id="kname"></small></span></div>
+  <div id="last"><span id="move">–</span></div>
   <div id="eff"></div>
   <div id="flybar"><span id="flylabel">Flug</span><u><i id="flyfill"></i></u></div>
   <div id="duel" hidden><b>TIPPEN!</b><u><i id="duelbar"></i></u></div>
@@ -155,6 +155,7 @@
   <canvas id="wmap" width="280" height="184" aria-hidden="true"></canvas>
   <button type="button" id="wtor"><b></b><span></span></button>
   <button type="button" id="wroll" data-i="🛴" hidden></button>
+  <button type="button" id="wsiegel" data-i="🔆" hidden></button>
   <button type="button" id="talk" hidden><b id="twho"></b><span id="tsay"></span></button>
 <div id="blives"></div><div id="boss"><b id="bname"></b><div class="blife"><i id="bgh" class="ghost"></i><i id="bhp"></i><u></u><u></u></div><div class="bgrd"><span id="bgt">Standkraft</span><u><i id="bgd"></i></u></div></div>
 <div id="mates"></div>
@@ -184,6 +185,7 @@
     <div class="btn jump" data-btn="jump" data-i="⬆️">Sprung<i class="pull u"></i><i class="pull d"></i></div>
     <div class="btn dodge" data-btn="dodge" data-i="🤸">Ausweichen</div>
     <div class="btn ziel weg" data-btn="ziel" aria-label="Nächstes Ziel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6" stroke="currentColor" stroke-width="2.4"/></svg></div>
+    <div class="btn wechsel weg" id="btnWechsel" data-btn="wechsel" aria-label="Waffe wechseln"><span id="wneu"></span><small id="wuses"></small></div>
     <div class="btn punch" data-btn="punch" data-i="👊">Schlag</div>
     <div class="btn ki" id="btnKi" data-btn="ki"><span>Ki<small id="kin">0</small></span></div>
     <div class="btn kick" data-btn="kick" data-i="🦵">Kick</div>
@@ -523,6 +525,10 @@
     <p class="hint">Elemente: Wasser schlägt Feuer und Erde. Feuer schlägt Dunkelheit und Erde. Erde schlägt Blitz und Dunkelheit. Blitz schlägt Wasser und Feuer. Dunkelheit schlägt Wasser und Blitz. Das zählt für Spezialangriffe, Ki-Bomben und Schläge mit Aura.</p>
     <dl>
       <dt>Folgen und Richtungsangriffe</dt><dd>Alle zum Ansehen und Üben unter Kämpfen, Training</dd>
+      <dt>Einfach oder Profi</dt><dd>Unter Einstellungen, Knöpfe. Einfach: wenige Knöpfe, „Abwehr“ blockt oder weicht von selbst richtig aus. Profi: alle Knöpfe. Der Schaden ist gleich</dd>
+      <dt>Finisher</dt><dd>Den musst du dir verdienen: mit einem Konter-Moment oder einer langen Kombo. Ist der Gegner fast besiegt, leuchtet der Spezial-Knopf. Antippen, und deine Waffe macht den Schluss. Blockt er, ist der Finisher weg</dd>
+      <dt>Waffe wechseln (PC: B)</dt><dd>Du trägst zwei Waffen. Der Wechsel geht auch mitten in der Kombo. Die zweite wählst du bei deinem Kämpfer</dd>
+      <dt>Gefundene Waffen (Welt)</dt><dd>Stärker als normale, zerbrechen aber irgendwann. Vorher kommt eine Warnung. Mit einem Siegel gehört sie dir für immer (PC: N). Deine eigenen Waffen zerbrechen nie</dd>
       <dt>Waffe auf dem Boden</dt><dd>Drüberlaufen hebt sie auf. Mehr Schaden, zerbricht nach einigen Treffern, ein Griff schlägt sie aus der Hand</dd>
       <dt>Sprung + Schlag oder Kick</dt><dd>Luftangriff</dd>
       <dt>Spezial</dt><dd>3 Stufen, laden sich durch Treffer auf. Sparen lohnt sich: 180, 330 oder 520 Schaden</dd>
@@ -535,7 +541,7 @@
       <dt>Sprung gedrückt halten</dt><dd>Fliegen, frei in alle Richtungen mit dem Joystick. Sprung halten steigt, Daumen runterziehen sinkt, loslassen hält die Höhe. Kurz antippen landet</dd>
       <dt>Ki</dt><dd>Ki-Bombe deines Elements, kostet etwas Mana</dd>
       <dt>Leuchtende Dose</dt><dd>8 Sekunden Element-Aura: schneller, stärker, höher, mehr Mana</dd>
-<dt>Dose + Waffe</dt><dd>Große Waffenschläge entladen dein Element: mehr Schaden und Reichweite. Jeder kostet gut 1 Sekunde Aura, auch wenn er danebengeht</dd>
+      <dt>Dose + Waffe</dt><dd>Große Waffenschläge entladen dein Element: mehr Schaden und Reichweite. Jeder kostet gut 1 Sekunde Aura, auch wenn er danebengeht</dd>
       <dt>Block halten</dt><dd>Bricht nach etwa 5 Treffern, dann taumelst du. Wer nur blockt, wird müde. Loslassen lädt ihn wieder auf</dd>
       <dt>Block genau im letzten Moment</dt><dd>Perfekter Block: Die Zeit bleibt fast stehen. Tipp Schlag, so schnell du kannst. Je schneller, desto länger die Kombo</dd>
       <dt>Block + Schlag, ganz nah</dt><dd>Griff, geht durch jeden Block. Wirst du gepackt: sofort Schlag drücken</dd>
@@ -548,7 +554,7 @@
       <dt>Starker Schlag daneben</dt><dd>Dann stehst du kurz offen</dd>
       <dt>Rot oder weiß?</dt><dd>Leuchtet beim Ausholen Hand oder Fuß rot, weich aus: Block hilft kaum. Blitzt es weiß, reicht Block</dd>
     </dl>
-    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Q</kbd> Sturm <kbd>E</kbd> Fern <kbd>X</kbd> Welle <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung, halten fliegt und steigt <kbd>G</kbd> tiefer <kbd>C</kbd> Ausweichen <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
+    <p class="keys kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> laufen <kbd>J</kbd> Schlag <kbd>K</kbd> Kick <kbd>L</kbd> Block <kbd>I</kbd> Spezial <kbd>Q</kbd> Sturm <kbd>E</kbd> Fern <kbd>X</kbd> Welle <kbd>U</kbd> Ki <kbd>Leertaste</kbd> Sprung, halten fliegt und steigt <kbd>G</kbd> tiefer <kbd>C</kbd> Ausweichen <kbd>B</kbd> Waffe wechseln <kbd>V</kbd> Ziel <kbd>R</kbd> Reset <kbd>Esc</kbd> Menü</p>
     <button class="big" id="movesback" type="button">Zurück</button>
   </section>
 </main>

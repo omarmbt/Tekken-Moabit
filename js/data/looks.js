@@ -46,6 +46,8 @@ export const SLIDERS = [['tall', 'Größe'], ['muscle', 'Muskeln'], ['broad', 'B
 export const DEFAULT_LOOK = { sex: 'm', tall: .5, muscle: .5, broad: .4, fat: .15, face: .5, eyes: .5, nose: .5, chin: .5, lips: .5, skin: '#cf9a72', hair: '#15100f', eye: '#3a2212', smile: 1, style: 'wild', beard: '', hat: '', outfit: 'kampfanzug', main: '#e07a1f', second: '#26335c', dritt: '#e6dfd2', fo: '', fh: '', fs: '', hose: '', schuhe: '', muster: '', stoff: '', wappen: '', auftritt: '', spruch: '', titel: '', weapon: 'faust', aura: 'element', pose: 'jubel', spark: 'normal', narbe: 1, art: 'strasse' };
 
 const has = (list, v) => list.some(([k]) => k === v), hex = v => /^#[0-9a-f]{6}$/i.test(v);
+// Zweite Waffe, zwischen beiden wechselt man im Kampf (WECHSEL in fight.js). Ohne Wahl: Schwert für alle, die mit den Fäusten kämpfen, sonst die Fäuste
+export const ZWEIT = ['faust', 'schwert', 'hammer', 'stab'], zweitVon = (L, weapon = L?.weapon) => ZWEIT.includes(L?.zweit) && L.zweit !== weapon && !(weapon === 'box' && L.zweit === 'faust') ? L.zweit : weapon === 'faust' || weapon === 'box' ? 'schwert' : 'faust';
 // Gespeicherte oder fremde Daten prüfen: alles Unbekannte wird durch den Standard ersetzt.
 export function cleanLook(o) {
   const d = DEFAULT_LOOK, r = { ...d }; if (!o || typeof o !== 'object') return r;
@@ -59,6 +61,6 @@ export function cleanLook(o) {
   for (const k of ['hose', 'schuhe']) if (r[k] === r.outfit) r[k] = '';
   if (o.schlank === true) r.schlank = true; if (o.fit > 0 && o.fit <= 1) r.fit = Math.round(o.fit * 20) / 20; // Training sieht man am Körper (level.js), schlank = nicht zeigen
   if (o.figur === 'boxer') r.figur = 'boxer';
-  if (WEAPONS[o.weapon]) r.weapon = o.weapon; const riese = beuteVon({ beute: o.beute, weapon: r.weapon }); if (riese) r.beute = riese; /* Riesenwaffe, data/beute.js */ if (r.sex === 'f') r.beard = ''; for (const k in WOMEN) if (!fitsSex(k, r[k], r.sex)) r[k] = d[k];
+  if (WEAPONS[o.weapon]) r.weapon = o.weapon; if (ZWEIT.includes(o.zweit) && o.zweit !== r.weapon) r.zweit = o.zweit; const riese = beuteVon({ beute: o.beute, weapon: r.weapon }); if (riese) r.beute = riese; /* Riesenwaffe, data/beute.js */ if (r.sex === 'f') r.beard = ''; for (const k in WOMEN) if (!fitsSex(k, r[k], r.sex)) r[k] = d[k];
   return r;
 }

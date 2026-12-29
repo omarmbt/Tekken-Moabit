@@ -109,6 +109,13 @@ export class Sound {
       case 'count': this.tone(.05, .03, 'square', 880, 880); break;
       case 'arm': this.tone(.12, .25, 'triangle', 1400, 500); break;
       case 'armed': [660, 1320].forEach((f, i) => this.tone(.14, .16, 'sawtooth', f, f * .9, i * .05)); break;
+      case 'fin': this.duck(.9, 1); this.loud(() => { this.noise(1, .7, 'lowpass', 4200, 60); this.tone(1, .8, 'sine', 150, 20); this.tone(.6, .5, 'sawtooth', 330, 44); }); [1568, 2093, 3136].forEach((f, i) => this.tone(.16, .7, 'triangle', f, f * .98, .02 + i * .02)); break;
+      case 'verdient': [523, 784, 1047].forEach((f, i) => this.tone(.16, .22, 'triangle', f, f, i * .06)); break;
+      case 'reif': this.duck(.35, .3); [392, 587, 784].forEach((f, i) => this.tone(.2, .3, 'sawtooth', f, f * 1.01, i * .05)); this.tone(.7, .35, 'sine', 110, 40); break;
+      case 'wechsel': this.noise(.35, .1, 'highpass', 2600, 5200); this.tone(.14, .1, 'triangle', 900, 1500); break;
+      case 'wwarn': [330, 262, 330].forEach((f, i) => this.tone(.2, .09, 'square', f, f * .8, i * .1)); this.noise(.3, .12, 'bandpass', 1800, 700); break;
+      case 'gebunden': [523, 659, 784, 1047].forEach((f, i) => this.tone(.2, .5, 'triangle', f, f, i * .08)); break;
+      case 'fund': case 'siegel': [784, 1175].forEach((f, i) => this.tone(.16, .3, 'triangle', f, f, i * .08)); break;
       case 'wbreak': [900, 500, 260].forEach((f, i) => this.tone(.16, .1, 'square', f, f * .5, i * .03)); break;
       case 'ui': this.tone(.12, .06, 'square', 520, 640); break;
       case 'cine': this.noise(.7, 1.5, 'lowpass', 300, 1500); this.noise(.3, 1.2, 'bandpass', 500, 2600, .15); this.tone(.4, .9, 'sawtooth', 60, 240);

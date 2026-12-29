@@ -1,5 +1,5 @@
 // Tutorial und Kombo-Training: zeigt Schritt für Schritt, was zu drücken ist, erkennt es am Kampfzustand und kann es vormachen.
-import { MOVES, COMBOS, TURNS, warnOf } from '../data/moves.js';
+import { MOVES, COMBOS, EXTRA_COMBOS, TURNS, warnOf } from '../data/moves.js';
 import { IN, distance, dirBits, POWER, MAX_ENERGY, MAX_GUARD } from '../sim/fight.js';
 const $ = id => document.getElementById(id), baseOf = id => MOVES[id]?.base || id;
 const BIT = { punch: IN.PUNCH, kick: IN.KICK, jump: IN.JUMP, special: IN.SPECIAL, ki: IN.KI, block: IN.BLOCK, dodge: IN.DODGE }, PULLED = { auf: IN.RUSH, seit: IN.FAR, ab: IN.QUAKE };
@@ -27,7 +27,7 @@ export const LESSONS = [
 ];
 function pick(c) { return { keys: c.steps, seq: c.steps, moves: c.moves, demo: c.steps, energy: c.energy ? 100 : 0 }; }
 const drill = c => ({ id: c.id, name: c.name, text: c.info, need: 3, ...pick(c) });
-export const DRILLS = [...COMBOS, ...TURNS].map(drill);
+export const DRILLS = [...COMBOS, ...EXTRA_COMBOS, ...TURNS].map(drill);
 
 const ARROW = { vor: 0, zurueck: 180, hoch: -90, runter: 90, auf: -90, ab: 90, seit: 0 };
 export function keyChips(steps, flip = false) { // Tasten als kleine Schilder

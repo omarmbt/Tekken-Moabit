@@ -9,6 +9,7 @@ const baseOf = m => m.pose || m.base;
 const HITS = {
   jab: ['hd', .08, 'kopf', .25], cross: ['hd', .07, 'kopf', -.55], hook: ['hd', .06, 'dreh', 1], upper: ['hd', .0, 'hoch', -.3], fpunch: ['hd', .04, 'dreh', -1], upunch: ['hd', .16, 'runter', -.2], bpunch: ['hd', .08, 'dreh', -1],
   kick: ['sp', .08, 'bauch', -.5], kick2: ['ch', .06, 'dreh', -.7], high: ['hd', .08, 'dreh', -1], spin: ['ch', .1, 'dreh', -1], fkick: ['sp', .1, 'bauch', 0], ukick: ['hd', .14, 'runter', 0], bkick: ['sp', .1, 'bauch', 0], knee: ['sp', .04, 'bauch', 0],
+  beil: ['hd', .14, 'runter', -.2], mitte: ['hd', .07, 'kopf', -.55],
   sweep: ['kl', -.2, 'bauch', -.6], apunch: ['hd', .05, 'runter', -.3], akick: ['ch', .1, 'kopf', -.3], tornado: ['ch', .12, 'dreh', -1], throw: ['ch', 0, 'bauch', 0], rush: ['ch', .1, 'bauch', -.3], quake: ['kl', -.1, 'bauch', 0], art: ['ch', .1, 'hoch', -.4],
 };
 const infoOf = id => { const m = MOVES[id]; return m && (HITS[m.weapon ? baseOf(m) : id] || HITS[m.base]); };

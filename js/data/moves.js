@@ -16,9 +16,11 @@ export const MOVES = {
   jab:    { name: 'Führhand',     start: 5,  active: 3, rec: 11, dmg: 40, reach: 1.12, y: [1.2, 1.6],  level: 'high', stun: 20, bstun: 12, push: .045, stop: 5,  lunge: .03, limb: 'handL', chain: { punch: 'cross', kick: 'knee' } },
   cross:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', chain: { punch: 'hook', kick: 'high' } },
   hook:   { name: 'Haken',        start: 9,  active: 3, rec: 22, dmg: 95, reach: 1.12, y: [1.0, 1.6],  level: 'mid',  stun: 26, bstun: 16, push: .11,  stop: 11, lunge: .05, limb: 'handL', knock: true },
-  kick:   { name: 'Mittelkick',   start: 10, active: 3, rec: 17, dmg: 70, reach: 1.42, y: [0.7, 1.3],  level: 'mid',  stun: 24, bstun: 15, push: .06,  stop: 7,  lunge: .03, limb: 'footR', chain: { kick: 'kick2', punch: 'cross' } },
+  kick:   { name: 'Mittelkick',   start: 10, active: 3, rec: 17, dmg: 70, reach: 1.42, y: [0.7, 1.3],  level: 'mid',  stun: 24, bstun: 15, push: .06,  stop: 7,  lunge: .03, limb: 'footR', chain: { kick: 'kick2', punch: 'mitte' } },
   spin:   { name: 'Drehkick',     start: 13, active: 4, rec: 23, dmg: 105, reach: 1.45, y: [0.8, 1.7], level: 'mid',  stun: 28, bstun: 17, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true, wide: .75 },
   high:   { name: 'Kopfkick',     start: 11, active: 3, rec: 24, dmg: 110, reach: 1.4, y: [1.1, 1.8],  level: 'high', stun: 28, bstun: 16, push: .13,  stop: 12, lunge: .05, limb: 'footR', knock: true },
+  beil:   { name: 'Fallbeil',     start: 11, active: 3, rec: 24, dmg: 110, reach: 1.4, y: [.5, 1.8],   level: 'high', stun: 28, bstun: 16, push: .09,  stop: 13, lunge: .05, limb: 'footR', knock: true, pose: 'ukick' },
+  mitte:  { name: 'Gerade',       start: 6,  active: 3, rec: 14, dmg: 55, reach: 1.2,  y: [1.1, 1.6],  level: 'high', stun: 22, bstun: 13, push: .05,  stop: 6,  lunge: .04, limb: 'handR', pose: 'cross', chain: { punch: 'hook', kick: 'beil' } },
   upper:  { name: 'Aufwärtshaken', start: 9, active: 4, rec: 25, dmg: 80, reach: 1.12, y: [0.6, 1.9],  level: 'mid',  stun: 30, bstun: 14, push: .010, stop: 10, lunge: .045, limb: 'handR', launch: .152 },
   sweep:  { name: 'Feger',        start: 11, active: 3, rec: 24, dmg: 60, reach: 1.4,  y: [0, .4],     level: 'low',  stun: 24, bstun: 13, push: .03,  stop: 7,  lunge: .02, limb: 'footR', knock: true, crouch: true, wide: .8, tell: 6 },
   apunch: { name: 'Sprungschlag', start: 6,  active: 8, rec: 10, dmg: 60, reach: 1.1,  y: [0, 1.4],    level: 'mid',  stun: 24, bstun: 14, push: .05,  stop: 7,  lunge: 0,   limb: 'handR', air: true },
@@ -51,6 +53,20 @@ for (const [id, name, start, active, rec] of [['b_smash', 'Überkopfschlag', 13,
 export const ART_MIN = 45, ART_NAMES = { faust: 'Faustgewitter', box: 'Gongschlag', schwert: 'Klingentanz', hammer: 'Weltenbrecher', stab: 'Himmelsrad', bogen: 'Pfeilregen' };
 export const artOf = f => f.power > ART_MIN && f.weapon in ART_NAMES ? 'art_' + f.weapon : null;
 
+// Finisher (Wunsch des Besitzers: gibt es nicht geschenkt): FINISH in fight.js sagt, womit man ihn verdient und wann er bereit ist. Hier stehen Name, Weg und Takt der kurzen Szene je Waffe.
+// Der letzte Schlag ist absichtlich langsam (Zeitlupe): ausholen bis slam, danach fliegt der Gegner langsam bis land. Er besiegt immer.
+export const KILL = { hitDmg: 12, slam: 96, land: 134, end: 158 };
+export const FIN_NAMES = { faust: 'Feierabend', box: 'Ausgezählt', schwert: 'Letzter Schnitt', hammer: 'Abrissbirne', stab: 'Himmelsstoß', bogen: 'Volltreffer' };
+const zurueck = (weit, hoch) => [[96, 0, 0, 0], [114, weit * .5, hoch, 0, 'o'], [134, weit, 0, 0, 'i']], heran = [[8, 'S'], [18, -.85, 0, 0, 'o']];
+export const FINISHER = {
+  faust:   { hits: [22, 34, 46], a: [...heran, [60, -.9, 0, 0], [92, -.75, .7, 0, 'l'], [98, -.55, .5, 0, 'o'], [116, -.8, 0, 0, 'i'], [158, -.8, 0, 0]], d: zurueck(2.8, 1.0) },
+  box:     { hits: [22, 32, 42], a: [...heran, [30, -.85, 0, .3, 'o'], [42, -.85, 0, -.3, 'o'], [60, -.85, 0, 0, 'o'], [94, -.8, 0, 0], [98, -.6, 0, 0, 'o'], [158, -.6, 0, 0]], d: zurueck(3.0, .8) },
+  schwert: { hits: [22, 36], a: [...heran, [38, -.9, 0, 0], [54, -2.4, 0, 0, 'o'], [88, -2.2, 0, 0, 'l'], [98, 1.9, 0, 0, 'o'], [158, 2.1, 0, 0, 'l']], d: [[96, 0, 0, 0], [118, .05, .05, 0], [134, .3, 0, 0, 'i']] },
+  hammer:  { hits: [24, 40], a: [[8, 'S'], [20, -1.15, 0, 0, 'o'], [94, -1.2, 0, 0], [98, -1.05, 0, 0, 'o'], [158, -1.05, 0, 0]], d: zurueck(4.6, 1.5) },
+  stab:    { hits: [22, 34, 46], a: [[8, 'S'], [18, -1.2, 0, 0, 'o'], [50, -1.25, 0, 0], [70, -1.7, 0, 0, 'o'], [92, -1.6, 0, 0], [98, -1.15, 0, 0, 'o'], [158, -1.15, 0, 0]], d: zurueck(3.2, 1.2) },
+  bogen:   { hits: [22, 34], a: [...heran, [38, -.9, 0, 0], [54, -3.2, .9, 0, 'o'], [62, -3.5, 0, 0, 'i'], [158, -3.5, 0, 0]], d: zurueck(3.4, 1.0) },
+};
+
 // Waffen ersetzen die Schläge. Nicht genannte Werte kommen vom Faustschlag.
 MOVES.throw = { name: 'Griff', start: 6, active: 3, rec: 20, dmg: 120, reach: 1.2, y: [.5, 1.6], level: 'mid', stun: 0, bstun: 0, push: .07, stop: 6, lunge: .05, limb: 'handR', grab: true, tell: 12 };
 // Warnzeichen beim Ausholen: 'dodge' = leuchtet rot, Block hilft kaum, also ausweichen. 'block' = blitzt weiß, Block reicht. Schnelle Schläge haben keins.
@@ -67,16 +83,24 @@ const ARMED = {
   bogen:   { jab: { name: 'Bogenhieb', start: 6, dmg: 38, reach: 1.25, limb: 'handL' }, cross: { name: 'Pfeilstich', start: 6, dmg: 48, reach: 1.2 }, hook: { name: 'Nahschuss', start: 13, dmg: 92, reach: 1.7, stun: 28 }, upper: { name: 'Pfeilheber', dmg: 72 }, apunch: { name: 'Luftstich', dmg: 55 } },
   box:     { jab: { start: 5, rec: 11, dmg: 23, reach: 1.02 }, cross: { start: 6, rec: 14, dmg: 33, reach: 1.06 }, hook: { start: 9, rec: 23, dmg: 60, reach: 1.02 }, upper: { start: 9, dmg: 60, reach: 1.06 }, apunch: { dmg: 42 } },
 };
-export const WEAPON_MOVES = ['jab', 'cross', 'hook', 'upper', 'apunch'], TURNED = { fpunch: 'jab', upunch: 'hook', bpunch: 'cross' }; // TURNED: Richtungsschlag und die Haltung, die er mit Waffe nutzt
+// Die fünf kurzen Kombos (COMBOS) sind für alle gleich, nur ihr Ende gehört der Waffe: Statt des Kicks kommt ein eigener großer Schlag. Zeiten und Schaden bleiben die des Kicks, damit keine Waffe davonzieht
+// high = Ende von Kopfjäger, spin = Kicksturm, beil = Zange. Haltungen dazu: ENDEN in poses.js. Fäuste und Boxhandschuhe treten weiter zu
+export const ENDEN = {
+  schwert: { high: 'Sturmstich', spin: 'Klingenkreisel', beil: 'Richtschlag' }, hammer: { high: 'Rammbock', spin: 'Abrisskreisel', beil: 'Bodenbrecher' },
+  stab: { high: 'Speerstoß', spin: 'Mühlrad', beil: 'Donnerstab' }, bogen: { high: 'Bogenspieß', spin: 'Sehnenwirbel', beil: 'Bodenpfeil' },
+};
+export const WEAPON_MOVES = ['jab', 'cross', 'mitte', 'hook', 'upper', 'apunch'], TURNED = { fpunch: 'jab', upunch: 'hook', bpunch: 'cross' }; // TURNED: Richtungsschlag und die Haltung, die er mit Waffe nutzt
 const ARMABLE = id => WEAPON_MOVES.includes(id) || id in TURNED || id === 'm3' || id === 'meister';
-export const armed = (weapon, id) => ARMABLE(id) ? weapon + '_' + id : id;
+export const armed = (weapon, id) => ARMABLE(id) || ENDEN[weapon]?.[id] ? weapon + '_' + id : id;
 for (const [w, set] of Object.entries(ARMED)) {
-  for (const id of WEAPON_MOVES) MOVES[w + '_' + id] = { ...MOVES[id], ...set[id], base: id, weapon: w };
+  for (const id of WEAPON_MOVES) MOVES[w + '_' + id] = { ...MOVES[id], ...set[id === 'mitte' ? 'cross' : id], base: id, weapon: w, ...(id === 'mitte' ? { pose: 'cross' } : {}) };
+  for (const [id, name] of Object.entries(ENDEN[w] || {})) MOVES[w + '_' + id] = { ...MOVES[id], name, base: id, pose: id, weapon: w, limb: w === 'bogen' && id === 'spin' ? 'handL' : 'handR', reach: Math.max(MOVES[id].reach, MOVES[w + '_cross'].reach) };
   for (const [id, like] of Object.entries(TURNED)) { const m = MOVES[id], a = MOVES[like], b = MOVES[w + '_' + like]; MOVES[w + '_' + id] = { ...m, base: id, weapon: w, pose: like, start: m.start + b.start - a.start, dmg: Math.round(m.dmg * b.dmg / a.dmg), reach: Math.max(m.reach + (b.reach - a.reach), b.reach), wide: Math.max(m.wide || .42, b.wide || .42), stop: Math.max(m.stop, b.stop), limb: b.limb, ...(w === 'faust' || w === 'box' ? {} : { name: { fpunch: 'Vorstoß', upunch: 'Überkopfhieb', bpunch: 'Rundumschlag' }[id] }) }; }
 }
 // Meisterfolge je Waffe (baum.js): Schlag, Schlag, Schlag, Schlag. Der dritte wirft noch nicht um, der vierte ist eine ganze Drehung
 for (const w of Object.keys(ARMED)) { const h = MOVES[w + '_hook']; MOVES[w + '_m3'] = { ...h, name: 'Überleitung', base: 'm3', pose: 'upper', weapon: w, start: 9, active: 3, rec: 20, dmg: Math.round(h.dmg * .34), stun: 36, push: .02, stop: 7, knock: false, armor: 0, chain: { punch: 'meister', kick: 'high' } }; MOVES[w + '_meister'] = { ...h, name: FOLGE[w], base: 'meister', pose: 'hook', weapon: w, start: Math.max(11, h.start - 2), dmg: Math.round(h.dmg * .9), wide: .8, dreh: true }; }
 for (const [w, name] of Object.entries(ART_NAMES)) MOVES['art_' + w] = { ...MOVES.special, name, start: 17, active: 6, reach: 1.55, lunge: .13, energy: 0, tell: 8, base: 'art', weapon: w, art: w };
+for (const [w, name] of Object.entries(FIN_NAMES)) MOVES['fin_' + w] = { ...MOVES.special, name, start: 15, active: 7, reach: 1.6, lunge: .13, energy: 0, tell: 6, base: 'art', weapon: w, fin: w };
 // Geschosse: Ki-Bomben kosten etwas Energie, Pfeile nichts, sind dafür langsamer nachgeladen.
 export const SHOTS = {
   ki:    { name: 'Ki-Bombe', cost: 12, at: 6, next: 10, end: 17, dmg: 26, speed: .17, stun: 13, bstun: 8, push: .035, guard: 6, r: .5, home: .03, life: 95 },
@@ -98,7 +122,7 @@ export const CINE = {
 const QUICK = { hits: [34], a: [[152, 'S']], d: [[14, 0, 0, 0], [33, .1, .25, 0, 'o'], [52, 3.0, 1.0, 0, 'o'], [64, 4.0, 0, 0, 'i']] };
 const ULTRA = { hits: [54, 66, 78, 90, 102], a: [[22, 'S'], [48, -2.3, 3.2, 0, 'o'], [160, -2.3, 3.4, 0, 'l'], [182, -2.0, 0, 0, 'i']],
   d: [[12, 0, 0, 0], [44, 0, 1.3, 0, 'o'], [128, 0, 1.7, 0, 'l'], [138, 0, 1.6, 0], [148, .5, 0, 0, 'i']] };
-export const sceneFor = (id, level, art) => art ? FINALES[art] : level === 1 ? QUICK : level === 3 ? ULTRA : CINES[id];
+export const sceneFor = (id, level, art, fin) => fin ? FINISHER[fin] : art ? FINALES[art] : level === 1 ? QUICK : level === 3 ? ULTRA : CINES[id];
 // Waffen-Spezial: gleicher Takt wie Stufe 2 (Kamera, Aufprall), eigener Weg je Waffe. Zwischentreffer machen zusammen immer FINALE.sum, egal wie viele es sind.
 export const FINALE = { sum: 120, slam: 111, slamDmg: 130, end: 152 };
 export const FINALES = {
@@ -139,17 +163,22 @@ const MOVE_FOR = {
 };
 export const moveFor = (weapon, stance, button) => { const id = MOVE_FOR[stance][button]; return id && armed(weapon, id); };
 
-// Zum Lernen im Training: Folgen und Richtungsangriffe. steps = Tasten, moves = was dabei treffen muss (ohne Waffen-Vorsilbe)
+// Fünf kurze Kombos für alle (Wunsch des Besitzers: leicht zu merken, je Waffe eigene Moves). steps = Tasten, moves = was dabei treffen muss (ohne Waffen-Vorsilbe)
 export const COMBOS = [
   { id: 'kette',   name: 'Straßenkette', steps: ['punch', 'punch', 'punch'], moves: ['jab', 'cross', 'hook'], info: 'Die schnelle Grundfolge. Passt immer.' },
-  { id: 'kopf',    name: 'Kopfjäger', steps: ['punch', 'punch', 'kick'], moves: ['jab', 'cross', 'high'], info: 'Endet mit einem harten Kick zum Kopf.' },
-  { id: 'sturm',   name: 'Kicksturm', steps: ['kick', 'kick', 'kick'], moves: ['kick', 'kick2', 'spin'], info: 'Drei Kicks, der letzte ist ein Drehkick.' },
-  { id: 'tornado', name: 'Tornado', steps: ['kick', 'kick', 'jump', 'kick'], moves: ['kick', 'kick2', 'tornado'], info: 'Nach dem zweiten Kick abspringen und in der Luft noch einmal treten.' },
-  { id: 'zange',   name: 'Zange', steps: ['kick', 'punch', 'kick'], moves: ['kick', 'cross', 'high'], info: 'Unten, Mitte, oben. Schwer zu blocken.' },
+  { id: 'kopf',    name: 'Kopfjäger', steps: ['punch', 'punch', 'kick'], moves: ['jab', 'cross', 'high'], info: 'Endet mit einem harten Treffer zum Kopf.' },
   { id: 'aufzug',  name: 'Aufzug', steps: ['punch', 'kick', 'punch'], moves: ['jab', 'knee', 'upper'], info: 'Schleudert den Gegner hoch. Danach in der Luft weitermachen.' },
-  { id: 'knie',    name: 'Kniebrecher', steps: ['punch', 'kick', 'kick'], moves: ['jab', 'knee', 'spin'], info: 'Kniestoß, dann Drehkick.' },
+  { id: 'zange',   name: 'Zange', steps: ['kick', 'punch', 'kick'], moves: ['kick', 'mitte', 'beil'], info: 'Der letzte Schlag kommt von ganz oben.' },
+  { id: 'sturm',   name: 'Kicksturm', steps: ['kick', 'kick', 'kick'], moves: ['kick', 'kick2', 'spin'], info: 'Der letzte ist eine ganze Drehung und trifft breit.' },
+];
+// Wer mehr will: bleiben spielbar, sind aber keine Pflicht
+export const EXTRA_COMBOS = [
+  { id: 'tornado', name: 'Tornado', steps: ['kick', 'kick', 'jump', 'kick'], moves: ['kick', 'kick2', 'tornado'], info: 'Nach dem zweiten Kick abspringen und in der Luft noch einmal treten.' },
+  { id: 'knie',    name: 'Kniebrecher', steps: ['punch', 'kick', 'kick'], moves: ['jab', 'knee', 'spin'], info: 'Kniestoß, dann die Drehung.' },
   { id: 'finale',  name: 'Element-Finale', steps: ['punch', 'punch', 'special'], moves: ['jab', 'cross', 'special'], info: 'Jede Folge kann im Spezialangriff enden. Dann macht er 15 % mehr Schaden.', energy: true },
 ];
+// Welche der fünf Kombos ist gerade fertig geworden? L = die letzten drei Schläge (ohne Vorsilbe)
+export const comboVon = L => COMBOS.find(c => c.moves.every((m, i) => m === L[i])) || null;
 export const TURNS = [
   { id: 'fk', name: 'Stoßkick', steps: ['vor+kick'], moves: ['fkick'], info: 'Lange Reichweite. Danach geht jede Kick-Folge weiter.' }, { id: 'uk', name: 'Axtkick', steps: ['hoch+kick'], moves: ['ukick'], info: 'Holt weit aus und zerrt doppelt am Block. Gut gegen alle, die nur blocken.' },
   { id: 'dk', name: 'Feger', steps: ['runter+kick'], moves: ['sweep'], info: 'Zieht die Beine weg und wirft um. Trifft auch seitlich.' }, { id: 'bk', name: 'Rückwärtskick', steps: ['zurueck+kick'], moves: ['bkick'], info: 'Sehr hart, wirft um.' },

@@ -22,7 +22,7 @@ const random = s => { s.rng = s.rng * 48271 % 2147483647; return s.rng / 2147483
 export function createRumble({ team, seed = 1, skip = [], buff = {}, ...o }) {
   const q = cleanRumble(o), n = Math.min(8, team.length), ring = seatsFor(n, q), total = Math.max(q.total, ring), bots = ring - n, s = createState({ p1: { id: 'riko', el: 'fire' }, p2: { id: 'riko', el: 'fire' }, refill: false, items: q.items, rules: { arms: q.arms }, seed });
   const L = CAST.filter(([id]) => !skip.includes(id)), cast = []; while (cast.length < Math.min(L.length + cast.length, bots + (total > ring ? EXTRA : 0))) cast.push(L.splice(Math.floor(random(s) * L.length), 1)[0]);
-  const E = Object.keys(ELEMENTS), shift = Math.floor(random(s) * E.length), lv = k => q.level === 'mix' ? RING.level[k % 4] : q.level, dress = (p, w) => ({ ...p, weapon: q.arms === 2 ? w : 'faust', bulk: q.hp / 100 });
+  const E = Object.keys(ELEMENTS), shift = Math.floor(random(s) * E.length), lv = k => q.level === 'mix' ? RING.level[k % 4] : q.level, dress = (p, w) => ({ ...p, zweit: '', weapon: q.arms === 2 ? w : 'faust', bulk: q.hp / 100 });
   s.r = { n, ring, total, left: 0, rounds: q.rounds, tempo: q.tempo, zone: RUMBLE.wide, t: 0, who: [], next: [], last: -1, board: [...team.slice(0, n).map(p => ({ ...dress(p, p.weapon), man: true })), ...cast.map(([id, w], k) => ({ ...dress({ id, el: E[(shift + k * 3) % E.length], stats: buff[id] }, w), man: false, lv: lv(k) }))].map(b => ({ ...b, pts: 0, ko: 0, wins: 0, place: 0, took: 0 })) };
   s.f = Array.from({ length: ring }, () => ({})); s.st = s.f.map(() => ({ ...s.st[0] })); s.combo = s.f.map(() => ({ hits: 0, dmg: 0, last: 0, t: 0 })); enter(s); return s;
 }
